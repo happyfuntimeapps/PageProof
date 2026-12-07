@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.138.1** (7 Dec 2026).
+Last updated: version **4.139.0** (7 Dec 2026).
 
 ---
 
@@ -695,3 +695,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.137.3 | 7 Dec | Fix: Bug check: BN Check by hand kept, catch-up respects Skip for now, no focus steal |
 | 4.138 | 7 Dec | Stats: copies only one site found, first vs repeat searches, crop tries; Yandex and Bing own speed, sites free as soon as their tab is done, close crop 1 in 5, Google step times |
 | 4.138.1 | 7 Dec | Fix: Lens searches skip Google's default results page |
+| 4.139 | 7 Dec | Google Visual matches stop after the top 60 |
