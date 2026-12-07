@@ -96,6 +96,17 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(Math.abs(tm.open - 2000) < 300 && Math.abs(tm.pages - 11000) < 300 && tm.read === 7000 && Math.abs(tm.rest - 2000) < 300 && tm.n === 4, 'Google step times: page opens, moving between pages, waiting and scrolling, reading ' + JSON.stringify(tm));
   ok(c2.crop === 'skip' && c2.ingests === 1 && c2.g === 'done', 'The search page leaves the close crop out when Google is not free ' + JSON.stringify(c2));
 
+  // ---- Google: PageProof's Lens tabs skip Google's default results page and go straight to Exact matches
+  await ctx.route(/^https:\/\/www\.google\.com\//, route => route.fulfill({ status: 200, contentType: 'text/html', body: '<html><body>google test page</body></html>' }));
+  const g = await ctx.newPage();
+  await g.goto('https://www.google.com/start'); await g.waitForTimeout(300);
+  await page.evaluate(async () => { const [t] = await chrome.tabs.query({ url: 'https://www.google.com/start' }); await chrome.storage.session.set({ ['rsTab:' + t.id]: 'job1' }); });
+  await g.goto('https://www.google.com/search?vsrid=abc&lns_mode=un').catch(() => {}); await g.waitForTimeout(1500);
+  const moved = g.url();
+  const g2 = await ctx.newPage();                       // a tab that is not PageProof's: left alone
+  await g2.goto('https://www.google.com/search?vsrid=abc&lns_mode=un'); await g2.waitForTimeout(1500);
+  ok(/udm=48/.test(moved) && !/udm=/.test(g2.url()), 'A PageProof Lens tab goes straight to Exact matches; other tabs are left alone (' + moved + ' | ' + g2.url() + ')');
+
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
   await ctx.close();
   process.exit(fails ? 1 : 0);
