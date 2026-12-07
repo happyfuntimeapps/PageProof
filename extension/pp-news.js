@@ -602,6 +602,14 @@ const PP_NEWS = (() => {
       }
       for (const p of prev.values()) x.arts.push(p);
       if (!x.sugg || !x.sugg.length) x.sugg = was.sugg || [];
+      // Bug check 4 (2026-12-07): articles an earlier run of this day could not open ("Check by
+      // hand") and articles Google listed were dropped when the day was finished after a robot
+      // check (only the missing sites are searched then), so the client could get a wrong
+      // No Image Found row. They stay now, unless this run read that article after all.
+      const readNow = new Set([...(x.listed || []), ...(x.arts || [])].map(l => linkKey(l.url)));
+      const keepLinks = (mine, old, skip) => { const have = new Set((mine || []).map(l => linkKey(l.url))); const add = (old || []).filter(l => !have.has(linkKey(l.url)) && !(skip && skip.has(linkKey(l.url)))); return add.length ? [...(mine || []), ...add] : mine; };
+      const un = keepLinks(x.unread, was.unread, readNow); if (un && un.length) x.unread = un;
+      const li = keepLinks(x.listed, was.listed, null); if (li && li.length) x.listed = li;
     }
     for (const l of cur.left || []) if (!(d.left || (d.left = [])).some(m => linkKey(m.url) === linkKey(l.url))) d.left.push(l);
   }

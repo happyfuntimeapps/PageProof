@@ -564,7 +564,7 @@ async function onCaptcha(t) {
     t.asked = true;
     PP_STATS.add('eng.' + t.engine + '.robotShown');
     askYou(t);
-    setTimeout(() => { if (t.captcha && R.tasks.has(t.tabId)) { hideSearchWindow(t.tabId); t.captcha = false; restAfterRobot(t, true); } }, AUTO_ASK_MS);
+    setTimeout(() => { if (t.captcha && R.tasks.has(t.tabId)) { hideSearchWindow(t.tabId, false); t.captcha = false; restAfterRobot(t, true); } }, AUTO_ASK_MS);
     return;
   }
   if (job.auto || job.bigTest) return restAfterRobot(t);
@@ -675,14 +675,16 @@ function captchaCleared(t) {
 // 4.138 (Ben, 2026-12-04): after a robot check you answered, the searching window stayed open in
 // front of you, so the next search pages kept showing up there. Once answered, it is minimized
 // again and your own window gets the focus back.
-async function hideSearchWindow(tabId) {
+// Bug check 4: not answered in time (you may be away or in another program): minimized only,
+// without pulling the browser to the front over what you are doing.
+async function hideSearchWindow(tabId, focusOwn = true) {
   try {
     const { sw, own } = await ppSearchPlaces();
     const tab = await api.tabs.get(tabId);
     if (sw == null || tab.windowId !== sw) return;
     await new Promise(r => setTimeout(r, 1500));          // let the page show its results first
     await api.windows.update(sw, { state: 'minimized' });
-    if (own != null) await api.windows.update(own, { focused: true }).catch(() => {});
+    if (focusOwn && own != null) await api.windows.update(own, { focused: true }).catch(() => {});
   } catch (e) { /* tab or window gone */ }
 }
 
