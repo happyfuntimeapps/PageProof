@@ -739,6 +739,7 @@ function addLink(p, l, engine) {
   if (!cur.engines.includes(engine)) cur.engines.push(engine);
   cur.exact = cur.exact || !!l.exact;
   if (engine === 'google' && l.exact) cur.gx = true;      // on Google's own "Exact matches" list
+  if (engine === 'google' && !l.exact && l.vr > 0 && !cur.gvr) cur.gvr = l.vr;   // its place in Google's Visual matches
   if ((l.title || '').length > cur.title.length) cur.title = String(l.title).slice(0, 300);
   if (!cur.thumb && l.thumb) cur.thumb = String(l.thumb);
   if (!cur.img && l.img && /^https?:/.test(l.img)) cur.img = l.img;
@@ -1934,6 +1935,13 @@ function statPhoto(p, fresh) {
     // 2026-12-07 (search speed): kept copies only ONE site found, so the stats file shows what
     // each site adds that the others would have missed.
     if (!k && (v === 'same' || v === 'maybe') && (l.engines || []).length === 1) S.add('engv.' + l.engines[0] + '.' + v + 'Only');
+    // 2026-12-07 (Ben): where in Google's Visual matches each link sat (1-10, 11-20, 21-40, 41-60),
+    // and the kept copies there, also those Google's Exact list did not have.
+    if (l.gvr > 0) {
+      const b = l.gvr <= 10 ? '1' : l.gvr <= 20 ? '11' : l.gvr <= 40 ? '21' : '41';
+      S.add('gvr.' + b + '.n');
+      if (!k && (v === 'same' || v === 'maybe')) { S.add('gvr.' + b + '.' + v); if (!l.gx) S.add('gvr.' + b + '.only'); }
+    }
   }
   S.add('photos'); S.add('photos.' + (job.kind || 'new'));
   S.add('links', p.links.length); if (p.links.length) S.add('photos.withLinks');
