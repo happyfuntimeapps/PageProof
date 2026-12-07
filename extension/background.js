@@ -1227,6 +1227,31 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   api.storage.session.get(k).then(r => sendResponse({ mine: !!r[k] })).catch(() => sendResponse({ mine: false }));
   return true;
 });
+// 2026-12-07 (Ben: "skip the default tab and only go through exact and visual"): a Google Lens
+// search used to load Google's default "All" results page in full, then move on to Exact matches
+// and Visual matches. In PageProof's own Google search tabs (rsTab:<id>) the move now happens
+// as soon as Google sends the tab to its default results page, so that page is never loaded.
+// Only Lens result pages (their address carries vsrid or lns_), never a typed Google search,
+// never a page that already shows a tab (udm). If this misses, rsearch.js moves on as before.
+const LENS_EXACT_SEEN = new Map();
+try {
+  api.webRequest.onBeforeRequest.addListener(d => {
+    if (d.tabId < 0 || d.type !== 'main_frame' || !api.storage.session) return;
+    let u;
+    try { u = new URL(d.url); } catch (e) { return; }
+    if (!/(^|\.)google\.[a-z.]+$/.test(u.hostname) || u.pathname !== '/search' || u.searchParams.has('udm')) return;
+    if (!u.searchParams.has('vsrid') && ![...u.searchParams.keys()].some(k => k.startsWith('lns_'))) return;
+    const k = 'rsTab:' + d.tabId;
+    api.storage.session.get(k).then(r => {
+      if (!r[k]) return;
+      // At most once a minute per tab, so a page that comes back without a tab can never loop.
+      if (Date.now() - (LENS_EXACT_SEEN.get(d.tabId) || 0) < 60000) return;
+      LENS_EXACT_SEEN.set(d.tabId, Date.now());
+      u.searchParams.set('udm', '48');
+      api.tabs.update(d.tabId, { url: u.href }).catch(() => {});
+    }).catch(() => {});
+  }, { urls: ['*://*/search*'], types: ['main_frame'] });
+} catch (e) { /* not available: rsearch.js moves on from the default page itself */ }
 // 4.50 (pick): the clock for PageProof's search tabs. A search tab sits in the background,
 // and the browser stretches every short wait in a hidden tab to at least a second (tested: ten
 // waits of 0.15 s took 10 s). rsearch.js asks here instead: "answer me in N ms". The background's
