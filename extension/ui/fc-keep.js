@@ -118,7 +118,7 @@ V.keep = async () => {
   if (routeArg('clients') || routeArg('tab') === 'clients') { location.hash = 'clients'; return ''; }
   // The address says which tab is open, so a reload (or an update) opens the same one.
   const TAB = state.keepTab = KEEP_TABS.includes(routeArg('tab')) ? routeArg('tab') : 'now';
-  const [k, cov, hw, store] = [await FC.keep(), await FC.coverageSoft(keepFresh), await ppHardware(), await api.storage.local.get(['fcStatus', 'fcToday', 'fcRest', 'fcPause', 'fcPauseUntil', 'fcShoots', 'fcFifty', 'fcLadder', 'fcRecent', 'fcDays', 'rsSettings', 'fcReopened', 'fcRestWhy', 'fcRestAt'])];
+  const [k, cov, hw, store] = [await FC.keep(), await FC.coverageSoft(keepFresh), await ppHardware(), await api.storage.local.get(['fcStatus', 'fcToday', 'fcRest', 'fcPause', 'fcPauseUntil', 'fcShoots', 'fcFifty', 'fcLadder', 'fcRecent', 'fcDays', 'rsSettings', 'fcReopened', 'fcRestWhy', 'fcRestAt', 'fcCrop'])];
   const st = store.fcStatus, lad = store.fcLadder || null;
   const lib = TAB === 'settings' ? (await FC.meta.get('libLooks').catch(() => null)) || {} : {};
   const alive = !!(st && Date.now() - st.beat < 90000);
@@ -329,6 +329,15 @@ V.keep = async () => {
       ladOn ? `<div class="ksub"><div class="ladder kladder" role="img" aria-label="Speed step ${g.step + 1} of ${nn}">${FC.LADDER.slice(0, nn).map((sec, i) => `<span class="${i <= g.step ? 'on' : ''}" style="height:${30 + i * 70 / Math.max(1, nn - 1)}%"><small>${secWords(sec)}</small></span>`).join('')}</div>
         <span class="kmuted">Now: Google 1 photo every ${secWords(FC.LADDER[g.step])}, Yandex and Bing every ${secWords(FC.LADDER[f.step] / 2)}. About ${Math.round(rate.googlePerDay).toLocaleString()} Google searches a day.${dropped ? ' A site asked "are you a robot" today, so it stays at this step until tomorrow.' : g.step < nn - 1 ? ' Next step after an hour with no robot check.' : ''}</span>
         <span class="kfastest"><span class="kfaint">Fastest step</span>${kSeg('Fastest step', 'laddertop', [[60, '60 s'], [40, '40 s'], [30, '30 s']], top)}</span></div>` : '', 'ladderBox');
+    // 2026-12-07 (speed picks 1 and 3): Yandex and Bing's own speed (Faster has the ladder above),
+    // and the close-crop second try with its own count.
+    const fOn = k.fLadder !== false, fStep = Math.min(f.step, FC.FLADDER.length - 1);
+    const fSecNow = fOn ? Math.min(FC.FLADDER[fStep], FC.PACE[pace] * 30) : FC.PACE[pace] * 30;
+    const fLadder = pace === 'Faster' ? '' : row(KC.purple, KI.step, 'Yandex and Bing speed', 'Their quick looks speed up one step after every calm hour (90 s, 60 s, 45 s, 30 s). A robot check from either: they rest and come back two steps slower for the day. Google keeps your pace.',
+      `${fOn ? `<span class="ktag ok">1 photo every ${secWords(fSecNow)}</span>` : `<span class="kfaint">Off: 1 photo every ${secWords(FC.PACE[pace] * 30)}</span>`}${kSwitch('data-act="keepfladder"', fOn, 'Yandex and Bing speed')}`, '', 'fLadderBox');
+    const cr = store.fcCrop || {}, crFresh = cr.foundAt && Date.now() - cr.foundAt < 30 * 864e5;
+    const cropRow = row(KC.blue, KI.search, 'Close-crop second try', `When Google finds nothing, it tries once more with the middle of the photo. ${(cr.tried || 0).toLocaleString()} tries, ${(cr.found || 0).toLocaleString()} found a copy. ${crFresh ? 'A try found a copy lately, so every empty photo gets one.' : 'Now 1 in 5 empty photos. Every empty photo again once a try finds a copy.'}`,
+      kSwitch('data-act="keepcrop"', k.crop !== false, 'Close-crop second try'), '', 'cropBox');
     const min = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
     const gTag = !goal ? '' : goal.done ? '<span class="ktag ok">Goal met</span>' : goal.onTrack ? '<span class="ktag ok">On track</span>' : '<span class="ktag warn">Behind</span>';
     const gText = !goal ? 'Set a date and PageProof works out the pace for you, never faster than is safe.'
@@ -346,6 +355,7 @@ V.keep = async () => {
         <section class="card kgroup">
           ${row(KC.blue, KI.gauge, 'Pace', `Gentle: 1 photo every ${FC.PACE.Gentle} min · Steady: every ${FC.PACE.Steady} min · Faster: every ${FC.PACE.Faster} min${pace !== k.pace ? `<br>Your computer is ${esc(hw.level)}, so it goes ${pace}. <a href="#computer">Computer check</a>` : ''}`, kSeg('Pace', 'keepset', Object.entries(FC.PACE).map(([p, m]) => [p, p, '1 photo every ' + m + ' minutes']), k.pace, p => 'pace|' + p))}
           ${ladder}
+          ${fLadder}
           ${row(KC.teal, KI.goal, 'Goal: every photo searched once by', gText, `${gTag}<input type="date" class="kdate" min="${min}" value="${esc(k.goal || '')}" data-act="keepgoal" aria-label="Goal date">${k.goal ? '<button class="btn kbtn" data-act="keepgoaloff">No goal</button>' : ''}`, '', 'goalBox')}
         </section>
         <div class="kgh">When</div>
@@ -362,6 +372,7 @@ V.keep = async () => {
         <div class="kgh">Where and what</div>
         <section class="card kgroup">
           ${''/* 2026-12-02 (Ben): Where searches run and Read account details live only in Settings › Searching */}
+          ${cropRow}
           ${row(KC.teal, KI.search, 'Whole library check', esc(libText(lib, k)), kSwitch('data-act="keeplib"', k.libCheck !== false, 'Whole library check'))}
           ${row(KC.green, KI.share, 'Share for never-searched photos', '⚑ High priority photos always go first', kSeg('Share for never-searched photos', 'firstshare', [[4, '1 in 4'], [3, '1 in 3'], [2, '1 in 2']], share))}
         </section>

@@ -17,7 +17,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await rs.goto(url('revsearch.html?job=none')); await rs.waitForTimeout(800);
   const s1 = await rs.evaluate(async () => {
     await RS_LISTS.load();
-    job = { id: 't', kind: 'keep', pics: [{ i: 0, name: 'IMG_secret.jpg', links: [], runs: {} }], engines: ['google', 'bing'] };
+    job = { id: 't', kind: 'keep', pics: [{ i: 0, name: 'IMG_secret.jpg', links: [], runs: {}, first: false }], engines: ['google', 'bing'] };
     const base = { pic: 0, sv: SCORE_VERSION, from: 'image', n: 100, wall: 0 };
     const mk = (u, e, sc) => ({ ...base, url: u, key: u, site: new URL(u).hostname, engines: e, ...sc });
     const SAME = { pct: 100, inl: 60, tiles: 40, str: 1, mid: 1 }, DIFF = { pct: 5, inl: 2, tiles: 1, str: 0.2, mid: 0.1 }, CANT = { pct: -1 };
@@ -51,6 +51,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(s1.c.photos === 1 && s1.c['photos.keep'] === 1 && s1.c.links === 5 && s1.c['copies.new'] === 1, 'A finished photo counts as searched, with its links and new copies');
   ok(s1.c['kept.same'] === 1 && s1.c['drop.different'] === 1 && s1.c['drop.cant'] === 2 && s1.c['drop.forum'] === 1, 'Thrown-out links are counted by reason (different, could not check, forum) ' + JSON.stringify(s1.c));
   ok(s1.c['engv.bing.cant'] === 2 && s1.c['engv.bing.cantOnly'] === 2 && s1.c['engv.google.same'] === 1 && s1.c['engv.bing.different'] === 1, 'Each search site\'s links are counted by what they turned out to be');
+  ok(s1.c['engv.google.sameOnly'] === 1 && !s1.c['engv.bing.sameOnly'] && s1.c['photos.repeat'] === 1 && s1.c['kept.same.repeat'] === 1 && s1.c['copies.new.repeat'] === 1 && !s1.c['photos.first'], 'Copies only one site found, and repeat searches, are counted ' + JSON.stringify(s1.c));
   ok(s1.c['eng.google.n'] === 1 && s1.c['eng.google.links'] === 3 && s1.c['eng.bing.empty'] === 1 && s1.c['eng.bing.noAnswer'] === 1, 'Searches, links, empty results and no answers per site');
   ok(s1.t.includes('photo.one') && s1.t.includes('eng.google.ms') && s1.t.includes('dl') === false, 'Times are kept for the whole photo and each site');
   ok(s1.s['blocked.example'] && s1.s['blocked.example'].b === 1 && s1.s['gone.example'].f === 1 && s1.c['dl.blocked'] === 1, 'A blocked download and a failed one are listed under their website');

@@ -161,7 +161,7 @@ function stEngines(m) {
     cards.push(`<div class="ss-eng"><div class="ss-engh"><span class="ss-engl ${e}">${SR().ENGN[e][0]}</span><b>${SR().ENGN[e]}</b>${ssPill(st[0], st[1])}</div>
       <div class="ss-kv">${kv('Searches', stN(n))}${kv('Links each', n ? Math.round(c(k + 'links') / n) : 0)}${kv('Came back empty', (SR().pct(c(k + 'empty'), n) ?? 0) + '%')}${kv('Robot checks', stN(c(k + 'robot')), c(k + 'robot') >= 3)}</div>
       ${tot ? `<small class="ss-sl">What its ${stN(tot)} links turned out to be</small>${ssSplit(parts, 10)}${ssLegend(parts.filter(p => p[1] || p[2] !== 'ghost'))}` : ''}
-      <p class="ss-cap">${stN(v('cantOnly'))} links only ${SR().ENGN[e]} found could not be checked · ${stN(c(k + 'noAnswer'))} times no answer</p></div>`);
+      <p class="ss-cap">${stN(v('sameOnly') + v('maybeOnly'))} kept copies only ${SR().ENGN[e]} found · ${stN(v('cantOnly'))} links only ${SR().ENGN[e]} found could not be checked · ${stN(c(k + 'noAnswer'))} times no answer</p></div>`);
   }
   return ssCard('ssEngines', 'search', 'Each search site', 'How each site answered ' + ssRangeWord() + '.', cards.length ? `<div class="ss-engs">${cards.join('')}</div>` : ssEmpty('Fills in after the next search.'),
     { why: 'A link two sites found counts for both. Robot checks: the site asked "are you a robot". PageProof never tries to get past these, it rests the site instead. "Could not check" means the picture was blocked or could not be read, so the link was thrown out.', wide: true });

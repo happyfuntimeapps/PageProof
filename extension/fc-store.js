@@ -314,14 +314,32 @@ const FC = (() => {
   // Two lanes: g = Google, f = Yandex and Bing (their photos come twice as often as Google's).
   const LADDER = [120, 90, 60, 40, 30];                      // seconds between photos
   const LADDER_LANES = { g: ['google'], f: ['yandex', 'bing'] };
+  // 2026-12-07 (Ben's speed pick 1): on Gentle and Steady, Yandex and Bing go by their own steps
+  // (the 'f' lane above): seconds between their photos. Never slower than the pace already was.
+  const FLADDER = [90, 60, 45, 30];
+  // 2026-12-07 (Ben's speed pick 3): should this photo get the close-crop try if it finds nothing?
+  // 1 in 5, or every one for 30 days after a close crop found a copy. fcCrop = { tried, found, foundAt }.
+  async function cropTurn(k = {}, rnd = Math.random()) {
+    if (k.crop === false) return false;
+    const c = (await api.storage.local.get('fcCrop')).fcCrop || {};
+    if (c.foundAt && Date.now() - c.foundAt < 30 * 864e5) return true;
+    return rnd < 0.2;
+  }
+  async function cropNote(found) {
+    const c = (await api.storage.local.get('fcCrop')).fcCrop || {};
+    c.tried = (c.tried || 0) + 1;
+    if (found) { c.found = (c.found || 0) + 1; c.foundAt = Date.now(); }
+    await api.storage.local.set({ fcCrop: c });
+  }
   const ladderTop = k => LADDER.indexOf([60, 40, 30].includes(+k.ladderTop) ? +k.ladderTop : 40);
-  async function ladder(k, now = Date.now()) {
+  async function ladder(k, now = Date.now(), lanes = ['g', 'f']) {
     const st = await api.storage.local.get(['fcLadder', 'fcRobotAt']);
     const L = st.fcLadder || {}, robot = st.fcRobotAt || {};
     const day = new Date(now).toDateString(), top = ladderTop(k);
     let changed = false;
     for (const lane of ['g', 'f']) {
       let s = L[lane];
+      if (!lanes.includes(lane) && s && typeof s.step === 'number') continue;   // only the lanes asked for move
       if (!s || typeof s.step !== 'number') { s = { step: 0, at: now, cap: top, day }; changed = true; }
       if (s.day !== day) { s = { step: Math.max(0, Math.min(s.step, top) - 1), at: now, cap: top, day }; changed = true; }
       const hit = Math.max(0, ...LADDER_LANES[lane].map(e => robot[e] || 0));
@@ -3258,7 +3276,7 @@ const FC = (() => {
       if (fresh > 0) await wakeBurst(p).catch(() => {});
     }
     if (opts.engines && !opts.shared) await oweUpdate(p, opts.engines, quick);
-    if (opts.crop) { p.cropAt = now; if (typeof PP_STATS !== 'undefined' && opts.crop.found) PP_STATS.add('keep.crop.found'); }
+    if (opts.crop) { p.cropAt = now; if (typeof PP_STATS !== 'undefined' && opts.crop.found) PP_STATS.add('keep.crop.found'); cropNote(!!opts.crop.found).catch(() => {}); }
     // Smart big shoots: found on a site where this client sells (their paper, agency, own site):
     // the frame is Published, searched every 7 days and never rests.
     if (!p.published && all.some(c => c.status === 'licensed' && /for this client/.test(c.auto || ''))) p.published = now;
@@ -4260,7 +4278,7 @@ const FC = (() => {
   return { sortShoot, pickLeads, groupSets, pickLead, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedNext, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
-    photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, alikeFrames, mixYears, mixLine,
+    photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine,
     isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,
     countDrive, otherKind, backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };
 })();

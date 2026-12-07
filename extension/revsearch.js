@@ -439,6 +439,7 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   const t = R.tasks.get(sender.tab.id);
   if (!t) return false;
   if (msg.type === 'rsHello') {
+    (t.marks || (t.marks = [])).push(Date.now());   // 2026-12-07: each page the site loads, for the step times
     if (t.captcha) captchaCleared(t);
     if (t.stage === 'upload') { picPayload(t.p, t.crop).then(pic => sendResponse({ task: true, stage: 'upload', pic })); return true; }
     sendResponse({ task: true, stage: t.stage });
@@ -537,6 +538,18 @@ function statEngine(t, state, why) {
     const n = t.p.runs[t.engine].count || 0;
     PP_STATS.add(k + 'n'); PP_STATS.add(k + 'links', n); if (!n) PP_STATS.add(k + 'empty');
     if (t.start) PP_STATS.time(k + 'ms', Date.now() - t.start);
+    // 2026-12-07 (Ben: "why is Google so slow?"): where a search's time goes. open = until the
+    // site's first page answered, pages = uploading and moving between its pages, read = waiting
+    // for the results and scrolling through them so their pictures load, rest = reading the links.
+    const m = t.marks || [];
+    if (t.start && m.length) {
+      const read = t.tm && t.tm.read >= 0 ? t.tm.read : 0, all = Date.now() - t.start;
+      PP_STATS.time(k + 'step.open', m[0] - t.start);
+      PP_STATS.time(k + 'step.pages', Math.max(0, m[m.length - 1] - m[0] - (t.tm && t.tm.read1 || 0)));
+      PP_STATS.time(k + 'step.read', read);
+      PP_STATS.time(k + 'step.rest', Math.max(0, all - (m[m.length - 1] - t.start) - (read - (t.tm && t.tm.read1 || 0))));
+      PP_STATS.add(k + 'step.pageN', m.length);
+    }
   } else if (state === 'fail') {
     PP_STATS.add(k + 'n'); PP_STATS.add(k + (/No answer/.test(why || '') ? 'noAnswer' : 'fail'));
     // No answer on a lighter page: after twice in 6 hours that site gets normal pages for a day.
@@ -788,6 +801,7 @@ async function saveProblemPage(engine, html) {
 }
 function onResults(t, msg) {
   const p = t.p;
+  if (msg.tm) t.tm = msg.tm;
   if (job.selftest && !msg.unreadable) {            // the daily check only counts the links
     p.runs[t.engine].count = (msg.links || []).length; p.runs[t.engine].pageUrl = msg.pageUrl;
     finishTask(t, 'done');
@@ -1787,8 +1801,16 @@ async function runJob(onlyEngines) {
   job.finished = new Date().toISOString();
   saveJob(true); renderSoon();
   fiftyBeat(false); stayAwake(false);
+  laneFree(engs);
   for (const p of job.pics) maybeIngest(p);
   autoDone();
+}
+// 2026-12-07 (Ben's speed pick 2): Keep searching's one-photo searches tell the Keep searching tab
+// as soon as their search site tabs are done, so those sites can take the next photo while this
+// page still reads the pages it found, checks posts and saves. The gaps between searches stay.
+function laneFree(engines) {
+  if (!job || job.kind !== 'keep' || !job.auto || BG || !engines || !engines.length) return;
+  api.runtime.sendMessage({ type: 'fcLaneFree', job: job.id, engines: [...engines] }).catch(() => {});
 }
 
 // ---------- every find goes into All copies found ----------
@@ -1839,6 +1861,7 @@ function maybeIngest(p) {
   if (p.links.some(l => verdict(l) === 'pending' && !RS_LISTS.isHidden(l.site, l.url))) return;
   const links = p.links.filter(l => ['same', 'maybe'].includes(verdict(l)) && !RS_LISTS.isHidden(l.site, l.url) && !isRejected(p, l))
     .map(l => ({ ...l, verdict: verdict(l) }));
+  if (p.crop === 'ask') return;                      // waiting to hear if Google is free for the close crop
   if (p.crop === 'go') p.crop = 'done';
   if (cropWanted(p, links)) { cropRun(p); return; }
   p.ingested = true;
@@ -1870,13 +1893,19 @@ async function cropBlobOf(blob) {
   return c.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
 }
 async function cropRun(p) {
+  // Speed pick 2: Google may already be searching the next photo. The close crop waits for no one:
+  // it asks the Keep searching tab for Google (that counts as a Google turn) and is left out if Google is busy.
+  let lane = null;
+  p.crop = 'ask';                                   // asked once: a second maybeIngest meanwhile leaves it alone
+  try { lane = await api.runtime.sendMessage({ type: 'fcLaneAsk', job: job.id, engine: 'google' }); } catch (e) { lane = null; }
+  if (!lane || !lane.ok) { p.crop = 'skip'; PP_STATS.add('keep.crop.busy'); maybeIngest(p); return; }
   p.crop = 'go';
-  try { p.cropBlob = await cropBlobOf(p.blob); } catch (e) { p.crop = 'done'; maybeIngest(p); return; }
+  try { p.cropBlob = await cropBlobOf(p.blob); } catch (e) { p.crop = 'done'; laneFree(['google']); maybeIngest(p); return; }
   PP_STATS.add('keep.crop.tried');
   Object.assign(p.runs.google, { state: 'wait', crop: true }); delete p.runs.google.why;
   saveJob(); renderSoon();
   await takeSlot();
-  try { await runOne(p, 'google'); } finally { giveSlot(); }
+  try { await runOne(p, 'google'); } finally { giveSlot(); laneFree(['google']); }
 }
 // From search to copy, and why each link was thrown out (How PageProof is doing). Counts only.
 function statPhoto(p, fresh) {
@@ -1902,12 +1931,18 @@ function statPhoto(p, fresh) {
     const v = k || verdict(l);
     for (const e of l.engines || []) S.add('engv.' + e + '.' + v);
     if (k === 'cant' && (l.engines || []).length === 1) S.add('engv.' + l.engines[0] + '.cantOnly');
+    // 2026-12-07 (search speed): kept copies only ONE site found, so the stats file shows what
+    // each site adds that the others would have missed.
+    if (!k && (v === 'same' || v === 'maybe') && (l.engines || []).length === 1) S.add('engv.' + l.engines[0] + '.' + v + 'Only');
   }
   S.add('photos'); S.add('photos.' + (job.kind || 'new'));
   S.add('links', p.links.length); if (p.links.length) S.add('photos.withLinks');
   for (const [k, n] of Object.entries(why)) S.add('drop.' + k, n);
   S.add('kept.same', same); S.add('kept.maybe', maybe);
   S.add('copies.new', fresh); if (fresh) S.add('photos.withNew');
+  // 2026-12-07 (search speed): a photo's first search or a repeat, and what each found, so repeat
+  // searches can be tuned from the stats file (Keep searching sets p.first).
+  if (p.first !== undefined) { const w = p.first ? 'first' : 'repeat'; S.add('photos.' + w); S.add('kept.same.' + w, same); S.add('copies.new.' + w, fresh); if (fresh) S.add('photos.withNew.' + w); }
   if (p.t0 && Date.now() - p.t0 < 4 * 3600000) S.time('photo.' + (job.kind === 'fifty' || job.kind === 'new' ? 'big' : 'one'), Date.now() - p.t0);
 }
 // Speed-ups (pick): look-alike frames share one search. The links this photo's search threw

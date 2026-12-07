@@ -146,6 +146,7 @@ async function pausedText(tally, until) {
 async function stopJob(why, only) {
   const list = only ? [only] : S.jobs.slice();
   S.jobs = S.jobs.filter(j => !list.includes(j));
+  if (list.some(j => j.id === S.cropG)) S.cropG = null;
   for (const j of list) {
     if (j.tab) { try { await api.tabs.remove(j.tab); } catch (e) { /* closed */ } }
     // Its search site tabs too (closing the photo's page does not close them).
@@ -157,11 +158,20 @@ async function stopJob(why, only) {
   if (why && list.length) console.info('PageProof Keep searching:', why);
 }
 const firstCurrent = () => (S.jobs[0] && S.jobs[0].current) || null;
+// 2026-12-07 (Ben's speed pick 2): a search site's lane is free as soon as its own tab is done
+// (the photo's page reads, post checks and saving carry on behind). j.free = engines whose tab
+// is done. A photo whose every site is done is only "finishing". At most 3 photos at once.
+const busyEngines = j => j.engines.filter(e => !(j.free && j.free.has(e)));
+const activeJobs = () => S.jobs.filter(j => busyEngines(j).length);
+const MOST_JOBS = 3;
 // What is running, in a sentence.
 function runningText(tally) {
   const big = BG.id ? ' A big search runs alongside' + (BG.text ? ' (' + BG.text + ')' : '') + ', so Keep searching goes at half speed.' : '';
-  if (S.jobs.length > 1) return 'Searching 2 photos: ' + S.jobs.map(j => j.current.name + ' on ' + j.engines.map(e => NAMES[e]).join(' and ')).join(', ') + '. ' + tally + '.' + big;
-  return 'Searching one photo. ' + tally + '.' + big;
+  const act = activeJobs(), fin = S.jobs.length - act.length;
+  const finText = fin ? ' ' + (fin === 1 ? '1 more photo is' : fin + ' more photos are') + ' finishing (reading the pages it found).' : '';
+  if (act.length > 1) return 'Searching 2 photos: ' + act.map(j => j.current.name + ' on ' + busyEngines(j).map(e => NAMES[e]).join(' and ')).join(', ') + '. ' + tally + '.' + finText + big;
+  if (!act.length) return 'Finishing ' + (fin === 1 ? 'the last photo' : 'the last ' + fin + ' photos') + ' (reading the pages it found). ' + tally + '.' + big;
+  return 'Searching one photo. ' + tally + '.' + finText + big;
 }
 
 // Housekeeping that only needs doing now and then.
@@ -217,7 +227,7 @@ async function tick() {
   if (S.ticking) { S.again = true; return; }
   if (await stale()) return;
   S.ticking = true;
-  try { await step(); } catch (e) { console.warn('PageProof Keep searching', e); await status('waiting', 'Something went wrong. Trying again in a minute.'); } finally { S.ticking = false; }
+  try { await step(); } catch (e) { console.warn('PageProof Keep searching', e); await status('waiting', 'Something went wrong. Trying again in a minute.'); } finally { S.ticking = false; S.gClaim = false; }
   if (S.again) { S.again = false; tick(); }
 }
 async function step() {
@@ -246,7 +256,7 @@ async function step() {
   }
   const hw = await ppHardware();
   const most = big || (hw.limits.tabs || 1) < 2 ? 1 : 2;
-  if (S.jobs.length >= most) return status('running', runningText(tally), { current: firstCurrent() });
+  if (activeJobs().length >= most || S.jobs.length >= Math.min(MOST_JOBS, most + 1)) return status('running', runningText(tally), { current: firstCurrent() });
   if (!inHours(k)) return status(S.jobs.length ? 'running' : 'hours', S.jobs.length ? runningText(tally) : 'Waiting for your hours (' + (k.hours === 'all' ? 'all day' : (k.from ?? 8) + ':00 to ' + (k.to ?? 18) + ':00' + (k.weekdays !== false ? ', weekdays' : '')) + '). ' + tally + '.', { current: firstCurrent() });
   const ds = await FC.driveState(true);
   if (ds === 'none') return status('setup', 'Connect your photos first: open Find copies and follow the 4 steps.');
@@ -263,7 +273,7 @@ async function step() {
   // 2026-12-01: Drive answers again. Say so before the chores (an hourly folder read can take
   // minutes), so the old "needs one click" line doesn't stay up in the pop-up and Health.
   if (S.lastSt && ['allow', 'offline', 'setup'].includes(S.lastSt.state)) { S.picked = 0; await status(S.jobs.length ? 'running' : 'waiting', S.jobs.length ? runningText(tally) : 'Google Drive is connected. Getting the next photo ready… ' + tally + '.', { current: firstCurrent() }); }
-  if (!S.jobs.length) await chores();
+  if (!activeJobs().length) await chores();
   // "While I'm using my PC: Pause searching" (a choice in Settings › Searching): no new photo
   // while you're at the PC. A photo already being searched finishes. Carries on a minute after
   // you step away.
@@ -310,6 +320,17 @@ async function step() {
     gapG = lad.gSec * 1000; gapF = (on.includes('google') ? lad.fSec / 2 : lad.fSec) * 1000;
     why = 'speed step ' + (lad.g.step + 1) + ' of ' + (lad.top + 1) + ', 1 photo every ' + secText(lad.gSec);
   }
+  // 2026-12-07 (Ben's speed pick 1): Yandex and Bing have their own speed on every pace. Their
+  // lane steps up one step after each calm hour (90 s, 60 s, 45 s, 30 s) and drops 2 steps for
+  // the day after a robot check, "too many requests" or a blank page from either (FC.ladder 'f').
+  // Never slower than before. Google's pace does not change.
+  let fLad = null;
+  if (!lad && k.fLadder !== false && on.some(e => e !== 'google')) {
+    try {
+      const L = await FC.ladder(k, Date.now(), ['f']), fSec = FC.FLADDER[Math.min(L.f.step, FC.FLADDER.length - 1)];
+      if (fSec * 1000 < gapF) { gapF = fSec * 1000; fLad = { step: L.f.step, sec: fSec }; }
+    } catch (e) { /* the pace as before */ }
+  }
   if (big) { gapG *= 2; gapF *= 2; why += ', half speed during the big search'; }
   // Gentle while you use a smaller PC (2026-11-30: keep searching no matter what, but slow
   // down on lower-end PCs): 1.5 times the gap between photos while you're at the PC.
@@ -318,9 +339,10 @@ async function step() {
     const hw = await ppHardware();
     if (use.gentle && !ppGentleLimits(hw.cores, hw.limits, hw.level).roomy) { gapG *= 1.5; gapF *= 1.5; why += ', a bit slower while you use this PC'; }
   } catch (e) { /* normal pace */ }
-  const ladExtra = lad ? { ladder: { g: lad.g.step, f: lad.f.step, top: lad.top, gSec: lad.gSec, fSec: lad.fSec, cap: lad.g.cap } } : {};
+  const ladExtra = lad ? { ladder: { g: lad.g.step, f: lad.f.step, top: lad.top, gSec: lad.gSec, fSec: lad.fSec, cap: lad.g.cap } } : fLad ? { fLadder: fLad } : {};
   const usable = on.filter(e => !rest[e] && !broken[e]);
-  const busyE = new Set(S.jobs.flatMap(j => j.engines));
+  const busyE = new Set(S.jobs.flatMap(busyEngines));
+  if (S.cropG) busyE.add('google');                 // a finishing photo's close-crop try has Google
   const g = usable.includes('google'), fastE = usable.filter(e => e !== 'google');
   const now = Date.now();
   const gAt = S.lastG + gapG, fAt = S.lastF + gapF;
@@ -338,6 +360,7 @@ async function step() {
     return o && o.engines.length ? o : null;
   };
   if (gReady) {
+    S.gClaim = true;                                 // no close-crop try may take Google meanwhile
     if (!S.lastCatchG) { owed = await catchUp(['google']); if (owed) { p = owed.p; lane = 'google'; } }
     if (!lane) { [p] = await FC.next(1, skip); if (p) lane = 'google'; }
     if (!lane && S.lastCatchG) { owed = await catchUp(['google']); if (owed) { p = owed.p; lane = 'google'; } }
@@ -349,6 +372,7 @@ async function step() {
     if (!lane && S.lastCatchF) { owed = await catchUp(fastE); if (owed) { p = owed.p; lane = 'fast'; } }
     if (lane) S.lastCatchF = !!owed;
   }
+  if (lane !== 'google') S.gClaim = false;
   if (!lane) {
     if (S.jobs.length) return status('running', runningText(tally), { current: firstCurrent(), ...ladExtra });
     if ((gReady || !g) && (fReady || !fastE.length)) return status('idle', 'Every photo is up to date. PageProof looks again every hour. ' + tally + '.', ladExtra);
@@ -381,6 +405,11 @@ async function step() {
   // Next round pick 1: a full search that finds nothing tries once more with a close crop, at
   // most once every 180 days for each photo.
   pic.cropOk = !p.cropAt || Date.now() - Date.parse(p.cropAt) > 180 * 864e5;
+  // 2026-12-07 (Ben's speed pick 3): the close-crop try found nothing in its first weeks, so it
+  // runs on 1 in 5 photos that found nothing, and on every one again for 30 days after a close
+  // crop finds a copy. A switch in Keep searching › Settings turns it off.
+  if (pic.cropOk) pic.cropOk = await FC.cropTurn(k);
+  pic.first = firstTime;   // first search or a repeat (counted in How PageProof is doing)
   const job = await RS_JOB.create([pic], { kind: 'keep', auto: true, engines, alike });
   if (!job) return status('resting', restText || 'No search sites are switched on. Tick them in Find copies › New search.');
   const j = { id: job.id, tab: null, started: Date.now(), photoId: p.id, engines: job.engines,
@@ -399,7 +428,7 @@ async function step() {
   await status('running', runningText(tally), { current: firstCurrent(), ...ladExtra });
   // The other lane may be free straight away (Google busy, Yandex and Bing due). It starts 8
   // seconds later (pick, 2026-11-30), so two search pages don't load at the same moment.
-  if (S.jobs.length < most) RCLOCK.after(8000, tick);
+  if (activeJobs().length < most) RCLOCK.after(8000, tick);
 }
 
 // ---------------------------------------------------------------- the daily check (4.111, pick 3)
@@ -588,16 +617,32 @@ async function fiftyWanted() {
 api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   const done = msg && msg.type === 'fcAutoDone' && S.jobs.find(j => j.id === msg.job);
   if (done) {
-    S.jobs = S.jobs.filter(j => j !== done); RCLOCK.after(2000, tick);
+    S.jobs = S.jobs.filter(j => j !== done); if (S.cropG === done.id) S.cropG = null; RCLOCK.after(2000, tick);
     // The search tab closes straight away, so this window writes the text copy of the finds
     // (Documents › PageProof › found-copies.txt).
     FC.backupCopiesSoon();
   }
   if (msg && msg.type === 'fcBgDone' && msg.job === BG.id) bgDone();
+  // Speed pick 2: a photo's search site tabs are done, so those sites may take the next photo.
+  const lj = msg && (msg.type === 'fcLaneFree' || msg.type === 'fcLaneAsk') && S.jobs.find(j => j.id === msg.job);
+  if (msg && msg.type === 'fcLaneFree') {
+    if (lj) { lj.free = new Set([...(lj.free || []), ...(msg.engines || [])]); }
+    if ((msg.engines || []).includes('google') && S.cropG === msg.job) S.cropG = null;
+    RCLOCK.after(1500, tick);
+    return false;
+  }
+  // A finishing photo's close-crop try asks for Google: only when no other photo has it. It counts
+  // as a Google turn, so the pace between Google searches stays as set.
+  if (msg && msg.type === 'fcLaneAsk') {
+    const gBusy = S.gClaim || (S.cropG && S.cropG !== msg.job) || S.jobs.some(j => j !== lj && busyEngines(j).includes('google'));
+    const ok = !!lj && !gBusy;
+    if (ok) { S.cropG = msg.job; S.lastG = Date.now(); }
+    sendResponse({ ok }); return false;
+  }
   if (msg && msg.type === 'fcRunnerPing') { sendResponse({ ok: true, win: S.win, ver: MY_VER, tab: S.me }); return false; }
   return false;
 });
-api.tabs.onRemoved.addListener(id => { S.jobs = S.jobs.filter(j => j.tab !== id); });
+api.tabs.onRemoved.addListener(id => { const gone = S.jobs.find(j => j.tab === id); if (gone && S.cropG === gone.id) S.cropG = null; S.jobs = S.jobs.filter(j => j.tab !== id); });
 api.storage.onChanged.addListener(ch => {
   // Flags, priority clients or folders changed: work out the line again.
   if (ch.fcQueueDirty) { FC.resetQueue(); S.skip = new Set(S.jobs.map(j => j.photoId)); }
