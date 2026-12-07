@@ -241,6 +241,8 @@ const PP_REPORT = (() => {
     L.push('  Whole photo, big searches: ' + ms(usual(D, 'photo.big')) + ' / ' + ms((t(D, 'photo.big') || {}).x) + ' (' + num((t(D, 'photo.big') || {}).n) + ')');
     L.push('  Open one photo from Drive: ' + ms(usual(D, 'drive.openPhoto')) + ' / ' + ms((t(D, 'drive.openPhoto') || {}).x));
     for (const e of ENG) if (t(D, 'eng.' + e + '.ms')) L.push('  ' + ENGN[e] + ' answers: ' + ms(usual(D, 'eng.' + e + '.ms')) + ' / ' + ms(t(D, 'eng.' + e + '.ms').x));
+    for (const e of ENG) { const k = 'eng.' + e + '.step.'; if (!t(D, k + 'open')) continue;
+      L.push('  ' + ENGN[e] + ' step by step (usual): page opens ' + ms(usual(D, k + 'open')) + ' · upload and move between its pages ' + ms(usual(D, k + 'pages')) + ' (' + (Math.round(c(D, k + 'pageN') / t(D, k + 'open').n * 10) / 10) + ' pages) · wait and scroll so all results load ' + ms(usual(D, k + 'read')) + ' · read the links ' + ms(usual(D, k + 'rest'))); }
     L.push('  Download a found picture: ' + ms(usual(D, 'dl')) + ' / ' + ms((t(D, 'dl') || {}).x) + ' (' + num((t(D, 'dl') || {}).n) + ')');
     L.push('', 'Photo checker');
     L.push('  Fast checker ' + (m.fast == null ? 'not known' : m.fast ? 'on' : 'off') + ' · graphics card ' + (m.gpu == null ? 'not used yet' : m.gpu ? 'in use' : 'not available') + (m.gpuKind ? ' (' + (m.gpuKind === 'separate' ? 'separate card' : m.gpuKind === 'built-in' ? 'built into the processor' : 'kind not known') + ')' : '') + ' · ' + (m.checks || '?') + ' checks at once');

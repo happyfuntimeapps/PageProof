@@ -582,7 +582,9 @@ function firstPerDay(k, hw, week, sp = {}, lad = null) {
   const share = [2, 3, 4].includes(k.firstShare) ? k.firstShare : 3;
   const ladOn = k.ladder !== false && pace === 'Faster';
   const gSec = ladOn && lad && lad.g ? FC.LADDER[lad.g.step] || 120 : FC.PACE[pace] * 60;
-  const fSec = ladOn && lad && lad.f ? (FC.LADDER[lad.f.step] || 120) / 2 : FC.PACE[pace] * 30;
+  let fSec = ladOn && lad && lad.f ? (FC.LADDER[lad.f.step] || 120) / 2 : FC.PACE[pace] * 30;
+  // 2026-12-07 (speed pick 1): Yandex and Bing's own steps on Gentle and Steady.
+  if (!ladOn && k.fLadder !== false && FC.FLADDER) fSec = Math.min(fSec, FC.FLADDER[Math.min(lad && lad.f ? lad.f.step : 0, FC.FLADDER.length - 1)]);
   const googlePerDay = k.on ? hrs * 3600 / gSec : 0;
   let n = googlePerDay / share;
   if (k.fiftyAuto) n += k.fiftyWhich === 'first' ? k.perDay : k.perDay / share;
@@ -656,6 +658,8 @@ Object.assign(ACTS, {
   keepset: async v => { const [f, x] = v.split('|'); await FC.setKeep({ [f]: x }); render(true); },
   keepgoal: async (v, el) => { const d = el.value; if (/^\d{4}-\d{2}-\d{2}$/.test(d)) { await FC.setKeep({ goal: d }); toast('Goal set. PageProof works out the pace from now on.'); render(true); } },
   keepgoaloff: async () => { await FC.setKeep({ goal: '' }); toast('No goal: the pace you picked is used.'); render(true); },
+  keepfladder: async (v, el) => { await FC.setKeep({ fLadder: el.checked }); toast(el.checked ? 'Yandex and Bing go at their own speed, faster after every calm hour.' : 'Yandex and Bing follow the pace again (twice as often as Google).'); render(true); },
+  keepcrop: async (v, el) => { await FC.setKeep({ crop: el.checked }); toast(el.checked ? 'Close-crop second try on.' : 'Close-crop second try off.'); render(true); },
   keepladder: async (v, el) => { await FC.setKeep({ ladder: el.checked }); toast(el.checked ? 'Speed ladder on: Keep searching speeds up while the sites stay calm.' : 'Speed ladder off: 1 photo every 2 minutes on Faster.'); render(true); },
   laddertop: async v => { await FC.setKeep({ ladderTop: +v }); toast('Fastest step: 1 photo every ' + v + ' seconds.'); render(true); },
   keepnum: async (v, el) => { await FC.setKeep({ [v]: +el.value }); render(true); },

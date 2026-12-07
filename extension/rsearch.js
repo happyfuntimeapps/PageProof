@@ -406,13 +406,16 @@
   }
 
   async function readResults() {
+    const r0 = Date.now();
     await settle();
+    const readMs = Date.now() - r0;   // 2026-12-07: how long waiting and scrolling took (step times)
     if (robotCheck()) return send({ type: 'rsCaptcha', seen: robotSeen() });
     let links = engine === 'yandex' ? yandexLinks() : engine === 'bing' ? bingLinks() : [];
     if (engine === 'google') {
       const u = new URL(location.href);
       if (u.searchParams.get('udm') === '48') {
         sessionStorage.setItem('ppGoogleExact', JSON.stringify(await googleLinks(true)));
+        sessionStorage.setItem('ppGoogleRead1', String(Date.now() - r0));
         send({ type: 'rsStage', stage: 'results', more: true });
         location.replace(googleTab('26')); return;
       }
@@ -440,7 +443,8 @@
     const seen = new Set();
     links = links.filter(l => l.url && !seen.has(l.url) && seen.add(l.url)).slice(0, 150);
     if (!links.length && resultsLookFull()) return send({ type: 'rsResults', links, pageUrl: location.href, unreadable: true, diag: diag || googleDiag(), page: pageCopy() });
-    await send({ type: 'rsResults', links, pageUrl: location.href, pageOk: engine === 'bing' && bingPageOk(), diag });
+    const read1 = +(sessionStorage.getItem('ppGoogleRead1') || 0); sessionStorage.removeItem('ppGoogleRead1');
+    await send({ type: 'rsResults', links, pageUrl: location.href, pageOk: engine === 'bing' && bingPageOk(), diag, tm: { read: readMs + read1, read1 } });
   }
 
   // ---------- which step are we on? ----------
