@@ -383,6 +383,24 @@
     return [...byUrl.values()];
   }
 
+  // Google's Visual matches: only the top 60 are kept, so the scroll walk stops once about that many
+  // results are on the page (2026-12-07), instead of walking down the whole long list.
+  const VISUAL_MAX = 60;
+  // True once the 60th different outside page in the results has been scrolled past (with 10 more
+  // below it). Coded links not yet worked out don't count, so a page like that is walked in full as before.
+  function visualEnough() {
+    if (engine !== 'google' || new URLSearchParams(location.search).get('udm') !== '26') return false;
+    const area = document.querySelector('#rso') || document.querySelector('#search');
+    if (!area) return false;
+    const seen = new Set(); let nth = null;
+    for (const a of area.querySelectorAll('a[href]')) {
+      const u = external(a.href);
+      if (!u || seen.has(u)) continue;
+      seen.add(u); if (seen.size === VISUAL_MAX) nth = a;
+      if (seen.size >= VISUAL_MAX + 10) return nth.getBoundingClientRect().top < innerHeight;
+    }
+    return false;
+  }
   async function settle() {
     // Let the results appear, and scroll down a little so more of them load.
     let last = -1, same = 0;
@@ -399,7 +417,10 @@
     // into view; jumping straight to the bottom skipped the middle, and those results were read
     // with no picture ("Picture blocked").
     const stepH = Math.max(300, Math.round(innerHeight * 0.8));
-    for (let y = 0, n = 0; y < document.body.scrollHeight && n < 60; y += stepH, n++) { window.scrollTo(0, y); if (n % 4 === 3) eager(); await sleep(150); }
+    for (let y = 0, n = 0; y < document.body.scrollHeight && n < 60; y += stepH, n++) {
+      window.scrollTo(0, y); if (n % 4 === 3) eager(); await sleep(150);
+      if (n % 4 === 3 && visualEnough()) break;
+    }
     eager();
     await sleep(400);
     window.scrollTo(0, 0);
@@ -423,7 +444,9 @@
       try { exact = JSON.parse(sessionStorage.getItem('ppGoogleExact') || '[]'); } catch (e) { /* none */ }
       sessionStorage.removeItem('ppGoogleExact');
       // Visual matches can be long and mostly look-alikes: keep the top 60. The line-up check hides the different photos.
-      links = exact.concat((await googleLinks(false)).slice(0, 60));
+      // 2026-12-07 (Ben: "visual gets worse the further you scroll, check"): each keeps its place in
+      // the Visual list (vr), so the stats show where real copies turn up.
+      links = exact.concat((await googleLinks(false)).slice(0, VISUAL_MAX).map((l, i) => ({ ...l, vr: i + 1 })));
     }
     // Never on Bing: the rest of its page is look-alike photos and related pages, not matches.
     if (!links.length && engine === 'google') links = await googleLinks(true);

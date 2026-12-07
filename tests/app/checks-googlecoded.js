@@ -39,6 +39,16 @@ const PAGE = `<div id="search"><div id="rso">${card('AAA_1', 1)}${card('BBB-2', 
   const l2 = await run('links');
   ok(sent.some(m => m.type === 'rsGoto' && m.urls.length === 3 && m.urls.every(u => /\/goto\?/.test(u))), 'without them, the coded links are sent to the background to be worked out');
   ok(l2.length === 3 && l2.every(x => /^https:\/\/resolved\.example\//.test(x.url)), 'and the worked-out addresses are read as results');
+  // 2026-12-07 (Ben: Visual matches get worse further down): only the top 60 are kept, so the
+  // scroll walk stops once the 60th result (with 10 more below it) has come into view.
+  const many = n => '<div id="search"><div id="rso">' + Array.from({ length: n }, (_, i) => `<div style="height:300px"><a href="https://site${i}.example/p/${i}"><h3>R ${i}</h3></a></div>`).join('') + '</div></div>';
+  const check = (q, n, y) => p.evaluate(async ([c, q, html, y]) => { history.replaceState(null, '', '/search?' + q); document.body.innerHTML = html; window.scrollTo(0, y < 0 ? document.querySelectorAll('#rso a')[-y - 1].getBoundingClientRect().top + scrollY - 200 : y); await new Promise(r => setTimeout(r, 50));
+    return (new Function('const engine = "google"; const send = async () => null;\n' + c + '\nreturn visualEnough();'))(); }, [code, q, many(n), y]);
+  ok(!(await check('udm=26', 100, 0)), 'Visual matches: not enough yet while the 60th result is still below the screen');
+  ok(await check('udm=26', 100, -60), 'Visual matches: the scroll walk stops once the 60th result is on screen');
+  ok(!(await check('udm=26', 65, -65)), 'a short Visual list is walked to the end');
+  ok(!(await check('udm=48', 100, -60)), 'Exact matches are always walked in full (every link is kept)');
+  ok(/n % 4 === 3 && visualEnough\(\)\) break/.test(SRC) && /\.slice\(0, VISUAL_MAX\)\.map\(\(l, i\) => \(\{ \.\.\.l, vr: i \+ 1 \}\)\)/.test(SRC), 'settle uses it, and each Visual result keeps its place in the list');
   await b.close();
   ok(/onBeforeRedirect\.addListener/.test(BG) && /type !== 'rsGoto'/.test(BG) && /ctrl\.abort\(\)/.test(BG), 'the background notes where a coded link redirects to and stops there (the website is never opened)');
   ok(/GOTO_OK\(d\.redirectUrl\)/.test(BG), 'a redirect through another Google link is followed to the website');

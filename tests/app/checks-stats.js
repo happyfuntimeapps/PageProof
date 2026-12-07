@@ -23,6 +23,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     const SAME = { pct: 100, inl: 60, tiles: 40, str: 1, mid: 1 }, DIFF = { pct: 5, inl: 2, tiles: 1, str: 0.2, mid: 0.1 }, CANT = { pct: -1 };
     const p = job.pics[0];
     p.links = [mk('https://a.example/1', ['google'], SAME), mk('https://b.example/2', ['google', 'bing'], DIFF), mk('https://c.example/3', ['bing'], CANT), mk('https://d.example/4', ['bing'], CANT), mk('https://www.reddit.com/r/x/5', ['google'], SAME)];
+    p.links[0].gvr = 15; p.links[1].gvr = 3;   // places in Google's Visual matches
     p.t0 = Date.now() - 42000;
     statPhoto(p, 1);
     // Each search site's answer.
@@ -52,6 +53,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(s1.c['kept.same'] === 1 && s1.c['drop.different'] === 1 && s1.c['drop.cant'] === 2 && s1.c['drop.forum'] === 1, 'Thrown-out links are counted by reason (different, could not check, forum) ' + JSON.stringify(s1.c));
   ok(s1.c['engv.bing.cant'] === 2 && s1.c['engv.bing.cantOnly'] === 2 && s1.c['engv.google.same'] === 1 && s1.c['engv.bing.different'] === 1, 'Each search site\'s links are counted by what they turned out to be');
   ok(s1.c['engv.google.sameOnly'] === 1 && !s1.c['engv.bing.sameOnly'] && s1.c['photos.repeat'] === 1 && s1.c['kept.same.repeat'] === 1 && s1.c['copies.new.repeat'] === 1 && !s1.c['photos.first'], 'Copies only one site found, and repeat searches, are counted ' + JSON.stringify(s1.c));
+  ok(s1.c['gvr.11.n'] === 1 && s1.c['gvr.11.same'] === 1 && s1.c['gvr.11.only'] === 1 && s1.c['gvr.1.n'] === 1 && !s1.c['gvr.1.same'] && !s1.c['gvr.21.n'], 'Google Visual matches are counted by their place in the list ' + JSON.stringify(s1.c));
   ok(s1.c['eng.google.n'] === 1 && s1.c['eng.google.links'] === 3 && s1.c['eng.bing.empty'] === 1 && s1.c['eng.bing.noAnswer'] === 1, 'Searches, links, empty results and no answers per site');
   ok(s1.t.includes('photo.one') && s1.t.includes('eng.google.ms') && s1.t.includes('dl') === false, 'Times are kept for the whole photo and each site');
   ok(s1.s['blocked.example'] && s1.s['blocked.example'].b === 1 && s1.s['gone.example'].f === 1 && s1.c['dl.blocked'] === 1, 'A blocked download and a failed one are listed under their website');
