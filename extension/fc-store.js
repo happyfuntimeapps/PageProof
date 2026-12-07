@@ -2632,11 +2632,17 @@ const FC = (() => {
   // The oldest owed photo for any of these sites (not in skip): { p, engines } or null.
   async function owedNext(engines, skip = new Set()) {
     const ix = (await api.storage.local.get('fcOwed')).fcOwed || {};
-    const ids = Object.keys(ix).filter(id => !skip.has(id) && (ix[id].e || []).some(e => engines.includes(e))).sort((a, b) => ix[a].at - ix[b].at);
+    // Bug check 4 (2026-12-07): "Skip for now" photos and clients whose searching was turned off
+    // were still searched here (the normal line leaves them out). They wait now; nothing is lost.
+    const later = new Set(await laterIds().catch(() => []));
+    const ids = Object.keys(ix).filter(id => !skip.has(id) && !later.has(id) && (ix[id].e || []).some(e => engines.includes(e))).sort((a, b) => ix[a].at - ix[b].at);
     let gone = false;
-    for (const id of ids.slice(0, 20)) {
+    const on = new Map();
+    for (const id of ids.slice(0, 40)) {
       const p = await DB.get('photos', id).catch(() => null);
       if (!p || p.gone || p.movedTo || p.unreadable || p.stopped) { delete ix[id]; gone = true; continue; }
+      if (!on.has(p.client)) on.set(p.client, ((await DB.get('clients', p.client).catch(() => null)) || {}).searching === true);
+      if (!on.get(p.client)) continue;
       if (gone) await api.storage.local.set({ fcOwed: ix });
       return { p, engines: ix[id].e.filter(e => engines.includes(e)) };
     }
