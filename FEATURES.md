@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.137.3** (7 Dec 2026).
+Last updated: version **4.138.0** (7 Dec 2026).
 
 ---
 
@@ -191,6 +191,9 @@ Last updated: version **4.137.3** (7 Dec 2026).
 - **Big shoots test: one shoot at a time.** A folder with several shoots (split by subfolder and camera time) asks which to test, with small pictures of each. (4.135)
 - **Big shoots test: why Smart searches these.** The plan and report count Smart's photos by reason (lead, each likely tag, small shoot) and the rested ones. (4.135)
 - **Savings across the whole library.** Counts every photo by file name, sorts a random sample of big shoots the Smart way (no searching), and prints searches, hours and dollars saved with a range, plus copy pages at risk from finished tests. (4.136)
+- **Yandex and Bing at their own speed.** On every pace their quick looks speed up after each calm hour (90 s to 30 s) and slow down after a robot check. Google keeps your pace. (4.138)
+- **No waiting on page reads.** A search site takes the next photo as soon as its own tab is done; the last photo's pages are read behind it (at most 3 photos at once). (4.138)
+- **Close-crop try when it pays.** 1 in 5 photos that found nothing, every one for 30 days after a crop finds a copy. Switch and count in Keep searching › Settings. (4.138)
 
 ## 5. Review the copies found
 
@@ -690,3 +693,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.137.1 | 4 Dec | Fix: Breaking News searches like the team does by hand |
 | 4.137.2 | 4 Dec | Fix: Search pages stay in the searching window after a robot check |
 | 4.137.3 | 7 Dec | Fix: Bug check: BN Check by hand kept, catch-up respects Skip for now, no focus steal |
+| 4.138 | 7 Dec | Stats: copies only one site found, first vs repeat searches, crop tries; Yandex and Bing own speed, sites free as soon as their tab is done, close crop 1 in 5, Google step times |
