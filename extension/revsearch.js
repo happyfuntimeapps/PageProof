@@ -1900,12 +1900,18 @@ function statPhoto(p, fresh) {
     const v = k || verdict(l);
     for (const e of l.engines || []) S.add('engv.' + e + '.' + v);
     if (k === 'cant' && (l.engines || []).length === 1) S.add('engv.' + l.engines[0] + '.cantOnly');
+    // 2026-12-07 (search speed): kept copies only ONE site found, so the stats file shows what
+    // each site adds that the others would have missed.
+    if (!k && (v === 'same' || v === 'maybe') && (l.engines || []).length === 1) S.add('engv.' + l.engines[0] + '.' + v + 'Only');
   }
   S.add('photos'); S.add('photos.' + (job.kind || 'new'));
   S.add('links', p.links.length); if (p.links.length) S.add('photos.withLinks');
   for (const [k, n] of Object.entries(why)) S.add('drop.' + k, n);
   S.add('kept.same', same); S.add('kept.maybe', maybe);
   S.add('copies.new', fresh); if (fresh) S.add('photos.withNew');
+  // 2026-12-07 (search speed): a photo's first search or a repeat, and what each found, so repeat
+  // searches can be tuned from the stats file (Keep searching sets p.first).
+  if (p.first !== undefined) { const w = p.first ? 'first' : 'repeat'; S.add('photos.' + w); S.add('kept.same.' + w, same); S.add('copies.new.' + w, fresh); if (fresh) S.add('photos.withNew.' + w); }
   if (p.t0 && Date.now() - p.t0 < 4 * 3600000) S.time('photo.' + (job.kind === 'fifty' || job.kind === 'new' ? 'big' : 'one'), Date.now() - p.t0);
 }
 // Speed-ups (pick): look-alike frames share one search. The links this photo's search threw
