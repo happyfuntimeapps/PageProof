@@ -114,7 +114,7 @@ const PP_REPORT = (() => {
     return out;
   }
   async function coverNow() {
-    try { const v = await FC.coverage(); return { first: { done: v.first.done, total: v.first.total, never: v.first.never, cant: v.first.cant, week: v.first.week }, groups: v.groups, quiet: v.quiet, total: v.total }; } catch (e) { return null; }
+    try { const v = await FC.coverage(); return { first: { done: v.first.done, total: v.first.total, never: v.first.never, cant: v.first.cant, week: v.first.week, quick: v.first.quick }, groups: v.groups, quiet: v.quiet, total: v.total }; } catch (e) { return null; }
   }
 
   // ---------------------------------------------------------------- the numbers for a range
@@ -309,7 +309,9 @@ const PP_REPORT = (() => {
       const f = m.cover.first, g = m.cover.groups;
       const perDay = c(D, 'photos') / Math.max(1, m.keys.filter(k => ![0, 6].includes(new Date(k + 'T12:00').getDay())).length);
       L.push('', 'Photos covered');
-      L.push('  Searched at least once ' + num(f.done) + ' of ' + num(f.total) + ' (' + (pct(f.done, f.total) ?? 0) + '%) · never ' + num(f.never) + ' · cannot be searched ' + num(f.cant) + ' · first searches this week ' + num(f.week));
+      // 2026-12-09: this counts full searches (with Google Lens). With Google resting or broken all
+      // week it showed 0 while hundreds of photos were looked at by Yandex and Bing, so those show too.
+      L.push('  Searched at least once with Google Lens ' + num(f.done) + ' of ' + num(f.total) + ' (' + (pct(f.done, f.total) ?? 0) + '%) · never ' + num(f.never) + (f.quick != null ? ' · looked at by any search site ' + num(f.quick) : '') + ' · cannot be searched ' + num(f.cant) + ' · first searches this week ' + num(f.week));
       L.push('  Up to date: priority ' + g.top[0] + '/' + g.top[1] + ', last 3 months ' + g.recent[0] + '/' + g.recent[1] + ', this year ' + g.year[0] + '/' + g.year[1] + ', older ' + g.older[0] + '/' + g.older[1]);
       if (perDay >= 1 && f.never) L.push('  At ' + Math.round(perDay) + ' photos a weekday, every photo is searched once in about ' + Math.max(1, Math.round(f.never / perDay / 21)) + ' months');
     }
@@ -348,8 +350,12 @@ const PP_REPORT = (() => {
     let names = [];
     try { names = (await FC.DB.all('clients')).map(x => x.name); } catch (e) { /* none */ }
     try { const me = (await api.storage.local.get('lastCase')).lastCase || {}; names.push(me.collector); } catch (e) { /* none */ }
-    for (const n of names.filter(n => n && String(n).trim().length >= 3).sort((a, b) => b.length - a.length)) {
-      const re = new RegExp(String(n).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    // 2026-12-09 (team stats): a client folder named with a number (a client ID such as "143")
+    // was blanked inside every number that held those digits ("Chrome 143", "2271433"), which
+    // broke the numbers. A name that is only digits and marks is no name, so it is left alone,
+    // and a name is only blanked as a whole word (never inside a longer word or number).
+    for (const n of names.filter(n => n && String(n).trim().length >= 3 && /\p{L}/u.test(String(n))).sort((a, b) => String(b).length - String(a).length)) {
+      const re = new RegExp('(?<![\\p{L}\\p{N}])' + String(n).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}])', 'giu');
       text = text.replace(re, '[name]');
     }
     return text;

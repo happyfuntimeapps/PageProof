@@ -1747,16 +1747,28 @@ const FC = (() => {
     return { tier: age <= 3 ? 2 : 4, due };
   }
   let QUEUE = null, QUEUE_AT = 0, FIRST = [], QUICKED = new Set(), BN_SOON = new Set(), REST_Q = [], REST_TURN = 0;
-  // quiet = only this page's list (a photo was just searched: the Keep searching window skips it
-  // anyway). Otherwise every page rebuilds its list (flags, clients or folders changed).
-  function queueDirty(quiet) { QUEUE = null; if (!quiet) api.storage.local.set({ fcQueueDirty: Date.now() }).catch(() => {}); }
+  // 2026-12-09 (team stats: a 450,000-photo library rebuilt this list about 450 times a day, 14 s
+  // and over a gigabyte of memory each time, about 1.8 hours a day): a quiet change (one photo
+  // was just searched, answered or dated) no longer throws the list away. next() already skips a
+  // photo searched since the list was made (STALE remembers it), so the list is only made again
+  // 10 minutes after the first quiet change, every hour, or at once for a loud change below.
+  let QUEUE_SOFT = 0, STALE = new Set();
+  const QUEUE_SOFT_MS = 10 * 60000;
+  // quiet = only this page's list. Otherwise every page rebuilds its list (flags, clients or
+  // folders changed).
+  function queueDirty(quiet) {
+    if (quiet) { if (QUEUE && !QUEUE_SOFT) QUEUE_SOFT = Date.now(); return; }
+    QUEUE = null; api.storage.local.set({ fcQueueDirty: Date.now() }).catch(() => {});
+  }
   function resetQueue() { QUEUE = null; }
+  const queueOld = () => !QUEUE || Date.now() - QUEUE_AT > 3600000 || (QUEUE_SOFT && Date.now() - QUEUE_SOFT > QUEUE_SOFT_MS);
   // Searched at least once (a photo that could not be opened does not count).
   const searchedOnce = p => (p.searches || 0) > 0 || (!!p.lastSearched && !p.unreadable);
   // Can never be searched as it is: POOL photos, and files that would not open.
   const cantSearch = p => isPool(p.name) || !!p.unreadable;
   async function buildQueue() {
     const t0 = Date.now();
+    QUEUE_SOFT = 0;
     try { BN_SOON = new Set(Object.keys((await api.storage.local.get('bnSoon')).bnSoon || {})); } catch (e) { /* none */ }
     const clients = new Map((await DB.all('clients')).map(c => [c.name, c]));
     const photos = await DB.all('photos');
@@ -1786,7 +1798,7 @@ const FC = (() => {
     }
     // Inside each tier: never searched first, then newest folders, then searched longest ago.
     out.sort((a, b) => a.tier - b.tier || (!!a.last - !!b.last) || b.order - a.order || a.last.localeCompare(b.last));
-    QUEUE = out; QUEUE_AT = Date.now();
+    QUEUE = out; QUEUE_AT = t0; STALE = new Set();
     FIRST = firstLine(fresh, clients, shotIn).concat(waitBurst.sort((a, b) => (b.order || 0) - (a.order || 0)).map(p => p.id));
     QUICKED = quicked; REST_Q = restQ;
     // Shoots looked at (big batch #1), for the Progress tab: shoots of searched clients with at
@@ -1926,11 +1938,11 @@ const FC = (() => {
   }
   function claimReset() { CLAIM = null; }
   async function next(n = 1, skip = new Set(), opts = {}) {
-    const used = new Set(skip);
+    const used = new Set([...skip, ...STALE]);
     for (const id of await claimed()) used.add(id);
     for (const id of await laterIds()) used.add(id);   // Skipped for now (Keep searching › Now)
     const out = [];
-    let stale = false;
+    let stale = false, remade = false;
     for (let round = 0; round < 6 && out.length < n; round++) {
       const got = await pickLine(n - out.length, used, { ...opts, solo: n === 1 && !opts.first });
       if (!got.length) break;
@@ -1938,17 +1950,18 @@ const FC = (() => {
       for (const p of got) {
         used.add(p.id);
         // Searched (or quick-looked) by another page since this line was made: skip it.
-        if ((p.lastSearched || '') > since || (p.quickAt || '') > since || (p.alikeAt || '') > since) { stale = true; continue; }
+        if ((p.lastSearched || '') > since || (p.quickAt || '') > since || (p.alikeAt || '') > since) { stale = true; STALE.add(p.id); continue; }
         out.push(p);
       }
+      // Only photos searched since the list was made came up: make the list again, once.
+      if (stale && out.length < n && round === 5 && !remade) { remade = true; QUEUE = null; round = -1; }
     }
-    if (stale) QUEUE = null;
     // A big search (Daily batch, New search) holds its photos while they are read from Drive.
     if (opts.hold && out.length) await api.storage.local.set({ fcHold: { at: Date.now(), ids: out.map(p => p.id) } }).catch(() => {});
     return out;
   }
   async function pickLine(n = 1, skip = new Set(), opts = {}) {
-    if (!QUEUE || Date.now() - QUEUE_AT > 3600000) await buildQueue();
+    if (queueOld()) await buildQueue();
     const k = await keep();
     const share = [2, 3, 4].includes(k.firstShare) ? k.firstShare : 3;
     // Keep searching (one photo at a time) remembers whose turn it is between photos.
@@ -4277,7 +4290,7 @@ const FC = (() => {
 
   return { sortShoot, pickLeads, groupSets, pickLead, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedNext, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
-    regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
+    regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine,
     isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,
     countDrive, otherKind, backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };
