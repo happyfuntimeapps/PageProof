@@ -13,17 +13,18 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await seed(page); await page.reload(); await page.waitForTimeout(1200);
   const v = await page.evaluate(async () => {
     // A made-up "top sites" list: 3000 filler sites plus the ones the checks use.
-    const lines = ['1,bignews.example', '50,instagram.com', '60,blogspot.com', '5000,midsite.example', '80000,smallish.example', '500000,tiny.example'];
+    const lines = ['1,bignews.example', '50,instagram.com', '60,blogspot.com', '5000,midsite.example', '80000,smallish.example', '500000,tiny.example', '3000,beget.tech'];
     for (let i = 0; i < 3000; i++) lines.push((600000 + i) + ',filler' + i + '.example');
     await PP_POP.save(lines.join('\r\n'), new Date().toISOString());
     await PP_BAD.load({ 'blp-piracy': '# Title: test\npiratemovies.example\nfree.blogspot.com\n', 'blp-scam': 'scammy.example\n', 'blp-fraud': '', 'blp-phishing': '', urlhaus: '127.0.0.1\tbignews.example\n127.0.0.1\tbadhost.example\n', openphish: 'https://login-bank.example/x\n' });
-    const R = await PP_POP.ranks(['bignews.example', 'www.midsite.example', 'shop.smallish.example', 'nobody.example', 'www.instagram.com', 'me.blogspot.com']);
+    const R = await PP_POP.ranks(['bignews.example', 'www.midsite.example', 'shop.smallish.example', 'nobody.example', 'www.instagram.com', 'me.blogspot.com', 'c95179kt.beget.tech', 'beget.tech', 'news.bignews.example', 'x83k2901.bignews.example']);
+    const hostOf = [PP_POP.sharedHost('c95179kt.beget.tech'), PP_POP.sharedHost('beget.tech'), PP_POP.sharedHost('bignews.example')];
     const pid = 'd:Test Client/2026/Q4/a.jpg', now = new Date().toISOString();
     await FC.DB.put('clients', { name: 'Test Client', searching: true, licensed: [], photos: 1 });
     await FC.DB.put('photos', { id: pid, client: 'Test Client', name: 'a.jpg', rel: '', searches: 1 });
     for (const c of await FC.allCopies()) await FC.DB.del('copies', c.id);
     const C = site => ({ id: pid + '|' + site, photo: pid, client: 'Test Client', url: 'https://' + site + '/p', key: site + '/p', site, img: '', thumb: '', engines: ['bing'], match: 'same', pct: 96, inl: 200, tiles: 60, str: 0.9, firstSeen: now, status: 'new' });
-    for (const s of ['bignews.example', 'midsite.example', 'smallish.example', 'nobody.example', 'piratemovies.example', 'free.blogspot.com', 'login-bank.example']) await FC.DB.put('copies', C(s));
+    for (const s of ['bignews.example', 'midsite.example', 'smallish.example', 'nobody.example', 'piratemovies.example', 'free.blogspot.com', 'login-bank.example', 'c95179kt.beget.tech']) await FC.DB.put('copies', C(s));
     location.hash = '#found'; await new Promise(r => setTimeout(r, 800)); FCD = null; await loadFC(); state.fTab = 'web'; state.fView = 'list'; state.open = ''; state.fSort = 'pop'; render(true);
     await new Promise(r => setTimeout(r, 700));
     const rows = () => [...document.querySelectorAll('.crow:not(.calmhdr)')].map(r => ({ site: r.querySelector('.l1 b').textContent, tags: [...r.querySelectorAll('.l1 .tag')].map(t => t.textContent.trim()).join('|'), big: r.classList.contains('bigsite') }));
@@ -40,10 +41,14 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     location.hash = '#stats'; await new Promise(r => setTimeout(r, 1500));
     const stats = /Copies by site popularity/.test(document.body.textContent);
     location.hash = '#found'; await new Promise(r => setTimeout(r, 1200));
-    return { stats, R: [...R.entries()], sorted, qf, top, bad, sus, set: /Site popularity list/.test(set) && /Known bad site lists/.test(set) && /URLhaus/.test(set) };
+    return { hostOf, stats, R: [...R.entries()], sorted, qf, top, bad, sus, set: /Site popularity list/.test(set) && /Known bad site lists/.test(set) && /URLhaus/.test(set) };
   });
   const R = new Map(v.R);
   ok(R.get('bignews.example') === 1 && R.get('www.midsite.example') === 5000 && R.get('shop.smallish.example') === 80000 && R.get('nobody.example') === 0, 'ranks: exact, www., sub-site counts as its main site, unknown = 0 ' + JSON.stringify(v.R));
+  ok(R.get('c95179kt.beget.tech') === 0 && R.get('beget.tech') === 3000, 'a sub-site on a shared host (beget.tech) never gets the host\'s rank ' + JSON.stringify(v.R));
+  ok(R.get('news.bignews.example') === 1 && R.get('x83k2901.bignews.example') === 0, 'a normal sub-site keeps its main site\'s rank, a made-up sub-site name does not');
+  ok(v.hostOf.join('|') === 'beget.tech||', 'sharedHost names the host only for its sub-sites: ' + v.hostOf.join('|'));
+  ok(/Shared hosting/.test((v.sorted.find(r => r.site === 'c95179kt.beget.tech') || {}).tags) && !/Top/.test((v.sorted.find(r => r.site === 'c95179kt.beget.tech') || {}).tags), 'the beget.tech copy says Shared hosting and has no Top tag');
   ok(!R.has('www.instagram.com') && !R.has('me.blogspot.com'), 'social sites and free blog hosts get no rank');
   const T = Object.fromEntries(v.sorted.map(r => [r.site, r]));
   ok(v.sorted[0].site === 'bignews.example' && v.sorted[1].site === 'midsite.example' && v.sorted[2].site === 'smallish.example', 'Sort "Most popular site" puts the biggest first: ' + v.sorted.map(r => r.site).join(', '));

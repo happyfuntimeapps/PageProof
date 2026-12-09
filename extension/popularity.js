@@ -78,15 +78,32 @@ const PP_POP = (() => {
   // ------------------------------------------------------------ the public part
   const clean = s => String(s || '').toLowerCase().replace(/^www\d?\./, '').replace(/\.$/, '');
   const baseOf = s => (typeof FC !== 'undefined' && FC.baseOf ? FC.baseOf(s) : s.split('.').slice(/\.(co|com|net|org|gov|edu|ac|ltd|plc|me|or|ne|go)\.[a-z]{2}$/.test(s) ? -3 : -2).join('.'));
+  // 2026-12-09 (Ben): c95179kt.beget.tech showed "Top 10K" because beget.tech, the hosting company,
+  // is big. On a shared or free host (shared-hosts.js) anyone can make a sub-site, so a sub-site
+  // never gets the host's rank. sharedHost() gives the host's address ('beget.tech') or ''.
+  function sharedHost(site) {
+    if (typeof PP_SHARED_HOSTS === 'undefined') return '';
+    const p = clean(site).split('.');
+    for (let i = 1; i < p.length - 1; i++) { const h = p.slice(i).join('.'); if (PP_SHARED_HOSTS.has(h)) return h; }
+    return '';
+  }
+  // A made-up looking sub-site name (c95179kt, a1b2c3d4e5) is a customer's, not the main site's
+  // own section like news. or en., so it doesn't get the main site's rank either.
+  function madeUpSub(site) {
+    const s = clean(site), b = baseOf(s);
+    if (b === s) return false;
+    return s.slice(0, -b.length - 1).split('.').some(l => { const d = (l.match(/\d/g) || []).length, a = (l.match(/[a-z]/g) || []).length; return (d >= 3 && a >= 1) || (l.length >= 10 && d >= 2 && a >= 2); });
+  }
   function platform(site) {
     const s = clean(site);
     return PLATFORM.test(s) || SOCIAL.test(s) || (typeof PP_SOCIAL !== 'undefined' && PP_SOCIAL.isSocial && PP_SOCIAL.isSocial(s));
   }
   let CACHE = null;
+  const CACHE_V = 2;   // 2: shared hosts and made-up sub-sites no longer take the main site's rank
   async function cache() {
     if (CACHE) return CACHE;
     const [c, i] = [await get('cache').catch(() => null), await info()];
-    CACHE = c && c.date === i.date ? c : { date: i.date || '', map: {} };
+    CACHE = c && c.date === i.date && c.v === CACHE_V ? c : { date: i.date || '', v: CACHE_V, map: {} };
     return CACHE;
   }
   // site -> rank (1 = most visited; 0 = not in the top 1 million). Sites on a shared platform and
@@ -104,8 +121,9 @@ const PP_POP = (() => {
       if (L) {
         for (const [raw, s] of miss) {
           // The list holds a site's main name (example.co.uk). A sub-site counts as its main site,
-          // unless the sub-site is ranked itself (news.example.com).
-          const r = find(L, s) || (baseOf(s) !== s ? find(L, baseOf(s)) : 0);
+          // unless the sub-site is ranked itself (news.example.com). Never on a shared host, and
+          // never for a made-up sub-site name.
+          const r = find(L, s) || (baseOf(s) !== s && !sharedHost(s) && !madeUpSub(s) ? find(L, baseOf(s)) : 0);
           C.map[s] = r; out.set(raw, r);
         }
         later();
@@ -158,5 +176,5 @@ const PP_POP = (() => {
     return BUSY;
   }
   const busy = () => !!BUSY;
-  return { ranks, tier, level, platform, refresh, busy, info, save, build, TIERS, SMALL, URL_ZIP };
+  return { ranks, tier, level, platform, sharedHost, madeUpSub, refresh, busy, info, save, build, TIERS, SMALL, URL_ZIP };
 })();

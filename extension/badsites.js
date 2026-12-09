@@ -105,7 +105,7 @@ const PP_BAD = (() => {
     return null;
   }
   const baseOf = s => (typeof FC !== 'undefined' && FC.baseOf ? FC.baseOf(s) : s.split('.').slice(-2).join('.'));
-  const isPlatform = s => typeof PP_POP !== 'undefined' && PP_POP.platform(s);
+  const isPlatform = s => typeof PP_POP !== 'undefined' && (PP_POP.platform(s) || !!(PP_POP.sharedHost && PP_POP.sharedHost(s)));
 
   // Sites already looked up (for this version of the lists), so Copies found doesn't load the big
   // list every time. MAP holds site -> code (0 = on no list).
