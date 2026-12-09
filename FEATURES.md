@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.139.0** (7 Dec 2026).
+Last updated: version **4.139.1** (9 Dec 2026).
 
 ---
 
@@ -419,6 +419,8 @@ Last updated: version **4.139.0** (7 Dec 2026).
 - **Posts made before the photo was taken are set aside.** A social post whose own date (from its link) is before the photo's date (file name) goes to Set aside, never deleted. (4.136.2)
 - **Answer Google's robot check yourself.** Keep searching brings it to the front when you are at the computer, then carries on; away, Google rests as before. (4.137)
 - **Breaking News searches like by hand.** "Name" NYPOST with the date set, one client at a time; unreadable articles mean Check by hand, never No Image Found. (4.137.1)
+- **Shared hosting tag.** Sub-sites on free or shared hosting (about 3,700 hosts, from the Public Suffix List) never borrow the host's popularity and are tagged Shared hosting. (4.139.1)
+- **Next photo line kept between searches.** A big library no longer works out its whole search line after every photo. (4.139.1)
 
 ---
 
@@ -696,3 +698,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.138 | 7 Dec | Stats: copies only one site found, first vs repeat searches, crop tries; Yandex and Bing own speed, sites free as soon as their tab is done, close crop 1 in 5, Google step times |
 | 4.138.1 | 7 Dec | Fix: Lens searches skip Google's default results page |
 | 4.139 | 7 Dec | Google Visual matches stop after the top 60 |
+| 4.139.1 | 9 Dec | Fix: Shared hosting sub-sites no longer borrow the host's Top 10K; Next photo worked out far less often on big libraries |
