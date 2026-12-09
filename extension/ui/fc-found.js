@@ -257,6 +257,9 @@ const POP_LABEL = { '1k': 'Top 1K sites', '10k': 'Top 10K sites', '100k': 'Top 1
 function popTag(c) {
   let h = '';
   if (c.bad) h += `<span class="tag bad" title="${esc(c.bad.why)}">${esc(c.bad.label)}</span>`;
+  // 2026-12-09: a sub-site on a free or shared host (c95179kt.beget.tech) says so, in grey.
+  const host = typeof PP_POP !== 'undefined' && PP_POP.sharedHost && !PP_POP.platform(c.site) ? PP_POP.sharedHost(c.site) : '';
+  if (host) h += `<span class="tag grey sharedhost" title="${esc('A sub-site on ' + host + ', a hosting service where anyone can make their own site. It is one customer\'s site, so ' + host + '\'s popularity does not count for it.')}">Shared hosting</span>`;
   if (c.popL >= 1 && typeof PP_POP !== 'undefined') {
     const t = PP_POP.tier(c.pop);
     h += `<span class="tag poptag${c.popL >= 3 ? ' big' : ''}" title="${esc(t.why)} From the Tranco list.">${c.popL >= 3 ? '★ ' : ''}${t.label}</span>`;
