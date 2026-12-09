@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.139.1** (9 Dec 2026).
+Last updated: version **4.139.2** (9 Dec 2026).
 
 ---
 
@@ -194,6 +194,7 @@ Last updated: version **4.139.1** (9 Dec 2026).
 - **Yandex and Bing at their own speed.** On every pace their quick looks speed up after each calm hour (90 s to 30 s) and slow down after a robot check. Google keeps your pace. (4.138)
 - **No waiting on page reads.** A search site takes the next photo as soon as its own tab is done; the last photo's pages are read behind it (at most 3 photos at once). (4.138)
 - **Close-crop try when it pays.** 1 in 5 photos that found nothing, every one for 30 days after a crop finds a copy. Switch and count in Keep searching › Settings. (4.138)
+- **Low social media Maybes thrown out.** A social media Maybe under 90% no longer reaches Copies found. (4.139.2)
 
 ## 5. Review the copies found
 
@@ -699,3 +700,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.138.1 | 7 Dec | Fix: Lens searches skip Google's default results page |
 | 4.139 | 7 Dec | Google Visual matches stop after the top 60 |
 | 4.139.1 | 9 Dec | Fix: Shared hosting sub-sites no longer borrow the host's Top 10K; Next photo worked out far less often on big libraries |
+| 4.139.2 | 9 Dec | Fix: Exact-page step off, low social Maybes thrown out |
