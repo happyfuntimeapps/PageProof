@@ -50,9 +50,14 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await FC.DB.put('clients', c);
     await FC.DB.put('meta', [{ rel: 'New client 116', id: '116.', at: new Date().toISOString() }], 'newFolders');
     location.hash = '#help'; await new Promise(r => setTimeout(r, 400)); location.hash = '#home'; await new Promise(r => setTimeout(r, 2500));
-    return { un: (document.getElementById('jobUnread') || {}).textContent || '', nf: (document.getElementById('jobNewFolders') || {}).textContent || '' };
+    const out = { un: (document.getElementById('jobUnread') || {}).textContent || '', nf: (document.getElementById('jobNewFolders') || {}).textContent || '' };
+    // 2026-12-09 (Ben): too-long folders are left out on purpose and listed on the client's page.
+    state.phClient = 'Client A Media'; location.hash = '#photos'; await new Promise(r => setTimeout(r, 2500));
+    out.left = (document.getElementById('photoLeftOut') || {}).textContent || '';
+    return out;
   });
-  ok(/about 271 letters/.test(h2.un) && /longest folder name on the way is "need photos/.test(h2.un) && /no extension can get around/.test(h2.un), 'A too-long folder says how long and which name is longest (' + h2.un.slice(0, 300) + ')');
+  ok(!h2.un, 'A too-long folder no longer warns on Home (' + h2.un.slice(0, 200) + ')');
+  ok(/Folders left out \(1\)/.test(h2.left) && /need photos/.test(h2.left) && /longer than Chrome and Edge can open/.test(h2.left) && /about 271 letters/.test(h2.left), 'The client\'s page lists it under Folders left out with why (' + h2.left.slice(0, 300) + ')');
   ok(/New client 116 \(client ID 116\.\)/.test(h2.nf), 'A new folder shows its own name with the client ID (' + h2.nf.slice(0, 160) + ')');
   // 3. A crash names its file and line.
   await page.evaluate(() => { window.dispatchEvent(new ErrorEvent('error', { message: "Cannot set properties of null (setting 'textContent')", filename: location.origin + '/ui/fc-found.js', lineno: 812, colno: 5 })); window.dispatchEvent(new ErrorEvent('error', { message: 'Script error.', filename: 'https://example.com/x.js', lineno: 3 })); });
