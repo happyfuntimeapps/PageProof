@@ -25,7 +25,7 @@ const PP_REPORT = (() => {
   };
   const DROP = [
     ['hidden', 'On your hidden sites (not downloaded)'], ['different', 'Different photo'], ['logos', 'Only logos or the same place line up'], ['card', 'Link preview of another site'],
-    ['notInPost', 'Not in the post or article itself'], ['forum', 'Forum (Reddit and others)'], ['removedBefore', 'You removed it before'], ['cant', 'Could not be checked'], ['other', 'Still checking when the search ended'],
+    ['notInPost', 'Not in the post or article itself'], ['forum', 'Forum (Reddit and others)'], ['removedBefore', 'You removed it before'], ['cant', 'Could not be checked'], ['socialMaybe', 'Social media Maybe with a low score'], ['other', 'Still checking when the search ended'],
   ];
   // ---------------------------------------------------------------- pauses and cool-downs
   // 2026-12-02 (Ben: "how often we have to pause or take a break"): pp-stats.js keeps one line per

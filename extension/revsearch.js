@@ -1319,7 +1319,9 @@ async function secondLook(p, l, m, have) {
   // 4.50 (pick): Google said exact, but its small preview still doesn't line up (a headline
   // over it, a crop). Google never gives the picture itself, so their page is read and its own
   // pictures are checked at full size (4.52: up to 3 such links a photo, 8 pictures each).
-  if (l.gx && !l.img && (r.how === 'exactNo' || (!r.how && missed))) {
+  // 2026-12-09 (Ben, team stats): switched off. It ran 71 times in a week on three PCs, found
+  // nothing every time and took about 17 seconds each.
+  if (EXACT_PAGE_ON && l.gx && !l.img && (r.how === 'exactNo' || (!r.how && missed))) {
     const hit = await exactOnPage(p, l);
     if (hit) { PP_STATS.add('chk.second.page'); return { ...hit.m, second: 'page', fastPct: m.pct, from: 'page', img: hit.u, onPage: hit.card ? 'card' : 'seen', pv: PV, ...(l.w ? {} : { w: hit.w, h: hit.h }) }; }
   }
@@ -1349,7 +1351,7 @@ function readTheirPage(url) {
   p.catch(() => PAGE_CACHE.delete(url));
   return p;
 }
-const EXACT_PAGE_MAX = 3, EXACT_PAGE_PICS = 8;
+const EXACT_PAGE_ON = false, EXACT_PAGE_MAX = 3, EXACT_PAGE_PICS = 8;
 async function exactOnPage(p, l) {
   if ((p.exactPages = (p.exactPages || 0) + 1) > EXACT_PAGE_MAX) return null;
   let social = false;
@@ -1431,7 +1433,20 @@ const needsPage = l => l.from === 'preview' && l.pv !== PV && !l.rescued && ['sa
 // 4.35 : on LinkedIn, X and Facebook a shared article shows as a link preview card with the
 // article's picture. That picture is not posted by the account, so it never counts as a copy.
 const cardOf = l => !l.rescued && globalThis.PP_SOCIAL && PP_SOCIAL.cardPic ? PP_SOCIAL.cardPic(l.img) : '';
+// 2026-12-09 (Ben, team stats): on social media a Maybe under 90% was never a copy (a teammate
+// removed all 19 in a week, nobody kept one), so it is quietly thrown out ("Social media Maybe,
+// low score" in the stats). A post still waiting for its post check, a link you said is a copy,
+// and Same photo are never touched.
+const SOCIAL_MAYBE_MIN = 90;
+function lowSocialMaybe(l) {
+  if (l.rescued || l.cover || (l.pct || 0) >= SOCIAL_MAYBE_MIN) return false;
+  try { return !!(globalThis.PP_SOCIAL && PP_SOCIAL.isSocial(new URL(l.url).hostname)); } catch (e) { return false; }
+}
 function verdict(l) {
+  const v = verdict0(l);
+  return v === 'maybe' && lowSocialMaybe(l) ? 'no' : v;
+}
+function verdict0(l) {
   const v = baseVerdict(l);
   // 4.50: a post whose cover is another picture, listed by a search site: Maybe until the post check looks.
   if (v === 'no' && l.cover && !l.rescued && !userNo(l)) return l.onPage === 'notSeen' ? 'no' : 'maybe';
@@ -1921,7 +1936,7 @@ function statPhoto(p, fresh) {
     else {
       const v = verdict(l);
       if (v === 'cant') k = 'cant';
-      else if (v === 'no') k = cardOf(l) ? 'card' : l.onPage === 'notSeen' || l.onPage === 'card' ? 'notInPost' : userNo(l) ? 'removedBefore' : (l.wall || l.logos || l.place || l.spot) ? 'logos' : 'different';
+      else if (v === 'no') k = verdict0(l) === 'maybe' && lowSocialMaybe(l) ? 'socialMaybe' : cardOf(l) ? 'card' : l.onPage === 'notSeen' || l.onPage === 'card' ? 'notInPost' : userNo(l) ? 'removedBefore' : (l.wall || l.logos || l.place || l.spot) ? 'logos' : 'different';
       else if (v === 'same' || v === 'maybe') {
         if (isRejected(p, l)) k = 'removedBefore';
         else { if (RS_LISTS.isAllowed(l.site, l.url)) S.add('drop.approved'); if (v === 'same') same++; else maybe++; }
