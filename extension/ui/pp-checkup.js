@@ -100,7 +100,10 @@
         sub: esc(miss.slice(0, 3).map(m => m.rel.split('/').pop()).join(', ')) + (miss.length > 3 ? ' and more' : '') + '. Renamed or moved? Pick it again so its photos keep being searched.', btn: { href: '#folders', label: 'Find it', main: 1 } });
       // Full check (2026-11-30): folders inside a ticked client that Google Drive can't open. Their
       // photos are left out of searches until the folder is renamed or moved up.
-      const un = FC.unreadFolders ? await FC.unreadFolders() : [];
+      // 2026-12-09 (Ben): folders whose address is too long are left out on purpose (the names
+      // can't change: another program uses them). They are listed at the bottom of the client's
+      // own page instead of a warning on Home every day.
+      const un = (FC.unreadFolders ? await FC.unreadFolders() : []).filter(u => u.why !== 'long');
       if (un.length) {
         const WHY = { dot: 'its name ends in a dot or a space, which Windows can\'t open', long: 'its address is longer than Windows lets Chrome or Edge open (260 letters), and no extension can get around that', gone: 'it was moved or deleted while PageProof read it', other: 'Google Drive did not answer' };
         const whyAll = [...new Set(un.map(u => u.why))];
