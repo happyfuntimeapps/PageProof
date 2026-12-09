@@ -70,7 +70,9 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
       d: [dd.second, PP_VERDICT.score(dd)],
     };
   });
-  ok(r.a[0] === 'page' && ['same', 'maybe'].includes(r.a[1]) && r.a[2] === 'page' && /crop\.jpg$/.test(r.a[3]) && r.a[4] === 'seen', 'Google said exact but its preview is another photo: their page is read and the article picture is the copy (' + r.a.join(' ') + ')');
+  // 2026-12-09 (Ben, team stats): reading their page for Google's exact matches is switched off
+  // (71 tries in a week found nothing), so the link stays thrown out as "Google said exact".
+  ok(r.a[0] === 'exactNo' && r.a[1] === 'no' && r.a[2] !== 'page', 'Google said exact but its preview is another photo: their page is no longer read, it stays thrown out (' + r.a.join(' ') + ')');
   ok(r.a2[0] === 'no' && r.a2[1] === '' && !fetched['https://news.example/story2'], 'Google said exact but nothing lines up: no slow look and their page is not read (' + r.a2.join(' ') + ')');
   ok(r.b[0] === 'maybe' && r.b[1] === 1 && r.b[2] === '' && /other\.jpg/.test(r.b[3]) && r.b[4] === 'postOnly', 'a post listed by a search site whose cover is another photo is kept as Maybe for the post check (' + r.b.join(' ') + ')');
   ok(r.b2[0] === 'no' && !r.b2[1], 'an account page with another photo is still thrown out (' + r.b2.join(' ') + ')');
