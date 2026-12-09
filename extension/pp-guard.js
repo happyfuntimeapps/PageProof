@@ -151,6 +151,9 @@ const PP_GUARD = (() => {
   // ---------------------------------------------------------------- saves that fail
   async function saveFailed(err) {
     const msg = clean((err && err.message) || err);
+    // 2026-12-09 (team stats): "The browser is shutting down" is a save that Chrome refused while
+    // it was closing, usually the last small save before the window shut. Not a problem to raise in red.
+    if (/shutting down/i.test(msg)) { note('Saving to the browser', msg, 'warn'); return; }
     note('Saving to the browser', msg, 'error');
     const o = (await get('saveFail')) || { n: 0 };
     await put('saveFail', { n: (o.n || 0) + 1, at: Date.now(), first: o.first || Date.now(), msg, quota: /quota|space|QUOTA_BYTES/i.test(msg) });
