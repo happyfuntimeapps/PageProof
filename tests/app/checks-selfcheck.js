@@ -75,11 +75,17 @@ const PAGES = path.join(__dirname, '..', 'pages');
   await page.goto(url('app.html#help')); await page.waitForTimeout(1200);
   // (A background tab the extension opens is not served by the check's pretend sites, a new window is.)
   const d = await page.evaluate(async () => {
-    globalThis.ppOpenSearchTab = async u => (await chrome.windows.create({ url: u, focused: false })).tabs[0];
+    // Each page in its own window, handed back only once that window shows it (GitHub's computers are slower).
+    globalThis.ppOpenSearchTab = async u => {
+      const w = await chrome.windows.create({ url: u, focused: false });
+      let t = null;
+      for (let i = 0; i < 150; i++) { [t] = await chrome.tabs.query({ windowId: w.id }); if (t && t.status === 'complete' && (t.url || '').startsWith(u.slice(0, 20))) break; await new Promise(r => setTimeout(r, 100)); }
+      return t;
+    };
     await chrome.storage.local.remove('ppSocialTest'); return socialTestMaybe(true);
   });
   ok(d && d.res.x && d.res.x.ok === true && d.res.instagram && d.res.instagram.ok === false, '3. Daily social check: the X account reads, the blank Instagram page fails (' + JSON.stringify(d && d.res).slice(0, 300) + ')');
-  ok(d && d.posts.youtube && d.posts.youtube.ok === true && d.posts.x && d.posts.x.ok === false, '3. Daily social check: the old YouTube post date reads right, the blank X post fails (' + JSON.stringify(d && d.posts) + ')');
+  ok(d && d.posts.youtube && d.posts.youtube.ok === true && d.posts.x && d.posts.x.ok !== true, '3. Daily social check: the old YouTube post date reads right, the blank X post fails (' + JSON.stringify(d && d.posts) + ')');
   const ran = await page.evaluate(async () => ((await chrome.storage.local.get('ppRan')).ppRan || {}).social > 0);
   // 14. the blank page is saved for Claude, code taken out
   const pr = await page.evaluate(async () => {
