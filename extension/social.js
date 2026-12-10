@@ -430,9 +430,40 @@ const PP_SOCIAL = (() => {
         const aff = [...head.querySelectorAll('a[href]')].find(a => a.querySelector('img'));
         if (aff) { const im = aff.querySelector('img'); x.affiliate = [aff.getAttribute('aria-label'), im && im.getAttribute('alt'), aff.getAttribute('href')].filter(Boolean).join(' · '); }
       }
+      // 2026-12 (Ben: "is the account type bot still working?"): X's new web page has no
+      // data-testid marks at all, so nothing above was found and every X account came out
+      // "Not known". The new page: the name is the h1, the check is an icon named for its kind
+      // (#icon-verified-business-color = gold, -government- = grey, -premium- = paid blue), and
+      // category, place, website and join date each sit next to their own little icon.
+      if (!head) {
+        const h1 = document.querySelector('main h1');
+        if (h1) {
+          x.name = (h1.innerText || '').split('\n')[0].trim();
+          const near = h1.parentElement || h1;
+          const use = near.querySelector('svg use[href^="#icon-verified"]') || [...near.querySelectorAll('svg use')].find(u => /icon-verified/.test(u.getAttribute('href') || u.getAttribute('xlink:href') || ''));
+          if (use) {
+            const id = use.getAttribute('href') || use.getAttribute('xlink:href') || '';
+            x.check = /business|gold/i.test(id) ? 'gold' : /government|grey|gray/i.test(id) ? 'grey' : 'blue';
+            x.checkLabel = id.replace(/^#/, '');
+          }
+          let root = h1;
+          for (let k = 0; k < 10 && root.parentElement; k++) { root = root.parentElement; if (root.querySelector('a[href$="/followers"], a[href$="/verified_followers"]')) break; }
+          const bio = [...root.querySelectorAll('div[dir="auto"]')].find(d => !d.contains(h1) && !d.querySelector('h1'));
+          if (bio) x.bio = (bio.innerText || '').trim();
+          const item = n => { const ic = root.querySelector('svg[data-icon="' + n + '"]'); return ic && ic.parentElement ? (ic.parentElement.innerText || '').trim() : ''; };
+          x.category = item('icon-briefcase');
+          x.place = item('icon-location-pin');
+          const web = item('icon-link');
+          if (web && /^[\w.-]+\.[a-z]{2,}(\/\S*)?$/i.test(web.replace(/^https?:\/\//, '').replace(/…$/, ''))) x.url = 'https://' + web.replace(/^https?:\/\//, '').replace(/…$/, '');
+          x.items = [x.category, x.place, web, item('icon-calendar')].filter(Boolean).join('\n');
+          const aff = [...near.querySelectorAll('a[href]')].find(a => a.querySelector('img'));
+          if (aff) { const im = aff.querySelector('img'); x.affiliate = [aff.getAttribute('aria-label'), im && im.getAttribute('alt'), aff.getAttribute('href')].filter(Boolean).join(' · '); }
+          x.layout = 'new';
+        }
+      }
       const fl = [...document.querySelectorAll('a[href$="/verified_followers"], a[href$="/followers"]')].find(a => /follower/i.test(a.innerText || ''));
       if (fl) x.followers = (fl.innerText || '').trim();
-      x.labels = [...document.querySelectorAll('[data-testid="primaryColumn"] [aria-label*="government" i], [data-testid="primaryColumn"] [aria-label*="official" i], [data-testid="primaryColumn"] [aria-label*="label" i]')].map(e => e.getAttribute('aria-label')).slice(0, 6).join(' · ');
+      x.labels = [...document.querySelectorAll('[data-testid="primaryColumn"] [aria-label*="government" i], [data-testid="primaryColumn"] [aria-label*="official" i], [data-testid="primaryColumn"] [aria-label*="label" i], main [aria-label*="government" i], main [aria-label*="state-affiliated" i]')].map(e => e.getAttribute('aria-label')).slice(0, 6).join(' · ');
     }
     // 4.24: the profile's own name as the page shows it (Facebook, YouTube...): the big heading.
     const h1 = [...document.querySelectorAll('[role="main"] h1, #page-header h1, ytd-channel-name #text, h1')].map(e => (e.innerText || e.textContent || '').split('\n')[0].trim()).find(t => t && t.length <= 80 && !/^(notifications|facebook|youtube|home|chats|menu)$/i.test(t)) || '';
@@ -552,6 +583,20 @@ const PP_SOCIAL = (() => {
   // turn it on), so only fan, news, organisation and creator words in it mean anything.
   const isXPlat = p => /^(x|twitter)\.com$/i.test(String(p || ''));
   const selfCat = (plat, cat) => isXPlat(plat) && !!cat && !CAT_FAN.test(cat) && !CAT_NEWS.test(cat) && !CAT_ORG.test(cat) && !CAT_CREATOR.test(cat);
+  // What a gold check (an organisation X verified) means: usually a business (Ben, 2026-12).
+  const NEWS_NAME = /\b(news|newspaper|times|post|tribune|journal|gazette|herald|magazine|media|radio|tv|press|daily|weekly|chronicle|courier|observer|telegraph|reporter|broadcast(?:ing)?)\b/i;
+  function goldType(cat, name, bio) {
+    if (cat && CAT_NEWS.test(cat)) return 'News or media';
+    if (cat && /non-?profit|charity|school|university|college|church|religious/i.test(cat)) return 'Organisation';
+    if (NEWS_NAME.test(name || '') || /\bjournalism\b|\bnews(?:room)?\b/i.test(bio || '')) return 'News or media';
+    return 'Business';
+  }
+  // Gold-check accounts read before this were called Organisation: work it out again from the
+  // details already read (no new read needed).
+  function goldRecheck(i) {
+    if (!i || i.verified !== 'gold' || i.type !== 'Organisation' || (i.v || 0) >= 7) return i;
+    return { ...i, type: goldType(i.category, i.name, ''), typeSure: 'sure' };
+  }
   // X accounts read before 4.49.2 were called Business from the category alone: work it out again
   // from the details already read (no new read needed).
   function xRecheck(acct, i) {
@@ -572,7 +617,7 @@ const PP_SOCIAL = (() => {
     if (mine) return { type: mine, sure: 'you', why: 'set by you' };
     const q = quickType(acct, title);
     if (q && q.type === 'Government') return q;
-    const i = info && info.ok ? xRecheck(acct, info) : null;
+    const i = info && info.ok ? goldRecheck(xRecheck(acct, info)) : null;
     if (i) {
       const qi = i.name ? quickType({ ...acct, name: i.name }) : null;
       if (i.type === 'Government') return { type: 'Government', sure: 'sure', why: i.gov || 'the profile' };
@@ -685,6 +730,7 @@ const PP_SOCIAL = (() => {
     f.country = (after(/(?:Account based in|Based in|Primary country\/region location for people who manage this Page|Country\/region location for people who manage this Page|Country\/region)\s*(?:includes)?\s*:?\s*\n?\s*(?:includes:?\s*\n?\s*)?([^\n]{2,60})/i)[0] || '').replace(/\s*\(\d+\)$/, '').trim();
     if (f.country && (!/^[A-Z][A-Za-z .,'()&-]{1,59}$/.test(f.country) || /^includes/i.test(f.country))) f.country = '';
     // 4.24 : else the place on the profile ("Boston, MA, United States", "Lives in Austin, Texas").
+    if (!f.country && X && X.place) { const c = placeCountry(X.place) || (/^(USA|U\.S\.A?\.?|US|United States(?: of America)?)$/i.test(X.place.trim()) ? 'United States' : ''); if (c) { f.country = c; f.place = X.place; } }
     if (!f.country) {
       const det = /(?:^|\n)\s*(?:Details|Intro)\s*\n((?:.*\n?){1,6})/.exec(text);
       const lines = det ? det[1].split('\n').map(l => l.replace(/^(Lives in|From|Based in)\s+/i, '').trim()) : [];
@@ -705,7 +751,7 @@ const PP_SOCIAL = (() => {
     f.ok = f.followers != null || !!f.name || !!f.category || !!f.country;
     // What kind of account: the site says it, or the signs add up.
     const btn = (prof.buttons || []).join(' | ');
-    f.v = 6;   // 6 (4.49.2): X category alone is not Business; 4.24: X fixes and government; 4 (4.30.1): viewer's own data left out; 5 (4.35): person and more government signs
+    f.v = 7;   // 7 (2026-12): X's new page read, gold check = Business; 6 (4.49.2): X category alone is not Business; 4.24: X fixes and government; 4 (4.30.1): viewer's own data left out; 5 (4.35): person and more government signs
     const name = f.name + ' ' + bareName(acct);
     if (/shop now|shop$|view shop|book now|book$|order (now|online)|call now|get directions|directions|send email|email$|contact$|contact us|visit website|buy tickets|start order/i.test(btn)) f.signs.push('a "' + ((btn.match(/shop now|view shop|book now|order now|order online|call now|get directions|send email|contact us|visit website|buy tickets|start order|shop|book|contact|email|directions/i) || ['Contact'])[0]) + '" button');
     if (BIZ_WORDS.test(name) || BIZ_WORDS.test(bio)) f.signs.push('a business word in the name or bio ("' + ((name.match(BIZ_WORDS) || bio.match(BIZ_WORDS))[0]) + '")');
@@ -739,7 +785,10 @@ const PP_SOCIAL = (() => {
     const qt = quickType(acct);
     if (qt && qt.type !== 'Government') { f.personWhy = qt.type === 'Person' ? qt.why : ''; set(qt.type, qt.sure); }
     if (plat === 'facebook.com' && !/(?:^|\n)\s*Page\s*·/.test(text) && (/(?:^|\n)\s*[\d.,]+\s?[KkMm]?\s+(?:mutual\s+)?friends\b/.test(top) || /(?:^|\n)\s*Personal details\s*(?:\n|$)/.test(text))) { f.personWhy = /friends/.test(top) ? 'a friends count (only personal profiles have friends)' : '"Personal details" (only personal profiles have them)'; set('Person', 'sure'); }
-    if (f.verified === 'gold' || f.verified === 'grey') set('Organisation', 'sure');
+    if (f.verified === 'grey') set('Organisation', 'sure');
+    // 2026-12 (Ben): a gold check (X verified organisation) is usually a business. A news
+    // category or name makes it News or media, a charity or school category an Organisation.
+    if (f.verified === 'gold') set(goldType(cat, f.name, bio), 'sure');
     if (f.company) set('Business', 'sure');
     // 4.49.2 : on X anyone can switch on a "professional" category ("Entertainment &
     // Recreation") with one tap, personal accounts too, so it is a sign at most, never the answer.
