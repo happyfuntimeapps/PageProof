@@ -2867,6 +2867,29 @@ const FC = (() => {
     await Promise.all([0, 1, 2, 3].map(async () => { while (i < list.length) { const c = list[i++]; if (await siteCountry(c.site, c.url).catch(() => '')) n++; } }));
     return { found: n, left: Math.max(0, todo.filter(c => !have.has(c.site) || have.get(c.site).cc === undefined).length - list.length) };
   }
+  // 2026-12-10 (Ben): "Embed" tag. A picture on cloud hosting or an image service the site pays for
+  // (CloudFront, S3, imgix, Cloudinary, wp.com, Google storage ...) is the site's own copy, not an
+  // embed. Matched on the picture's main address only, so cdn.nypost.com still counts as nypost.com.
+  const HOSTING = /(^|\.)(cloudfront\.net|akamaized\.net|akamaihd\.net|akamai\.net|akamaitechnologies\.com|edgesuite\.net|edgekey\.net|fastly\.net|fastlylb\.net|fastly\.com|cloudflare\.com|imagedelivery\.net|r2\.dev|cloudflarestorage\.com|cloudinary\.com|imgix\.net|imagekit\.io|sirv\.com|twic\.pics|wp\.com|wordpress\.com|squarespace-cdn\.com|squarespace\.com|wixstatic\.com|wix\.com|shopify\.com|shopifycdn\.com|ggpht\.com|googleusercontent\.com|googleapis\.com|gstatic\.com|blogspot\.com|blogger\.com|amazonaws\.com|media-amazon\.com|ssl-images-amazon\.com|azureedge\.net|azurefd\.net|windows\.net|digitaloceanspaces\.com|backblazeb2\.com|b-cdn\.net|bunnycdn\.com|kxcdn\.com|cdn77\.org|stackpathcdn\.com|stackpathdns\.com|jsdelivr\.net|githubusercontent\.com|github\.io|netlify\.app|vercel\.app|pages\.dev|firebasestorage\.app|appspot\.com|arcpublishing\.com|brightspotcdn\.com|ctfassets\.net|sanity\.io|storyblok\.com|prismic\.io|ghost\.io|hubspotusercontent[\w-]*\.net|hubspot\.net|wsimg\.com|weebly\.com|website-files\.com|webflow\.com|jimcdn\.com|zyrosite\.com|hostinger\.com|wpenginepowered\.com|wpengine\.com|kinsta\.cloud|pantheonsite\.io|typepad\.com|tumblr\.com|imgur\.com|ibb\.co|imgbb\.com|postimg\.cc|imageshack\.com|photobucket\.com|staticflickr\.com|flickr\.com|smugmug\.com|miro\.medium\.com|substackcdn\.com|gannett-cdn\.com|tegna-media\.com|ytimg\.com|vimeocdn\.com|libsyn\.com|imgbox\.com|weserv\.nl|statically\.io)$/;
+  // Where the picture really comes from: wp.com's photo service (i0.wp.com/nypost.com/...) passes
+  // another site's picture through, so the address inside it counts.
+  function picHost(c) {
+    const ix = c.img && /^https?:/.test(c.img) ? urlOf(c.img) : null;
+    if (!ix) return '';
+    const h = ix.host.replace(/^www\./, '').toLowerCase();
+    const m = /^i\d\.wp\.com$/.test(h) && /^\/([a-z0-9-]+(\.[a-z0-9-]+)+)\//i.exec(ix.pathname);
+    return m ? m[1].replace(/^www\./, '').toLowerCase() : h;
+  }
+  // The picture lives on the site's own servers or hosting: same main address, cloud hosting or an
+  // image service, or a picture address with the site's own name in it (nyt.com for nytimes.com,
+  // bostonglobe-prod.cdn.arcpublishing.com for bostonglobe.com).
+  function ownHosting(ih, site) {
+    if (!ih) return false;
+    const b = baseOf(ih), sb = baseOf(site);
+    if (b === sb || HOSTING.test(b) || HOSTING.test(ih) || /cdn$/.test(b.split('.')[0])) return true;
+    const L = sb.split('.')[0], P = b.split('.')[0];
+    return (L.length >= 4 && ih.includes(L)) || (P.length >= 3 && L.startsWith(P)) || (L.length >= 3 && P.startsWith(L));
+  }
   function useOf(c) {
     const site = c.site || '';
     const ix = c.img && /^https?:/.test(c.img) ? urlOf(c.img) : null, ih = ix ? ix.host.replace(/^www\./, '') : '';
@@ -2876,9 +2899,11 @@ const FC = (() => {
     if (CDN_SOCIAL.test(ih) && typeof PP_SOCIAL === 'undefined') return 'social';
     if (SHOP.test(site) || /\/(products?|shop|store|item|listing|buy)\//i.test(c.url || '') || /\.shop$|\.store$/.test(site)) return 'shop';
     if (!ih) return 'unknown';
-    if (baseOf(ih) === baseOf(site) || /(wp\.com|cloudfront\.net|akamaized\.net|cloudinary\.com|imgix\.net|squarespace-cdn\.com|wixstatic\.com|shopify\.com|ggpht\.com|googleusercontent\.com|bp\.blogspot\.com|amazonaws\.com|fastly|cdn\.)/.test(ih)) return 'copied';
+    if (ownHosting(picHost(c), site.replace(/^www\./, '').toLowerCase())) return 'copied';
     return 'embedded';
   }
+  // The other website the picture is pulled from ('nypost.com'), or '' when it isn't an embed.
+  const embedFrom = c => c.use === 'embedded' || (!c.use && useOf(c) === 'embedded') ? baseOf(picHost(c)) : '';
   const USE = { copied: ['Copied onto their site', 'They saved the photo on their own server.'], embedded: ['Shown from another site', 'Their page shows the photo straight from another website (hotlinked or embedded).'],
     social: ['Social post', 'Posted on Facebook, Instagram, X or a similar site.'], shop: ['Shop or ad', 'A shop page, product listing or ad. Commercial use.'], unknown: ['Not known', 'The search site didn\'t say where the photo file lives.'] };
   // Signs a site may be a copycat or fly-by-night. Only things PageProof can actually see.
@@ -4324,6 +4349,6 @@ const FC = (() => {
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine,
-    isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,
+    isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, embedFrom, picHost, ownHosting, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,
     countDrive, otherKind, backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };
 })();
