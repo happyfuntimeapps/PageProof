@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.144.1** (10 Dec 2026).
+Last updated: version **4.144.2** (10 Dec 2026).
 
 ---
 
@@ -199,6 +199,7 @@ Last updated: version **4.144.1** (10 Dec 2026).
 - **Folders left out.** Each client's page lists the folders PageProof can't open and why. (4.140)
 - **Smart big shoots: safety rules.** Sets of 2 or 3 and curated shoots (nearly every photo different) search every photo, and a photo rests only when it is at least 90% like its lead. One switch in Big shoot settings; the test's what-if replays it on or off. (4.141)
 - **Two lanes on Keep searching › Now.** Google Lens and Yandex + Bing each have their own box: photo, Skip for now, countdown, last Google result and Up next. (4.144)
+- **Breaking News waits out Google's "Verifying your request" pages** so every article Google lists is read, not just the first one or two. (4.144.2)
 
 ## 5. Review the copies found
 
@@ -719,3 +720,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.143.2 | 10 Dec | Fix: Broken copy pictures load again by themselves |
 | 4.144 | 10 Dec | Keep searching › Now in two boxes (Google Lens / Yandex + Bing) |
 | 4.144.1 | 10 Dec | Fix: X posts from suspended accounts set aside |
+| 4.144.2 | 10 Dec | Fix: Breaking News finds every article Google lists |
