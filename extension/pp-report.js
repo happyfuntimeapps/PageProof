@@ -176,6 +176,15 @@ const PP_REPORT = (() => {
       const v = k => c(W, 'engv.' + e + '.' + k), tot = ['same', 'maybe', 'different', 'logos', 'cant'].reduce((a, k) => a + v(k), 0);
       if (tot >= 40 && v('cant') / tot >= 0.5) out.push(['bad', pct(v('cant'), tot) + '% of ' + ENGN[e] + '\'s links could not be checked in the last 3 days', 'Their pictures were blocked or could not be read, so they were thrown out. ' + num(v('cantOnly')) + ' of them were found only by ' + ENGN[e] + '.']);
     }
+    // 2026-12: a social site's profiles stopped reading (X changed its page and every X account
+    // came out "Not known"). Profiles that loaded but showed no name or followers, last 3 days.
+    {
+      const W = PP_STATS.sum(lastDays(3).map(k => days[k]));
+      for (const [k, n] of [['x', 'X'], ['instagram', 'Instagram'], ['facebook', 'Facebook'], ['threads', 'Threads'], ['tiktok', 'TikTok'], ['youtube', 'YouTube'], ['linkedin', 'LinkedIn']]) {
+        const all = c(W, 'acctread.' + k + '.n'), blank = c(W, 'acctread.' + k + '.blank');
+        if (all >= 4 && blank / all >= 0.75) out.push(['bad', 'PageProof could not read ' + n + ' profiles (' + blank + ' of ' + all + ' in the last 3 days)', 'The pages opened but no name or followers were found, so account types show "Not known". ' + n + ' may have changed its page, or this browser is signed out of it. Save stats for Claude and send the file.']);
+      }
+    }
     // No new copies on a busy day, when there usually are some.
     const lastBusy = [...recent].reverse().find(([, d]) => c(d, 'photos') >= 50);
     const rate = c(before, 'photos') ? c(before, 'copies.new') / c(before, 'photos') : 0;
@@ -270,6 +279,7 @@ const PP_REPORT = (() => {
     if (!sites.length) L.push('  None.'); else for (const [s, v] of sites) L.push('  ' + s + ': ' + v.f + ' / ' + v.s + ' / ' + v.b);
     L.push('', 'Helpers');
     for (const [k, l] of [['page', 'Their page check (during searches)'], ['own', 'No picture from the search site: read their page instead'], ['exact', 'Google said exact: read their page'], ['post', 'Post check (Copies found)'], ['acct', 'Account reader'], ['repost', 'Repost check'], ['owner', 'Who\'s behind this site']]) if (c(D, 'job.' + k + '.n')) L.push('  ' + l + ': ' + num(c(D, 'job.' + k + '.n')) + ' done, ' + ms(usual(D, 'job.' + k)) + ' usual, ' + num(c(D, 'job.' + k + '.fail')) + ' failed');
+    { const rd = ['x', 'instagram', 'facebook', 'threads', 'tiktok', 'youtube', 'linkedin', 'other'].filter(k => c(D, 'acctread.' + k + '.n')).map(k => k + ' ' + num(c(D, 'acctread.' + k + '.n')) + ' read, ' + num(c(D, 'acctread.' + k + '.blank')) + ' blank'); if (rd.length) L.push('  Account pages by site: ' + rd.join(' · ')); }
     const lim = Object.entries(D.c).filter(([k]) => k.startsWith('limit.'));
     if (lim.length) L.push('  Site limits: ' + lim.map(([k, n]) => k.replace('limit.rest.', 'rested ').replace('limit.held.', 'held for ') + ' ' + n).join(', '));
     if (m.pz) {
