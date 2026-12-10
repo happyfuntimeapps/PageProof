@@ -32,7 +32,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
       title: t(head.querySelector('h1')), lede: !!head.querySelector('.lede'),
       tabs: all('.kctl .utabs button').map(t), on: all('.kctl .utabs button.on').map(t).join(),
       ctl: ['.utabs', '[data-act="keepon"]', '.kpausew > summary', '[data-act="keepshow"]'].map(s => { const e = q('.kctl ' + s); return e ? Math.round(e.getBoundingClientRect().top) : -1; }),
-      hero: t(q('#keepNow .khm')), big: !!q('#keepNow img.kbig'), next: all('.knext .knr').map(r => t(r.querySelector('.kwhy'))),
+      hero: t(q('#keepNow')), big: !!q('#keepNow img.kbig'), next: all('.knext .knr').map(r => t(r.querySelector('.kwhy'))),
       eng: all('#keepSites .ksr.e').map(t), soc: all('#keepSites .ksr.s').map(t), more: t(q('#keepSites .kscol + .kscol .kh2')),
       tiles: all('#keepTiles .kt2').map(x => t(x.querySelector('b')) + ' ' + t(x.querySelector('.l'))),
       rec: all('#keepRecent .krr').map(t), recPics: all('#keepRecent .krr img').length,
@@ -43,8 +43,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Copies found ?› ?Keep searching$/.test(n.title) && !n.lede, 'The title is "Copies found › Keep searching" with no sentence under it (' + n.title + ')');
   ok(n.tabs.join('|') === 'Now|Progress|Settings' && n.on === 'Now', 'Three tabs: Now, Progress and Settings (Clients lives in Clients and photos since 4.115) (' + n.tabs.join(', ') + ')');
   ok(n.ctl.every(y => y > 0) && Math.max(...n.ctl) - Math.min(...n.ctl) <= 24, 'The On switch, Pause and Show search window sit on the tab line (' + n.ctl.join(', ') + ')');
-  ok(/Searching now/.test(n.hero) && /now-photo\.jpg/.test(n.hero) && /Client 3/.test(n.hero) && /Google Lens, Yandex/.test(n.hero) && /Speed step 3 of 4/.test(n.hero) && n.big, 'Searching now: the photo, its name, its client, the search sites and the speed step');
-  ok(n.next.length === 5 && n.next.every(w => w.length > 3), 'Up next lists the next 5 photos, each with why it is next (' + n.next.join(', ') + ')');
+  ok(/Searching now/.test(n.hero) && /now-photo\.jpg/.test(n.hero) && /Client 3/.test(n.hero) && /Google Lens/.test(n.hero) && /Yandex \+ Bing/.test(n.hero) && /Speed step 3 of 4/.test(n.hero) && n.big, 'Searching now: the photo, its name, its client, a box per lane (Google Lens, Yandex + Bing) and the speed step');
+  ok(n.next.length >= 2 && n.next.length <= 6 && n.next.every(w => w.length > 3), 'Each lane lists its Up next (3 at most), each with why it is next (' + n.next.join(', ') + ')');
   ok(n.eng.length === 3 && /Google Lens.*Working.*41 today/.test(n.eng[0]) && /Yandex.*are you a robot.*Rests until.*31 today/.test(n.eng[1]) && /Bing.*Working.*57 today/.test(n.eng[2]), 'Search sites: a light, a rest time and today\'s count for Google Lens, Yandex and Bing');
   ok(n.soc.length === 4 && /Instagram.*too many requests.*Cooling down until.*212 of 300 today/.test(n.soc[0]) && /Facebook.*1 page every 20 s.*Working.*118 of 400 today/.test(n.soc[1]) && /4 more working/.test(n.more), 'Social media: the pace, today\'s count out of the daily limit, and "Cooling down until" after too many requests');
   ok(n.tiles.length === 4 && /^41 Photos searched today/.test(n.tiles[0]) && /^6 New copies today/.test(n.tiles[1]) && /Photos a day at this speed/.test(n.tiles[2]) && /% Every photo searched once/.test(n.tiles[3]), 'Four number tiles (' + n.tiles.join(' | ') + ')');

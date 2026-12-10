@@ -56,23 +56,29 @@ const kDay = iso => new Date(iso + 'T12:00:00').toLocaleDateString(undefined, { 
 
 // Up next: a look at the line without taking anything from it. The line can take a moment to
 // build on a big library, so the page never waits long for it: it shows when it is ready.
+// 2026-12-10 (Ben's pick 5): each lane has its own Up next. g = Google's line (full searches),
+// f = the Yandex + Bing quick-look line.
 let KEEP_NEXT = null, KEEP_NEXT_P = null;
-async function keepUpNext(skipId) {
+async function keepUpNext(skipIds) {
   if (KEEP_NEXT && Date.now() - KEEP_NEXT.at < 20000) return KEEP_NEXT.list;
   if (!KEEP_NEXT_P) {
     KEEP_NEXT_P = (async () => {
       try {
-        const ps = await FC.next(6, new Set(skipId ? [skipId] : []), { solo: false });
+        const skip = new Set((skipIds || []).filter(Boolean));
         const clients = new Map((await FC.DB.all('clients')).map(c => [c.name, c]));
-        const list = [];
-        for (const p of ps.slice(0, 5)) {
+        const row = async (p, quick) => {
           const c = clients.get(p.client);
-          const why = p.flag === 'hi' ? '⚑ High priority' : p.hot ? 'Copies just found' : c && c.priority ? '★ Priority client' : !FC.searchedOnce(p) ? 'First search' : p.stolen ? 'Stolen before' : 'Keeping up to date';
+          const why = p.flag === 'hi' ? '⚑ High priority' : p.hot ? 'Copies just found' : c && c.priority ? '★ Priority client' : quick ? (p.quickAt ? 'Looking again' : 'First look') : !FC.searchedOnce(p) ? 'First search' : p.stolen ? 'Stolen before' : 'Keeping up to date';
           let thumb = ''; try { thumb = await FC.thumbOf(p) || ''; } catch (e) { /* no picture kept */ }
-          list.push({ id: p.id, name: p.name || '', client: p.client || '', why, thumb });
-        }
+          return { id: p.id, name: p.name || '', client: p.client || '', why, thumb };
+        };
+        const gs = await FC.next(4, skip, { solo: false });
+        const fs = await FC.next(4, new Set([...skip, ...gs.map(p => p.id)]), { solo: false, quick: true });
+        const list = { g: [], f: [] };
+        for (const p of gs) list.g.push(await row(p, false));
+        for (const p of fs) list.f.push(await row(p, true));
         KEEP_NEXT = { at: Date.now(), list };
-      } catch (e) { KEEP_NEXT = { at: Date.now(), list: [] }; }
+      } catch (e) { KEEP_NEXT = { at: Date.now(), list: { g: [], f: [] } }; }
       KEEP_NEXT_P = null;
       return KEEP_NEXT.list;
     })();
@@ -84,6 +90,16 @@ async function keepUpNext(skipId) {
   KEEP_NEXT_P && KEEP_NEXT_P.then(() => { if (state.shown === 'keep' && (state.keepTab || 'now') === 'now') renderAuto(); });
   return KEEP_NEXT ? KEEP_NEXT.list : null;
 }
+// The two lanes (Google | Yandex + Bing) from the search window's status. An older search window
+// (before an update reloads it) has no lanes: its one photo goes in the lane its sites say.
+function keepLanes(st) {
+  if (st && st.lanes && st.lanes.g && st.lanes.f) return st.lanes;
+  const c = st && st.current, sub = String((c && c.sub) || '');
+  const g = !!c && /Google/.test(sub), f = !!c && (!g || /Yandex|Bing/.test(sub));
+  return { g: { cur: g ? c : null, at: 0, gap: 0 }, f: { cur: f ? c : null, at: 0, gap: 0, withG: g && f }, old: true };
+}
+const kAbout = ms => ms < 50000 ? 'about ' + Math.max(5, Math.round(ms / 5000) * 5) + ' s' : ms < 90000 ? 'about 1 min' : 'about ' + Math.round(ms / 60000) + ' min';
+
 // The account details reader: is it on, and what is it doing now.
 async function keepAcctInfo() {
   const st = await api.storage.local.get(['ppAcctRead', 'fcAcctRead', 'fcAcctLimits']);
@@ -158,27 +174,72 @@ V.keep = async () => {
   let body = '';
   // ================================================================ NOW
   if (TAB === 'now') {
-    const cur = alive && st.current ? st.current : null;
-    const next = await keepUpNext(cur && cur.id);
     const clients = new Map((await FC.DB.all('clients')).map(c => [c.name, c]));
-    const parts = cur ? String(cur.sub || '').split(' · ') : [];
-    const chips = cur ? `<div class="kchips">${parts[0] ? `<span class="kchip">${kAv(parts[0])}${esc(parts[0])}</span>` : ''}${parts.slice(1).map(x => `<span class="kchip pl">${esc(x.replace(/^on /, ''))}</span>`).join('')}${clients.get(parts[0]) && clients.get(parts[0]).priority ? `<span class="kchip">${KI.star}Priority client</span>` : ''}</div>` : '';
     const top = [60, 40, 30].includes(+k.ladderTop) ? +k.ladderTop : 40, nSteps = FC.LADDER.indexOf(top) + 1, gStep = lad && lad.g ? lad.g.step + 1 : 1;
     const offText = { off: 'Turn it on and PageProof searches your clients\' photos in the background while you work. You can stop it any time.', paused: 'Paused by you. Press Resume and it carries on where it was.', closed: 'Its search window was closed, so no new photos are being searched.' }[s];
-    const hero = `<section class="card khero" id="keepNow">
-      ${cur ? `<img class="kbig" src="${safeImg(cur.thumb)}" alt="">` : `<span class="kbig none">${KI.photo}</span>`}
+    const brokenE = await FC.brokenEngines(), restE = Object.fromEntries(Object.entries(store.fcRest || {}).filter(([, t]) => t > Date.now()));
+    const engOnE = ((store.rsSettings || {}).engines) || {};
+    let hero;
+    // Off, paused, closed or still starting: one calm card that says so (as before).
+    if (offText || !alive) {
+      hero = `<section class="card khero" id="keepNow">
+      <span class="kbig none">${KI.photo}</span>
       <div class="khm">
-        ${s === 'off' ? '' : `<span class="klive${s === 'running' ? '' : ' idle ' + s}">${s === 'running' ? '<span class="kpulse2"></span>Searching now' : esc(tl)}</span>`}
-        <h2>${cur ? esc(cur.name) : s === 'off' ? 'Keep searching is off' : esc(offText ? tl : alive ? st.text || tl : 'Starting the search window…')}</h2>
-        ${chips}
-        ${!cur && offText ? `<p class="kmuted">${esc(offText)}</p>` : ''}
+        ${s === 'off' ? '' : `<span class="klive idle ${s}">${esc(tl)}</span>`}
+        <h2>${s === 'off' ? 'Keep searching is off' : esc(offText ? tl : 'Starting the search window…')}</h2>
+        ${offText ? `<p class="kmuted">${esc(offText)}</p>` : ''}
         ${s === 'off' ? `<div class="kgo" id="keepGo"><button class="btn primary kgobtn" data-act="keepturnon">${KI.play}Turn on Keep searching</button><span class="kfaint">About ${perDay.toLocaleString()} photos a day on this computer</span></div>` : ''}
-        ${cur && s === 'running' && cur.id ? `<div class="kskip"><button class="btn kbtn" data-act="keepskip" data-v="${esc(cur.id)}" title="Stop this photo's search for now and go straight to the next one. It stays in the line and is searched again later.">${KI.next}Skip for now</button><span class="kfaint">Goes to the next photo. This one is searched again later.</span></div>` : ''}
-        ${k.on ? `<div class="kmeta"><span>${KI.clock}1 photo every ${secWords(Math.round(rate.gSec))} on Google, every ${secWords(Math.round(rate.fSec))} on Yandex and Bing</span><span>${KI.step}${rate.ladOn ? `Speed step ${gStep} of ${nSteps}` : esc(pace) + ' pace'} · about ${perDay.toLocaleString()} photos a day</span></div>` : ''}
-      </div>
-      <div class="knext"><div class="kh3">Up next <span>in about this order</span></div>
-        ${next == null ? '<p class="kfaint">Working out the line…</p>' : next.length ? next.map(p => `<div class="knr">${p.thumb ? `<img src="${safeImg(p.thumb)}" alt="">` : `<span class="knph">${KI.photo}</span>`}<span class="kn1"><b title="${esc(p.name)}">${esc(p.name)}</b><span>${esc(p.client)} · <span class="kwhy">${esc(p.why)}</span></span></span></div>`).join('') : '<p class="kfaint">Nothing is due right now. Every photo is up to date.</p>'}
       </div></section>`;
+    } else {
+      // 2026-12-10 (Ben's picks 1-6): Google Lens and Yandex + Bing each get their own box.
+      const L = keepLanes(st), now = Date.now();
+      const next = await keepUpNext([L.g.cur && L.g.cur.id, L.f.cur && L.f.cur.id]);
+      const lastLane = (await api.storage.local.get('fcLastLane')).fcLastLane || {};
+      const chip = name => name ? `<div class="kchips"><span class="kchip" title="${clients.get(name) && clients.get(name).priority ? 'Priority client' : ''}">${kAv(name)}${esc(name)}${clients.get(name) && clients.get(name).priority ? KI.star : ''}</span></div>` : '';
+      const found = r => r.fresh > 0 ? plural(r.fresh, 'new copy', 'new copies') : r.links > 0 ? 'only copies seen before' : 'nothing found';
+      const lane = (id, engs, title, kind, sec) => {
+        const ln = L[id], c = ln.cur, list = next ? next[id] || [] : null;
+        const es = engs.filter(e => engOnE[e] !== false);
+        const restAt = es.length && es.every(e => restE[e] || brokenE[e]) ? Math.min(...es.map(e => restE[e] || brokenE[e])) : 0;
+        const nextAt = ln.at && ln.at > now ? ln.at : 0;
+        // What the lane is doing: searching a photo, waiting for its turn, resting or switched off.
+        const tag = c ? `<span class="klive"><span class="kpulse2"></span>Searching now</span>`
+          : !es.length ? `<span class="klive idle">Switched off</span>`
+          : restAt ? `<span class="klive idle resting">Rests until ${esc(kClock(restAt))}</span>`
+          : s === 'running' || s === 'waiting' ? `<span class="klive idle"><span class="kdot"></span>${nextAt ? 'Next search in ' + kAbout(nextAt - now) : 'Next search soon'}</span>`
+          : `<span class="klive idle ${s}">${esc(tl)}</span>`;
+        const nx = !c && list && list[0] ? list[0] : null;
+        const shown = c ? { id: c.id, name: c.name, client: c.client != null ? c.client : String(c.sub || '').split(' · ')[0], thumb: c.thumb } : nx;
+        const nowBox = shown ? `<div class="klnow${c ? '' : ' wait'}">${shown.thumb ? `<img class="kbig" src="${safeImg(shown.thumb)}" alt="">` : `<span class="kbig none">${KI.photo}</span>`}
+          <div class="khm">${c ? '' : `<span class="kfaint">Next on ${esc(title)}</span>`}<h2 title="${esc(shown.name)}">${esc(shown.name)}</h2>${chip(shown.client)}
+            ${c && id === 'f' && L.f.withG ? '<span class="kfaint">With Google: its first full search</span>' : c && c.owed ? '<span class="kfaint">Catching up after a rest</span>' : ''}
+            ${shown.id && shown.id !== 'selftest' && (c ? s === 'running' : true) ? `<div class="kskip"><button class="btn kbtn" data-act="keepskip" data-v="${esc(shown.id)}" title="${c ? 'Stop this photo\'s search for now and go straight to the next one. It stays in the line and is searched again later.' : 'Leave this photo out for an hour. It stays in the line and is searched later.'}">${KI.next}Skip for now</button></div>` : ''}
+          </div></div>`
+          : `<div class="klnow none"><span class="kbig none">${KI.photo}</span><div class="khm"><span class="kfaint">${list == null ? 'Working out the line…' : 'Nothing is due right now.'}</span></div></div>`;
+        // The countdown (pick 4): how often, when the next one starts, and a bar that fills up.
+        // While Google waits, its last search's result shows instead (pick 3).
+        const last = lastLane[id];
+        let pace = `${KI.clock}<span>1 photo every ${secWords(Math.round(ln.gap ? ln.gap / 1000 : sec))}`;
+        if (!c && id === 'g' && last && last.at) pace = `${KI.clock}<span>Last: ${esc(last.name)} at ${esc(kClock(last.at))} · <b>${esc(found(last))}</b>`;
+        else if (nextAt && !restAt) pace += ` · next one in <b>${esc(kAbout(nextAt - now))}</b>`;
+        pace += '</span>';
+        const gap = ln.gap || sec * 1000, left = nextAt ? nextAt - now : 0;
+        const bar = nextAt && !restAt && gap > 0 && !(!c && id === 'g' && last && last.at) ? `<span class="kwait" aria-hidden="true"><i style="--from:${Math.max(0, Math.min(100, (1 - left / gap) * 100)).toFixed(1)}%;animation-duration:${Math.max(1, Math.round(left / 1000))}s"></i></span>` : '';
+        const rest = (list || []).filter(p => !shown || p.id !== shown.id).slice(0, 3);
+        return `<div class="klane2" data-lane="${id}">
+          <div class="klh">${engs.map(e => `<span class="keng ${KENG[e][0]}" aria-hidden="true">${KENG[e][1]}</span>`).join('')}<b>${esc(title)}</b><span class="kfaint">· ${kind}</span><span class="sp"></span>${tag}</div>
+          ${nowBox}
+          <div class="klpace">${pace}${bar}</div>
+          <div class="knext"><div class="kh3">${c || !nx ? 'Up next' : 'Then'} on ${esc(title)} <span>in about this order</span></div>
+            ${list == null ? '<p class="kfaint">Working out the line…</p>' : rest.length ? rest.map(p => `<div class="knr">${p.thumb ? `<img src="${safeImg(p.thumb)}" alt="">` : `<span class="knph">${KI.photo}</span>`}<span class="kn1"><b title="${esc(p.name)}">${esc(p.name)}</b><span>${esc(p.client)}</span></span><span class="kwhy">${esc(p.why)}</span></div>`).join('') : '<p class="kfaint">Nothing else is due right now.</p>'}
+          </div></div>`;
+      };
+      const quiet = !['running', 'waiting', 'idle'].includes(s) && st.text ? `<span class="kfaint">${esc(st.text)}</span>` : '';
+      hero = `<section class="card klanes" id="keepNow">
+        <div class="klrow">${lane('g', ['google'], 'Google Lens', 'full search', rate.gSec)}<span class="kldiv"></span>${lane('f', ['yandex', 'bing'], 'Yandex + Bing', 'quick look', rate.fSec)}</div>
+        <div class="klfoot"><span>${KI.step}${rate.ladOn ? `Speed step ${gStep} of ${nSteps}` : esc(pace) + ' pace'} · about ${perDay.toLocaleString()} photos a day on Google</span>${quiet || '<span class="kfaint">A copy found in a quick look sends that photo to Google next.</span>'}</div>
+      </section>`;
+    }
     // Search sites: a light, today's count and when a resting site comes back.
     const broken = await FC.brokenEngines(), rest = Object.fromEntries(Object.entries(store.fcRest || {}).filter(([, t]) => t > Date.now()));
     const engOn = ((store.rsSettings || {}).engines) || {}, engN = today.eng || {};
