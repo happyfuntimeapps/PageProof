@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.145.1** (10 Dec 2026).
+Last updated: version **4.146.0** (10 Dec 2026).
 
 ---
 
@@ -433,6 +433,7 @@ Last updated: version **4.145.1** (10 Dec 2026).
 - **Daily check tries twice.** Waits 5 minutes after the browser starts; a site that gives no answer is tried again 30 minutes later before any notice. (4.140.1)
 - **Broken pictures fix themselves.** A copy picture that comes up broken (for example right after an update) is read again from PageProof's saved copy, no refresh needed. (4.143.2)
 - **Suspended or deleted X posts set aside.** X's own answer is read for each X post copy; New ones go to Set aside, Stolen ones get an Account suspended tag. (4.144.1)
+- **A calmer Home.** Problems in a red box only when something is broken; Needs you, Answer new copies and Daily routine each in their own card. (4.146)
 
 ---
 
@@ -725,3 +726,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.144.2 | 10 Dec | Fix: Breaking News finds every article Google lists |
 | 4.145 | 10 Dec | Video controls show when the post went up |
 | 4.145.1 | 10 Dec | Fix: Photos of a TV screen are never called Same |
+| 4.146 | 10 Dec | Calmer Home: problems box, Needs you, one work card, daily routine |
