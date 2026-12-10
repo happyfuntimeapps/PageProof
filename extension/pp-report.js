@@ -31,7 +31,7 @@ const PP_REPORT = (() => {
   // 2026-12-02 (Ben: "how often we have to pause or take a break"): pp-stats.js keeps one line per
   // pause. Grouped here by site, with the searches in between and the speed setting at the time.
   const PZ_KIND = {
-    robot: 'Robot check, rested', robotAsk: 'Robot check, waited for you to tick it', blank: 'Blank results page (limiting this connection), rested', zeros: 'Found nothing many times in a row, rested', unread: 'Showed results PageProof could not read (page changed), rested',
+    robot: 'Robot check, rested', robotAsk: 'Robot check, waited for you to tick it', blank: 'Blank results page (limiting this connection), rested', zeros: 'Found nothing many times in a row, rested', unread: 'Showed results PageProof could not read (page changed), rested', word: 'Did word searches instead of picture searches, rested',
     noAnswer: 'No answer many times in a row, rested', slower: 'Speed ladder stepped down', 429: 'Too many requests, rested', guard: 'Robot guard or "access denied", rested',
     dayCap: 'Reached the day\'s limit', busy: 'Computer busy', using: 'Waited while you used the PC', offline: 'Google Drive offline', resting: 'Every search site resting',
     allow: 'Waiting for one click on Allow', paused: 'Paused by you',

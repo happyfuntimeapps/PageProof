@@ -803,12 +803,19 @@ async function saveProblemPage(engine, html) {
 function onResults(t, msg) {
   const p = t.p;
   if (msg.tm) t.tm = msg.tm;
-  if (job.selftest && !msg.unreadable) {            // the daily check only counts the links
+  if (job.selftest && !msg.unreadable && !msg.wordSearch) {            // the daily check only counts the links
     p.runs[t.engine].count = (msg.links || []).length; p.runs[t.engine].pageUrl = msg.pageUrl;
     finishTask(t, 'done');
     return;
   }
   if (msg.diag && !(msg.links || []).length) saveDiag(t.engine, msg.unreadable ? 'unreadable' : 'empty', msg.diag);
+  // 2026-12-10: Bing did a word search, not a picture search (no matches to read, nothing broken in PageProof).
+  if (msg.wordSearch) {
+    PP_STATS.add('eng.' + t.engine + '.word');
+    p.runs[t.engine].word = true; p.runs[t.engine].pageUrl = msg.pageUrl;
+    finishTask(t, 'fail', ENGINES[t.engine].short + ' did a word search instead of a picture search, so it found no pages with this photo.');
+    return;
+  }
   if (msg.unreadable) {
     // Results on the page, none read: the site changed its page. Not "found nothing".
     PP_STATS.add('eng.' + t.engine + '.unread');
@@ -1846,18 +1853,18 @@ async function selfTestDone(p) {
   const res = {}, health = {};
   for (const e of job.engines) {
     const r = p.runs[e];
-    res[e] = r.state === 'done' ? (r.count || 0) : r.unread ? -2 : r.state === 'fail' ? -1 : -3;   // -3: robot check or limiting, not a fault
-    if (res[e] >= 0 || res[e] === -2) health[e] = res[e];
+    res[e] = r.state === 'done' ? (r.count || 0) : r.unread ? -2 : r.word ? -4 : r.state === 'fail' ? -1 : -3;   // -3: robot check or limiting, not a fault
+    if (res[e] >= 0 || res[e] === -2 || res[e] === -4) health[e] = res[e];
   }
   try {
     const old = (await api.storage.local.get('ppSelfTest')).ppSelfTest || {};
     await api.storage.local.set({ ppSelfTest: { ...old, at: Date.now(), res } });
     PP_STATS.add('selftest.runs');
-    const bad = Object.entries(res).filter(([, n]) => n === 0 || n === -2 || n === -1);
+    const bad = Object.entries(res).filter(([, n]) => n === 0 || n === -2 || n === -4 || n === -1);
     for (const [e] of bad) PP_STATS.add('selftest.bad.' + e);
     if (Object.keys(health).length) await FC.engineResults(health, null, false);
     if (bad.length && api.notifications) {
-      const say = ([e, n]) => ENGINES[e].short + (n === -2 ? ' showed results PageProof could not read' : n === 0 ? ' found nothing' : ' gave no answer');
+      const say = ([e, n]) => ENGINES[e].short + (n === -2 ? ' showed results PageProof could not read' : n === -4 ? ' did a word search instead of a picture search' : n === 0 ? ' found nothing' : ' gave no answer');
       api.notifications.create('ppSelfTest', { type: 'basic', iconUrl: api.runtime.getURL('icons/icon128.png'), title: 'Daily check: ' + (bad.length === 1 ? ENGINES[bad[0][0]].short + ' needs a look' : bad.length + ' search sites need a look'),
         message: bad.map(say).join('. ') + ' for the test photo (the Earth from space), which is on thousands of pages. It may have changed its page: see Settings › Health.', priority: 1 });
     }
@@ -1869,7 +1876,7 @@ function maybeIngest(p) {
   if (!p || p.ingested || !picDone(p) || R.watch) return;
   // What each search site gave back, for "is this site still working?" (-1 = no answer).
   const health = {};
-  for (const e of job.engines) { const st = p.runs[e].state; if (st === 'done') { const n = p.links.filter(l => (l.engines || []).includes(e)).length; if (n || !p.runs[e].pageOk) health[e] = n; } else if (st === 'fail') health[e] = p.runs[e].unread ? -2 : -1; }
+  for (const e of job.engines) { const st = p.runs[e].state; if (st === 'done') { const n = p.links.filter(l => (l.engines || []).includes(e)).length; if (n || !p.runs[e].pageOk) health[e] = n; } else if (st === 'fail') health[e] = p.runs[e].unread ? -2 : p.runs[e].word ? -4 : -1; }
   if (!job.engines.some(e => p.runs[e].state === 'done')) {                // nothing actually searched
     if (!p.healthNoted && Object.keys(health).length) { p.healthNoted = true; FC.engineResults(health, null, false).catch(() => {}); }
     return;

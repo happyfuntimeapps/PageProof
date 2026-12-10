@@ -311,13 +311,16 @@
       let m = {};
       try { m = JSON.parse(a ? a.getAttribute('m') : '{}') || {}; } catch (e) { /* no details */ }
       let url = m.purl ? external(m.purl) : '';
-      if (!url) { const d = it.querySelector('a.iacf_dm, .iacf_info a[href]'); url = d ? external(d.href) : ''; }
+      // 2026-12-10: the site's own link first (a selector list picked the title link, which goes to Bing).
+      if (!url) { const d = it.querySelector('a.iacf_dm') || it.querySelector('.iacf_info a[href]'); url = d ? external(d.href) : ''; }
       if (!url) continue;
       let img = m.murl || '';
       if (!img) for (const h of [m.url, a && a.getAttribute('href')]) {
         try { const v = h && new URL(h, location.href).searchParams.get('mediaurl'); if (v) { img = v; break; } } catch (e) { /* not an address */ }
       }
       if (!/^https?:/i.test(img)) img = '';
+      // A picture found by words (Bing's word search, below) carries neither: it is not a match.
+      if (!m.purl && !img) continue;
       const q = h => { try { return new URL(String(h || ''), location.href).searchParams; } catch (e) { return new URLSearchParams(); } };
       const sp = q(m.url || (a && a.getAttribute('href'))), w = +sp.get('expw'), h = +sp.get('exph');
       out.push({ url, title: clean(m.t || (a && a.getAttribute('aria-label')) || ''), thumb: imgSrc(it.querySelector('img')), img,
@@ -325,6 +328,11 @@
     }
     return out;
   }
+  // 2026-12-10 (a teammate's PC, Dec 7-9): Bing turned the picture search into a WORD search of a
+  // caption it guessed from the photo: ordinary web results (li.b_algo) and
+  // pictures found by those words, no "Pages with this image" list. Those are not matches.
+  const bingWords = () => location.pathname === '/search' && !document.querySelector('.vs-ema, .vs-erci') && !!document.querySelector('li.b_algo')
+    && ![...document.querySelectorAll('.iacfmit a[m]')].some(a => /"(purl|murl)"/.test(a.getAttribute('m') || '') || /mediaurl=/i.test(a.getAttribute('href') || ''));
   // Bing's own results page is showing (its "Pages with this image" tab is there), so no links
   // means Bing found no pages with this picture, not that Bing is broken.
   const bingPageOk = () => location.pathname === '/search' && !!(document.querySelector('.vs-ema') || document.querySelector('a[href*="vsa=3"]'));
@@ -431,6 +439,13 @@
     await settle();
     const readMs = Date.now() - r0;   // 2026-12-07: how long waiting and scrolling took (step times)
     if (robotCheck()) return send({ type: 'rsCaptcha', seen: robotSeen() });
+    // Bing's word search: its Visual Matches tab is tried once for this picture before giving up.
+    if (engine === 'bing' && bingWords()) {
+      const u = new URL(location.href), bc = u.searchParams.get('bcid') || '1';
+      if (u.searchParams.get('vsa') !== '2' && sessionStorage.getItem('ppBingVsa2') !== bc) { sessionStorage.setItem('ppBingVsa2', bc); u.searchParams.set('vsa', '2'); location.replace(u.href); return; }
+      const got = bingLinks();
+      if (!got.length) return send({ type: 'rsResults', links: [], pageUrl: location.href, wordSearch: true, tm: { read: readMs } });
+    }
     let links = engine === 'yandex' ? yandexLinks() : engine === 'bing' ? bingLinks() : [];
     if (engine === 'google') {
       const u = new URL(location.href);
@@ -489,7 +504,8 @@
       return 'read';
     }
     if (u.pathname === '/search' && u.searchParams.get('bcid')) {
-      if (u.searchParams.get('vsa') !== '3') { u.searchParams.set('vsa', '3'); location.replace(u.href); return 'moved'; }
+      const v2 = u.searchParams.get('vsa') === '2' && sessionStorage.getItem('ppBingVsa2') === u.searchParams.get('bcid');   // word search: Visual Matches tab
+      if (u.searchParams.get('vsa') !== '3' && !v2) { u.searchParams.set('vsa', '3'); location.replace(u.href); return 'moved'; }
       return 'read';
     }
     // 4.37.1: a picture search on Bing first opens the picture in a pop-up box (view=detailV2)

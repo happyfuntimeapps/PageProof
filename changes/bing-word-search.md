@@ -1,0 +1,2 @@
+- Bing's word search: on some computers Bing searched for words it guessed from the photo instead of the photo itself. PageProof called that "Bing changed its page" and rested Bing. Now it spots this, tries Bing's Visual Matches tab once, and if that is words too, says so plainly (3 in a row rests Bing for 6 hours, with how to end it). No more problem-page copies for it.
+- Bing Visual matches now give the site's own page instead of Bing's title link.
