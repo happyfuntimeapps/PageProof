@@ -612,6 +612,23 @@
     return Math.max(se.scrollHeight, document.body ? document.body.scrollHeight : 0) > cap(startTotal, window.innerHeight);
   }
 
+  // 2026-12-10 (Ben's pick 10, capture self-check): pictures on the page that never loaded (the
+  // browser gave up on them), among the real pictures a reader would see. Counts only.
+  function picsState() {
+    let all = 0, broken = 0;
+    for (const i of document.images) {
+      const src = i.currentSrc || i.getAttribute('src') || '';
+      if (!src || /^data:/i.test(src)) continue;
+      const r = i.getBoundingClientRect();
+      if (r.width < 40 || r.height < 40) continue;
+      const cs = getComputedStyle(i);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) continue;
+      all++;
+      if (i.complete && i.naturalWidth === 0) broken++;
+    }
+    return { all, broken };
+  }
+
   function removeBadges() {
     badges.forEach(b => b.remove());
     badges.length = 0;
@@ -785,5 +802,5 @@
   const touchedAt = () => touched;
   function ovNote(text) { if (ovText) ovText.textContent = text; }
 
-  window.__pageproof = { settle, moreBelow, closePopups, expandMore, expandComments, unclamp, prepare, scrollPage, hideFixed, removeBadges, scrollSection, grewNow, restore, ovShow, ovHide, ovRemove, guardOn, guardOff, touchedAt, ovNote };
+  window.__pageproof = { settle, picsState, moreBelow, closePopups, expandMore, expandComments, unclamp, prepare, scrollPage, hideFixed, removeBadges, scrollSection, grewNow, restore, ovShow, ovHide, ovRemove, guardOn, guardOff, touchedAt, ovNote };
 })();

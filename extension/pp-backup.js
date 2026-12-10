@@ -433,9 +433,45 @@ const PP_SYNC = (() => {
     if (!bk) return ['warn', 'No backup yet. The first one is made in work hours (Monday to Friday, 8 to 6), or press Back up now.'];
     const n = workDaysSince(bk.at);
     const when = n === 0 ? 'today ' + new Date(bk.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : new Date(bk.at).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
-    return [n >= 3 ? 'bad' : 'ok', (n >= 3 ? 'No backup for ' + n + ' work days. ' : '') + 'Last backup ' + when + '.'];
+    // 2026-12-10 (pick 8): yellow after 2 work days without one, red after 3; and the weekly restore test.
+    const t = (await get('ppBkTest')) || null;
+    const test = !t ? '' : t.ok ? ' Restore test ' + new Date(t.at).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) + ': it opened and held everything.' : ' Restore test ' + new Date(t.at).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) + ' FAILED: ' + t.why + '.';
+    return [n >= 3 || (t && t.ok === false) ? 'bad' : n >= 2 ? 'warn' : 'ok', (n >= 2 ? 'No backup for ' + n + ' work days. ' : '') + 'Last backup ' + when + '.' + test];
+  }
+  // 2026-12-10 (pick 8): once a week the newest backup is opened and checked, without changing
+  // anything here: it must read, be a PageProof backup, hold what its own counts say, and not hold
+  // far less than this computer has now. { at, ok, file, why, counts }
+  async function restoreTest() {
+    const out = { at: Date.now(), ok: false, file: '', why: '' };
+    try {
+      const all = await list();
+      if (!all) { out.why = 'the backup folder could not be opened'; return out; }
+      const newest = all.find(b => !b.before);
+      if (!newest) { out.why = 'there is no backup in the folder'; return out; }
+      out.file = newest.name;
+      const j = await read(newest.name).catch(() => null);
+      if (!j) { out.why = newest.name + ' could not be opened as a PageProof backup'; return out; }
+      const n = j.counts || {}, have = (j.copies || []).length, lists = ((j.lists || {}).hidden || []).length;
+      if (n.copies != null && have !== n.copies) { out.why = newest.name + ' says ' + n.copies + ' copies but holds ' + have; return out; }
+      if (n.hidden != null && lists !== n.hidden) { out.why = newest.name + ' says ' + n.hidden + ' hidden sites but holds ' + lists; return out; }
+      const now = await counts();
+      if (now.copies >= 50 && have < now.copies * 0.8) { out.why = newest.name + ' holds ' + have + ' copies, this computer has ' + now.copies; return out; }
+      if (now.hidden >= 20 && lists < now.hidden * 0.8) { out.why = newest.name + ' holds ' + lists + ' hidden sites, this computer has ' + now.hidden; return out; }
+      out.ok = true; out.counts = { copies: have, hidden: lists, clients: (((j.settings || {}).clients) || []).length };
+      return out;
+    } catch (e) { out.why = 'the test stopped: ' + String(e && e.message || e).slice(0, 80); return out; }
+  }
+  async function restoreTestMaybe() {
+    const t = await get('ppBkTest');
+    if (t && Date.now() - t.at < 7 * 86400000) return null;
+    if (!workTime() || (await state('bk')) !== 'granted' || !(await get('ppBk'))) return null;
+    const r = await restoreTest();
+    await set({ ppBkTest: r });
+    if (typeof PP_STATS !== 'undefined') PP_STATS.add('backup.test.' + (r.ok ? 'ok' : 'bad'));
+    return r;
   }
   async function tick() {
+    try { await restoreTestMaybe(); } catch (e) { console.warn('PageProof: backup restore test', e); }
     try {
       if ((await state('bk')) === 'granted' || (await get('ppBkProblem'))) {
         const st = await api.storage.local.get(['ppBk', 'ppBkLock']);
@@ -457,7 +493,7 @@ const PP_SYNC = (() => {
     setInterval(tick, 10 * 60000);
   }
 
-  return { supported, state, allow, choose, forget, handle, backupNow, list, read, restore, counts, snapshot, sync, soon, settle, showForMe, loadWho, problem, backupLook, workDaysSince, workTime, tick, start, me, team, KEEP };
+  return { supported, state, allow, choose, forget, handle, backupNow, restoreTest, restoreTestMaybe, list, read, restore, counts, snapshot, sync, soon, settle, showForMe, loadWho, problem, backupLook, workDaysSince, workTime, tick, start, me, team, KEEP };
 })();
 // Every change to the hidden or approved lists is passed to the team a few seconds later.
 if (typeof RS_LISTS !== 'undefined') {

@@ -457,6 +457,19 @@ async function homeFinds() {
   if (store.fcDriveOffline) jobs.push({ lvl: 'bad', title: 'Can\'t reach Google Drive, so searching is paused', sub: 'Drive for desktop is signed out or not running. Searching picks up where it left off.', btn: { href: '#keep', label: 'Keep searching', main: 1 } });
   else if (ds === 'prompt') jobs.push({ lvl: 'warn', title: 'One click needed: let PageProof read your photos again', sub: 'Your browser asks once after it restarts. Pick “Allow on every visit” and it stops asking.', btn: { act: 'driveallow', label: 'Allow', main: 1 } });
   if (k.on && !store.fcPause && st && st.state === 'closed') jobs.push({ lvl: 'bad', title: 'Keep searching is stopped', sub: 'Its pinned PageProof tab was closed, so no new photos are being searched.', btn: { act: 'keepshow', label: 'Start it again', main: 1 } });
+  // 2026-12-10 (pick 9): a client's photos in Google Drive dropped a lot at once. Held, not lost.
+  try {
+    for (const h of await FC.dropHeldList()) jobs.push({ lvl: 'bad', id: 'jobDrop', icon: 'files', title: esc(h.name) + ' went from ' + h.was.toLocaleString() + (h.was === 1 ? ' photo' : ' photos') + ' to ' + h.now.toLocaleString() + ' in Google Drive',
+      sub: 'Seen ' + new Date(h.at).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) + '. The folder may have been moved or renamed, or Google Drive gave a short list while it was starting up. PageProof keeps searching the ' + h.n.toLocaleString() + ' missing photos until you say the change is real.',
+      btn: { href: '#folders', label: 'Look at the folder', main: 1 }, btn2: { act: 'dropok', v: h.name, label: 'The change is real' } });
+  } catch (e) { /* only a help */ }
+  // 2026-12-10 (pick 10): a capture whose self-check found a problem, in the last 3 days.
+  try {
+    const cc = ((await api.storage.local.get('ppCapCheck')).ppCapCheck || []).filter(x => !x.ok && !x.seen && Date.now() - x.at < 3 * 864e5);
+    if (cc.length) { const x = cc[cc.length - 1]; jobs.push({ lvl: 'warn', id: 'jobCapCheck', icon: 'files', title: cc.length === 1 ? '1 capture did not pass its self-check' : cc.length + ' captures did not pass their self-check',
+      sub: esc(x.host) + ', captured ' + new Date(x.at).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) + ': ' + esc(x.bad.join('; ')) + '. Capture it again while the page is still up.',
+      btn: { act: 'capcheckagain', v: x.id, label: 'Capture again', main: 1 }, btn2: { act: 'capcheckok', label: 'OK' } }); }
+  } catch (e) { /* only a help */ }
   // How PageProof is doing: something changed a lot compared with this computer's usual numbers.
   try {
     const al = await homeAlerts();
@@ -1521,3 +1534,12 @@ api.storage.onChanged.addListener(ch => {
   const v = ch.ppPickedUp.newValue;
   if (v && !v.seen) ppPickedUpNote();
 });
+// 2026-12-10 (pick 9): "The change is real" on Home's photo count drop.
+ACTS.dropok = async v => { const n = await FC.dropConfirm(v); toast(n.toLocaleString() + ' photos of ' + v + ' are marked as no longer in Google Drive. Their copies and answers are kept.'); render(true); };
+// 2026-12-10 (pick 10): the capture self-check card on Home.
+ACTS.capcheckagain = async v => {
+  const list = (await api.storage.local.get('ppCapCheck')).ppCapCheck || [], x = list.find(c => c.id === v);
+  if (x) { x.seen = true; await api.storage.local.set({ ppCapCheck: list }); try { await api.runtime.sendMessage({ type: 'captureUrl', url: x.url }); } catch (e) { /* closed */ } }
+  render(true);
+};
+ACTS.capcheckok = async () => { const list = (await api.storage.local.get('ppCapCheck')).ppCapCheck || []; for (const x of list) x.seen = true; await api.storage.local.set({ ppCapCheck: list }); render(true); };

@@ -116,6 +116,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ]);
   await v.waitForSelector('#pack');
   await v.waitForFunction(() => !document.getElementById('pack').disabled, null, { timeout: 120000 });
+  await v.waitForFunction(() => !document.getElementById('pfSelf').hidden, null, { timeout: 30000 });
   const cap = await v.evaluate(() => ({
     proof: [...document.querySelectorAll('#proof li:not([hidden])')].map(l => l.className + ':' + l.textContent.trim()),
     order: [...document.querySelectorAll('#side > *')].filter(e => !e.hidden).map(e => e.id).filter(Boolean).join(' '),
@@ -125,7 +126,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     emoji: document.getElementById('side').textContent,
     sheet: !!document.querySelector('#preview img'),
   }));
-  ok(cap.proof.length === 4 && /^ok:Whole page captured/.test(cap.proof[0]) && /^ok:1 picture saved/.test(cap.proof[1]) && /^ok:Fingerprints made for \d+ files/.test(cap.proof[2]) && !/^wait/.test(cap.proof[3]), 'Capture page proof checklist: ' + cap.proof.join('; '));
+  ok(cap.proof.length === 5 && /^(ok|part):Self-check/.test(cap.proof[4]) && /^ok:Whole page captured/.test(cap.proof[0]) && /^ok:1 picture saved/.test(cap.proof[1]) && /^ok:Fingerprints made for \d+ files/.test(cap.proof[2]) && !/^wait/.test(cap.proof[3]), 'Capture page proof checklist: ' + cap.proof.join('; '));
   ok(/proof caseBox saveBox/.test(cap.order) && /1\s*Case details \| 2\s*Save/.test(cap.steps) && cap.fields === 'Case Notes Collected', 'Capture page: step 1 Case details comes before step 2 Save (' + cap.steps + ')');
   ok(cap.tiles === 'Copy Mark up PDF HTML' && !EMOJI.test(cap.emoji) && cap.sheet, 'Capture page keeps Copy, Mark up (batch 19 wording), PDF and HTML, with line icons');
   await shot('capture', v);

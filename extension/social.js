@@ -119,7 +119,6 @@ const PP_SOCIAL = (() => {
         if (at) return mk('youtube.com', at, 'https://www.youtube.com/' + at);
         if ((seg[0] === 'channel' || seg[0] === 'c' || seg[0] === 'user') && seg[1]) return mk('youtube.com', seg[0] + '/' + seg[1], 'https://www.youtube.com/' + seg[0] + '/' + seg[1]);
         return null;
-        return null;
       case 'tumblr.com': {
         const sub = h.endsWith('.tumblr.com') ? h.slice(0, -'.tumblr.com'.length) : '';
         if (sub && sub !== 'www') return mk('tumblr.com', sub, 'https://' + sub + '.tumblr.com/');
@@ -495,7 +494,11 @@ const PP_SOCIAL = (() => {
         tab = await openQuiet(p.url);
         await new Promise(r => setTimeout(r, 3000));       // the sites draw the profile after loading
         const [res] = await api.scripting.executeScript({ target: { tabId: tab.id }, func: readProfileInTab, args: [p.click || ''] });
-        if (res && res.result) out.push({ kind: p.kind, ...res.result });
+        if (res && res.result) {
+          // 2026-12-10 (pick 14): the page itself goes with it, so a blank read can be saved for Claude.
+          const html = p.kind === 'profile' && typeof PP_SELF !== 'undefined' ? await PP_SELF.pageOf(tab.id, 'profile', p.url) : '';
+          out.push({ kind: p.kind, ...res.result, ...(html ? { html } : {}) });
+        }
       } catch (e) { /* this page couldn't be read */ } finally { closeQuiet(tab); }
     }
     return out;
