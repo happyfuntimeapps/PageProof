@@ -1,0 +1,5 @@
+type: new
+title: A calmer Home page
+news: Home now puts each kind of message in its own place. A red box shows at the top only when something is broken. "Needs you" shows only when something does. New copies get one card with "Start with the strong claims" and the clients with the most new copies. Breaking News, the weekly spot check and the Keep in touch check-in are under Daily routine. The numbers are one slim line and the update notice is one line you can close. Taken off Home: the capture reminder, the 3-year limit, register in time, the goal, While you were away, the set-aside summary, weak Maybes, photos moved, a client's first search done, the reopened tab, "checking the new version", "spot check done" and the Clients board. "Google Drive can't open N folders" now shows on Clients › Client folders.
+timeline: Calmer Home: problems box, Needs you, one work card, daily routine
+feature 9: **A calmer Home.** Problems in a red box only when something is broken; Needs you, Answer new copies and Daily routine each in their own card.

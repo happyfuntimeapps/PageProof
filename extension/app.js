@@ -323,35 +323,59 @@ V.home = async () => {
   const hr = new Date().getHours(), hello = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
   const today = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
   const fc = await homeFinds();
-  const news = seen !== VERSION ? `<div class="banner info">${ic('ideas', 20)}<div style="flex:1 1 260px;min-width:0"><b>PageProof was updated to ${VERSION}</b> <span class="muted" style="font-size:13.5px">All your captures, settings and lists are still here.</span></div><a class="btn" href="#whatsnew">See what's new</a></div>` : '';
-  const todo = fc.jobs.filter(j => j.lvl !== 'ok' && j.id !== 'jobSince');
-  // 4.40: only the most urgent job keeps a solid blue button; the rest are plain.
+  // 2026-12-10 Home redesign (Ben's picks 2, 3, 4, 5, 6, 8, 10, 11, 13, 14): every line used to be
+  // the same big box. Now each kind has its own place: a red box only when something is broken,
+  // Needs you (hidden when empty), one card for answering new copies, the daily routine, and the
+  // most copied photos. Lines Ben took off Home are left out here (HOME_OFF).
+  const all = fc.jobs.filter(j => !HOME_OFF.has(j.id) && !(j.id === 'jobSpot' && j.lvl === 'ok'));
+  const probs = all.filter(homeIsProb), routine = all.filter(j => HOME_ROUTINE.has(j.id));
+  const needs = all.filter(j => !homeIsProb(j) && !HOME_ROUTINE.has(j.id) && !HOME_WORK.has(j.id) && j.id !== 'checkupOk');
+  // Only the first button on the page stays solid blue, in the order the page shows them.
   let mainUsed = false;
-  for (const j of fc.jobs) if (j.btn && j.btn.main) { if (mainUsed) j.btn = { ...j.btn, main: 0 }; mainUsed = true; }
-  // Calm look (design batch 3): a plain greeting, four number tiles, then two level columns
-  // (What to do now | Most copied photos) and a board with every client.
-  const jobs = `<div class="hcol"><div class="hch"><h2>What to do now</h2><span class="faint">${todo.length ? todo.length + ' to do' : 'All done'}</span></div>
-    <section class="jobs" id="homeJobs" aria-label="What to do now">
-    ${fc.jobs.map(jobRow).join('')}
-    ${todo.length ? '' : `<div class="job lvl-ok" id="allDone"><span class="jdot">${ic('check', 16, 3)}</span><div class="jt"><b>All done for today</b><span>New copies will show up here as Keep searching finds them.</span></div></div>`}
-    </section></div>`;
-  const most = fc.most ? `<div class="hcol"><div class="hch"><h2>Most copied photos</h2><span class="faint">Pages each one is on</span></div>${fc.most}</div>` : '';
-  return `${news}
-  ${head('', hello + (name ? ', ' + esc(name.split(' ')[0]) : ''), '')}
-  <div class="hnew">${homeTiles(fc.stats)}
-  <div class="hlevel${most ? '' : ' one'}">${jobs}${most}</div>
-  ${fc.board || ''}</div>${await homePhotoPanel()}`;
+  const demote = j => { if (j.btn && j.btn.main) { if (mainUsed) j.btn = { ...j.btn, main: 0 }; mainUsed = true; } return j; };
+  probs.forEach(demote); needs.forEach(demote);
+  const W = fc.work || { nNew: 0 }, workMain = !mainUsed; if (W.nNew) mainUsed = true;
+  routine.forEach(j => { if (j.btn) j.btn = { ...j.btn, main: 0 }; });
+  // Pick 10: the update banner and "everything checked" are one line at the very top.
+  const ck = fc.jobs.find(j => j.id === 'checkupOk'), ckc = ck ? ((await api.storage.local.get('ppCheckup')).ppCheckup || {}) : null;
+  const upd = seen !== VERSION || ck ? `<div class="hupd" id="homeUpdate" role="status"><i class="hudot" aria-hidden="true"></i><span><b>Updated to ${VERSION}.</b> ${ck && ckc.items ? `The check-up passed (${ckc.items.length} of ${ckc.items.length}). ` : ''}All your captures, settings and lists are still here.</span><a href="#whatsnew">What's new</a><button class="hux" data-act="homeupdok" aria-label="Close" title="Close">✕</button></div>` : '';
+  // Pick 2: problems only when something is broken, above everything else.
+  const prob = probs.length ? `<section class="hprob" id="homeProb" aria-label="Problems"><div class="hph">${ic('warn', 18)}<span>${probs.length === 1 ? 'Something needs fixing.' : probs.length + ' things need fixing.'} Fix ${probs.length === 1 ? 'it' : 'these'} first, everything else can wait.</span></div>${probs.map(jobRow).join('')}</section>` : '';
+  // Pick 4: Needs you, only when there is something in it.
+  const need = needs.length ? `<div class="hsec" id="homeNeeds"><div class="hch"><h2>Needs you</h2></div><section class="hcard">${needs.map(jobRow).join('')}</section></div>` : '';
+  // Picks 5 and 6: one card for answering new copies (no copy counts, Ben), with the clients that have the most.
+  const cl = (W.top || []).map(([n, v]) => { const st = (W.strongBy || {})[n] || 0; return `<tr><td><a href="#found?client=${encodeURIComponent(n)}">${esc(n)}</a></td><td class="num"><b>${Number(v).toLocaleString()}</b></td><td class="num">${st ? `<a class="hstr" href="#found?strong=1&amp;client=${encodeURIComponent(n)}">${st.toLocaleString()}</a>` : '–'}</td></tr>`; }).join('');
+  const work = `<div class="hsec" id="homeWork"><div class="hch"><h2>Answer new copies</h2></div><section class="hcard hwork${W.nNew ? '' : ' none'}">${W.nNew ? `<div class="hwl"><div class="hwt">Copies waiting for your answer</div>
+      <p class="hwp">${W.strong ? 'Strong claims come first: the same photo on a site that was stolen from before, sells something or took the credit off.' : 'Answer them one at a time, newest clients first.'}</p>
+      <div class="hwb">${W.strong ? `<a class="btn${workMain ? ' primary' : ''}" href="#found?strong=1" id="homeStrong">Start with the strong claims</a><a class="btn ghost" href="#review">Answer all in order</a>` : `<a class="btn${workMain ? ' primary' : ''}" href="#review">Start</a>`}</div></div>
+      ${cl ? `<div class="hwr"><div class="hwey">Clients with the most</div><table class="hwtbl"><thead><tr><th>Client</th><th class="num">New</th><th class="num">Strong</th></tr></thead><tbody>${cl}</tbody></table>${W.more ? `<a class="hwmore" href="#clients">+${W.more} more ${W.more === 1 ? 'client' : 'clients'}</a>` : ''}</div>` : ''}`
+    : `<div class="hquiet" id="allDone">${ic('check', 16, 3)}<span>All answered. New copies show up in Copies found as Keep searching finds them.</span></div>`}</section></div>`;
+  // Pick 8: the daily routine, with a tick once a line is done.
+  const rout = routine.length ? `<div class="hsec" id="homeRoutine"><div class="hch"><h2>Daily routine</h2><span class="faint">${routine.filter(j => j.lvl !== 'ok').length ? routine.filter(j => j.lvl !== 'ok').length + ' to do' : 'All done'}</span></div><section class="hcard hrout">${routine.map(jobRow).join('')}</section></div>` : '';
+  // Pick 11: most copied photos at their own height.
+  const most = fc.most ? `<div class="hsec" id="homeMost"><div class="hch"><h2>Most copied photos</h2><span class="faint">Pages each one is on</span></div>${fc.most}</div>` : '';
+  return `${upd}
+  ${head('', hello + (name ? ', ' + esc(name.split(' ')[0]) : ''), esc(today))}
+  <div class="hnew hv2" id="homeJobs">${prob}${homeTiles(fc.stats)}
+  <div class="hlevel2${most ? '' : ' one'}"><div class="hcol">${need}${work}${rout}</div>${most ? `<div class="hcol">${most}</div>` : ''}</div>
+  </div>${await homePhotoPanel()}`;
 };
-// 4.40: number tiles at the top of Home (2 since 2026-12-02: photos searched today, every photo searched once). Each one is a click to the matching list.
+// 2026-12-10 (Ben): lines taken off Home. The capture reminder, 3-year limit, register in time,
+// goal, While you were away, set aside, weak Maybes, photos moved, first search done, tab reopened,
+// "checking the new version" and "spot check done" (jobSpot once done) lines. Folders Google Drive can't open show on
+// Clients › Client folders instead (jobUnread).
+const HOME_OFF = new Set(['jobCapture', 'jobLimit', 'jobRegister', 'jobGoal', 'jobSince', 'jobAside', 'jobWeak', 'jobMoved', 'firstDone', 'keepReopened', 'checkupRun', 'jobUnread']);
+const HOME_PROB = new Set(['jobConnect', 'jobDriveOff', 'jobAllow', 'jobKeepStopped', 'jobStats', 'jobClock', 'checkupBad', 'jobMissing', 'jobDrivePaused', 'jobBackup']);
+const homeIsProb = j => HOME_PROB.has(j.id) || /^jobEngine/.test(j.id || '');
+const HOME_ROUTINE = new Set(['jobBN', 'jobBNQuiet', 'jobSpot', 'jobQuiet']);
+const HOME_WORK = new Set(['jobStrong', 'jobNew']);
+// Pick 3: the numbers in one slim line (photos searched today, every photo searched once).
 function homeTiles(s) {
   if (!s) return '';
   const F = s.first || {}, pct = F.total ? Math.floor(F.done / F.total * 100) : null;
-  const ring = `<svg class="ring" width="52" height="52" viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="22" fill="none" stroke="var(--sunk)" stroke-width="7"/><circle cx="27" cy="27" r="22" fill="none" stroke="var(--accent)" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(138.2 * (pct || 0) / 100).toFixed(1)} 138.2" transform="rotate(-90 27 27)"/></svg>`;
-  const t = (href, label, n, sub) => `<a class="card htile" href="${href}"><span class="hn num">${n}</span><span class="hl">${label}</span><span class="hs">${sub}</span></a>`;
-  return `<section class="htiles" id="homeTiles" aria-label="Today in numbers">
-    ${''/* 2026-12-02 (Ben): New copies and Stolen counts live in the list below, not in tiles too. */}
-    ${t('#keep', 'Photos searched today', s.searched.toLocaleString(), s.found ? `${s.found} new ${s.found === 1 ? 'copy' : 'copies'} found` : 'no new copies yet')}
-    <a class="card htile hring" href="#clients" id="homeFirstTile"><span><span class="hn num">${pct == null ? '…' : pct + '%'}</span><span class="hl">Every photo searched once</span><span class="hs">${homeFirstLine(F, s.doneBy)}</span></span>${ring}</a>
+  return `<section class="hstrip" id="homeTiles" aria-label="Today in numbers">
+    <a class="hsi" href="#keep"><b class="hn num">${s.searched.toLocaleString()}</b><span class="hl">photos searched today</span></a>
+    <a class="hsi" href="#clients" id="homeFirstTile"><b class="hn num">${pct == null ? '…' : pct + '%'}</b><span class="hl">every photo searched once</span><span class="hsbar" aria-hidden="true"><i style="width:${pct || 0}%"></i></span><span class="hs">${homeFirstLine(F, s.doneBy)}</span></a>
   </section>`;
 }
 const homeFirstLine = (F, by) => F && F.total ? F.done.toLocaleString() + ' of ' + F.total.toLocaleString() + (F.never ? (by && by !== 'Done' ? ' · done ' + esc(String(by).replace(/^~ /, 'about ')) : '') : ' · all done') : 'Counting your photos';
@@ -442,7 +466,7 @@ async function homeFinds() {
   const caps = sum ? { up: { length: sum.caps.n, oldest: sum.caps.oldest, sites: sum.caps.sites } } : await needsCapture().catch(() => ({ up: [] }));
   const d = await FC.drive();
   if (!d.done) {
-    jobs.push({ lvl: 'warn', icon: 'find', title: 'Connect your clients\' photos', sub: 'One-time setup so PageProof can search the shared Google Drive all day.', btn: { href: '#connect', label: 'Connect them', main: 1 } });
+    jobs.push({ lvl: 'warn', id: 'jobConnect', icon: 'find', title: 'Connect your clients\' photos', sub: 'One-time setup so PageProof can search the shared Google Drive all day.', btn: { href: '#connect', label: 'Connect them', main: 1 } });
     if (caps.up.length) jobs.push(capJob(caps.up));
     return { jobs, more: '' };
   }
@@ -454,21 +478,21 @@ async function homeFinds() {
   const alive = st && Date.now() - st.beat < 90000;
   const ds = await FC.driveState(false);
   // 1. things that are stopped
-  if (store.fcDriveOffline) jobs.push({ lvl: 'bad', title: 'Can\'t reach Google Drive, so searching is paused', sub: 'Drive for desktop is signed out or not running. Searching picks up where it left off.', btn: { href: '#keep', label: 'Keep searching', main: 1 } });
-  else if (ds === 'prompt') jobs.push({ lvl: 'warn', title: 'One click needed: let PageProof read your photos again', sub: 'Your browser asks once after it restarts. Pick “Allow on every visit” and it stops asking.', btn: { act: 'driveallow', label: 'Allow', main: 1 } });
-  if (k.on && !store.fcPause && st && st.state === 'closed') jobs.push({ lvl: 'bad', title: 'Keep searching is stopped', sub: 'Its pinned PageProof tab was closed, so no new photos are being searched.', btn: { act: 'keepshow', label: 'Start it again', main: 1 } });
+  if (store.fcDriveOffline) jobs.push({ lvl: 'bad', id: 'jobDriveOff', title: 'Can\'t reach Google Drive, so searching is paused', sub: 'Drive for desktop is signed out or not running. Searching picks up where it left off.', btn: { href: '#keep', label: 'Keep searching', main: 1 } });
+  else if (ds === 'prompt') jobs.push({ lvl: 'warn', id: 'jobAllow', title: 'One click needed: let PageProof read your photos again', sub: 'Your browser asks once after it restarts. Pick “Allow on every visit” and it stops asking.', btn: { act: 'driveallow', label: 'Allow', main: 1 } });
+  if (k.on && !store.fcPause && st && st.state === 'closed') jobs.push({ lvl: 'bad', id: 'jobKeepStopped', title: 'Keep searching is stopped', sub: 'Its pinned PageProof tab was closed, so no new photos are being searched.', btn: { act: 'keepshow', label: 'Start it again', main: 1 } });
   // How PageProof is doing: something changed a lot compared with this computer's usual numbers.
   try {
     const al = await homeAlerts();
-    if (al.length) jobs.push({ lvl: al.some(a => a[0] === 'bad') ? 'bad' : 'warn', title: al.length === 1 ? al[0][1] : al.length + ' things look off in PageProof\'s stats', sub: al.length === 1 ? al[0][2] : al.map(a => a[1]).slice(0, 3).join('. ') + '.', btn: { href: '#stats', label: 'See the stats' } });
+    if (al.length) jobs.push({ lvl: al.some(a => a[0] === 'bad') ? 'bad' : 'warn', id: 'jobStats', title: al.length === 1 ? al[0][1] : al.length + ' things look off in PageProof\'s stats', sub: al.length === 1 ? al[0][2] : al.map(a => a[1]).slice(0, 3).join('. ') + '.', btn: { href: '#stats', label: 'See the stats' } });
   } catch (e) { /* stats are only a help */ }
   const engWhy = await FC.engines().catch(() => ({}));
-  for (const [e, until] of Object.entries(await FC.brokenEngines())) jobs.push({ lvl: 'bad', title: `${FC.ENGINE_NAME[e]} ${(engWhy[e] || {}).why === 'unread' ? 'changed its page' : (engWhy[e] || {}).why === 'word' ? 'did word searches, not picture searches' : 'may have stopped working'}`, sub: `${(engWhy[e] || {}).why === 'word' ? 'On this computer it searched for guessed words instead of the photo (deleting its saved data in Chrome usually ends this)' : (engWhy[e] || {}).why === 'unread' ? 'It showed results PageProof could not read (a copy is in Documents › PageProof › problems for Claude)' : 'It gave nothing for many photos in a row'}, so it rests until ${new Date(until).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}. The other search sites carry on.`, btn: { href: '#health', label: 'See details' } });
+  for (const [e, until] of Object.entries(await FC.brokenEngines())) jobs.push({ lvl: 'bad', id: 'jobEngine' + e, title: `${FC.ENGINE_NAME[e]} ${(engWhy[e] || {}).why === 'unread' ? 'changed its page' : (engWhy[e] || {}).why === 'word' ? 'did word searches, not picture searches' : 'may have stopped working'}`, sub: `${(engWhy[e] || {}).why === 'word' ? 'On this computer it searched for guessed words instead of the photo (deleting its saved data in Chrome usually ends this)' : (engWhy[e] || {}).why === 'unread' ? 'It showed results PageProof could not read (a copy is in Documents › PageProof › problems for Claude)' : 'It gave nothing for many photos in a row'}, so it rests until ${new Date(until).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}. The other search sites carry on.`, btn: { href: '#health', label: 'See details' } });
   // 4.15: the searching tab came back by itself, and the computer clock check.
   const reo = (await api.storage.local.get('fcReopened')).fcReopened;
   if (reo && reo.at && !reo.seen && Date.now() - reo.at < 3 * 3600000) jobs.push({ lvl: 'info', id: 'keepReopened', icon: 'check', title: 'The searching tab was closed, so PageProof opened it again', sub: `It's the small pinned tab at the far left, and it carried on where it was at ${new Date(reo.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}. Nothing was lost.`, btn: { act: 'reopenok', label: 'OK' }, btn2: { act: 'reopenpause', label: 'Pause searching' } });
   const clk = (await api.storage.local.get('ppClockOff')).ppClockOff;
-  if (clk && Math.abs(clk.off) > 120 && Date.now() - clk.at < 14 * 86400000) jobs.push({ lvl: 'bad', title: `This computer's clock is ${Math.round(Math.abs(clk.off) / 60)} minutes ${clk.off > 0 ? 'fast' : 'slow'}`, sub: 'Times written in your evidence won\'t match the trusted timestamp. ' + (PP_OS.mac ? 'Fix: Apple menu › System Settings › General › Date &amp; Time › turn on "Set time and date automatically".' : 'Fix: Windows Settings › Time &amp; language › Date &amp; time › turn on "Set time automatically" and press "Sync now".'), btn: { href: '#health', label: 'Details' } });
+  if (clk && Math.abs(clk.off) > 120 && Date.now() - clk.at < 14 * 86400000) jobs.push({ lvl: 'bad', id: 'jobClock', title: `This computer's clock is ${Math.round(Math.abs(clk.off) / 60)} minutes ${clk.off > 0 ? 'fast' : 'slow'}`, sub: 'Times written in your evidence won\'t match the trusted timestamp. ' + (PP_OS.mac ? 'Fix: Apple menu › System Settings › General › Date &amp; Time › turn on "Set time and date automatically".' : 'Fix: Windows Settings › Time &amp; language › Date &amp; time › turn on "Set time automatically" and press "Sync now".'), btn: { href: '#health', label: 'Details' } });
   // 2. copies that need you
   // 4.45 (pick): the strongest claims first, one click from Home.
   if (S.strong) {
@@ -529,7 +553,7 @@ async function homeFinds() {
   let doneBy = '';
   try { const F = store.fcFirst; if (F && F.never) { const x = await homeSpeed(); doneBy = firstDoneBy(F.never, firstPerDay(k, hw, F.week, x.sp, x.lad)) || ''; } } catch (e) { doneBy = ''; }
   const stats = { nNew, newToday: S.newToday, caps: caps.up.length, oldest: caps.up.length ? ppDaysSince(caps.up.oldest || (caps.up[0] && (caps.up[0].answered || caps.up[0].firstSeen))) : 0, searched: today.searched || 0, found: today.found || 0, first: store.fcFirst, answered: S.answered || 0, doneBy };
-  return { jobs, stats, most: mostHtml, board, more: '' };
+  return { jobs, stats, most: mostHtml, board, more: '', work: { nNew, strong: S.strong || 0, top: top.slice(0, 4), more: Math.max(0, top.length - 4), strongBy: S.strongBy || {} } };
 }
 function capJob(up) {
   const days = up.length ? ppDaysSince(up.oldest || (up[0] && (up[0].answered || up[0].firstSeen))) : 0;
@@ -548,7 +572,7 @@ V.home.after = async () => {
       await FC.coverage();
       const n = (await api.storage.local.get('fcFirst')).fcFirst;
       const tl = document.getElementById('homeFirstTile');
-      if (tl && n && n.total && state.shown === 'home') { const p = Math.floor(n.done / n.total * 100); tl.querySelector('.hn').textContent = p + '%'; tl.querySelector('.hs').textContent = n.done.toLocaleString() + ' of ' + n.total.toLocaleString() + (n.never ? '' : ' · all done'); const c = tl.querySelectorAll('circle')[1]; if (c) c.setAttribute('stroke-dasharray', (138.2 * p / 100).toFixed(1) + ' 138.2'); }
+      if (tl && n && n.total && state.shown === 'home') { const p = Math.floor(n.done / n.total * 100); tl.querySelector('.hn').textContent = p + '%'; tl.querySelector('.hs').textContent = n.done.toLocaleString() + ' of ' + n.total.toLocaleString() + (n.never ? '' : ' · all done'); const c = tl.querySelectorAll('circle')[1]; if (c) c.setAttribute('stroke-dasharray', (138.2 * p / 100).toFixed(1) + ' 138.2'); const bar = tl.querySelector('.hsbar i'); if (bar) bar.style.width = p + '%'; }
     }
   } catch (e) { /* counted next time */ }
 };
@@ -581,6 +605,8 @@ async function homePhotoPanel() {
 }
 Object.assign(ACTS, {
   homephoto: v => { state.homePhoto = state.homePhoto === v ? '' : v; render(true); },
+  // Home's update line: ✕ closes it for this version (and the check-up's "everything checked").
+  homeupdok: async () => { const c = (await api.storage.local.get('ppCheckup')).ppCheckup; await api.storage.local.set({ ppSeenVersion: VERSION, ...(c && c.ver === VERSION && c.at ? { ppCheckup: { ...c, seen: true } } : {}) }); render(true); },
   homephotox: () => { state.homePhoto = ''; render(true); },
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.shown === 'home' && state.homePhoto) { state.homePhoto = ''; render(true); } });

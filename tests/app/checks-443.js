@@ -79,7 +79,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   const pg = await page.evaluate(async () => (await FC.allCopies()).filter(c => c.pk === 'citynews-example.com/parade').map(c => c.status));
   ok(pg.length === 2 && pg.every(s => s === 'stolen'), 'one answer covers every photo on that page');
   await page.goto(url('app.html#home')); await page.waitForTimeout(3000);
-  ok(/weak Maybe put away by themselves/.test(await page.evaluate(() => (document.getElementById('jobWeak') || {}).textContent || '')), 'Home says the weak Maybe was put away');
+  ok(!(await page.$('#jobWeak')), 'weak Maybes put away is not on Home (taken off 2026-12-10)');
 
   // ---- the sweep of Stolen sites is gone (Ben, 2026-11-30: found nothing in 30 days); the page readers stay for Credit search and Watching
   const gone = await page.evaluate(() => ['sweeps', 'sweepOf', 'queueSweep', 'sweepStep'].filter(k => k in FC_RULES).concat(typeof FC_RULES.readMap === 'function' && typeof FC_RULES.addFound === 'function' ? [] : ['readers missing']));

@@ -31,16 +31,11 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
 
   // ---- Home: strong claims, since you were last here, falling behind
   await page.goto(url('app.html#home')); await page.waitForTimeout(4500);
-  const h = await page.evaluate(() => ({ strong: (document.getElementById('jobStrong') || {}).textContent || '', nw: (document.getElementById('jobNew') || {}).textContent || '', since: (document.getElementById('jobSince') || {}).textContent || '', behind: (document.getElementById('jobBehind') || {}).textContent || '' }));
-  ok(/2 copies look like a strong claim/.test(h.strong), 'Home puts the 2 strong claims first: ' + h.strong.replace(/\s+/g, ' ').slice(0, 90));
-  ok(/2 other new copies to answer/.test(h.nw), 'the other new copies are a line of their own: ' + h.nw.replace(/\s+/g, ' ').slice(0, 60));
-  ok(/While you were away/.test(h.since) && /things? happened since/.test(h.since) && !/2 new copies found/.test(h.since), 'after 5 hours away, Home has a folded "While you were away" line: ' + h.since.replace(/\s+/g, ' ').slice(0, 100));
-  await page.click('#jobSince [data-act="sinceshow"]'); await page.waitForTimeout(1500);
-  h.since = await page.evaluate(() => (document.getElementById('jobSince') || {}).textContent || '');
-  ok(/2 new copies found, 1 on sites you marked Stolen before/.test(h.since), 'after 5 hours away, Home says what changed: ' + h.since.replace(/\s+/g, ' ').slice(0, 140));
+  const h = await page.evaluate(() => ({ strong: (document.getElementById('homeStrong') || {}).textContent || '', nw: (document.getElementById('homeWork') || {}).textContent || '', since: (document.getElementById('jobSince') || {}).textContent || '', behind: (document.getElementById('jobBehind') || {}).textContent || '' }));
+  ok(/Start with the strong claims/.test(h.strong) && (await page.getAttribute('#homeStrong', 'href')) === '#found?strong=1', 'Home starts with the strong claims');
+  ok(/Answer all in order/.test(h.nw), 'and offers to answer all the others in order');
+  ok(!h.since, 'no "While you were away" line on Home (taken off 2026-12-10)');
   ok(/2 ★ priority clients are falling behind/.test(h.behind) && /not searched for 12 days/.test(h.behind) && /switched off/.test(h.behind), 'priority clients falling behind are named with the reason: ' + h.behind.replace(/\s+/g, ' ').slice(0, 160));
-  await page.click('#jobSince [data-act="sinceok"]'); await page.waitForTimeout(1200);
-  ok(!(await page.$('#jobSince')), 'OK puts the "since you were last here" card away');
 
   // ---- Home opens instantly: the summary is kept, and redone only when something changes
   const sm = await page.evaluate(async () => {

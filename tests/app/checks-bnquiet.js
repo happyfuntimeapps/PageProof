@@ -64,7 +64,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
 
   await page.goto(url('app.html#home')); await page.waitForTimeout(2500);
   if (process.env.BNQ_SHOT) await page.screenshot({ path: process.env.BNQ_SHOT + '/home.png' });
-  const home = await page.evaluate(() => { const j = [...document.querySelectorAll('#homeJobs *')].find(e => /no photo found for over 7 days/.test(e.textContent || '') && e.children.length < 40); return j ? j.textContent.replace(/\s+/g, ' ').slice(0, 300) : ''; });
+  const home = await page.evaluate(() => { const j = [...document.querySelectorAll('#homeJobs .job')].find(e => /no photo found for over 7 days/.test(e.textContent || '')); return j ? j.textContent.replace(/\s+/g, ' ').slice(0, 300) : ''; });
   ok(/2 clients have had no photo found for over 7 days/.test(home) && /Ann Quiet/.test(home), 'Home: What to do now says who to check in with: ' + home);
 
   await page.goto(url('app.html#bn?tab=clients')); await page.waitForTimeout(2000);

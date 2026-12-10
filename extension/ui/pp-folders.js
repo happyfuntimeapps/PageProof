@@ -355,7 +355,10 @@ V.folders = async () => {
     <span style="flex:1"></span><button class="fdbtn ghost" data-act="fdreload" data-v="${esc(s.client || s.cur || '')}">${CLI.refresh} Read the list again</button><button class="fdbtn ghost" data-act="fdhow" aria-expanded="${!!s.how}">${CLI.doc} How should the folders look?</button><a class="fdbtn ghost" href="#clients">← Clients and photos</a></div>
     ${s.how ? `<section class="fdpane" style="padding:16px;display:flex;flex-direction:column;gap:10px">${ppFolderGuide()}</section>` : ''}`;
   const ok = root && st !== 'none';
-  return head('Clients', 'Client folders', '') + `<div class="fdp">${await fdStrip(d, st, root)}${ok ? cmd + `<div class="fdgrid">${fdTree(root)}${main}${await fdBasket()}</div>` : ''}</div>${fdSaveBar()}${s.guide ? fdGuide(d) : ''}`;
+  // 2026-12-10 (Ben): "Google Drive can't open N folders" lives here now, not on Home.
+  let un = '';
+  try { const j = typeof PP_CHECKUP !== 'undefined' && PP_CHECKUP.unreadJob ? await PP_CHECKUP.unreadJob() : null; if (j) un = `<div class="banner warn" id="fdUnread" role="status">${ic('warn', 20)}<div style="flex:1 1 260px;min-width:0"><b>${j.title}</b><div class="muted" style="font-size:13.5px;margin-top:2px">${j.sub}</div></div></div>`; } catch (e) { un = ''; }
+  return head('Clients', 'Client folders', '') + un + `<div class="fdp">${await fdStrip(d, st, root)}${ok ? cmd + `<div class="fdgrid">${fdTree(root)}${main}${await fdBasket()}</div>` : ''}</div>${fdSaveBar()}${s.guide ? fdGuide(d) : ''}`;
 };
 V.folders.guard = async () => ((await FC.drive()).done ? null : 'connect');
 V.folders.noAutoRedraw = true;

@@ -84,8 +84,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     return PP_CHECKS.pubDate(p) ? 1 : 0;
   });
   await go('home', 3500);
-  const job = await page.evaluate(() => { const j = document.getElementById('jobRegister'); return j ? { t: j.textContent.replace(/\s+/g, ' '), href: (j.querySelector('a.btn') || {}).getAttribute && j.querySelector('a.btn').getAttribute('href') } : null; });
-  ok(reg && job && /needs? registering, the first by/.test(job.t) && /statutory damages/.test(job.t) && job.href === '#regs', 'Home says which photos with copies must be registered soon: ' + (job && job.t.slice(0, 120)));
+  // 2026-12-10 (Ben): "register in time" is off Home; Registrations still has it.
+  const job = await page.evaluate(() => !!document.getElementById('jobRegister'));
+  ok(reg && !job, 'the register-in-time line is not on Home (taken off 2026-12-10)');
 
   await ctx.close();
   console.log(fails ? fails + ' FAILED' : 'All check-up checks passed');
