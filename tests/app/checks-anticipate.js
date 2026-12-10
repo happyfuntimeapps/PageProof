@@ -76,7 +76,7 @@ const piece = (a, b) => { const i = SRC.indexOf(a), j = SRC.indexOf(b, i); if (i
 
   // ---- 3: the daily check
   ok(/Apollo_17\.jpg\/500px-/.test(RUN) && /330px-/.test(RUN), 'The daily check uses a famous public-domain photo (the Earth from space), with a smaller copy if the first will not load');
-  ok(/if \(!S\.jobs\.length && await selfTestDue\(\)\)/.test(RUN) && RUN.indexOf('selfTestDue()') < RUN.indexOf("restingNow.length === on.length && !S.jobs.length) return status('resting'"), 'It runs before the first photo of the day, when nothing else is searching');
+  ok(/if \(!activeJobs\(\)\.length && await selfTestDue\(\)\)/.test(RUN) && RUN.indexOf('selfTestDue()') < RUN.indexOf("restingNow.length === on.length && !S.jobs.length) return status('resting'"), 'It runs before the first photo of the day, as soon as no search site is busy (a photo still finishing does not hold it back)');
   const d = await rs.evaluate(async () => {
     await chrome.storage.local.set({ ppSelfTest: { day: new Date().toDateString(), job: 'st' } });
     await chrome.storage.local.remove(['fcEngines']);

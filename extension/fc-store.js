@@ -2583,19 +2583,25 @@ const FC = (() => {
   // with no answer. Past the limit the site is treated as broken (its page has probably changed):
   // it rests for 6 hours, you are told, and the empty results of that run are not held against
   // the photos (a photo with 5 empty searches is otherwise searched only monthly).
-  const ENGINE_LIMIT = { google: 10, yandex: 30, bing: 30 }, FAIL_LIMIT = 8, UNREAD_LIMIT = 2, WORD_LIMIT = 3, ENGINE_REST = 6 * 3600000;
+  const ENGINE_LIMIT = { google: 10, yandex: 30, bing: 30 }, FAIL_LIMIT = 8, FAIL_WARN = 3, UNREAD_LIMIT = 2, WORD_LIMIT = 3, ENGINE_REST = 6 * 3600000;
   const ENGINE_NAME = { google: 'Google Lens', yandex: 'Yandex', bing: 'Bing' };
   async function engines() { return (await api.storage.local.get('fcEngines')).fcEngines || {}; }
   // results: { google: 12, yandex: 0, bing: -1 } = links read off each site (-1 = no answer).
   // emptied = this photo's search found no copies at all (so its "empty" count went up).
-  async function engineResults(results, photoId, emptied) {
+  // whys: { google: 'The results page never appeared (stuck on …)' }, what went wrong for each failed site.
+  // 2026-12-10 (Ben: Google Lens failed on a coworker's new Chrome all day and only the 8th failure
+  // said anything): FAIL_WARN failures in a row (or every try so far on this computer) put a
+  // "needs a look" on Home and Health with the reason, long before the site is rested.
+  async function engineResults(results, photoId, emptied, whys = {}) {
     const all = await engines(), now = Date.now();
     const anyAnswer = Object.values(results).some(n => n >= 0);
     const broke = [];
     for (const [e, n] of Object.entries(results)) {
       const h = all[e] = { zeros: 0, fails: 0, ids: [], ...(all[e] || {}) };
       h.last = now;
-      if (n > 0) { all[e] = { ok: now, zeros: 0, fails: 0, unread: 0, word: 0, ids: [], last: now }; continue; }
+      if (n > 0) { all[e] = { ok: now, zeros: 0, fails: 0, unread: 0, word: 0, ids: [], last: now, tries: (h.tries || 0) + 1 }; continue; }
+      h.tries = (h.tries || 0) + 1;
+      if (n < 0 && whys[e]) { h.lastWhy = String(whys[e]).slice(0, 200); h.lastWhyAt = now; }
       // 4.111 (pick 1): -2 = the page showed results PageProof could not read (the site changed
       // its page). 2 in a row is enough to say so; nothing is held against the photos.
       if (n === -2) { h.unread = (h.unread || 0) + 1; h.zeros = 0; h.fails = 0; }
@@ -2607,6 +2613,11 @@ const FC = (() => {
       // (otherwise it is the internet connection, not the site).
       else if (anyAnswer || (globalThis.navigator && navigator.onLine)) h.fails++;
       const why = (h.word || 0) >= WORD_LIMIT ? 'word' : (h.unread || 0) >= UNREAD_LIMIT ? 'unread' : h.zeros >= (ENGINE_LIMIT[e] || 30) ? 'zeros' : h.fails >= FAIL_LIMIT ? 'fails' : '';
+      // The early warning: once, at the 3rd failure in a row (2nd if it never worked here).
+      if (!why && n === -1 && !(h.until > now) && (h.fails === FAIL_WARN || (!h.ok && h.fails === 2))) {
+        if (typeof PP_STATS !== 'undefined') PP_STATS.add('eng.' + e + '.warn');
+        try { if (api.notifications) api.notifications.create('fcEngineWarn:' + e, { type: 'basic', iconUrl: api.runtime.getURL('icons/icon128.png'), title: ENGINE_NAME[e] + ' needs a look', message: (h.ok ? 'It failed ' + h.fails + ' photos in a row.' : 'It has not worked once on this computer (' + h.fails + ' tries).') + (h.lastWhy ? ' Last time: ' + h.lastWhy + '.' : '') + ' See Settings › Health.', priority: 1 }); } catch (err) { /* Home and Health say it too */ }
+      }
       if (why && !(h.until > now)) {
         h.until = now + ENGINE_REST; h.brokenAt = now; h.why = why;
         if (typeof PP_STATS !== 'undefined') { PP_STATS.add('eng.' + e + '.broke'); PP_STATS.add('eng.' + e + '.restMin', Math.round(ENGINE_REST / 60000)); PP_STATS.pause(e, why === 'zeros' ? 'zeros' : why === 'unread' ? 'unread' : why === 'word' ? 'word' : 'noAnswer', { ms: ENGINE_REST, n: why === 'zeros' ? h.zeros : why === 'unread' ? h.unread : why === 'word' ? h.word : h.fails }); }
@@ -2721,6 +2732,17 @@ const FC = (() => {
     }
     if (gone) await api.storage.local.set({ fcOwed: ix });
     return null;
+  }
+  // 2026-12-10: sites that are failing but not resting yet: FAIL_WARN failures in a row, or a site
+  // that has never given results on this computer and failed twice. { google: { fails, never, why, at } }
+  async function engineWarnings() {
+    const now = Date.now(), out = {};
+    for (const [e, h] of Object.entries(await engines())) {
+      if (!h || h.until > now) continue;
+      const f = h.fails || 0, never = !h.ok;
+      if (f >= FAIL_WARN || (never && f >= 2)) out[e] = { fails: f, never, why: h.lastWhy || '', at: h.lastWhyAt || h.last || 0 };
+    }
+    return out;
   }
   async function brokenEngines() {
     const now = Date.now();
@@ -4382,7 +4404,7 @@ const FC = (() => {
     }
   }
 
-  return { sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedNext, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedNext, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine,
