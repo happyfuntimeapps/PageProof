@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.140.0** (9 Dec 2026).
+Last updated: version **4.140.1** (10 Dec 2026).
 
 ---
 
@@ -423,6 +423,7 @@ Last updated: version **4.140.0** (9 Dec 2026).
 - **Breaking News searches like by hand.** "Name" NYPOST with the date set, one client at a time; unreadable articles mean Check by hand, never No Image Found. (4.137.1)
 - **Shared hosting tag.** Sub-sites on free or shared hosting (about 3,700 hosts, from the Public Suffix List) never borrow the host's popularity and are tagged Shared hosting. (4.139.1)
 - **Next photo line kept between searches.** A big library no longer works out its whole search line after every photo. (4.139.1)
+- **Daily check tries twice.** Waits 5 minutes after the browser starts; a site that gives no answer is tried again 30 minutes later before any notice. (4.140.1)
 
 ---
 
@@ -703,3 +704,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.139.1 | 9 Dec | Fix: Shared hosting sub-sites no longer borrow the host's Top 10K; Next photo worked out far less often on big libraries |
 | 4.139.2 | 9 Dec | Fix: Exact-page step off, low social Maybes thrown out |
 | 4.140 | 9 Dec | Folders left out listed on each client's page |
+| 4.140.1 | 10 Dec | Fix: Daily check waits for the browser to settle and tries again before warning |
