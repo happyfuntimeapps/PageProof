@@ -2188,6 +2188,7 @@ const FC = (() => {
     if (mode === 'likely') return true;
     if (p.lead2) return false;          // an extra lead frame (Keep searching › lead frames per set)
     if (p.soft && k.softRest !== false) return true;
+    if (p.keepOn && k.bigTune !== false) return false;   // safety rules (keepOnOf)
     return p.bigSet !== p.id;
   }
   // Sort every big shoot into look-alike sets, pick lead frames and work out likely frames.
@@ -2237,6 +2238,28 @@ const FC = (() => {
     }
     return sets;
   }
+  // Safety rules (2026-12-10, after Ben's Test A on curated registered selects: Smart missed a page
+  // in a 2-frame set whose rested frame was only 84% like its lead). Frames that keep being searched
+  // even though they are not a lead, as { id: why }:
+  //   small:   sets of 2 or 3 frames: every frame is searched (little to save, easy to miss).
+  //   curated: a shoot where nearly every photo is different (as many sets as 85% of its photos):
+  //            selects already picked by hand, so every photo is searched.
+  //   unlike:  a frame less than 90% like its set's lead (more than 6 of 64 look bits differ).
+  // Keep searching › Big shoots › 'Search more where Smart could miss' turns them off (k.bigTune).
+  const TUNE = { small: 3, curated: 0.85, like: 90 };
+  const likePct = (a, b) => (a && b ? Math.round((1 - hamming(a, b) / 64) * 100) : 0);
+  function keepOnOf(sets, photos) {
+    const out = new Map(), multi = sets.filter(s => s.ps.length > 1);
+    const curated = photos >= 10 && sets.length >= photos * TUNE.curated;
+    for (const s of multi) {
+      for (const p of s.ps) {
+        if (p === s.lead) continue;
+        const why = curated ? 'curated' : s.ps.length <= TUNE.small ? 'small' : likePct(p.look, s.lead.look) < TUNE.like ? 'unlike' : '';
+        if (why) out.set(p.id, why);
+      }
+    }
+    return out;
+  }
   // The lead: a frame you picked, a frame with copies, a likely frame, then the sharpest frame that
   // isn't blurry, then the middle frame.
   function pickLead(ps) {
@@ -2244,7 +2267,7 @@ const FC = (() => {
     return ps.find(p => p.leadHand) || ps.find(p => p.copies > 0) || ps.find(p => likelyOf(p).length) ||
       ps.filter(p => !p.soft && p.sharp > 0).sort((a, b) => b.sharp - a.sharp)[0] || mid;
   }
-  function sortShoot(ps, bigFrom, wl, wr, leads = 1, setMode = 'moment') {
+  function sortShoot(ps, bigFrom, wl, wr, leads = 1, setMode = 'moment', tune = true) {
     const big = ps.length >= bigFrom;
     // Signs that only mean something when few frames of the shoot have them.
     const few = f => { const c = ps.filter(f).length; return c > 0 && c < ps.length / 2; };
@@ -2277,11 +2300,13 @@ const FC = (() => {
       const order = ps.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true }));
       sets.push(...groupSets(order, setMode));
       for (const s of sets) {
-        const lead = pickLead(s.ps);
+        const lead = s.lead = pickLead(s.ps);
         const more = leads > 1 ? new Set(pickLeads(s.ps, lead, leads).slice(1)) : null;
         for (const p of s.ps) { p.bigSet = lead.id; if (p === lead) p.setN = s.ps.length; else delete p.setN; if (more && more.has(p.id)) p.lead2 = 1; else delete p.lead2; }
       }
-    } else for (const p of ps) { delete p.bigSet; delete p.setN; delete p.lead2; }
+      const on = tune ? keepOnOf(sets, ps.length) : new Map();
+      for (const p of ps) { const w = on.get(p.id); if (w) p.keepOn = w; else delete p.keepOn; }
+    } else for (const p of ps) { delete p.bigSet; delete p.setN; delete p.lead2; delete p.keepOn; }
     return { big, sets: big ? sets : [] };
   }
   async function sortShootsNow(force) {
@@ -2294,16 +2319,16 @@ const FC = (() => {
     const shoots = new Map();
     for (const p of photos) { const key = (p.client || '') + '|' + shootKey(p); if (!shoots.has(key)) shoots.set(key, []); shoots.get(key).push(p); }
     const put = [], summary = [];
-    const sig = p => JSON.stringify([p.bigSet || '', p.setN || 0, p.likelyWhy || [], p.soft || 0, p.restWord || '', p.lead2 || 0]);
+    const sig = p => JSON.stringify([p.bigSet || '', p.setN || 0, p.likelyWhy || [], p.soft || 0, p.restWord || '', p.lead2 || 0, p.keepOn || '']);
     const nLeads = [2, 3].includes(+k.bigLeads) ? +k.bigLeads : 1;
     const setMode = SET_MODES[k.bigSets] ? k.bigSets : 'moment';
     for (const [key, ps] of shoots) {
       const before = new Map(ps.map(p => [p.id, sig(p)]));
-      const { big, sets } = sortShoot(ps, bigFrom, wl, wr, nLeads, setMode);
+      const { big, sets } = sortShoot(ps, bigFrom, wl, wr, nLeads, setMode, k.bigTune !== false);
       if (big) {
         let leads = 0, likely = 0, rest = 0;
         const cl = clients.get(ps[0].client);
-        for (const p of ps) { if (resting(p, cl, k)) rest++; else if (likelyOf(p).length) likely++; else if (p.bigSet === p.id || p.lead2) leads++; }
+        for (const p of ps) { if (resting(p, cl, k)) rest++; else if (likelyOf(p).length) likely++; else if (p.bigSet === p.id || p.lead2 || p.keepOn) leads++; }
         summary.push({ key, client: ps[0].client || '', folder: shootName(ps[0]), n: ps.length, sets: sets.length, leads, likely, rest, mode: (cl && cl.bigShoots) || 'smart' });
       }
       for (const p of ps) if (before.get(p.id) !== sig(p)) put.push(p);
@@ -4288,7 +4313,7 @@ const FC = (() => {
     }
   }
 
-  return { sortShoot, pickLeads, groupSets, pickLead, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedNext, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedNext, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine,

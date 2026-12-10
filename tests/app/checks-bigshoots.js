@@ -50,13 +50,15 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     FC.resetQueue(); await FC.buildQueue();
     const line = await FC.next(200, new Set(), { first: true });
     const edited = all.find(p => /4035/.test(p.name));
-    return { v, rest: rest.length, small: all.filter(p => /Fair_/.test(p.name) && FC.resting(p, cl)).length, line: line.length, lineRest: line.filter(p => FC.resting(p, cl)).length, firstLikely: !!FC.likelyOf(line[0]).length,
+    const ko = {}; for (const p of all) if (p.keepOn) ko[p.keepOn] = (ko[p.keepOn] || 0) + 1;
+    return { v, ko, rest: rest.length, small: all.filter(p => /Fair_/.test(p.name) && FC.resting(p, cl)).length, line: line.length, lineRest: line.filter(p => FC.resting(p, cl)).length, firstLikely: !!FC.likelyOf(line[0]).length,
       leadIsEdited: edited && edited.bigSet === edited.id, editedWhy: edited && FC.likelyOf(edited), plan: FC.plan(rest[0], cl), cover: (await FC.coverage()).first };
   });
   const s = r.v.shoots[0] || {};
   ok(r.v.shoots.length === 1, 'One big shoot found (the 10-photo folder is not big)');
   ok(s.sets === 5, 'The shoot is sorted into 5 look-alike sets (' + s.sets + ')');
-  ok(r.rest >= 140 && r.rest <= 145, 'About 143 frames rest (' + r.rest + ')');
+  ok(r.rest + (r.ko.unlike || 0) >= 140 && r.rest + (r.ko.unlike || 0) <= 145, 'About 143 frames are not leads (' + r.rest + ' rest + ' + (r.ko.unlike || 0) + ' searched by the safety rules)');
+  ok(r.ko.unlike === 30 && !r.ko.small && !r.ko.curated, 'Safety rules: a moment grouped with a lead it is under 90% like is searched too (' + JSON.stringify(r.ko) + ')');
   ok(r.small === 0, 'Photos of a small shoot never rest');
   ok(r.leadIsEdited && /Lightroom/.test((r.editedWhy || []).join()), 'The edited frame is likely and leads its set');
   ok(r.lineRest === 0, 'No resting frame is in the search line');

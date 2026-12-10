@@ -249,7 +249,17 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(/Loose sets/.test(await page.textContent('#btWhatV').catch(() => '')) && await page.isVisible('#btWhat [data-act="btwsets"][data-v="moment"]'), 'Speed pick 1: the what-if replays strict, by moment or loose sets');
   const us = await page.evaluate(async () => { await ACTS.btuse('1:loose'); const k = await FC.keep(); await ACTS.btuse('1:moment'); return k.bigSets; });
   ok(us === 'loose', 'Speed pick 1: "Use these settings" changes how real big shoots are grouped');
-  await page.evaluate(() => { BT.whatSets = {}; BT.what = {}; render(true); }); await page.waitForTimeout(600);
+  const wt = await page.evaluate(async () => {
+    BT.whatTune.btcheck = false; render(true); await new Promise(r => setTimeout(r, 700));
+    const off = (document.getElementById('btWhatV') || {}).textContent || '';
+    BT.whatTune.btcheck = true; render(true); await new Promise(r => setTimeout(r, 700));
+    const on = (document.getElementById('btWhatV') || {}).textContent || '';
+    const t = await PP_BIGTEST.get('btcheck'), r = await PP_BIGTEST.report(t);
+    return { off, on, btn: !!document.querySelector('#btWhat [data-act="btwtune"]'), a: PP_BIGTEST.whatIf(t, r, 1, 'loose', false).searches, b: PP_BIGTEST.whatIf(t, r, 1, 'loose', true).searches };
+  });
+  console.log(JSON.stringify(wt));
+  ok(wt.btn && /safety rules/.test(wt.on) && !/safety rules/.test(wt.off) && wt.b >= wt.a, 'The what-if replays a finished test with the safety rules on or off');
+  await page.evaluate(() => { BT.whatSets = {}; BT.what = {}; BT.whatTune = {}; render(true); }); await page.waitForTimeout(600);
   // Live updates (Ben: "I had to refresh the page to see what it has searched")
   const lv = await page.evaluate(async () => {
     const t = await PP_BIGTEST.get('btcheck'); t.state = 'running'; t.started = t.started || t.created; delete t.told; delete t.done; await PP_BIGTEST.put(t);
@@ -369,6 +379,22 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.waitForTimeout(800);
   console.log(JSON.stringify(back));
   ok(back.hash === '#bigtest' && back.start && /reading each photo/.test(back.row) && again, '"All tests" goes back to the list while step 1 runs, and the test opens again');
+  // Safety rules after Test A (2026-12-10): sets of 2 or 3, curated shoots, frames under 90% like their lead
+  const tune = await page.evaluate(async () => {
+    const f = (id, look) => ({ id, name: id, look });
+    const L = '0000000000000000';
+    const s2 = { ps: [f('a', L), f('b', 'ffff000000000000')], lead: null }; s2.lead = s2.ps[0];
+    const big = { ps: [f('c', L), f('d', '0000000000000001'), f('e', '000000000000003f'), f('g', '000000000000007f'), f('h', '0000000000000003')], lead: null }; big.lead = big.ps[0];
+    const singles = Array.from({ length: 20 }, (_, i) => ({ ps: [f('s' + i, L)], lead: null }));
+    const m1 = FC.keepOnOf([s2, big, ...singles.slice(0, 2)], 40);
+    const m2 = FC.keepOnOf([s2, ...singles], 22);
+    const p = { id: 'x', bigSet: 'y', keepOn: 'small' };
+    return { m1: [...m1], m2: [...m2], restOn: FC.resting(p, null, {}), restOff: FC.resting(p, null, { bigTune: false }) };
+  });
+  console.log(JSON.stringify(tune));
+  ok(JSON.stringify(tune.m1) === JSON.stringify([['b', 'small'], ['g', 'unlike']]), 'Safety rules: a 2-frame set searches both, a frame under 90% like its lead is searched (6 bits off still rests)');
+  ok(tune.m2.length === 1 && tune.m2[0][1] === 'curated', 'Safety rules: a shoot where nearly every photo is different searches everything');
+  ok(!tune.restOn && tune.restOff, 'Safety rules can be turned off (Big shoot settings)');
   // the list and the Tools card
   await page.goto(url('app.html#tools')); await page.waitForTimeout(1200);
   ok(await page.isVisible('#btTool a[href="#bigtest"]'), 'Tools shows a Big shoots test card');
