@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.141.1** (10 Dec 2026).
+Last updated: version **4.144.2** (10 Dec 2026).
 
 ---
 
@@ -90,6 +90,7 @@ Last updated: version **4.141.1** (10 Dec 2026).
 - **Copy picture link.** Right-click a picture: its own web address is copied (on TikTok slideshows, with the slide number). (4.33)
 - **Only a seal, a slice or a pattern.** Different photos that share only a podium seal or wall crest, only a small slice of each picture, or only a repeating pattern (fence, checkered floor, tiles) are called "Different photo" and show a low %. (4.39)
 - **Video controls on Instagram and Facebook Reels.** PageProof's own bar over the video: seek bar, one frame back / on, speed, sound, stop at the end, videos wait for you, keys, save the frame as a JPG (and search it), copy the time with the link. Never in a capture. (4.96)
+- **Embed tag.** A copy that shows the picture straight from another website says Embed and names that site; cloud hosting, image services and sister sites don't count. (4.142)
 
 ## 4. Find copies of client photos
 
@@ -197,6 +198,8 @@ Last updated: version **4.141.1** (10 Dec 2026).
 - **Low social media Maybes thrown out.** A social media Maybe under 90% no longer reaches Copies found. (4.139.2)
 - **Folders left out.** Each client's page lists the folders PageProof can't open and why. (4.140)
 - **Smart big shoots: safety rules.** Sets of 2 or 3 and curated shoots (nearly every photo different) search every photo, and a photo rests only when it is at least 90% like its lead. One switch in Big shoot settings; the test's what-if replays it on or off. (4.141)
+- **Two lanes on Keep searching › Now.** Google Lens and Yandex + Bing each have their own box: photo, Skip for now, countdown, last Google result and Up next. (4.144)
+- **Breaking News waits out Google's "Verifying your request" pages** so every article Google lists is read, not just the first one or two. (4.144.2)
 
 ## 5. Review the copies found
 
@@ -279,6 +282,7 @@ Last updated: version **4.141.1** (10 Dec 2026).
 - **Registration date in any wording.** "reg by Neil on 2.3.15", "registered w/ CO 2/3/15", "filed 2.3.15" and similar folder names all give the date; date ranges and numbers are never taken for it. (4.131)
 - **Type or fix the registration date** in the copy panel's Copyright registration box. It wins over the folder name, counts for every photo of that registration, and can be removed again. (4.131)
 - **"Registration date: maybe …?"** When a folder name has a number, a date range and exactly one other date, that date is offered for you to confirm. (4.131)
+- **Weak social matches set aside.** Preview-only Facebook/Instagram Maybes the post itself speaks against go to Set aside; posts whose own picture lines up become Same photo. (4.143)
 
 ## 6. Social media accounts
 
@@ -425,6 +429,8 @@ Last updated: version **4.141.1** (10 Dec 2026).
 - **Shared hosting tag.** Sub-sites on free or shared hosting (about 3,700 hosts, from the Public Suffix List) never borrow the host's popularity and are tagged Shared hosting. (4.139.1)
 - **Next photo line kept between searches.** A big library no longer works out its whole search line after every photo. (4.139.1)
 - **Daily check tries twice.** Waits 5 minutes after the browser starts; a site that gives no answer is tried again 30 minutes later before any notice. (4.140.1)
+- **Broken pictures fix themselves.** A copy picture that comes up broken (for example right after an update) is read again from PageProof's saved copy, no refresh needed. (4.143.2)
+- **Suspended or deleted X posts set aside.** X's own answer is read for each X post copy; New ones go to Set aside, Stolen ones get an Account suspended tag. (4.144.1)
 
 ---
 
@@ -708,3 +714,10 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.140.1 | 10 Dec | Fix: Daily check waits for the browser to settle and tries again before warning |
 | 4.141 | 10 Dec | Smart big shoots: safety rules for small sets, curated shoots and 90% likeness |
 | 4.141.1 | 10 Dec | Fix: Bing's word search spotted and told plainly |
+| 4.142 | 10 Dec | Embed tag for pictures pulled from another site |
+| 4.143 | 10 Dec | Weak social media matches set aside, confirmed posts marked Same |
+| 4.143.1 | 10 Dec | Fix: X account types work again, gold check = Business |
+| 4.143.2 | 10 Dec | Fix: Broken copy pictures load again by themselves |
+| 4.144 | 10 Dec | Keep searching › Now in two boxes (Google Lens / Yandex + Bing) |
+| 4.144.1 | 10 Dec | Fix: X posts from suspended accounts set aside |
+| 4.144.2 | 10 Dec | Fix: Breaking News finds every article Google lists |

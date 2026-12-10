@@ -262,6 +262,13 @@ function ppMaybeWhy(c) {
   if (c.cover) return 'The post\'s cover is another picture. Your photo may be inside the post.';
   if (c.scr) return 'Your client\'s photo shows a TV or screen, and their picture is what was on that screen. It is probably the video itself (another frame), not your client\'s photo.';
   if (/look-alike frame/.test(c.by || '')) return 'Found in the search of a look-alike frame: maybe the next frame of the shoot.';
+  if (c.from === 'preview' && entSoc(c)) {
+    const pc = c.postChk;
+    if (!pc) return 'Google only shows a small preview of social media posts. PageProof is checking the post\'s own picture next.';
+    if (pc.state === 'seen') return `The post's own picture lines up ${pc.pct}%, a little short of sure. Compare the two pictures.`;
+    if (pc.state === 'unsure') return 'The post\'s own picture looks close but not clearly the same. Compare the two pictures.';
+    return 'Google only shows a small preview of social media posts, and the post itself could not be read (sign in to ' + (/instagram/i.test(c.site || '') ? 'Instagram' : /facebook/i.test(c.site || '') ? 'Facebook' : 'the site') + ' in this browser, or the post is in a private group).';
+  }
   if (c.from === 'preview') return 'Only the search site\'s small preview could be checked (their picture would not download).';
   if (side && side < 400) return `Small picture (${side} px), so only a few details could be compared.`;
   if (c.mid != null && c.mid >= 0.6 && c.pct != null && c.pct < 60) return `The middle lines up but only ${c.pct}% of the picture does: their copy is probably cropped tight.`;

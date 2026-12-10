@@ -13,6 +13,8 @@
   const KINDS = {
     approved: 'Approved site',
     gone: 'Page gone',
+    xsusp: 'Account suspended',
+    xdel: 'Post deleted',
     sitegone: 'Site gone',
     spam: 'Spam blog',
     repost: 'Repost or share',
@@ -21,8 +23,9 @@
     notinpost: 'Not in the post',
     linkcard: 'Only a link preview',
     weak: 'Weak Maybe, never answered',
+    weaksoc: 'Weak social match',
   };
-  const RM = { checker: 'notsame', pagecheck: 'notonpage', postcheck: 'notinpost', linkcard: 'linkcard', weakmaybe: 'weak' };
+  const RM = { checker: 'notsame', pagecheck: 'notonpage', postcheck: 'notinpost', linkcard: 'linkcard', weakmaybe: 'weak', weaksocial: 'weaksoc' };
   const isSocC = c => c.use === 'social';
   // Why PageProof put this copy away by itself, or null. spam: the spam blog reasons (FC.spamMarks),
   // when the copy doesn't carry them (c.spam is filled in on Copies found).
@@ -37,6 +40,7 @@
         notonpage: 'Their picture is on another website, and none of the pictures on their own page is your client\'s photo.',
         notinpost: c.early && c.early.post ? 'The post went up on ' + new Date(c.early.post).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + ', before your client\'s photo was taken (' + new Date(c.early.photo).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + '), so it can\'t hold it. Google matched a picture elsewhere on that page.' : 'None of the post\'s own pictures is your client\'s photo (Google matched a comment, a link preview or a suggested post).',
         linkcard: 'The photo is only in a link preview of another site\'s article. The account didn\'t post it.',
+        weaksoc: ({ post: 'The post\'s own picture is a different photo. Google only had its small preview, and matched a picture elsewhere on that page.', date: 'The post\'s date is before your client\'s photo was taken, and Google only had its small preview.', low: 'Under 90% lines up on Google\'s small preview only, and the post itself never showed the photo.' })[c.weakSoc] || 'Google only had its small preview, and the post itself did not show the photo.',
         weak: 'A Maybe under ' + (typeof FC_RULES !== 'undefined' ? FC_RULES.WEAK_PCT : 50) + '% that nobody answered for ' + (typeof FC_RULES !== 'undefined' ? FC_RULES.WEAK_DAYS : 30) + ' days.',
       }[k]);
     }
@@ -45,6 +49,8 @@
     const sp = spam === undefined ? c.spam : spam;
     if (sp && sp.length) {
       if (/^Their page is gone/.test(sp[0])) return one('gone', 'Their page answers "Page not found".');
+      if (sp[0] === FC.X_SUSP_WHY) return one('xsusp', 'X says this post is from a suspended account, so it can\'t be seen any more.');
+      if (sp[0] === FC.X_DEL_WHY) return one('xdel', 'X says this post was deleted.');
       if (/^Site no longer exists/.test(sp[0])) return one('sitegone', 'The website no longer exists (its address leads nowhere).');
       return one('spam', sp.join(' · ') + '.');
     }
@@ -52,7 +58,7 @@
     return null;
   }
   // When it was put away (for "since yesterday" and the weekly spot check).
-  const asideAt = (c, k) => Date.parse((k === 'gone' ? c.pageGone : (c.status === 'removed' || c.status === 'licensed') ? c.answered : '') || c.firstSeen || '') || 0;
+  const asideAt = (c, k) => Date.parse((k === 'gone' ? c.pageGone : (k === 'xsusp' || k === 'xdel') ? c.xGone && c.xGone.at : (c.status === 'removed' || c.status === 'licensed') ? c.answered : '') || c.firstSeen || '') || 0;
 
   // Every set-aside copy, worked out from the saved copies (Home and the spot check).
   async function asideList() {

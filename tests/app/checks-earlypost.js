@@ -56,7 +56,8 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     return out;
   });
   ok(res.early.status === 'removed' && res.early.by === 'postcheck' && res.early.early, 'Post made before the photo was taken: set aside by itself (' + JSON.stringify(res.early) + ')');
-  ok(res.later.status === 'new' && !res.later.early, 'Post made after the photo, own picture different, not readable signed in: stays new for a person (' + JSON.stringify(res.later) + ')');
+  // 2026-12-10 (Ben): a preview-only post whose own picture is different is now set aside as a weak social match.
+  ok(res.later.status === 'removed' && res.later.by === 'weaksocial' && !res.later.early, 'Post made after the photo, own picture different, not readable signed in: set aside as a weak social match, not as an early post (' + JSON.stringify(res.later) + ')');
   ok(res.earlyseen.status === 'new', 'Post whose own picture matches is never set aside, whatever its date (' + JSON.stringify(res.earlyseen) + ')');
   ok(res.oldchk.status === 'removed' && res.oldchk.early && res.swept === 1, 'A copy checked before this version is set aside by the sweep (' + JSON.stringify(res.oldchk) + ', swept ' + res.swept + ')');
   ok(res.back.status === 'new', 'A copy you brought back stays (' + JSON.stringify(res.back) + ')');
