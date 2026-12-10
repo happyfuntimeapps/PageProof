@@ -21,7 +21,7 @@ const SRC = fs.readFileSync(path.join(__dirname, '../../extension/rsearch.js'), 
 const RS = fs.readFileSync(path.join(__dirname, '../../extension/revsearch.js'), 'utf8');
 const RUN = fs.readFileSync(path.join(__dirname, '../../extension/runner.js'), 'utf8');
 const piece = (a, b) => { const i = SRC.indexOf(a), j = SRC.indexOf(b, i); if (i < 0 || j < 0) throw new Error('missing ' + a); return SRC.slice(i, j); };
-const code = piece('  function googleTab(udm)', '  // 4.111 (Ben') + piece('  async function onResultsPage()', '  const bingBox');
+const code = piece('  function whereNow()', '  function pageCopy()') + piece('  function googleTab(udm)', '  // 4.111 (Ben') + piece('  async function onResultsPage()', '  const bingBox');
 // Google's tab row as it was on Ben's computer on 2026-12-10 (from the real page), on the "All" page.
 const tabs = (q, vis) => `<a href="https://www.google.com/search?${q}&udm=50">AI Mode</a><a href="https://www.google.com/search?${q}&udm=48">Exact matches</a>` +
   `<a href="https://www.google.com/search?${q}&udm=${vis}">Visual matches</a><a href="https://www.google.com/search?${q}&udm=26&tbs=qdr:h">Past hour</a><div id="rso"></div>`;
@@ -65,6 +65,11 @@ const tabs = (q, vis) => `<a href="https://www.google.com/search?${q}&udm=50">AI
     ok(early.r === 'wait' && !early.moved.length, 'a Lens page in between is waited for first (Google usually moves on by itself)');
     const late = await step('https://lens.google.com/v3/upload?ep=gisbubb', lens, null, 13000);
     ok(late.r === 'moved' && /^https:\/\/www\.google\.com\/search\?vsrid=ZZ&lns_mode=un&gsessionid=Q&udm=48$/.test(late.moved[0]), 'after 12 seconds it finds the results address in that page and goes to Exact matches itself');
+    const home = await p.evaluate(async ([c]) => { try { const location = { href: 'https://www.google.com/webhp?udm=48', search: '?udm=48', hostname: 'www.google.com', pathname: '/webhp', replace() {} }; const sessionStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+      await (new Function('location', 'sessionStorage', 'engine', 'send', c + '\nreturn onResultsPage();'))(location, sessionStorage, 'google', async () => null); return 'no error'; } catch (e) { return String(e.message); } }, [code]);
+    ok(/dropped the picture search and showed its home page \(stuck on www\.google\.com\/webhp udm=48\)/.test(home), 'Google dropping the search for its home page (the coworker\'s Chrome) is said at once, not after 40 seconds: ' + home);
+    const BGS = fs.readFileSync(path.join(__dirname, '../../extension/background.js'), 'utf8');
+    ok(!/onBeforeRequest\.addListener/.test(BGS), 'nothing changes a Lens tab\'s address while Google is still loading it (that made Google drop the search)');
     const none = await step('https://lens.google.com/v3/upload?ep=gisbubb', '<p>nothing</p>', null, 13000);
     ok(none.r === 'wait' && !none.moved.length, 'with no results address on the page it keeps waiting (and then says where it got stuck)');
   }
