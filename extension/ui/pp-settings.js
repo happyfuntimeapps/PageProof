@@ -531,7 +531,7 @@ function sxHealthFrame(cur, right, body, cls = '') {
 }
 ACTS.sxhtab = v => { location.hash = v === 'stats' ? 'stats' : v === 'space' ? 'health?tab=space' : 'health'; };
 const SX_LIGHT_ICON = [[/^Google Drive/, 'drive'], [/^Computer clock/, 'clock'], [/^Backup to Google Drive/, 'cloud'], [/^Backup in Documents/, 'folder'], [/^Team lists/, 'team'], [/^Preview pictures/, 'photo'], [/^PageProof version/, 'shield'],
-  [/^Keep searching/, 'repeat'], [/^Last photo searched/, 'search'], [/^Skipped photos/, 'skip'], [/^Stats/, 'chart'], [/^(Google Lens|Yandex|Bing)/, 'search'], [/^Signed in/, 'sign']];
+  [/^Keep searching/, 'repeat'], [/^Last photo searched/, 'search'], [/^Skipped photos/, 'skip'], [/^Stats/, 'chart'], [/^(Google Lens|Yandex|Bing)/, 'search'], [/^Signed in/, 'sign'], [/^Runs by itself/, 'clock']];
 const SX_SAY = { ok: 'Working', warn: 'Needs a look', bad: 'Stopped', grey: 'Not in use' };
 V.health = async () => {
   const { ic, group, fold, tag } = SX;
@@ -539,19 +539,19 @@ V.health = async () => {
   const lights = await healthLights();
   const bad = lights.filter(l => l[0] === 'bad'), warn = lights.filter(l => l[0] === 'warn');
   SX.DOT.health = bad.length + warn.length; SX.DOT.at = Math.max(SX.DOT.at, Date.now() - 50000);
-  const isSign = t => /^Signed in: /.test(t), isSite = t => /^(Google Lens|Yandex|Bing)/.test(t), isSearch = t => /^(Keep searching|Last photo searched|Skipped photos|Stats)$/.test(t);
+  const isSched = t => /^Runs by itself: /.test(t), isSign = t => /^Signed in: /.test(t), isSite = t => /^(Google Lens|Yandex|Bing)/.test(t), isSearch = t => /^(Keep searching|Last photo searched|Skipped photos|Stats)$/.test(t);
   // 2026-12-02 (Ben): a problem is explained once, in the box on top; the lists below say it in a few words.
   const short = (c, text) => (c === 'bad' || c === 'warn') && bad.length + warn.length ? String(text).split(/\. /)[0].replace(/\.$/, '') + ' · see the box above' : text;
-  const L = ([c, title, text0, btn, text = short(c, text0)]) => `<div class="sx-row sx-light ${c}"><span class="sx-ic">${ic((SX_LIGHT_ICON.find(x => x[0].test(title)) || [0, 'info'])[1])}</span><span class="sx-tt"><b>${esc(title.replace(/^Signed in: /, ''))}</b><span>${esc(text)}</span></span><span class="sx-ctl">${btn || ''}<span class="sx-dot ${c}" role="img" aria-label="${SX_SAY[c]}"></span></span></div>`;
+  const L = ([c, title, text0, btn, text = short(c, text0)]) => `<div class="sx-row sx-light ${c}"><span class="sx-ic">${ic((SX_LIGHT_ICON.find(x => x[0].test(title)) || [0, 'info'])[1])}</span><span class="sx-tt"><b>${esc(title.replace(/^(Signed in|Runs by itself): /, ''))}</b><span>${esc(text)}</span></span><span class="sx-ctl">${btn || ''}<span class="sx-dot ${c}" role="img" aria-label="${SX_SAY[c]}"></span></span></div>`;
   const rows = test => lights.filter(l => test(l[1])).map(L).join('');
   // The bar on top: what needs you first, with its button.
   const need = [...bad, ...warn], first = need.find(l => l[3]) || need[0];
   const tone = bad.length ? 'bad' : warn.length ? 'warn' : 'ok';
   // Every problem on its own line with its own button (4.104), when there is more than one.
   const fixBtn = l => l[3] ? (/^Signed in: /.test(l[1]) ? l[3].replace(/>Sign in</, '>Sign in to ' + esc(l[1].slice(11).replace(/ \(.*/, '')) + '<') : l[3]) : '';
-  const list = need.length > 1 ? `<div class="sx-barlist">${need.map(l => `<div class="sx-barrow ${l[0]}"><span class="sx-dot ${l[0]}" role="img" aria-label="${SX_SAY[l[0]]}"></span><span class="sx-tt"><b>${esc(l[1].replace(/^Signed in: /, 'Sign in to '))}</b><span>${esc(l[2])}</span></span><span class="sp"></span>${fixBtn(l)}</div>`).join('')}</div>` : '';
+  const list = need.length > 1 ? `<div class="sx-barlist">${need.map(l => `<div class="sx-barrow ${l[0]}"><span class="sx-dot ${l[0]}" role="img" aria-label="${SX_SAY[l[0]]}"></span><span class="sx-tt"><b>${esc(l[1].replace(/^Signed in: /, 'Sign in to ').replace(/^Runs by itself: /, ''))}</b><span>${esc(l[2])}</span></span><span class="sp"></span>${fixBtn(l)}</div>`).join('')}</div>` : '';
   const bar = list ? `<div class="kbar sx-bar sx-barmany ${tone}" id="sxHealthBar" role="status"><div class="sx-barhead"><span class="ksq" style="--c:${tone === 'bad' ? '#C42B1C' : '#9D5D00'};width:28px;height:28px">${ic('warn', 16)}</span><b>${bad.length ? plural(bad.length, 'thing has', 'things have') + ' stopped' + (warn.length ? `, ${warn.length} more ${warn.length === 1 ? 'needs' : 'need'} a look` : '') : plural(warn.length, 'thing needs', 'things need') + ' a look'}</b></div>${list}</div>`
-    : `<div class="kbar sx-bar ${tone}" id="sxHealthBar" role="status"><span class="ksq" style="--c:${tone === 'bad' ? '#C42B1C' : tone === 'warn' ? '#9D5D00' : '#0F7B0F'};width:28px;height:28px">${ic(tone === 'ok' ? 'check' : 'warn', 16)}</span><div><b>${bad.length ? plural(bad.length, 'thing has', 'things have') + ' stopped' : warn.length ? plural(warn.length, 'thing needs', 'things need') + ' a look' : 'Everything is working'}</b><span>${bad.length && warn.length ? `and ${warn.length} more ${warn.length === 1 ? 'needs' : 'need'} a look. ` : ''}${first ? esc(first[1].replace(/^Signed in: /, 'Sign in to ')) + ': ' + esc(first[2]) : 'Every light below is green or not in use yet.'}</span></div><span class="sp"></span>${need.filter(l => l[3]).slice(0, 2).map(l => /^Signed in: /.test(l[1]) ? l[3].replace(/>Sign in</, '>Sign in to ' + esc(l[1].slice(11).replace(/ \(.*/, '')) + '<') : l[3]).join('')}</div>`;
+    : `<div class="kbar sx-bar ${tone}" id="sxHealthBar" role="status"><span class="ksq" style="--c:${tone === 'bad' ? '#C42B1C' : tone === 'warn' ? '#9D5D00' : '#0F7B0F'};width:28px;height:28px">${ic(tone === 'ok' ? 'check' : 'warn', 16)}</span><div><b>${bad.length ? plural(bad.length, 'thing has', 'things have') + ' stopped' : warn.length ? plural(warn.length, 'thing needs', 'things need') + ' a look' : 'Everything is working'}</b><span>${bad.length && warn.length ? `and ${warn.length} more ${warn.length === 1 ? 'needs' : 'need'} a look. ` : ''}${first ? esc(first[1].replace(/^Signed in: /, 'Sign in to ').replace(/^Runs by itself: /, '')) + ': ' + esc(first[2]) : 'Every light below is green or not in use yet.'}</span></div><span class="sp"></span>${need.filter(l => l[3]).slice(0, 2).map(l => /^Signed in: /.test(l[1]) ? l[3].replace(/>Sign in</, '>Sign in to ' + esc(l[1].slice(11).replace(/ \(.*/, '')) + '<') : l[3]).join('')}</div>`;
   // Where the time goes (4.16), folded away.
   const t = await timeSums();
   const tr = (label, k) => { const a = t && t.avg(k); return `<div><span>${label}</span><b>${a == null ? '–' : msText(a) + ' each'}</b><em>${t ? t.sum[k][0].toLocaleString() + ' times' : ''}</em></div>`; };
@@ -565,7 +565,7 @@ V.health = async () => {
   const support = state.support ? `<div class="sx-group" id="sxSupport"><h3>Details for support <em>copied · numbers and settings only: no photo names, client names, sites or folder paths</em></h3><textarea readonly class="sx-support">${esc(state.support)}</textarea></div>` : '';
   const right = `<button class="btn kbtn" data-act="healthagain">${ic('repeat', 16)}Check again</button><button class="btn kbtn" data-act="supportcopy">${ic('copy', 16)}Copy details for support</button>`;
   return sxHealthFrame('now', right, `${bar}<div class="sx-cols">
-    <div class="sx-col">${group('Your computer', rows(x => !isSign(x) && !isSite(x) && !isSearch(x)), 'sxHComputer')}${group('Searching', rows(isSearch) + time, 'sxHSearching')}</div>
+    <div class="sx-col">${group('Your computer', rows(x => !isSign(x) && !isSite(x) && !isSearch(x) && !isSched(x)), 'sxHComputer')}${group('Searching', rows(isSearch) + time, 'sxHSearching')}${group('Schedules <em>things PageProof does by itself, and when they last ran</em>', rows(isSched), 'sxHSched')}</div>
     <div class="sx-col">${group('Search sites', rows(isSite), 'sxHSites')}${group('Sign-ins <em>optional, but social sites show more when signed in</em>', rows(isSign), 'sxHSign')}</div>
   </div>${support}`);
 };

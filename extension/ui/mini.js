@@ -80,7 +80,7 @@ async function draw() {
     draw();
   };
   const vo = $('vidon');
-  if (vo) vo.onchange = async () => { const v = (await api.storage.local.get('ppVideo')).ppVideo || {}; await api.storage.local.set({ ppVideo: { on: true, end: true, wait: true, keys: true, ...v, on: vo.checked } }); };
+  if (vo) vo.onchange = async () => { const v = (await api.storage.local.get('ppVideo')).ppVideo || {}; await api.storage.local.set({ ppVideo: { end: true, wait: true, keys: true, ...v, on: vo.checked } }); };
   const on = (id, f) => { const el = $(id); if (el) el.onclick = f; };
   on('cap', async () => { try { await api.runtime.sendMessage({ type: 'captureTab', tabId: tab.id }); } catch (e) { /* it still starts */ } done(); });
   // Quick PDF: the same full-page capture, saved only as a plain PDF (no pack, log or timestamps).

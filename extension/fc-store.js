@@ -1217,6 +1217,8 @@ const FC = (() => {
       // searching is off for them (this and last quarter's folders only, names only).
       let watched = new Set();
       try { const T = await api.storage.local.get(['ppTouch', 'ppTouchTeam']); const cs = { ...((T.ppTouchTeam || {}).clients || {}) }; for (const [n, v] of Object.entries((T.ppTouch || {}).clients || {})) if (!cs[n] || String(v.at) > String(cs[n].at)) cs[n] = v; watched = new Set(Object.entries(cs).filter(([, v]) => v && v.on).map(([n]) => n)); } catch (e) { /* none */ }
+      // Pick 9: photo counts that suddenly drop are held (see below).
+      const dropHeld = (await meta.get('dropHeld')) || {}, dropOk = (await meta.get('dropOk')) || {};
       for (const cf of folders) {
         cf.check = check;
         const old = known.get(cf.name);
@@ -1299,9 +1301,19 @@ const FC = (() => {
           // (Not when a folder couldn't be read: its photos are still there, just unread.)
           const gone = [];
           if (!cf.errors) for (const [id, p] of have) if (!seen.has(id) && !p.gone) { p.gone = true; gone.push(p); }
+          // 2026-12-10 (Ben's pick 9): Google Drive can give an empty or short list while it starts
+          // up, or after a folder is moved. When a lot of a client's photos vanish at once (and about as
+          // many new ones did not appear, which is a renamed folder), they are NOT marked gone: they keep being searched, and Home asks if the change is real.
+          const knew = [...have.values()].filter(p => !p.gone || gone.includes(p)).length;
+          if (knew >= 20 && gone.length >= Math.max(20, knew * 0.2) && newOnes.length < gone.length * 0.8 && !(dropOk[cf.name] && Date.now() - dropOk[cf.name] < 2 * 864e5)) {
+            for (const p of gone) p.gone = false;
+            dropHeld[cf.name] = { was: knew, now: knew - gone.length, n: gone.length, at: Date.now(), ids: gone.map(p => p.id).slice(0, 60000) };
+            if (typeof PP_STATS !== 'undefined') PP_STATS.add('drive.dropHeld');
+            gone.length = 0;
+          } else if (dropHeld[cf.name]) delete dropHeld[cf.name];
           removed += gone.length;
           await DB.putMany('photos', gone);
-          client.photos = n + (cf.errors ? [...have.values()].filter(p => !seen.has(p.id) && !p.gone && p.client === cf.name).length : 0);
+          client.photos = n + (cf.errors || dropHeld[cf.name] ? [...have.values()].filter(p => !seen.has(p.id) && !p.gone && p.client === cf.name).length : 0);
         } else client.photos = (old ? old.photos : 0) + mineNew;
         if (fullC) client.scanned = new Date().toISOString();
         client.readErrors = cf.errors || 0;
@@ -1316,6 +1328,7 @@ const FC = (() => {
         touch('photos');
       }
       await meta.set('regs', regs);
+      await meta.set('dropHeld', dropHeld);
       let moved = 0;
       if (full && (added || removed)) { moved = await followMoves(gen, pres, alias).catch(e => { console.warn('PageProof moved photos:', e); return 0; }); added -= moved; removed = Math.max(0, removed - moved); }
       await meta.set('scan', { at: new Date().toISOString(), full, added, removed, total, moved });
@@ -1332,6 +1345,21 @@ const FC = (() => {
   // (same file name, one of a kind on both sides) is the same photo moved. The new address is
   // pointed at the old record, so its copies, answers, flags and search dates all stay, and it
   // is not searched again as if it were new. Only full checks do this (they see what is gone).
+  // Pick 9: the photo count drop on Home was real ("The change is real"): those photos are marked
+  // gone now (their copies are kept), and the next reads in 2 days don't hold this client again.
+  async function dropConfirm(name) {
+    const held = (await meta.get('dropHeld')) || {}, h = held[name];
+    if (!h) return 0;
+    const ps = (await DB.getMany('photos', h.ids || [])).filter(p => p && !p.gone);
+    for (const p of ps) p.gone = true;
+    await DB.putMany('photos', ps);
+    const ok = (await meta.get('dropOk')) || {}; ok[name] = Date.now(); await meta.set('dropOk', ok);
+    delete held[name]; await meta.set('dropHeld', held);
+    const c = await DB.get('clients', name); if (c) { c.photos = Math.max(0, (c.photos || 0) - ps.length); await DB.put('clients', c); }
+    queueDirty(); touch('photos');
+    return ps.length;
+  }
+  async function dropHeldList() { return Object.entries((await meta.get('dropHeld')) || {}).map(([name, v]) => ({ name, ...v, ids: undefined })); }
   async function followMoves(gen, pres, alias) {
     const all = await DB.all('photos');
     const young = p => p.added === gen || (Date.now() - (p.added || 0) < 8 * DAY && !p.searches && !p.copies && !p.lastSearched);
@@ -4356,7 +4384,7 @@ const FC = (() => {
 
   return { sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedNext, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
-    regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
+    regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine,
     isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, embedFrom, picHost, ownHosting, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, X_SUSP_WHY, X_DEL_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,
     countDrive, otherKind, backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };

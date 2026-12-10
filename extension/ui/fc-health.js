@@ -71,6 +71,22 @@ async function healthLights() {
     else L.push([bad ? 'bad' : 'ok', 'Daily check', agoText(t.at) + ': ' + Object.entries(res).map(([e, n]) => say(e, n) + (n < 0 && n !== -3 && t.why && t.why[e] ? ' ("' + t.why[e] + '")' : '')).join(', ') + '.' + (bad ? ' A site that finds nothing for this photo has probably changed its page: tell Claude.' : '')
       + (t.retryEngines && t.retryEngines.length && t.tryAt > Date.now() ? ' Trying ' + t.retryEngines.map(e => FC.ENGINE_NAME[e]).join(', ') + ' again soon: it gave no answer the first time.' : '')]);
   }
+  // 2026-12-10 (pick 3): the daily check for the social sites (ui/fc-social.js socialTestMaybe).
+  {
+    const t = (await api.storage.local.get('ppSocialTest')).ppSocialTest || {};
+    const NAME = { x: 'X', instagram: 'Instagram', facebook: 'Facebook', threads: 'Threads', tiktok: 'TikTok', youtube: 'YouTube' };
+    const res = Object.entries(t.res || {}), posts = Object.entries(t.posts || {});
+    const bad = res.filter(([, r]) => r.ok === false), badP = posts.filter(([, r]) => r.ok === false);
+    if (t.off) L.push(['grey', 'Daily check: social sites', 'Switched off.']);
+    else if (!t.at) L.push(['grey', 'Daily check: social sites', 'Once a work day, while PageProof is open and Keep searching is on, one famous public account on each social site (NASA) and two very old posts are read, to make sure PageProof still reads them. Not run yet.']);
+    else L.push([bad.length || badP.length ? 'bad' : 'ok', 'Daily check: social sites', agoText(t.at) + ': ' + (res.length ? res.filter(([, r]) => r.ok).length + ' of ' + res.length + ' sites passed' : 'no site read')
+      + (bad.length ? ' (' + bad.map(([k, r]) => (NAME[k] || k) + ': ' + (r.why || 'failed').toLowerCase()).join('; ') + ')' : '')
+      + (posts.length ? '. Test posts: ' + posts.map(([k, r]) => (NAME[k] || k) + ' ' + (r.ok ? 'right' : r.ok === null ? (r.why || 'skipped').toLowerCase() : (r.why || 'wrong').toLowerCase())).join(', ') : '')
+      + (res.some(([, r]) => r.ok === null) ? '. Sites resting were left alone' : '') + '.'
+      + (bad.length || badP.length ? ' The site may have changed its page, or this browser is signed out of it. A copy of the page is in Documents › PageProof › problems: tell Claude.' : '')]);
+  }
+  // 2026-12-10 (pick 7): everything PageProof does by itself, and when it last ran (pp-selfcheck.js).
+  if (typeof PP_SELF !== 'undefined') for (const x of await PP_SELF.schedules().catch(() => [])) L.push([x.lvl, 'Runs by itself: ' + x.title, x.text + '.']);
   // 4.37.2: signed in to the social sites? Only whether the site's sign-in cookie is there is
   // looked at, never what is in it, and nothing is saved or sent anywhere.
   L.push(...await signInLights());

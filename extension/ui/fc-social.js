@@ -136,6 +136,14 @@ function acctReadStat(acct, pages, f) {
   const blank = !f || !f.ok || !f.name || (isXAcct(acct) && (!X || f.followers == null));
   PP_STATS.add('acctread.' + k + '.n');
   if (blank) PP_STATS.add('acctread.' + k + '.blank');
+  // 2026-12-10 (picks 1, 2, 14): the same per site for the self-checks, the "Not known" labels of
+  // a page that did read, and the page itself when it came back blank.
+  if (typeof PP_SELF !== 'undefined') {
+    const prof = pages.find(p => p.kind === 'profile') || pages[0];
+    PP_SELF.reader('profile', acct.url, blank, blank ? prof.html : '');
+    if (!blank) { PP_SELF.label('type', acct.url, !f.type); PP_SELF.label('country', acct.url, !f.country); }
+  }
+  for (const p of pages) delete p.html;
 }
 // 4.35: Facebook accounts read before 4.35 are read once more (a person's profile shows a friends count).
 // 2026-12: X accounts read before X's new page was understood (v < 7) are read once more.
@@ -230,6 +238,118 @@ async function infoQueue() {
     }
   } finally { infoQueueOn = false; }
 }
+// 2026-12-10 (Ben's pick 3): the daily check for the social sites. Once a work day, while
+// PageProof is open and Keep searching is on (in its hours, not paused), one famous public account
+// per site is read the same way copies' accounts are, and two very old posts with a known date.
+// A site whose name or followers can't be read, or whose post date is wrong, shows on Settings ›
+// Health; two days in a row also gives a Windows notice. One page per site a day, inside the
+// site's own limits. Nothing is clicked, followed or liked.
+const SOCIAL_TEST = [
+  { site: 'x', name: 'X', url: 'https://x.com/NASA' },
+  { site: 'instagram', name: 'Instagram', url: 'https://www.instagram.com/nasa/' },
+  { site: 'facebook', name: 'Facebook', url: 'https://www.facebook.com/NASA' },
+  { site: 'threads', name: 'Threads', url: 'https://www.threads.net/@nasa' },
+  { site: 'tiktok', name: 'TikTok', url: 'https://www.tiktok.com/@nasa' },
+  { site: 'youtube', name: 'YouTube', url: 'https://www.youtube.com/@NASA' },
+];
+// Posts whose date never changes: YouTube's first video (Apr 23, 2005) and X's 20th post (Mar 21, 2006).
+const SOCIAL_TEST_POSTS = [
+  { site: 'youtube', name: 'YouTube', url: 'https://www.youtube.com/watch?v=jNQXAC9IVRw', day: '2005-04-23' },
+  { site: 'x', name: 'X', url: 'https://x.com/jack/status/20', day: '2006-03-21' },
+];
+const SOCIAL_TEST_WARMUP = () => globalThis.PP_SOCIAL_TEST_WARMUP ?? 5 * 60000;
+const socialTestStart = Date.now();
+function socialTestDue(t, now = new Date()) {
+  if (t && t.off) return false;
+  if ([0, 6].includes(now.getDay())) return false;
+  if (Date.now() - socialTestStart < SOCIAL_TEST_WARMUP()) return false;
+  return !t || !t.at || new Date(t.at).toDateString() !== now.toDateString();
+}
+// What one test account read: { ok, miss: ['name', 'followers'], check, n (pages read) }
+function socialTestJudge(acct, pages) {
+  if (!pages || !pages.length) return { ok: false, miss: ['page'], why: 'The page did not open' };
+  const f = PP_SOCIAL.profileFacts(acct, pages);
+  const miss = [];
+  if (!f.name) miss.push('name');
+  if (f.followers == null) miss.push('followers');
+  return { ok: !miss.length, miss, check: !!f.verified, type: f.type || '', why: miss.length ? 'No ' + miss.join(', no ') + ' found' : '' };
+}
+// A post's date read in its tab: the day found (YYYY-MM-DD) or ''.
+async function socialTestDate(tabId) {
+  await api.scripting.executeScript({ target: { tabId }, files: ['postdate.js'] });
+  const [r] = await api.scripting.executeScript({ target: { tabId }, func: () => globalThis.PP_POSTDATE ? PP_POSTDATE.readHere({}) : null });
+  const got = r && r.result;
+  if (!got || !got.found || !got.found.length) return '';
+  const best = PP_POSTDATE.combine(got.found.filter(x => x.from !== 'link'));
+  const ms = best && best.ms ? best.ms : (got.found.find(x => x.ms) || {}).ms;
+  if (!ms) return '';
+  const d = new Date(ms); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
+}
+let socialTestBusy = false;
+async function socialTestMaybe(force) {
+  if (socialTestBusy || typeof PP_SOCIAL === 'undefined' || !PP_SOCIAL.readProfile) return null;
+  const st = await api.storage.local.get(['ppSocialTest', 'ppAcctRead']).catch(() => ({}));
+  const t = st.ppSocialTest || {};
+  if (!force && (!socialTestDue(t) || st.ppAcctRead === false)) return null;
+  if (t.running && Date.now() - t.running < 20 * 60000) return null;      // another PageProof page is on it
+  if (!force && !(await FC.quietOK()).ok) return null;
+  socialTestBusy = true;
+  PP_SOCIAL.halt.on = false;   // allowed now (a Pause earlier may have left it on)
+  const res = {}, posts = {}, L = await siteLimits();
+  try {
+    await api.storage.local.set({ ppSocialTest: { ...t, running: Date.now() } });
+    for (const s of SOCIAL_TEST) {
+      if (PP_SOCIAL.halt.on) break;
+      const acct = PP_SOCIAL.fromUrl(s.url);
+      if (!acct) continue;
+      const lim = acctSite(acct);
+      if (siteWait(L, lim)) { res[s.site] = { ok: null, why: 'resting' }; continue; }
+      let pages = [];
+      try { pages = await PP_SOCIAL.readProfile(acct); } catch (e) { pages = []; }
+      if (PP_SOCIAL.halt.on) break;
+      const v = L[lim] || (L[lim] = { day: new Date().toDateString(), n: 0 }); v.n++; v.last = Date.now();
+      res[s.site] = socialTestJudge(acct, pages);
+      const prof = pages.find(p => p.kind === 'profile');
+      if (!res[s.site].ok && prof && prof.html && typeof PP_SELF !== 'undefined') res[s.site].saved = await PP_SELF.saveProblem('daily-' + s.site, prof.html, { every: 20 * 3600000, data: true });
+      for (const p of pages) delete p.html;
+      if (typeof PP_STATS !== 'undefined') PP_STATS.add('selftest.social.' + s.site + '.' + (res[s.site].ok ? 'ok' : 'bad'));
+    }
+    for (const s of SOCIAL_TEST_POSTS) {
+      if (PP_SOCIAL.halt.on) break;
+      if (res[s.site] && res[s.site].ok === null) { posts[s.site] = { ok: null, why: 'resting' }; continue; }
+      let tab;
+      try {
+        tab = await PP_SOCIAL.openQuiet(s.url);
+        await new Promise(r => setTimeout(r, 3000));
+        const day = await socialTestDate(tab.id);
+        const off = day ? Math.abs(Date.parse(day) - Date.parse(s.day)) / 864e5 : Infinity;
+        posts[s.site] = { ok: off <= 1, got: day, want: s.day, why: !day ? 'No date found' : off > 1 ? 'Read as ' + day + ', should be ' + s.day : '' };
+        if (!posts[s.site].ok && typeof PP_SELF !== 'undefined') posts[s.site].saved = await PP_SELF.saveProblem('daily-' + s.site + '-post', await PP_SELF.pageOf(tab.id, 'date', s.url) || '', { every: 20 * 3600000, data: true });
+      } catch (e) { posts[s.site] = { ok: null, why: e && e.paced ? 'resting' : 'The post did not open' }; } finally { if (tab) PP_SOCIAL.closeQuiet(tab); }
+    }
+    await api.storage.local.set({ fcAcctLimits: L }).catch(() => {});
+    // Two work days in a row with the same site failing: a Windows notice (once a day).
+    const fails = { ...(t.fails || {}) };
+    const bad = [...SOCIAL_TEST.filter(s => res[s.site] && res[s.site].ok === false).map(s => s.site), ...SOCIAL_TEST_POSTS.filter(s => posts[s.site] && posts[s.site].ok === false).map(s => s.site + '-post')];
+    for (const k of Object.keys(fails)) if (!bad.includes(k)) delete fails[k];
+    for (const k of bad) fails[k] = (fails[k] || 0) + 1;
+    const twice = bad.filter(k => fails[k] >= 2);
+    if (twice.length && api.notifications) {
+      const names = [...new Set(twice.map(k => (SOCIAL_TEST.find(s => s.site === k.replace(/-post$/, '')) || {}).name || k))];
+      api.notifications.create('ppSocialTest', { type: 'basic', iconUrl: api.runtime.getURL('icons/icon128.png'), title: 'Daily check: ' + names.join(', ') + ' needs a look', message: 'Two days in a row PageProof could not read ' + names.join(' or ') + '\'s test account the usual way. The site may have changed its page. See Settings › Health.' }).catch(() => {});
+    }
+    const out = { at: Date.now(), res, posts, fails };
+    await api.storage.local.set({ ppSocialTest: out });
+    if (typeof PP_SELF !== 'undefined') PP_SELF.ran('social');
+    return out;
+  } finally {
+    socialTestBusy = false;
+    const now = (await api.storage.local.get('ppSocialTest').catch(() => ({}))).ppSocialTest;
+    if (now && now.running) { delete now.running; await api.storage.local.set({ ppSocialTest: now }).catch(() => {}); }
+  }
+}
+if (typeof location !== 'undefined' && /\/app\.html$/.test(location.pathname)) setInterval(() => { socialTestMaybe().catch(e => console.warn('PageProof daily social check:', e)); }, 10 * 60000);
+
 // Waits (at most ms), and wakes early when Pause, Off or the hours change.
 let infoWake = null, infoHeld = false;
 const infoWait = (ms = 5 * 60000) => new Promise(r => { const t = setTimeout(go, ms); function go() { clearTimeout(t); infoWake = null; r(); } infoWake = go; });

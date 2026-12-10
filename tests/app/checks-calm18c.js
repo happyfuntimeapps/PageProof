@@ -34,7 +34,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(n.btns.join('|') === 'Check again|Copy details for support', 'Check again and Copy details for support sit on the tab line');
   ok(n.count === n.needy && n.count > 0 && new RegExp('^' + n.count + ' thing').test(n.bar) && /warn|bad/.test(n.barCls), 'The tab count, the bar and the amber or red dots agree: ' + n.count + ' / ' + n.bar);
   ok(n.barBtns >= 1 && (n.count > 1 ? n.barRows === n.count : n.barBtns <= 2), 'The bar lists every problem on its own line with its own button (4.104): ' + n.barRows + ' rows, ' + n.barBtns + ' buttons');
-  ok(n.groups.map(g => g.split(':')[0]).join('|') === 'sxHComputer|sxHSearching|sxHSites|sxHSign' && n.groups.every(g => +g.split(':')[1] >= 3) && n.cols === 2, 'Four groups in two columns: ' + n.groups.join(', '));
+  ok(n.groups.map(g => g.split(':')[0]).join('|') === 'sxHComputer|sxHSearching|sxHSched|sxHSites|sxHSign' && n.groups.every(g => +g.split(':')[1] >= 3) && n.cols === 2, 'Five groups (Schedules since 2026-12-10) in two columns: ' + n.groups.join(', '));
   ok(n.rows === n.dots && n.rows >= 17, 'Every light is a row with a dot that says its state in words too (' + n.rows + ')');
   ok(n.signTitles.includes('Facebook') && !n.signTitles.some(t => /^Signed in/.test(t)), 'Sign-ins are named by the site alone');
   ok(n.time && !n.timeOpen && n.old === 0, 'Where the time goes is folded away under Searching, and the old tiles are gone');

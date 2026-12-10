@@ -669,6 +669,8 @@ async function findPostDate(c) {
       const b = await datesFromTab(c, tab.id, true);
       ok = !!(b && b.found.some(x => x.from === 'video' || x.from === 'shown'));
     }
+    // 2026-12-10 (picks 1, 14): a post date that could not be found is counted per site (and its page kept for Claude).
+    if (typeof PP_SELF !== 'undefined' && !PP_SOCIAL.halt.on) PP_SELF.reader('date', c.url, !ok, !ok && tab ? await PP_SELF.pageOf(tab.id, 'date', c.url) : '');
     await keepDates(c, [], undefined, { tried: new Date().toISOString(), none: !ok && !PP_POSTDATE.ofCopy(c) });
     return { ok };
   } catch (e) { if (e && e.paced) return { held: true }; return null; }
@@ -688,6 +690,8 @@ async function postInBrowser(c, ours) {
     // 4.94 : the post is open anyway, so its hidden date is read too (Facebook sends it with the post).
     await datesFromTab(c, tab.id).catch(() => {});
     const urls = (res && res.result) || [];
+    // 2026-12-10 (picks 1, 14): a post that opened but showed no picture is counted per site (and kept for Claude).
+    if (typeof PP_SELF !== 'undefined' && !PP_SOCIAL.halt.on) PP_SELF.reader('post', c.url, !urls.length, !urls.length ? await PP_SELF.pageOf(tab.id, 'post', c.url) : '');
     if (!urls.length) return null;                     // signed out, or the post is gone
     let n = 0, unsure = false;
     if (PP_SOCIAL.halt.on) return { held: true };       // paused while the post was open

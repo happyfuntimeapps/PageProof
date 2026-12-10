@@ -247,6 +247,8 @@ async function capture(tab, auto, src, quick) {
     await sleep(400);
     if (!record.notes.some(n => n.includes('kept loading')) && await inPage(tabId, 'grewNow')) record.notes.push('This page kept loading more content as it scrolled (endless scrolling), so the capture stopped where the page ended when you clicked.');
     record.main.height = Math.min(record.main.height, Math.max(...record.main.tiles.map(t => t.destY + t.crop.h)));
+    // 2026-12-10 (pick 10): pictures on the page that never loaded, for the capture's self-check.
+    record.pics = await inPage(tabId, 'picsState').catch(() => null);
 
     // 2) Extra sections: scroll boxes and dropdown lists.
     await inPage(tabId, 'removeBadges');

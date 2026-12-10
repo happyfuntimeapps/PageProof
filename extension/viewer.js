@@ -443,10 +443,12 @@ async function start() {
 
   // Make the PDF right away so every file is ready for the evidence pack.
   const pageH = Math.round(plan.W * 1.4142); // A4 shape
-  const pages = [];
+  const pages = [], blankPages = [];
   for (let y0 = 0; y0 < plan.H; y0 += pageH) {
     const h = Math.min(pageH, plan.H - y0);
-    const jpg = await toBlob(renderSlice(plan, y0, h), 'image/jpeg', 0.92);
+    const slice = renderSlice(plan, y0, h);
+    if (h > 200 && oneColour(slice)) blankPages.push(pages.length + 1);   // self-check (pick 10)
+    const jpg = await toBlob(slice, 'image/jpeg', 0.92);
     pages.push({ jpeg: await bytesOf(jpg), width: plan.W, height: h });
   }
   proof('pfPage', 'ok', 'Whole page captured' + (rec.sections.length ? ', plus ' + rec.sections.length + ' scroll box' + (rec.sections.length > 1 ? 'es' : '') : ''));
@@ -603,6 +605,7 @@ async function start() {
   }
   };
   await seal();
+  if (!quick) selfCheck(rec, host, { blankPages, pages: pages.length, files, good }).catch(e => console.warn('PageProof capture self-check:', e));
   const who = [];       // 4.45: the "who's behind it" pages in this pack
 
 
@@ -741,6 +744,37 @@ async function start() {
 
 // Quick PDF: save the PDF into Downloads › PageProof › Quick PDFs, say where it went, and clear the
 // capture from the browser (it never goes into the capture log or the Evidence library).
+// 2026-12-10 (Ben's pick 10): every capture checks itself right after it is made, so a bad one
+// is caught while the page is still up, not weeks later by legal. Looks at: blank PDF pages, page
+// pictures that never loaded, the trusted timestamp, and that every file still matches its
+// fingerprint. Shown as the last line of the proof list, and on Home when something failed.
+function oneColour(canvas) {
+  try {
+    const W = 48, H = 64, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'); g.drawImage(canvas, 0, 0, W, H);
+    const d = g.getImageData(0, 0, W, H).data, n = {};
+    for (let i = 0; i < d.length; i += 4) { const k = (d[i] >> 4) + ',' + (d[i + 1] >> 4) + ',' + (d[i + 2] >> 4); n[k] = (n[k] || 0) + 1; }
+    return Math.max(...Object.values(n)) / (W * H) >= 0.995;
+  } catch (e) { return false; }
+}
+async function selfCheck(rec, host, o) {
+  const bad = [];
+  if (o.blankPages.length) bad.push((o.blankPages.length === 1 ? 'page ' + o.blankPages[0] : 'pages ' + o.blankPages.join(', ')) + ' of the PDF ' + (o.blankPages.length === 1 ? 'is' : 'are') + ' blank');
+  const p = rec.pics;
+  if (p && p.broken >= 2 && p.broken / Math.max(1, p.all) >= 0.15) bad.push(p.broken + ' of ' + p.all + ' pictures on the page did not load');
+  if (!o.good || !o.good.length) bad.push('no trusted timestamp');
+  let changed = 0;
+  for (const f of o.files) if (f.hash && f.bytes && (await sha256(f.bytes)) !== f.hash) changed++;
+  if (changed) bad.push(changed + ' file' + (changed === 1 ? '' : 's') + ' changed after the fingerprints were made');
+  const li = $('pfSelf');
+  if (li) { li.hidden = false; proof('pfSelf', bad.length ? 'part' : 'ok', bad.length ? 'Self-check: ' + bad.join('; ') + '. Capture it again while the page is still up.' : 'Self-check passed: every PDF page has content' + (p && p.all ? ', the pictures loaded' : '') + ', timestamped, fingerprints match'); }
+  try {
+    const list = ((await api.storage.local.get('ppCapCheck')).ppCapCheck || []).filter(x => x.id !== rec.id);
+    list.push({ id: rec.id, at: Date.now(), host, url: rec.url, ok: !bad.length, bad });
+    await api.storage.local.set({ ppCapCheck: list.slice(-20) });
+  } catch (e) { /* only a help */ }
+  return bad;
+}
 async function quickDone(rec, pdf, base, notes) {
   // Breaking News proof PDFs (2026-12-02) come with their own place and name, and close by themselves.
   const bp = String(params.get('bnpath') || '');

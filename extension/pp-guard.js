@@ -126,6 +126,14 @@ const PP_GUARD = (() => {
     return [...m.values()].sort((a, b) => b.n - a.n);
   }
 
+  // The diary as it is stored, day by day (the last n days), for the self-checks (pp-selfcheck.js).
+  async function days(n = 7) {
+    await flush();
+    const all = (await get('diary')) || {}, out = {};
+    for (const k of Object.keys(all).sort().slice(-n)) out[k] = all[k];
+    return out;
+  }
+
   // Warnings and errors PageProof writes to the console (that's where its quiet catches go).
   const IGNORE = /^(\[HMR\]|Download the React|DevTools)/;
   for (const kind of ['warn', 'error']) {
@@ -188,5 +196,5 @@ const PP_GUARD = (() => {
   }
   try { globalThis.addEventListener('pagehide', () => { flush(); }); } catch (e) { /* fine */ }
 
-  return { note, flush, diary, clean, placeOf, saveFailed, lastFail, clearFail, usage };
+  return { note, flush, diary, days, clean, placeOf, saveFailed, lastFail, clearFail, usage };
 })();

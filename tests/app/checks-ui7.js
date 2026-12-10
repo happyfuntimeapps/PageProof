@@ -29,7 +29,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
 
   await page.goto(url('app.html#health')); await page.waitForTimeout(2500);
   const h = await page.evaluate(() => ({ sum: !!document.querySelector('#sxHealthBar b'), groups: [...document.querySelectorAll('.sx-group > h3')].map(x => x.firstChild.textContent.trim()), tiles: document.querySelectorAll('.sx-light').length, dots: document.querySelectorAll('.sx-light .sx-dot').length }));
-  ok(h.sum && h.groups.join('|') === 'Your computer|Searching|Search sites|Sign-ins' && h.tiles > 8 && h.dots === h.tiles, 'Health: summary bar, then rows in 4 groups, each with a coloured light');
+  ok(h.sum && h.groups.join('|') === 'Your computer|Searching|Schedules|Search sites|Sign-ins' && h.tiles > 8 && h.dots === h.tiles, 'Health: summary bar, then rows in 5 groups (Schedules since 2026-12-10), each with a coloured light');
 
   await page.goto(url('app.html#stats')); await page.waitForTimeout(2000);
   ok(await page.evaluate(() => document.querySelectorAll('#ssFound .ss-steps .ss-step').length === 4), 'Stats: From search to copy is four steps in a line');

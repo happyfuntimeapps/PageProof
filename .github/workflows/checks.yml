@@ -14,6 +14,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Once a week (Monday, 8 AM New York time) everything runs, even with no change, so a browser
+  # update that broke something is caught before Ben notices.
+  schedule:
+    - cron: '0 12 * * 1'
 
 permissions:
   contents: read
@@ -39,7 +43,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           EVENT: ${{ github.event_name }}
         run: |
-          if [ "$EVENT" = workflow_dispatch ] || [ -z "$BASE" ] || ! git cat-file -e "$BASE" 2>/dev/null || [ "$BASE" = 0000000000000000000000000000000000000000 ]; then
+          if [ "$EVENT" = workflow_dispatch ] || [ "$EVENT" = schedule ] || [ -z "$BASE" ] || ! git cat-file -e "$BASE" 2>/dev/null || [ "$BASE" = 0000000000000000000000000000000000000000 ]; then
             echo "Running everything."; echo "app=true" >> $GITHUB_OUTPUT; echo "capture=true" >> $GITHUB_OUTPUT; exit 0
           fi
           FILES=$(git diff --name-only "$BASE"...HEAD 2>/dev/null || git diff --name-only "$BASE" HEAD)
@@ -74,6 +78,20 @@ jobs:
           if git diff --name-only "$BASE"...HEAD | grep -qx 'FEATURES.md'; then
             echo "::warning file=FEATURES.md::FEATURES.md changed by hand. New features and the timeline should go in a changes/ note instead (fewer clashes). See CONTRIBUTING.md."
           fi
+
+  # Code sanity check (no browser, about 20 seconds): a misspelled name, a doubled setting or
+  # code that can never run is pointed at, with the file and line. See tools/code-check.js.
+  code:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: mkdir -p /tmp/esl && cd /tmp/esl && npm install --no-save --silent eslint@9 globals@14
+      - run: NODE_PATH=/tmp/esl/node_modules node tools/code-check.js
 
   app:
     needs: what-changed
@@ -139,7 +157,7 @@ jobs:
         run: SHARD=${{ matrix.part }}/3 NODE_PATH=tests/app/node_modules node tests/capture/run.js
 
   checks:
-    needs: [what-changed, rules, app, capture]
+    needs: [what-changed, rules, code, app, capture]
     if: always()
     runs-on: ubuntu-latest
     steps:
