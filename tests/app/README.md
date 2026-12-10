@@ -10,6 +10,7 @@ pretend Google Drive folder, pretend copies found). No real photos, clients or w
 
 | File | What it checks |
 | --- | --- |
+| `checks-googlelens.js` | Google Lens (2026-12-10): Exact matches then Visual matches found by their names (Visual matches moved to udm=44, udm=26 became "All"; old numbering still works), never the "Past hour" links, at most two tab moves; a tab stuck on an in-between Lens page finds the results address itself; a failed search says where it got stuck and leaves a copy of the page; the early warning on Home and Health at the 3rd failure in a row (2nd if never worked) with the reason; the daily check is not held back by a finishing photo |
 | `checks-xgone.js` | X posts from a suspended account or deleted (2026-12-10): X's answer is read for each X post copy, New ones are hidden and listed in Set aside, Stolen and answered ones only get the tag, a hiccup or unbacked 404 never hides a post, a post that is up again loses the tag |
 | `checks-mac.js` | PageProof on a Mac: Google Drive steps say Finder, Locations and Select (no drive letters), photo paths use / (a typed Windows path keeps its \), the Mac folder-window drawing, ⌘ keys; the same pages on Windows are unchanged |
 | `checks-folders.js` | Clients › Client folders: the connection line, folders left and middle, what gets searched, a client's own view (only Registered images, years left out), Can't find this folder with Find it, the find box, nothing saved until Save changes and Undo changes, the folder-window drawing |

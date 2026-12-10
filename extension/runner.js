@@ -305,7 +305,11 @@ async function step() {
   // 4.111 (pick 3): the daily check. Once a day, before the first photo, a famous test photo
   // goes to every search site that is switched on (a site resting after a robot check is left
   // alone; one resting because it looked broken is tried, so it comes back as soon as it works).
-  if (!S.jobs.length && await selfTestDue()) {
+  // 2026-12-10: "before the first photo" waited for no photo at all to be open, but with two lanes
+  // a photo is nearly always finishing (reading the pages it found), so on a busy day the check never
+  // ran (Ben's coworker: Google Lens failed all day, "Daily check: Not run yet" at 3 PM). Now it only
+  // waits until no search site is busy.
+  if (!activeJobs().length && await selfTestDue()) {
     const engines = on.filter(e => !rest[e]);
     if (engines.length && await selfTestStart(engines, tally)) return;
   }

@@ -142,6 +142,32 @@
     }
     const u = new URL(location.href); u.searchParams.set('udm', udm); return u.href;
   }
+  // 2026-12-10: Google renumbered its Lens tabs. "Visual matches" is udm=44 now, and udm=26 became
+  // the "All" page, which has no result details in it (only coded links, so almost nothing could
+  // be read). The Visual matches tab is found by its name first, then by its number, so the next
+  // renumbering doesn't break it again.
+  const VIS_UDMS = ['44', '26'];
+  function visualLink() {
+    for (const a of document.querySelectorAll('a[href*="udm="]')) {
+      try {
+        const u = new URL(a.href);
+        if (!/google\./.test(u.hostname) || u.pathname !== '/search' || u.searchParams.has('tbs')) continue;
+        if (/^visual matches$/i.test((a.textContent || '').trim()) && u.searchParams.get('udm') !== '48') return u.href;
+      } catch (e) { /* not an address */ }
+    }
+    for (const n of VIS_UDMS) for (const a of document.querySelectorAll('a[href*="udm=' + n + '"]')) {
+      try { const u = new URL(a.href); if (/google\./.test(u.hostname) && u.pathname === '/search' && u.searchParams.get('udm') === n && !u.searchParams.has('tbs')) return u.href; } catch (e) { /* not an address */ }
+    }
+    return '';
+  }
+  function goVisual() {
+    const href = visualLink();
+    let udm = VIS_UDMS[0];
+    try { if (href) udm = new URL(href).searchParams.get('udm') || udm; } catch (e) { /* keep 44 */ }
+    sessionStorage.setItem('ppGoogleVis', udm);
+    location.replace(href || googleTab(udm));
+  }
+  const onVisual = () => { const udm = new URLSearchParams(location.search).get('udm'); return !!udm && udm === (sessionStorage.getItem('ppGoogleVis') || VIS_UDMS[0]); };
 
   // 4.111 (Ben's picks 1, 4, 5, 2026-12-02): a results page that is clearly full of results
   // (many pictures and links) but gave PageProof no links means the site changed its page.
@@ -154,6 +180,10 @@
     if (!box) return false;
     const pics = [...box.querySelectorAll('img')].filter(bigEnough).length;
     return pics >= 8 && box.querySelectorAll('a[href]').length >= 10;
+  }
+  // Where a search tab is, without anything that could name the photo: site, path and Google's tab.
+  function whereNow() {
+    try { const u = new URL(location.href), udm = u.searchParams.get('udm'); return u.hostname + u.pathname + (udm ? ' udm=' + udm : ''); } catch (e) { return 'an unknown page'; }
   }
   function pageCopy() {
     try { return ('<!-- PageProof copy of ' + location.href + ' at ' + new Date().toISOString() + ' -->\n' + document.documentElement.outerHTML).slice(0, 6e6); } catch (e) { return ''; }
@@ -186,7 +216,7 @@
 
   async function upload(pic) {
     const file = await pictureFile(pic);
-    try { sessionStorage.removeItem('ppGoogleExact'); } catch (e) { /* fine */ }
+    try { ['ppGoogleExact', 'ppGoogleVis', 'ppGoogleVisHop'].forEach(k => sessionStorage.removeItem(k)); } catch (e) { /* fine */ }
     await send({ type: 'rsStage', stage: 'results' });
     if (engine === 'google') {
       // Google Lens's own upload form. Same thing that happens when you drop a picture on Lens.
@@ -397,7 +427,7 @@
   // True once the 60th different outside page in the results has been scrolled past (with 10 more
   // below it). Coded links not yet worked out don't count, so a page like that is walked in full as before.
   function visualEnough() {
-    if (engine !== 'google' || new URLSearchParams(location.search).get('udm') !== '26') return false;
+    if (engine !== 'google' || !onVisual()) return false;
     const area = document.querySelector('#rso') || document.querySelector('#search');
     if (!area) return false;
     const seen = new Set(); let nth = null;
@@ -453,7 +483,7 @@
         sessionStorage.setItem('ppGoogleExact', JSON.stringify(await googleLinks(true)));
         sessionStorage.setItem('ppGoogleRead1', String(Date.now() - r0));
         send({ type: 'rsStage', stage: 'results', more: true });
-        location.replace(googleTab('26')); return;
+        goVisual(); return;
       }
       let exact = [];
       try { exact = JSON.parse(sessionStorage.getItem('ppGoogleExact') || '[]'); } catch (e) { /* none */ }
@@ -489,14 +519,22 @@
   async function onResultsPage() {
     const u = new URL(location.href);
     if (engine === 'google') {
-      if (u.hostname.startsWith('lens.')) return 'wait';
-      if (u.pathname !== '/search') return 'wait';
+      if (u.hostname.startsWith('lens.') || u.pathname !== '/search') return lensEscape() ? 'moved' : 'wait';
       // Two pages: first Google's "Exact matches" (udm=48), then its "Visual matches" (udm=26),
       // which lists many more pages. PageProof's own line-up check sorts out which are really the same photo.
+      // 2026-12-10: Google's tab numbers change (Visual matches was 26, is 44 now), see goVisual.
       const udm = u.searchParams.get('udm');
       const haveExact = sessionStorage.getItem('ppGoogleExact') !== null;
-      if (udm === '48' || (udm === '26' && haveExact)) return 'read';
-      location.replace(googleTab(haveExact ? '26' : '48')); return 'moved';
+      if (udm === '48' && !haveExact) return 'read';
+      if (haveExact && onVisual()) return 'read';
+      if (haveExact) {
+        // Not on Visual matches yet: go there, at most twice (then read whatever this page shows).
+        const hops = +(sessionStorage.getItem('ppGoogleVisHop') || 0);
+        if (hops >= 2) return 'read';
+        sessionStorage.setItem('ppGoogleVisHop', String(hops + 1));
+        goVisual(); return 'moved';
+      }
+      location.replace(googleTab('48')); return 'moved';
     }
     if (engine === 'yandex') {
       if (!u.searchParams.get('cbir_id')) return 'wait';
@@ -514,6 +552,31 @@
     // is on Bing's results page (/search?...bcid...), reached from the box's "Visual search".
     if (u.pathname.startsWith('/images/search') && /detailv2/i.test(u.search)) return bingHop();
     return 'wait';
+  }
+  // 2026-12-10 (a coworker's new Chrome: "The results page never appeared" on every Google search):
+  // when Google leaves the tab on a page that is not its results page (a Lens page of its own, or a
+  // page in between), after 12 seconds PageProof looks in that page for the address of Google's
+  // results page for this picture (it carries vsrid) and goes there itself, once per page.
+  let lensSince = 0, lensTried = false;
+  function lensEscape() {
+    if (!lensSince) lensSince = Date.now();
+    if (lensTried || Date.now() - lensSince < 12000) return false;
+    lensTried = true;
+    const ok = h => { try { const x = new URL(h, location.href); return /(^|\.)google\.[a-z.]+$/.test(x.hostname) && !x.hostname.startsWith('lens.') && x.pathname === '/search' && (x.searchParams.has('vsrid') || [...x.searchParams.keys()].some(k => k.startsWith('lns_'))) ? x : null; } catch (e) { return null; } };
+    let to = null;
+    for (const a of document.querySelectorAll('a[href*="vsrid"], a[href*="lns_"]')) { to = ok(a.getAttribute('href')); if (to) break; }
+    if (!to) {
+      const html = document.documentElement.innerHTML;
+      for (const m of html.matchAll(/https?:(?:\\?\/){2}www\.google\.[a-z.]+(?:\\?\/)search\?[^"'\s<>]*vsrid[^"'\s<>]*/g)) {
+        const raw = m[0].replace(/\\\//g, '/').replace(/\\u0026|\\x26|&amp;/g, '&').replace(/\\u003d|\\x3d/g, '=');
+        to = ok(raw); if (to) break;
+      }
+    }
+    if (!to) return false;
+    send({ type: 'rsStage', stage: 'results', more: true });
+    if (!to.searchParams.get('udm')) to.searchParams.set('udm', '48');
+    location.replace(to.href);
+    return true;
   }
   const bingBox = () => { try { const f = document.querySelector('#OverlayIFrame'); return f && f.contentDocument; } catch (e) { return null; } };
   const bingDocs = () => [document, bingBox()].filter(Boolean);
@@ -593,9 +656,13 @@
         if (step === 'read') { await readResults(); return; }
         await sleep(700);
       }
-      if (hi.stage !== 'upload') send({ type: 'rsFail', why: 'The results page never appeared' });
+      // 2026-12-10 (Ben: Google Lens never worked on a coworker's new Chrome, and nothing said why):
+      // a failed search says where the tab got stuck (site, path, Google's tab) and hands over a
+      // copy of that page, which goes to Documents › PageProof › problems for Claude.
+      if (hi.stage !== 'upload') send({ type: 'rsFail', why: 'The results page never appeared (stuck on ' + whereNow() + ')', page: pageCopy() });
+      else if (engine === 'google') send({ type: 'rsFail', why: 'The picture was sent but no results page came (stuck on ' + whereNow() + ')', page: pageCopy() });
     } catch (e) {
-      send({ type: 'rsFail', why: String(e && e.message || e) });
+      send({ type: 'rsFail', why: String(e && e.message || e).slice(0, 200) + ' (on ' + whereNow() + ')', page: pageCopy() });
     }
   }
   main();

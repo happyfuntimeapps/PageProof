@@ -449,7 +449,7 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   else if (msg.type === 'rsCaptcha') { if (!t.captcha) PP_STATS.restLog({ src: t.engine, why: 'robot', where: job.kind, ...(msg.seen || {}) }); onCaptcha(t); }
   else if (msg.type === 'rsLimited') { saveDiag(t.engine, 'blank', msg.diag); PP_STATS.restLog({ src: t.engine, why: 'blank', where: job.kind, path: (msg.diag || {}).path, top: (msg.diag || {}).top, links: (msg.diag || {}).links, again: !!(msg.diag || {}).again }); onLimited(t); }
   else if (msg.type === 'rsResults') onResults(t, msg);
-  else if (msg.type === 'rsFail') finishTask(t, 'fail', msg.why || 'Something went wrong on the page');
+  else if (msg.type === 'rsFail') { if (msg.page) { t.pageSaved = true; saveProblemPage(t.engine, msg.page); } finishTask(t, 'fail', msg.why || 'Something went wrong on the page'); }
   return false;
 });
 
@@ -524,7 +524,12 @@ function finishTask(t, state, why) {
   // is kept, so its "Yandex tab" button opens that page again.
   untagTab(t.tabId);
   const close = () => api.tabs.remove(t.tabId).catch(() => {});
-  if (state === 'fail') api.tabs.get(t.tabId).then(tab => { if (!run.pageUrl && tab && /^https?:/.test(tab.url || '')) { run.pageUrl = tab.url; saveJob(); } }).catch(() => {}).finally(close);
+  // 2026-12-10: a search that failed without handing over its page (no answer, a page PageProof's
+  // reader never ran on) still leaves a copy of where it got stuck in Documents › PageProof › problems.
+  if (state === 'fail') api.tabs.get(t.tabId).then(async tab => {
+    if (!run.pageUrl && tab && /^https?:/.test(tab.url || '')) { run.pageUrl = tab.url; saveJob(); }
+    if (!t.pageSaved && tab && /^https?:/.test(tab.url || '')) await failCopy(t.engine, t.tabId);
+  }).catch(() => {}).finally(close);
   else close();
   delete run.tabId;
   t.done();
@@ -769,6 +774,13 @@ async function saveProblemPage(engine, html) {
   // 2026-12-10: shared with the other readers (pp-selfcheck.js): search pages at most once per site
   // every 3 hours, all scripts taken out.
   return PP_SELF.saveProblem(engine, html, { every: 3 * 3600000 });
+}
+async function failCopy(engine, tabId) {
+  try {
+    if (!api.scripting || !api.scripting.executeScript) return;
+    const [r] = await RS_LATE(api.scripting.executeScript({ target: { tabId }, func: () => ('<!-- PageProof copy of ' + location.href + ' at ' + new Date().toISOString() + ' -->\n' + document.documentElement.outerHTML).slice(0, 6e6) }), 4000, []) || [];
+    if (r && r.result) await saveProblemPage(engine, r.result);
+  } catch (e) { /* only for Claude */ }
 }
 function onResults(t, msg) {
   const p = t.p;
@@ -1849,7 +1861,7 @@ async function selfTestDone(p) {
     PP_STATS.add('selftest.runs');
     const bad = Object.entries(res).filter(([, n]) => n === 0 || n === -2 || n === -4 || n === -1);
     for (const [e] of bad) PP_STATS.add('selftest.bad.' + e);
-    if (Object.keys(health).length) await FC.engineResults(health, null, false);
+    if (Object.keys(health).length) await FC.engineResults(health, null, false, why);
     if (bad.length && api.notifications) {
       const say = ([e, n]) => ENGINES[e].short + (n === -2 ? ' showed results PageProof could not read' : n === -4 ? ' did a word search instead of a picture search' : n === 0 ? ' found nothing' : ' gave no answer twice, 30 minutes apart,');
       api.notifications.create('ppSelfTest', { type: 'basic', iconUrl: api.runtime.getURL('icons/icon128.png'), title: 'Daily check: ' + (bad.length === 1 ? ENGINES[bad[0][0]].short + ' needs a look' : bad.length + ' search sites need a look'),
@@ -1864,8 +1876,11 @@ function maybeIngest(p) {
   // What each search site gave back, for "is this site still working?" (-1 = no answer).
   const health = {};
   for (const e of job.engines) { const st = p.runs[e].state; if (st === 'done') { const n = p.links.filter(l => (l.engines || []).includes(e)).length; if (n || !p.runs[e].pageOk) health[e] = n; } else if (st === 'fail') health[e] = p.runs[e].unread ? -2 : p.runs[e].word ? -4 : -1; }
+  // 2026-12-10: why each failed site failed, kept with the site's health (Health, Home, support details).
+  const whys = {};
+  for (const e of job.engines) if (p.runs[e].state === 'fail' && p.runs[e].why) whys[e] = String(p.runs[e].why).slice(0, 200);
   if (!job.engines.some(e => p.runs[e].state === 'done')) {                // nothing actually searched
-    if (!p.healthNoted && Object.keys(health).length) { p.healthNoted = true; FC.engineResults(health, null, false).catch(() => {}); }
+    if (!p.healthNoted && Object.keys(health).length) { p.healthNoted = true; FC.engineResults(health, null, false, whys).catch(() => {}); }
     return;
   }
   if (p.links.some(l => verdict(l) === 'pending' && !RS_LISTS.isHidden(l.site, l.url))) return;
@@ -1878,7 +1893,7 @@ function maybeIngest(p) {
   const done = job.engines.filter(e => p.runs[e].state === 'done');
   INGESTING.add(p);
   const cropped = p.crop === 'done' ? { found: links.filter(l => l.crop).length } : null;
-  FC.ingest(p, links, BY[job.kind] || 'a search', { engines: done, crop: cropped }).then(r => { statPhoto(p, r && r.fresh || 0); if (!p.healthNoted) { p.healthNoted = true; return FC.engineResults(health, r.photo.id, !links.length); } })
+  FC.ingest(p, links, BY[job.kind] || 'a search', { engines: done, crop: cropped }).then(r => { statPhoto(p, r && r.fresh || 0); if (!p.healthNoted) { p.healthNoted = true; return FC.engineResults(health, r.photo.id, !links.length, whys); } })
     .catch(err => { p.ingested = false; console.warn('PageProof: could not add the copies', err); })
     .then(() => alikeCheck(p))
     .finally(() => { INGESTING.delete(p); saveJob(); autoDone(); });

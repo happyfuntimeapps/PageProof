@@ -12,7 +12,7 @@ const BG = fs.readFileSync(path.join(__dirname, '../../extension/background.js')
 const W = fs.readFileSync(path.join(__dirname, '../../extension/fc-watch.js'), 'utf8');
 const piece = (a, b) => { const i = SRC.indexOf(a), j = SRC.indexOf(b, i); if (i < 0 || j < 0) throw new Error('missing ' + a); return SRC.slice(i, j); };
 const code = piece('  const OWN =', '\n') + '\n' + piece('  const realUrl =', '  // 4.37.2: Google') + piece('  const clean =', '\n') + '\n' + piece('  const RS_HOST =', '\n') + '\n' +
-  piece('  const PLACEHOLDER', '  // Big enough') + piece('  const bigEnough', '\n') + '\n' + piece('  async function unGoto()', '  // 4.106.3: what a Google') + piece('  function genericLinks(', '  async function settle');
+  piece('  const PLACEHOLDER', '  // Big enough') + piece('  const bigEnough', '\n') + '\n' + piece('  async function unGoto()', '  // 4.106.3: what a Google') + piece('  function genericLinks(', '  async function settle') + piece('  const VIS_UDMS', '\n') + '\n' + piece('  const onVisual', '\n') + '\n';
 // A made-up page shaped like Google's (2026-12-02): coded links, details in a script.
 const card = (id, n) => `<div class="DeNS1c" id="e-${id}" role="button"><a href="https://www.google.com/goto?url=CAES${n}xyz&gsessionid=abc" ping="/url?sa=t&url=CAES${n}xyz"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="200"><h3>Title ${n}</h3></a></div>`;
 const data = (id, n, site, w, h) => `[0,"${id}",["https://encrypted-tbn0.gstatic.com/images?q\\u003dtbn:T${n}\\u0026s",${h},${w}],["https://img.${site}/p${n}.jpg?w\\u003d${w}",${h},${w}],null,0,{"22":0,"2003":[null,"x${n}","https://www.${site}/story-${n}/","Story \\u0026 title ${n}",null,null]}]`;
@@ -44,9 +44,9 @@ const PAGE = `<div id="search"><div id="rso">${card('AAA_1', 1)}${card('BBB-2', 
   const many = n => '<div id="search"><div id="rso">' + Array.from({ length: n }, (_, i) => `<div style="height:300px"><a href="https://site${i}.example/p/${i}"><h3>R ${i}</h3></a></div>`).join('') + '</div></div>';
   const check = (q, n, y) => p.evaluate(async ([c, q, html, y]) => { history.replaceState(null, '', '/search?' + q); document.body.innerHTML = html; window.scrollTo(0, y < 0 ? document.querySelectorAll('#rso a')[-y - 1].getBoundingClientRect().top + scrollY - 200 : y); await new Promise(r => setTimeout(r, 50));
     return (new Function('const engine = "google"; const send = async () => null;\n' + c + '\nreturn visualEnough();'))(); }, [code, q, many(n), y]);
-  ok(!(await check('udm=26', 100, 0)), 'Visual matches: not enough yet while the 60th result is still below the screen');
-  ok(await check('udm=26', 100, -60), 'Visual matches: the scroll walk stops once the 60th result is on screen');
-  ok(!(await check('udm=26', 65, -65)), 'a short Visual list is walked to the end');
+  ok(!(await check('udm=44', 100, 0)), 'Visual matches (udm=44 since 2026-12-10): not enough yet while the 60th result is still below the screen');
+  ok(await check('udm=44', 100, -60), 'Visual matches: the scroll walk stops once the 60th result is on screen');
+  ok(!(await check('udm=44', 65, -65)), 'a short Visual list is walked to the end');
   ok(!(await check('udm=48', 100, -60)), 'Exact matches are always walked in full (every link is kept)');
   ok(/n % 4 === 3 && visualEnough\(\)\) break/.test(SRC) && /\.slice\(0, VISUAL_MAX\)\.map\(\(l, i\) => \(\{ \.\.\.l, vr: i \+ 1 \}\)\)/.test(SRC), 'settle uses it, and each Visual result keeps its place in the list');
   await b.close();
