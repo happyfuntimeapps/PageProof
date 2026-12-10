@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.147.1** (10 Dec 2026).
+Last updated: version **4.147.2** (10 Dec 2026).
 
 ---
 
@@ -444,6 +444,7 @@ Last updated: version **4.147.1** (10 Dec 2026).
 - **Drive drop hold.** When Google Drive suddenly lists far fewer of a client's photos, they are not marked gone until you press "The change is real" on Home. (4.147)
 - **Problem pages.** A page a reader could not read is saved (code taken out) to Documents › PageProof › problems, so Claude can fix it from the real page. (4.147)
 - **Clients never named by a number.** A client_info.txt with only a number keeps the folder's name; old number-named clients join it by themselves. (4.147.1)
+- **A failing search site is flagged early.** At the 3rd failure in a row (2nd if it never worked on that computer) Home and Health say so, with the reason, and the stuck page is saved for Claude. (4.147.2)
 
 ---
 
@@ -739,3 +740,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.146 | 10 Dec | Calmer Home: problems box, Needs you, one work card, daily routine |
 | 4.147 | 10 Dec | PageProof checks itself (blank readers, daily social check, Schedules, backup test, Drive drop hold, capture self-check) |
 | 4.147.1 | 10 Dec | Fix: Clients no longer show as a number |
+| 4.147.2 | 10 Dec | Fix: Google Lens reads its new tabs; failing search sites flagged at the 3rd failure |
