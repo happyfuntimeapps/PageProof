@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.143.0** (10 Dec 2026).
+Last updated: version **4.143.1** (10 Dec 2026).
 
 ---
 
@@ -712,3 +712,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.141.1 | 10 Dec | Fix: Bing's word search spotted and told plainly |
 | 4.142 | 10 Dec | Embed tag for pictures pulled from another site |
 | 4.143 | 10 Dec | Weak social media matches set aside, confirmed posts marked Same |
+| 4.143.1 | 10 Dec | Fix: X account types work again, gold check = Business |
