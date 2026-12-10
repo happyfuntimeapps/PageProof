@@ -46,6 +46,13 @@ const PAGES = {
   ok(u.verified === 'paid' && u.type !== 'Business' && u.followers === 830, 'Blue (paid) check is not a business sign (' + [u.verified, u.type, u.followers].join(' / ') + ')');
   ok(g.verified === 'grey' && g.type === 'Government', 'Grey check = Government (' + [g.verified, g.type].join(' / ') + ')');
   ok(p.v === 7 && f.old && f.old.type === 'Business', 'Gold-check accounts read before are Business now, without reading them again (' + (f.old && f.old.type) + ')');
+  // The early warning: X profiles that load but show no name or followers, most of the time.
+  const warn = await app.evaluate(() => {
+    const k = PP_REPORT.lastDays(1)[0];
+    const st = { days: { [k]: { c: { 'acctread.x.n': 6, 'acctread.x.blank': 6, 'acctread.instagram.n': 6, 'acctread.instagram.blank': 1 } } } };
+    return PP_REPORT.alerts(st, {}).map(a => a[1]);
+  });
+  ok(warn.some(a => /could not read X profiles \(6 of 6/.test(a)) && !warn.some(a => /Instagram profiles/.test(a)), 'Early warning: X profiles coming back blank shows on Home and Is everything working; Instagram reading fine does not (' + warn.join(' | ') + ')');
   await ctx.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
   process.exit(fails ? 1 : 0);

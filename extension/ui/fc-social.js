@@ -108,6 +108,7 @@ async function readAcctInfoNow(acct) {
     // Paused or switched off half way: nothing is saved, so this account is read again after Resume.
     if (PP_SOCIAL.halt.on) return null;
     const f = PP_SOCIAL.profileFacts(acct, pages);
+    acctReadStat(acct, pages, f);
     if (f.website && !f.shop) {
       const pf = await PP_CHECKS.readPage({ url: f.website, site: RS_SITE.of(f.website) }).catch(() => null);
       PP_SOCIAL.addShopSign(f, pf);
@@ -122,6 +123,19 @@ async function readAcctInfoNow(acct) {
     FCD_STALE = true;
     return all[acct.key];
   } finally { INFO_BUSY.delete(acct.key); }
+}
+// 2026-12 (Ben: "can we check for this going forward?"): X changed its page and the reader
+// quietly found nothing for weeks. Each profile page that DID load is counted per site, with
+// the ones where no name (or, on X, no followers) could be found. When most come back blank,
+// Home and Is everything working say the site may have changed its page (pp-report.js alerts).
+const ACCT_STAT_SITES = { 'x.com': 'x', 'twitter.com': 'x', 'instagram.com': 'instagram', 'facebook.com': 'facebook', 'threads.net': 'threads', 'threads.com': 'threads', 'tiktok.com': 'tiktok', 'youtube.com': 'youtube', 'linkedin.com': 'linkedin' };
+function acctReadStat(acct, pages, f) {
+  if (typeof PP_STATS === 'undefined' || !acct || !Array.isArray(pages) || !pages.length) return;   // nothing loaded (paced, paused, blocked) is not counted
+  const k = ACCT_STAT_SITES[acct.plat || ''] || 'other';
+  const X = isXAcct(acct) ? (pages.find(p => p.x && p.x.name) || {}).x : null;
+  const blank = !f || !f.ok || !f.name || (isXAcct(acct) && (!X || f.followers == null));
+  PP_STATS.add('acctread.' + k + '.n');
+  if (blank) PP_STATS.add('acctread.' + k + '.blank');
 }
 // 4.35: Facebook accounts read before 4.35 are read once more (a person's profile shows a friends count).
 // 2026-12: X accounts read before X's new page was understood (v < 7) are read once more.
