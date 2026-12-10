@@ -441,8 +441,14 @@ async function selfTestDue() {
   const t = (await api.storage.local.get('ppSelfTest')).ppSelfTest || {};
   if (t.off) return false;
   if (t.day === new Date().toDateString()) return false;
-  return !(t.tryAt > Date.now());                      // the test photo could not be fetched: an hour later
+  if (t.tryAt > Date.now()) return false;              // the test photo could not be fetched, or a second try is waiting
+  // 2026-12-10 (Ben: "Yandex needs a look" the moment he opened his browser): not in the first
+  // 5 minutes after the browser starts. The network, Edge's restored tabs and the sites' cookies
+  // are still settling then, so a site can give no answer although nothing is wrong with it.
+  const up = (await api.storage.local.get('ppStartedAt')).ppStartedAt || 0;
+  return !(up && Date.now() - up < SELFTEST_WARMUP);
 }
+const SELFTEST_WARMUP = 5 * 60000;
 async function selfTestStart(engines, tally) {
   let blob = null;
   for (const u of SELFTEST_PICS) {
@@ -450,6 +456,12 @@ async function selfTestStart(engines, tally) {
   }
   const old = (await api.storage.local.get('ppSelfTest')).ppSelfTest || {};
   if (!blob) { await api.storage.local.set({ ppSelfTest: { ...old, tryAt: Date.now() + 3600000 } }); return false; }
+  // The second try (a site gave no answer the first time) only goes to those sites. One that is
+  // resting now keeps the first try's answer and nothing is reported.
+  if (old.retried === new Date().toDateString() && (old.retryEngines || []).length) {
+    engines = engines.filter(e => old.retryEngines.includes(e));
+    if (!engines.length) { await api.storage.local.set({ ppSelfTest: { ...old, day: new Date().toDateString(), at: Date.now(), res: { ...(old.firstRes || {}), ...Object.fromEntries(old.retryEngines.map(e => [e, -3])) }, retryEngines: null, firstRes: null } }); return false; }
+  }
   let pic;
   try { pic = await RS_JOB.prepare(new File([blob], 'photo.jpg', { type: blob.type }), { selftest: true }); } catch (e) { pic = { error: String(e) }; }
   if (!pic || pic.error) { await api.storage.local.set({ ppSelfTest: { ...old, tryAt: Date.now() + 3600000 } }); return false; }

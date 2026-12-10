@@ -1850,21 +1850,35 @@ const INGESTING = new Set();
 // result counts toward "has this site changed?" (a working one comes back from resting).
 async function selfTestDone(p) {
   p.ingested = true;
-  const res = {}, health = {};
+  const res = {}, health = {}, why = {};
   for (const e of job.engines) {
     const r = p.runs[e];
     res[e] = r.state === 'done' ? (r.count || 0) : r.unread ? -2 : r.word ? -4 : r.state === 'fail' ? -1 : -3;   // -3: robot check or limiting, not a fault
     if (res[e] >= 0 || res[e] === -2 || res[e] === -4) health[e] = res[e];
+    if (res[e] < 0 && r.why) why[e] = String(r.why).replace(/[<>&"]/g, '').slice(0, 160);   // what went wrong, for Health and Claude
   }
   try {
     const old = (await api.storage.local.get('ppSelfTest')).ppSelfTest || {};
-    await api.storage.local.set({ ppSelfTest: { ...old, at: Date.now(), res } });
+    const today = new Date().toDateString();
+    // 2026-12-10: "gave no answer" alone is often a slow or busy moment (Ben's came straight after
+    // opening his browser), not a changed page. Those sites get one more try 30 minutes later, and
+    // only a second "no answer" the same day is reported. Found nothing or unreadable is reported at once.
+    const noAns = Object.entries(res).filter(([, n]) => n === -1).map(([e]) => e);
+    if (noAns.length && noAns.length === Object.values(res).filter(n => n === 0 || n === -1 || n === -2 || n === -4).length && old.retried !== today) {
+      PP_STATS.add('selftest.retry');
+      await api.storage.local.set({ ppSelfTest: { ...old, day: '', tryAt: Date.now() + 30 * 60000, retried: today, retryEngines: noAns, firstRes: res, firstWhy: why } });
+      saveJob(true); autoDone();
+      return;
+    }
+    // A second try only re-checks the sites that gave no answer: the others keep the first answer.
+    const all = old.retried === today && old.firstRes ? { ...old.firstRes, ...res } : res;
+    await api.storage.local.set({ ppSelfTest: { ...old, at: Date.now(), res: all, why: { ...(old.retried === today ? old.firstWhy : {}), ...why }, retryEngines: null, firstRes: null, firstWhy: null } });
     PP_STATS.add('selftest.runs');
     const bad = Object.entries(res).filter(([, n]) => n === 0 || n === -2 || n === -4 || n === -1);
     for (const [e] of bad) PP_STATS.add('selftest.bad.' + e);
     if (Object.keys(health).length) await FC.engineResults(health, null, false);
     if (bad.length && api.notifications) {
-      const say = ([e, n]) => ENGINES[e].short + (n === -2 ? ' showed results PageProof could not read' : n === -4 ? ' did a word search instead of a picture search' : n === 0 ? ' found nothing' : ' gave no answer');
+      const say = ([e, n]) => ENGINES[e].short + (n === -2 ? ' showed results PageProof could not read' : n === -4 ? ' did a word search instead of a picture search' : n === 0 ? ' found nothing' : ' gave no answer twice, 30 minutes apart,');
       api.notifications.create('ppSelfTest', { type: 'basic', iconUrl: api.runtime.getURL('icons/icon128.png'), title: 'Daily check: ' + (bad.length === 1 ? ENGINES[bad[0][0]].short + ' needs a look' : bad.length + ' search sites need a look'),
         message: bad.map(say).join('. ') + ' for the test photo (the Earth from space), which is on thousands of pages. It may have changed its page: see Settings › Health.', priority: 1 });
     }

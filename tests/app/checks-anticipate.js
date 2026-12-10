@@ -93,6 +93,27 @@ const piece = (a, b) => { const i = SRC.indexOf(a), j = SRC.indexOf(b, i); if (i
   ok(d.res && d.res.google === 0 && d.res.yandex === 52 && d.res.bing === -3 && d.at && d.ingested, 'Each site\'s count is kept (Google 0, Yandex 52, Bing resting after a robot check) ' + JSON.stringify(d.res));
   ok(d.notes.length === 1 && /Google Lens needs a look|Google needs a look/.test(d.notes[0][1]) && /found nothing/.test(d.notes[0][2]) && !/Bing/.test(d.notes[0][2]), 'A site that finds nothing for the test photo is reported straight away (a resting one is not) ' + JSON.stringify(d.notes));
   ok(d.gz === 1 && d.yok && !d.bing, 'The result counts toward "has this site changed?" (a robot check does not)');
+  // 2026-12-10: "gave no answer" is tried again 30 minutes later before any notice; not in the browser's first 5 minutes
+  ok(/SELFTEST_WARMUP = 5 \* 60000/.test(RUN) && /ppStartedAt/.test(RUN), 'The daily check waits 5 minutes after the browser starts');
+  const r2 = await rs.evaluate(async () => {
+    const keep = (await chrome.storage.local.get('ppSelfTest')).ppSelfTest, keepJob = job;
+    await chrome.storage.local.set({ ppSelfTest: { day: new Date().toDateString(), job: 'st' } });
+    const notes = [];
+    chrome.notifications.create = (id, o) => { notes.push([id, o.title, o.message]); };
+    const run = async () => {
+      const p = { i: 0, w: 500, h: 500, links: [], runs: { yandex: { state: 'fail', why: 'No answer from the page. <b>' } } };
+      job = { id: 'st', kind: 'keep', auto: true, selftest: true, engines: ['yandex'], pics: [p] };
+      maybeIngest(p); await new Promise(r => setTimeout(r, 600));
+      return (await chrome.storage.local.get('ppSelfTest')).ppSelfTest;
+    };
+    const a = await run(); const n1 = notes.length;
+    await chrome.storage.local.set({ ppSelfTest: { ...a, day: new Date().toDateString(), tryAt: 0 } });   // what the runner does when it starts the second try
+    const b = await run();
+    await chrome.storage.local.set({ ppSelfTest: keep }); job = keepJob;
+    return { a, b, n1, notes };
+  });
+  ok(r2.n1 === 0 && r2.a.day === '' && r2.a.tryAt > Date.now() + 25 * 60000 && (r2.a.retryEngines || []).join() === 'yandex', 'A site that gives no answer is tried again 30 minutes later, without a notice ' + JSON.stringify(r2.a));
+  ok(r2.notes.length === 1 && /Yandex needs a look/.test(r2.notes[0][1]) && /twice/.test(r2.notes[0][2]) && r2.b.res.yandex === -1 && /No answer/.test(r2.b.why.yandex) && !/</.test(r2.b.why.yandex), 'No answer again: then it is reported, with what went wrong kept for Health ' + JSON.stringify(r2.b));
   // nothing from the daily check shows as one of your searches
   const n = await rs.evaluate(async () => { await saveJob(true); return (await RS_DB.all('jobs')).filter(j => j.selftest).length; });
   ok(n >= 1, 'The daily check is saved like a search');

@@ -68,7 +68,8 @@ async function healthLights() {
     const bad = Object.values(res).some(n => n === 0 || n === -1 || n === -2 || n === -4);
     if (t.off) L.push(['grey', 'Daily check', 'Switched off.']);
     else if (!t.at) L.push(['grey', 'Daily check', 'Once a day, before your first photo, a famous test photo goes to each search site to make sure it still works. Not run yet.']);
-    else L.push([bad ? 'bad' : 'ok', 'Daily check', agoText(t.at) + ': ' + Object.entries(res).map(([e, n]) => say(e, n)).join(', ') + '.' + (bad ? ' A site that finds nothing for this photo has probably changed its page: tell Claude.' : '')]);
+    else L.push([bad ? 'bad' : 'ok', 'Daily check', agoText(t.at) + ': ' + Object.entries(res).map(([e, n]) => say(e, n) + (n < 0 && n !== -3 && t.why && t.why[e] ? ' ("' + t.why[e] + '")' : '')).join(', ') + '.' + (bad ? ' A site that finds nothing for this photo has probably changed its page: tell Claude.' : '')
+      + (t.retryEngines && t.retryEngines.length && t.tryAt > Date.now() ? ' Trying ' + t.retryEngines.map(e => FC.ENGINE_NAME[e]).join(', ') + ' again soon: it gave no answer the first time.' : '')]);
   }
   // 4.37.2: signed in to the social sites? Only whether the site's sign-in cookie is there is
   // looked at, never what is in it, and nothing is saved or sent anywhere.
