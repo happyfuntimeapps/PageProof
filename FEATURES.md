@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.146.0** (10 Dec 2026).
+Last updated: version **4.147.0** (10 Dec 2026).
 
 ---
 
@@ -39,6 +39,7 @@ Last updated: version **4.146.0** (10 Dec 2026).
 - **Where the photo is.** Capture packs from Copies found get where-the-photo-is.pdf: the screen with your client's photo boxed in red. The capture itself is never drawn on. (4.117)
 - **Facebook post pop-ups.** The post's scroll box is captured only as wide as the pop-up window, and hidden replies and long comments are opened first. (4.136.3)
 - **Post date in Video controls.** The video panel shows when the post went up, in your time zone, or "Not found". (4.145)
+- **Capture self-check.** After saving, every capture checks for blank PDF pages, pictures that did not load, a missing timestamp and changed files; a failed one shows on Home with Capture again. (4.147)
 
 ## 2. Prove it (the evidence pack)
 
@@ -434,6 +435,14 @@ Last updated: version **4.146.0** (10 Dec 2026).
 - **Broken pictures fix themselves.** A copy picture that comes up broken (for example right after an update) is read again from PageProof's saved copy, no refresh needed. (4.143.2)
 - **Suspended or deleted X posts set aside.** X's own answer is read for each X post copy; New ones go to Set aside, Stolen ones get an Account suspended tag. (4.144.1)
 - **A calmer Home.** Problems in a red box only when something is broken; Needs you, Answer new copies and Daily routine each in their own card. (4.146)
+- **Blank reader alarm.** Account details, post pictures, post dates and their-page reads are counted per site; one coming back blank far more than usual is a red alarm on Home, and "Not known" account types jumping is a yellow one. (4.147)
+- **Daily social check.** Once a work day one famous public account per social site and two old posts with known dates are read, to make sure PageProof still reads them (Settings › Health). (4.147)
+- **After an update.** The first 3 days after an update are compared with the 3 days before; a big drop shows on Home with the version. (4.147)
+- **Repeated errors on Home.** The same error many times in a day, or a new crash, shows on Home. (4.147)
+- **Schedules.** Settings › Health lists everything PageProof does by itself and when it last ran; a late one turns yellow, then red. (4.147)
+- **Backup checks.** No backup for 2 work days = yellow, 3 = red; once a week the newest backup is opened and checked. (4.147)
+- **Drive drop hold.** When Google Drive suddenly lists far fewer of a client's photos, they are not marked gone until you press "The change is real" on Home. (4.147)
+- **Problem pages.** A page a reader could not read is saved (code taken out) to Documents › PageProof › problems, so Claude can fix it from the real page. (4.147)
 
 ---
 
@@ -727,3 +736,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.145 | 10 Dec | Video controls show when the post went up |
 | 4.145.1 | 10 Dec | Fix: Photos of a TV screen are never called Same |
 | 4.146 | 10 Dec | Calmer Home: problems box, Needs you, one work card, daily routine |
+| 4.147 | 10 Dec | PageProof checks itself (blank readers, daily social check, Schedules, backup test, Drive drop hold, capture self-check) |
