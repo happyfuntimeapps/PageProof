@@ -509,7 +509,7 @@ async function rescore() {
   const photoPct = SH && SH.photo !== null ? Math.round(SH.photo * 100) : pct;
   if (wall || logos || place || only) CH = null;
   const heavy = !wall && !logos && !place && !only && CH && enough && S.strength >= 0.75 && CH.sameShare >= 0.2 && CH.untouchedLines >= 0.6 && CH.changedShare >= 0.25;
-  const verdict = off ? ['bad', 'The copy is mostly off the original', 'Line them up first.']
+  let verdict = off ? ['bad', 'The copy is mostly off the original', 'Line them up first.']
     : wall ? ['bad', 'Different photo, same backdrop', 'Only the logos printed over and over on the wall behind lines up. The people and everything else are different. A different shot in front of the same press wall lines up there, so this is not the same photo.']
     : logos ? ['bad', 'Different photo, only the logos match', 'What lines up is printed logos, signs or lettering. The people, the building and everything around them are different. A logo looks the same in every photo taken of it, so this is not the same photo.']
     : only === 'emblem' ? ['bad', 'Different photo, only a seal or emblem matches', 'What lines up is one small spot, like a seal on a podium or a crest on the wall. The people and everything around it are different. A seal looks the same in every photo taken of it, so this is not the same photo.']
@@ -521,6 +521,11 @@ async function rescore() {
     : pct >= 25 && enough && S.strength >= 0.75 ? ['good', 'Very likely the same photo, with things added on top', pct + '% of the area they share lines up detail for detail. The rest differs, usually a headline, logo, caption or crop added to the copy. The red parts on the picture show where.']
     : pct >= 15 ? ['mid', 'Partly lines up', 'Check the overlay by eye. They may not be lined up exactly yet, or only part of the photo was used.']
     : ['bad', 'Probably not lined up, or not the same photo', 'Try "Line them up automatically", or drag the copy into place.'];
+  // 2026-12-10: your photo shows a TV or screen and the copy is what was on it (a courtroom video call
+  // and the news channel's frame of it). Then it is not called the same photo.
+  let scr = false;
+  try { scr = !off && verdict[0] === 'good' && PP_ALIGN.screen(P.A.bitmap, P.B.bitmap, T).screen; } catch (x) { scr = false; }
+  if (scr) verdict = ['mid', 'Maybe: your photo shows a screen', 'Your client\'s photo shows a TV or screen (for example a courtroom video call), and the copy is only what was on that screen. It is probably the video itself, maybe another frame, and not your client\'s photo. Fade between them and look at faces and hands: a real copy matches exactly.'];
   if (verdict[0] === 'bad') CH = null;
   scoreInfo = { pct: logos || place || only ? photoPct : pct, strength, verdict, overlap: S.overlap, overlapA: S.overlapA, heavy: !!heavy, wall, logos, place, only, same, unt, changed: CH ? 100 - same : 0 };
   const box = $('score');
