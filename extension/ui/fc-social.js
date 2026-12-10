@@ -124,7 +124,8 @@ async function readAcctInfoNow(acct) {
   } finally { INFO_BUSY.delete(acct.key); }
 }
 // 4.35: Facebook accounts read before 4.35 are read once more (a person's profile shows a friends count).
-const infoDue = (i, a) => !i || (i.ok && !i.v) || staleInfo(i, a) || (i.ok && (i.v || 0) < 5 && !i.type && a && a.plat === 'facebook.com') || (i.ok ? Date.now() - Date.parse(i.at) > 90 * 864e5 && (!i.failAt || Date.now() - Date.parse(i.failAt) > 3 * 864e5) : Date.now() - Date.parse(i.failAt || i.at || 0) > 3 * 864e5);
+// 2026-12: X accounts read before X's new page was understood (v < 7) are read once more.
+const infoDue = (i, a) => !i || (i.ok && !i.v) || staleInfo(i, a) || (isXAcct(a) && (i.v || 0) < 7 && (!i.failAt || Date.now() - Date.parse(i.failAt) > 3 * 864e5)) || (i.ok && (i.v || 0) < 5 && !i.type && a && a.plat === 'facebook.com') || (i.ok ? Date.now() - Date.parse(i.at) > 90 * 864e5 && (!i.failAt || Date.now() - Date.parse(i.failAt) > 3 * 864e5) : Date.now() - Date.parse(i.failAt || i.at || 0) > 3 * 864e5);
 let infoQueueOn = false;
 // 4.30.2 : the reader only works while Keep searching is on, not paused, and inside its hours,
 // one account a minute. Pause or Off closes its tab at once; Resume carries on with the next account.
@@ -272,6 +273,9 @@ function acctFilterLine(dd, xsAll) {
   // 4.32: xsAll includes hidden reposts (for their count); the other filters count only what shows.
   const xs = state.fRepost ? xsAll : xsAll.filter(c => !(c.rp && c.rp.state === 'repost'));
   const n = (k, test) => xs.filter(c => passAcctBut(c, k) && test(c)).length;
+  // 2026-12 (Ben: "Person 0" next to "Show personal accounts (20 hidden)"): each type counts the
+  // copies you would see after picking it, so Person and Government count their hidden ones too.
+  const nType = t => xs.filter(c => { const was = state.fType; state.fType = t; try { return passAcct(c); } finally { state.fType = was; } }).length;
   const countries = [...new Set(xs.map(countryOfAcct).filter(x => x !== 'nk'))].sort();
   // Only accounts the reader will really read (a copy still waiting for an answer); answered and
   // removed ones are read when you open a copy, so they don't count as "still being read".
@@ -279,7 +283,7 @@ function acctFilterLine(dd, xsAll) {
   return `<div class="acctfilters" aria-label="Account filters">
     ${dd('fVer', 'Verified', [['Any', 'Any'], ['real', 'Really verified (not bought)', n('fVer', c => REAL_V.includes(verOf(c))) + ' copies'], ['paid', 'Paid check (X blue, Meta Verified)', n('fVer', c => verOf(c) === 'paid') + ''], ['gold', 'Organisation (X gold check)', n('fVer', c => verOf(c) === 'gold') + ''], ['grey', 'Government (grey check)', n('fVer', c => verOf(c) === 'grey') + ''], ['meta', 'Instagram/Facebook check', n('fVer', c => verOf(c) === 'meta') + ''], ['yes', 'Verified by the site', n('fVer', c => verOf(c) === 'yes') + ''], ['no', 'No check', n('fVer', c => verOf(c) === 'no') + ''], ['nk', 'Not known', n('fVer', c => verOf(c) === 'nk') + '']], state.fVer, false, 'Any')}
     ${dd('fFol', 'Followers', [['Any', 'Any'], ...PP_SOCIAL.FOL_BANDS.map(([, , l], i) => [String(i), l, n('fFol', c => PP_SOCIAL.folBand(folOf(c)) === String(i)) + '']), ['nk', 'Not known', n('fFol', c => folOf(c) == null) + '']], state.fFol, false, 'Any')}
-    ${dd('fType', 'Account type', [['Any', 'Any'], ...TYPES.map(t => [t, t, n('fType', c => typeOf(c) === t) + '']), ['nk', 'Not known', n('fType', c => typeOf(c) === 'nk') + '']], state.fType, false, 'Any')}
+    ${dd('fType', 'Account type', [['Any', 'Any'], ...TYPES.map(t => [t, t, nType(t) + '']), ['nk', 'Not known', n('fType', c => typeOf(c) === 'nk') + '']], state.fType, false, 'Any')}
     ${dd('fCountry', 'Country', [['Any', 'Any'], ...countries.map(t => [t, t, n('fCountry', c => countryOfAcct(c) === t) + '']), ['nk', 'Not known', n('fCountry', c => countryOfAcct(c) === 'nk') + '']], state.fCountry, false, 'Any')}
     ${(() => { const g = xs.filter(c => typeOf(c) === 'Government').length; return state.fType === 'Government' ? '' : `<label class="chip" style="cursor:pointer;gap:6px" title="People and offices in government, and anyone running for office. Hidden unless you tick this."><input type="checkbox" data-act="fgov" ${state.fGov ? 'checked' : ''}> Show government${g ? ` <span class="faint">(${g} ${state.fGov ? 'shown' : 'hidden'})</span>` : ''}</label>`; })()}
     ${(() => { const r = xsAll.filter(c => c.rp && c.rp.state === 'repost').length; return `<label class="chip" style="cursor:pointer;gap:6px" title="Posts that only share, repost or quote someone else's post. The original poster is the lead. Hidden unless you tick this."><input type="checkbox" data-act="frepost" ${state.fRepost ? 'checked' : ''}> Show reposts and shares${r ? ` <span class="faint">(${r} ${state.fRepost ? 'shown' : 'hidden'})</span>` : ''}</label>`; })()}
