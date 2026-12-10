@@ -855,6 +855,18 @@ function dmgCell(c) {
   if (d.lvl === 'unk') return `<span class="tag grey" title="${esc(d.title + '. ' + d.text)}">Unknown</span>`;
   return '';
 }
+// 2026-12-10 (Ben): the other website a copy's picture is pulled from, or ''. Not when the picture
+// is on cloud hosting or an image service (FC.useOf already says Copied then), on a shared host,
+// or on a sister site (same owner).
+function embedOf(c) {
+  if (isSoc(c)) return '';
+  const from = FC.embedFrom(c);
+  if (!from) return '';
+  if (typeof PP_POP !== 'undefined' && PP_POP.sharedHost && PP_POP.sharedHost(FC.picHost(c))) return '';
+  const o = FCD && FCD.ownerOf ? FCD.ownerOf.get(c.site) : null;
+  if (o && o.sites && o.sites.some(x => FC.baseOf(x) === from)) return '';
+  return from;
+}
 // Small warning icons for a row (4.7): the words show when you hover.
 function signals(c) {
   const s = [];
@@ -867,6 +879,9 @@ function signals(c) {
   if (c.credit === 'removed') s.push(['copy', 'nocredit', 'Credit removed: your client\'s photo has a copyright line in its hidden data and their copy does not', 'Credit removed']);
   if (c.repeat && c.status === 'new' && !isSoc(c)) s.push(['bad', 'repeat', `Repeat offender: you already marked ${c.repeat} ${c.repeat === 1 ? 'copy' : 'copies'} on ${c.repeatWho} as Stolen`, 'Site stolen before']);
   if (c.use === 'shop') s.push(['ok', 'shop', 'Selling something: a shop page, product listing or ad', 'Selling it']);
+  // 2026-12-10 (Ben): "Embed" when their page pulls the picture straight from another website.
+  const emb = embedOf(c);
+  if (emb) s.push(['copy', 'layers', 'Embed: their page shows the picture straight from ' + emb + ' (hotlinked). They did not save their own copy. Cloud hosting, image services and sister sites don\'t count.', 'Embed · ' + emb]);
   // Next round pick 3: their copy leaves out an edge of your client's photo.
   if (typeof NX !== 'undefined' && NX.cutSides(c).length) s.push(['copy', 'layers', 'Edge cut off: their copy leaves out the ' + NX.cutWords(c) + ' of your client\'s photo. Names and watermarks often sit there.', 'Edge cut off']);
   // Next round pick 4: their date is before the camera date.
@@ -1565,6 +1580,7 @@ V.found = async () => {
       ${''/* 2026-12-02 (Ben): one Quick filters row; these joined the row above */}
       <details class="keyfold"><summary>What do the icons mean?</summary><section class="key" aria-label="What the icons mean">
         <div class="kitem"><span class="tag bad">${ic('warn', 13)}</span><div><span><b>Worth a look</b> (yellow): one sign, such as a site under a year old, an odd ending like .xyz, a name copycat sites use, or an odd name. <b>Suspicious site</b> (red): two or more signs, or on a known bad site list. A hidden owner only counts next to another sign, and popular sites (top 100,000) are never yellow.</span></div></div>
+        <div class="kitem"><span class="tag copy">${ic('layers', 13)}</span><div><span><b>Embed</b>: their page shows the picture straight from another website (it names which one), so they never saved their own copy. Pictures on cloud hosting or an image service the site uses (like CloudFront, Amazon S3, imgix, Cloudinary or WordPress), on the site's own picture server, or on a sister site don't count.</span></div></div>
         <div class="kitem"><span class="tag copy">${ic('nocredit', 13)}</span><div><span><b>Credit removed</b>: your client's photo has a copyright line in its hidden data. Their copy doesn't.</span></div></div>
         <div class="kitem"><span class="tag bad">${ic('repeat', 13)}</span><div><span><b>Repeat offender</b>: you already marked copies on this site, or another site of the same owner, as Stolen, or the site is on your stolen before list.</span></div></div>
         <div class="kitem"><span class="tag bad">Stolen before</span><div><span><b>Stolen before</b>: this exact page is on your list of links stolen before (Settings › Site lists). New ones stay out of New; the Stolen before quick filter shows them.</span></div></div>
