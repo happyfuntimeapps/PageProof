@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.141.0** (10 Dec 2026).
+Last updated: version **4.141.1** (10 Dec 2026).
 
 ---
 
@@ -707,3 +707,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.140 | 9 Dec | Folders left out listed on each client's page |
 | 4.140.1 | 10 Dec | Fix: Daily check waits for the browser to settle and tries again before warning |
 | 4.141 | 10 Dec | Smart big shoots: safety rules for small sets, curated shoots and 90% likeness |
+| 4.141.1 | 10 Dec | Fix: Bing's word search spotted and told plainly |
