@@ -18,12 +18,13 @@ const PAGES = path.join(__dirname, '..', 'pages');
   const { ctx, url } = await start({ bypassCSP: true });
   const xPage = fs.readFileSync(path.join(PAGES, 'profile/example-x-newlayout.html'), 'utf8');
   const ytPage = fs.readFileSync(path.join(PAGES, 'postdate/example-youtube-watch.html'), 'utf8');
-  await ctx.route(/^https:\/\/(?!dns\.google)/, r => {
-    const u = r.request().url();
-    if (/^https:\/\/x\.com\/NASA\/?$/.test(u)) return r.fulfill({ contentType: 'text/html', body: xPage });
-    if (/youtube\.com\/watch\?v=jNQXAC9IVRw/.test(u)) return r.fulfill({ contentType: 'text/html', body: ytPage });
-    return r.fulfill({ contentType: 'text/html', body: '<html><body><div>Something went wrong</div></body></html>' });
-  });
+  // The pages are served by the check itself on this computer, never by the real sites: each
+  // address the daily check opens is sent here (see ppOpenSearchTab below).
+  const serve = u => /^https:\/\/x\.com\/NASA\/?$/.test(u) ? xPage : /youtube\.com\/watch\?v=jNQXAC9IVRw/.test(u) ? ytPage : '<html><body><div>Something went wrong</div></body></html>';
+  const srv = require('http').createServer((q, r) => { const u = new URL(q.url, 'http://x').searchParams.get('u') || ''; r.writeHead(200, { 'content-type': 'text/html' }); r.end(serve(u)); });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const LOCAL = 'http://127.0.0.1:' + srv.address().port + '/?u=';
+
   const page = await ctx.newPage();
   page.on('pageerror', e => { fails++; console.log('PAGEERROR', String(e.stack || e).slice(0, 600)); });
   await page.goto(url('app.html#help')); await page.waitForTimeout(1200);
@@ -73,17 +74,17 @@ const PAGES = path.join(__dirname, '..', 'pages');
 
   // ---- 3. the daily social check itself (X page served from tests/pages, the rest blank)
   await page.goto(url('app.html#help')); await page.waitForTimeout(1200);
-  // (A background tab the extension opens is not served by the check's pretend sites, a new window is.)
-  const d = await page.evaluate(async () => {
+  // (Opened in its own window, from the check's own little web server.)
+  const d = await page.evaluate(async LOCAL => {
     // Each page in its own window, handed back only once that window shows it (GitHub's computers are slower).
     globalThis.ppOpenSearchTab = async u => {
-      const w = await chrome.windows.create({ url: u, focused: false });
+      const w = await chrome.windows.create({ url: LOCAL + encodeURIComponent(u), focused: false });
       let t = null;
-      for (let i = 0; i < 150; i++) { [t] = await chrome.tabs.query({ windowId: w.id }); if (t && t.status === 'complete' && (t.url || '').startsWith(u.slice(0, 20))) break; await new Promise(r => setTimeout(r, 100)); }
+      for (let i = 0; i < 150; i++) { [t] = await chrome.tabs.query({ windowId: w.id }); if (t && t.status === 'complete' && (t.url || '').startsWith(LOCAL)) break; await new Promise(r => setTimeout(r, 100)); }
       return t;
     };
     await chrome.storage.local.remove('ppSocialTest'); return socialTestMaybe(true);
-  });
+  }, LOCAL);
   ok(d && d.res.x && d.res.x.ok === true && d.res.instagram && d.res.instagram.ok === false, '3. Daily social check: the X account reads, the blank Instagram page fails (' + JSON.stringify(d && d.res).slice(0, 300) + ')');
   ok(d && d.posts.youtube && d.posts.youtube.ok === true && d.posts.x && d.posts.x.ok !== true, '3. Daily social check: the old YouTube post date reads right, the blank X post fails (' + JSON.stringify(d && d.posts) + ')');
   const ran = await page.evaluate(async () => ((await chrome.storage.local.get('ppRan')).ppRan || {}).social > 0);
@@ -139,6 +140,6 @@ const PAGES = path.join(__dirname, '..', 'pages');
     return { n, gone, held: (await FC.dropHeldList()).map(x => x.name) };
   });
   ok(c.n === c.gone && c.n > 0 && !c.held.includes('Client A Media') && c.held.includes('Client B Media'), '9. "The change is real" marks them gone, and the next read does not ask again (' + JSON.stringify(c) + ')');
-  await ctx.close();
+  await ctx.close(); srv.close();
   console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
