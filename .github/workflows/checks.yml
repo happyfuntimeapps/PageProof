@@ -96,7 +96,9 @@ jobs:
   app:
     needs: what-changed
     if: needs.what-changed.outputs.app == 'true'
-    runs-on: ubuntu-latest
+    # Pinned (2026-12-10): some "ubuntu-latest" machines are Ubuntu 26.04, where the browser's font
+    # packages are missing and "playwright install --with-deps" fails before any check runs.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -128,7 +130,7 @@ jobs:
   capture:
     needs: what-changed
     if: needs.what-changed.outputs.capture == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
