@@ -45,8 +45,11 @@ const CLIP = fs.readFileSync(path.join(__dirname, 'fixtures', 'clip.webm'));
   const shown = () => V(() => { const b = document.querySelector('pageproof-vidbar'); return !!b && b.style.display === 'block'; });
   // Where the panel's parts are: 236 px wide, 12 px left of the video, centred on it (180 px tall);
   // seek line 76 px from its top, first button row 109 px, play button 30 px from its left.
+  // The panel's height (it grew a "Posted" row on 2026-12-10), read from PageProof's own side.
+  const vstate = async u => sw.evaluate(async u2 => { const [t] = await chrome.tabs.query({ url: u2 }); const [r] = await chrome.scripting.executeScript({ target: { tabId: t.id }, func: () => window.__ppVid && window.__ppVid.state() }); return r.result; }, u);
   const P = { left: 300 - 12 - 236, top: 80 + 585 / 2 - 90 };
-  await page.goto('https://www.instagram.com/reel/TESTCODE1/');
+  // A real-shaped Instagram code: it holds 3 March 2025, 19:14:07 UTC.
+  await page.goto('https://www.instagram.com/reel/DGv5_hdADA5/');
   await page.waitForTimeout(2000);
 
   // ---- 1. videos wait for you: autoplay is stopped
@@ -59,6 +62,11 @@ const CLIP = fs.readFileSync(path.join(__dirname, 'fixtures', 'clip.webm'));
   ok(await shown(), 'the bar shows with the mouse over the video (under a see-through cover)');
   const pos = await V(() => { const r = document.querySelector('pageproof-vidbar').getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(','); });
   ok(pos === '300,80,468,585', 'the bar sits exactly on the video: ' + pos);
+  // ---- 2b. the post's publish date and time (Ben 2026-12-10), in this computer's time zone
+  const st = await vstate('https://www.instagram.com/*');
+  const want = await V(() => { const d = new Date(Date.UTC(2025, 2, 3, 19, 14, 7, 123)); return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) + ', ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'short' }); });
+  ok(st && st.posted === want && /Instagram post code/.test(st.why), 'the panel shows when the post went up, read from the post code: ' + JSON.stringify(st));
+  P.top = 80 + 585 / 2 - st.height / 2;
   await page.screenshot({ path: path.join(require('os').tmpdir(), 'vidbar.png'), clip: { x: 0, y: 80, width: 800, height: 585 } });
 
   // ---- 3. keys: Space plays, a full stop steps one frame (and pauses), 5 jumps to 50%
@@ -170,12 +178,20 @@ const CLIP = fs.readFileSync(path.join(__dirname, 'fixtures', 'clip.webm'));
         cover.addEventListener('pointerup', () => { if (!down) return; down = false; fbClicks++; fbWantsPlay = v.paused; if (fbWantsPlay) v.play(); else v.pause(); });
         v.addEventListener('play', () => { if (!fbWantsPlay && fbClicks) setTimeout(() => v.pause(), 50); });
         v.addEventListener('pause', () => { if (fbWantsPlay && !v.ended) setTimeout(() => v.play(), 50); });
-      </script></body></html>` });
+      </script><script type="application/json">{"video":{"id":"123456789","creation_time":1733850000,"owner":"x"}}</script></body></html>` });
   });
   const fb = await ctx.newPage();
-  await fb.goto('https://www.facebook.com/reel/123456/');
+  await fb.goto('https://www.facebook.com/reel/987654321/');
   await fb.waitForTimeout(1500);
   await fb.mouse.move(330, 300); await fb.waitForTimeout(400);
+  const fnone = await vstate('https://www.facebook.com/*');
+  ok(fnone && fnone.posted === 'Not found', 'a reel whose date the page doesn\'t hold says Not found (never a guess): ' + JSON.stringify(fnone && fnone.posted));
+  await fb.goto('https://www.facebook.com/reel/123456789/');
+  await fb.waitForTimeout(1500);
+  await fb.mouse.move(10, 10); await fb.mouse.move(330, 300); await fb.waitForTimeout(400);
+  const fst = await vstate('https://www.facebook.com/*');
+  const fwant = await fb.evaluate(() => { const d = new Date(1733850000 * 1000); return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) + ', ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'short' }); });
+  ok(fst && fst.posted === fwant && /creation_time/.test(fst.why), 'on a Facebook Reel the date comes from Facebook\'s own post data: ' + JSON.stringify(fst));
   const fhit = await fb.evaluate(() => { const b = fbmute.getBoundingClientRect(); return document.elementFromPoint(b.left + 14, b.top + 14).id; });
   ok(fhit === 'fbmute', 'Facebook\'s own mute button (top left) is not covered by the bar: ' + fhit);
   const fin = await fb.evaluate(() => ({ edge: document.elementFromPoint(130, 80 + 292).tagName, bottom: document.elementFromPoint(330, 80 + 585 - 20).id }));
@@ -184,7 +200,7 @@ const CLIP = fs.readFileSync(path.join(__dirname, 'fixtures', 'clip.webm'));
   const fp = await fb.evaluate(() => ({ paused: v.paused, clicks: fbClicks }));
   ok(!fp.paused && fp.clicks === 1, 'on a Facebook Reel, play goes through Facebook\'s own player and keeps playing: ' + JSON.stringify(fp));
   // Our bar's own buttons (Ben: play and pause on the bar did nothing / pause did nothing).
-  const fbBtn = async () => ({ x: 100 + 10 + 30, y: 80 + 585 / 2 - 90 + 109 });
+  const fbBtn = async () => ({ x: 100 + 10 + 30, y: 80 + 585 / 2 - fst.height / 2 + 109 });
   let bp = await fbBtn(); await fb.mouse.move(bp.x, bp.y); await fb.mouse.click(bp.x, bp.y); await fb.waitForTimeout(1200);
   const fpa = await fb.evaluate(() => ({ paused: v.paused, wants: fbWantsPlay }));
   ok(fpa.paused && !fpa.wants, 'on Facebook our bar\'s pause button pauses, and it stays paused: ' + JSON.stringify(fpa));

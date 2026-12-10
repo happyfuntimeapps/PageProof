@@ -12,6 +12,9 @@
 //    also hides itself while PageProof's capture card is on the page), and taken out of the HTML
 //    backup.
 //  - It only plays the video in your own browser. Nothing is liked, posted or sent.
+// The panel also shows when the post went up (2026-12-10, Ben): read with postdate.js from the
+// post code in the link (Instagram), the post's own data on the page (Facebook, signed in) or the
+// date the post shows, in this computer's time zone. "Not found" when nothing says, never a guess.
 // Settings › General › Videos (ppVideo: { on, end, wait, keys }), all on unless switched off.
 (() => {
   if (window.__ppVid) return;
@@ -91,6 +94,11 @@
     .keys{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);background:rgba(20,22,28,.94);border-radius:12px;padding:14px 16px;display:grid;grid-template-columns:auto 1fr;gap:7px 14px;width:280px;max-width:calc(100% - 24px);box-sizing:border-box;pointer-events:auto;line-height:1.3}
     .keys b{grid-column:1/-1;font-size:14px}
     .keys span:nth-child(even){font:12px ui-monospace,Consolas,monospace;background:rgba(255,255,255,.14);border-radius:4px;padding:2px 6px;justify-self:start;white-space:nowrap}
+    .pd{display:grid;gap:3px;border-top:1px solid rgba(255,255,255,.14);padding-top:9px;line-height:1.3}
+    .pd .pk{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#93C5FD}
+    .pd .pv{font-size:13px;font-variant-numeric:tabular-nums}
+    .pd .pv.none{color:rgba(255,255,255,.6)}
+    .pd .pv.warn{color:#FCD34D}
     [hidden]{display:none!important}
   </style>
   <div class="box">
@@ -111,6 +119,7 @@
         <button data-a="speed" class="spd" title="Speed"></button>
         <button data-a="keys" class="ld" title="Keyboard keys (?)">${svg('key')}</button>
       </div>
+      <div class="pd" title=""><span class="pk">Posted</span><span class="pv none">Looking…</span></div>
       <div class="menu" hidden>${[2, 1.5, 1, 0.5, 0.25].map(r => `<button data-rate="${r}">${r}×</button>`).join('')}</div>
     </div>
   </div>`;
@@ -152,7 +161,7 @@
     if (cur !== v) { cur = v; menuOpen = false; keysOpen = false; }
     if (!el.isConnected) document.documentElement.appendChild(el);
     el.style.display = 'block';
-    place(); draw();
+    place(); draw(); posted();
     if (!raf) raf = requestAnimationFrame(loop);
   }
   // The mouse is on the panel (or the small gap between it and the video): keep it open.
@@ -343,6 +352,62 @@
     }
     return location.href;
   }
+  // ---------------------------------------------------------------- when the post went up
+  // From the post code in the link (Instagram: exact to the second), the post's own data on this
+  // page (Facebook sends it to a signed-in browser), and the date the post shows (<time>). When two
+  // of these are more than a day apart nothing is shown as THE date (postdate.js combine).
+  const PD = globalThis.PP_POSTDATE;
+  const pageRead = new Map();   // page address -> { found, tries } (reading the page's data is done a few times at most)
+  let pdLink = '', pdText = '';
+  const ownPost = () => /^\/(p|reel|reels|tv)\/[\w-]+/.test(location.pathname);
+  function readPage() {
+    const k = location.href;
+    let p = pageRead.get(k);
+    if (!p) { p = { found: [], tries: 0, at: 0 }; pageRead.set(k, p); }
+    // Facebook fills in its data a moment after the page opens: try again after 3 and 8 seconds.
+    if (p.tries < 3 && Date.now() - p.at > (p.tries === 1 ? 3000 : 5000) && !p.found.some(f => f.from !== 'link')) {
+      p.tries++; p.at = Date.now();
+      try { p.found = PD.readHere({}).found || []; } catch (e) { /* none */ }
+      if (p.tries < 3) setTimeout(() => { pdLink = ''; if (cur) posted(); }, p.tries === 1 ? 3100 : 5100);
+    }
+    return p.found;
+  }
+  function postDateOf(v) {
+    if (!PD) return null;
+    const link = postLink(v), s = [];
+    const l = PD.fromLink(link); if (l) s.push(l);
+    if (ownPost()) for (const f of readPage()) s.push(f);
+    else {
+      // A post in the feed: the date Instagram shows on that post (<time datetime="...">).
+      try {
+        const art = v.closest('article');
+        const tm = art && art.querySelector('time[datetime]');
+        const ms = tm ? Date.parse(tm.getAttribute('datetime')) : NaN;
+        if (isFinite(ms)) s.push({ ms, from: 'shown', how: 'the date shown on the post (' + tm.getAttribute('datetime').slice(0, 30) + ')' });
+      } catch (e) { /* none */ }
+    }
+    return PD.combine(s);
+  }
+  // Words for the panel (and for a saved frame and Copy): "March 3, 2025, 2:14:07 PM EST".
+  function postedText(r) {
+    if (!r) return '';
+    if (r.ms != null) return PD.long(r.ms, r.day);
+    return '';
+  }
+  function posted() {
+    if (!cur) return;
+    const link = postLink(cur) + '|' + location.href;
+    if (link === pdLink) return;
+    pdLink = link;
+    const r = postDateOf(cur), pv = $('.pv'), pd = $('.pd');
+    pdText = postedText(r);
+    pv.classList.toggle('none', !pdText && !(r && r.disagree));
+    pv.classList.toggle('warn', !!(r && r.disagree));
+    if (pdText) { pv.textContent = pdText; pd.title = 'Read from ' + r.how + (r.ways > 1 ? ', and ' + (r.ways - 1) + ' more place' + (r.ways > 2 ? 's' : '') + ' agree' : '') + '. Shown in this computer\'s time zone.'; }
+    else if (r && r.disagree) { pv.textContent = 'Dates disagree, check the post'; pd.title = r.sources.map(x => PD.long(x.ms, x.day) + ' from ' + x.how).join('\n'); }
+    else { pv.textContent = 'Not found'; pd.title = FB ? 'Facebook only sends the date to a signed-in browser. Open the reel on its own page (or reload it) and look again.' : 'This post\'s link and page don\'t say when it went up.'; }
+  }
+
   function copyText(text) {
     let ok = false;
     try { navigator.clipboard.writeText(text); ok = true; } catch (e) { /* older way below */ }
@@ -374,7 +439,7 @@
       rect = { x: Math.max(0, b.left), y: Math.max(0, b.top), w: Math.min(innerWidth, b.right) - Math.max(0, b.left), h: Math.min(innerHeight, b.bottom) - Math.max(0, b.top), dpr: devicePixelRatio || 1 };
     }
     try {
-      await api.runtime.sendMessage({ type: 'vidFrame', dataUrl, rect, name, page: link, at: fmt(at, true) });
+      await api.runtime.sendMessage({ type: 'vidFrame', dataUrl, rect, name, page: link, at: fmt(at, true), posted: pdText });
     } catch (e) {
       note({ kind: 'bad', title: 'Could not save the frame', lines: ['Reload this page (F5) once, then try again.'] });
     }
@@ -391,7 +456,7 @@
     else if (a === 'keys') { keysOpen = !keysOpen; menuOpen = false; }
     else if (a === 'loop') { set.end = !set.end; try { api.storage.local.set({ ppVideo: { ...set } }); } catch (e) { /* reloaded */ } if (!set.end) v.__ppEnded = 0; }
     else if (a === 'copy') {
-      const text = fmt(v.currentTime) + ' into ' + postLink(v);
+      const text = fmt(v.currentTime) + ' into ' + postLink(v) + (pdText ? ' (posted ' + pdText + ')' : '');
       const ok = copyText(text);
       note({ kind: ok ? 'ok' : 'bad', title: ok ? '✓ Copied' : 'Could not copy', lines: [text], links: ok ? [] : [{ label: 'Copy again', copy: text }] });
     }
@@ -449,6 +514,6 @@
   window.__ppVid = {
     hold(on) { hold = !!on; if (hold) hide(); },
     // For the automatic checks.
-    state: () => ({ shown: el.style.display === 'block' && !!cur, set: { ...set }, mem }),
+    state: () => ({ shown: el.style.display === 'block' && !!cur, set: { ...set }, mem, posted: $('.pv').textContent, why: $('.pd').title, height: Math.round($('.bar').getBoundingClientRect().height) }),
   };
 })();
