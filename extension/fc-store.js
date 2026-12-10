@@ -3374,6 +3374,12 @@ const FC = (() => {
         const rec = ((await api.storage.local.get('fcRecent')).fcRecent || []).filter(r => r && r.at);
         rec.unshift({ at: Date.now(), id: p.id, name: p.name || pic.name || '', client: p.client || '', eng: opts.engines || [], fresh, links: links.length, quick: quick ? 1 : 0, by, thumb: th.length <= 24000 ? th : '', ...(opts.crop ? { crop: opts.crop.found } : {}) });
         set.fcRecent = rec.slice(0, 8);
+        // Keep searching › Now (two lane boxes): the last photo each lane finished, kept apart, so
+        // Google's last result still shows after many quick looks have filled Last searches.
+        const ln = (opts.engines || []).includes('google') ? 'g' : 'f';
+        const last = (await api.storage.local.get('fcLastLane')).fcLastLane || {};
+        last[ln] = { at: rec[0].at, id: p.id, name: rec[0].name, client: rec[0].client, fresh, links: links.length, ...(opts.crop ? { crop: opts.crop.found } : {}) };
+        set.fcLastLane = last;
       } catch (e) { /* the list is only for show */ }
       await api.storage.local.set(set);
     });
