@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.143.1** (10 Dec 2026).
+Last updated: version **4.143.2** (10 Dec 2026).
 
 ---
 
@@ -427,6 +427,7 @@ Last updated: version **4.143.1** (10 Dec 2026).
 - **Shared hosting tag.** Sub-sites on free or shared hosting (about 3,700 hosts, from the Public Suffix List) never borrow the host's popularity and are tagged Shared hosting. (4.139.1)
 - **Next photo line kept between searches.** A big library no longer works out its whole search line after every photo. (4.139.1)
 - **Daily check tries twice.** Waits 5 minutes after the browser starts; a site that gives no answer is tried again 30 minutes later before any notice. (4.140.1)
+- **Broken pictures fix themselves.** A copy picture that comes up broken (for example right after an update) is read again from PageProof's saved copy, no refresh needed. (4.143.2)
 
 ---
 
@@ -713,3 +714,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.142 | 10 Dec | Embed tag for pictures pulled from another site |
 | 4.143 | 10 Dec | Weak social media matches set aside, confirmed posts marked Same |
 | 4.143.1 | 10 Dec | Fix: X account types work again, gold check = Business |
+| 4.143.2 | 10 Dec | Fix: Broken copy pictures load again by themselves |

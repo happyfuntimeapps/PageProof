@@ -208,17 +208,51 @@ function flagsFor(c) {
 // Preview pictures live in their own small database (FC.pics). A picture already looked at is
 // drawn straight away; otherwise the <img> gets data-th and ppLoadPics() fills it in a moment later.
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
-const lazyPic = (rec, fallback) => `${BLANK}" data-th="${esc(rec.id)}${fallback ? `" data-fb="${fallback}` : ''}`;   // goes inside src="…"; fallback is already made safe
-const theirImg = c => !c.img && !c.thumb && c.coverImg ? safeImg(c.coverImg) : c.thumb ? safeImg(c.thumb) : c.th ? (FC.pics.seen(c.id) || lazyPic(c, safeImg(c.img))) : safeImg(c.img);
+// 2026-12-10: every stored preview also carries data-pid (which stored picture it is), so a picture
+// that comes up broken can be read again (ppFixPic below). Ben saw broken pictures right after an
+// update that only came back after a refresh.
+const lazyPic = (rec, fallback) => `${BLANK}" data-th="${esc(rec.id)}" data-pid="${esc(rec.id)}${fallback ? `" data-fb="${fallback}` : ''}`;   // goes inside src="…"; fallback is already made safe
+const seenPic = rec => { const u = FC.pics.seen(rec.id); return u ? `${u}" data-pid="${esc(rec.id)}` : ''; };
+const theirImg = c => !c.img && !c.thumb && c.coverImg ? safeImg(c.coverImg) : c.thumb ? safeImg(c.thumb) : c.th ? (seenPic(c) || lazyPic(c, safeImg(c.img))) : safeImg(c.img);
+let PIC_WAIT = 0;
 async function ppLoadPics(root = document) {
   const imgs = [...root.querySelectorAll('img[data-th]')];
+  ppFixBroken(root);
   if (!imgs.length) return;
-  const got = await FC.pics.getMany(imgs.map(i => i.dataset.th)).catch(() => []);
-  imgs.forEach((img, i) => { const src = got[i] || img.dataset.fb; if (src) img.src = src; img.removeAttribute('data-th'); });
+  // The picture store could not be read (the browser was busy, for example just after an update):
+  // the pictures wait and are tried again in a moment, instead of falling back to the site's own
+  // address (often blocked, so it showed a broken picture until the page was refreshed).
+  let got;
+  try { got = await FC.pics.getMany(imgs.map(i => i.dataset.th)); }
+  catch (e) {
+    if (PIC_WAIT < 5) { PIC_WAIT++; setTimeout(() => ppLoadPics(root.isConnected ? root : document), 1500 * PIC_WAIT); return; }
+    got = [];
+  }
+  PIC_WAIT = 0;
+  imgs.forEach((img, i) => { if (!img.hasAttribute('data-th')) return; const src = got[i] || img.dataset.fb; if (src) img.src = src; img.removeAttribute('data-th'); });
 }
+// A stored preview that shows as a broken picture is read again from the picture store (a fresh
+// copy, not the short blob: address it had). A few tries per picture, spaced out.
+const PIC_TRIES = new WeakMap();
+async function ppFixPic(img) {
+  const id = img.dataset.pid;
+  if (!id || !img.isConnected || img.hasAttribute('data-th')) return;
+  const t = PIC_TRIES.get(img) || { n: 0, at: 0 };
+  if (t.n >= 6 || Date.now() - t.at < 4000) return;
+  t.n++; t.at = Date.now(); PIC_TRIES.set(img, t);
+  let src = '';
+  try { src = await FC.pics.fresh(id); } catch (e) { /* tried again at the next redraw */ }
+  if (!src && t.n >= 3 && img.dataset.fb) src = img.dataset.fb;
+  if (src && img.isConnected && src !== img.getAttribute('src')) img.src = src;
+}
+const ppIsBroken = img => img.complete && img.naturalWidth === 0 && !String(img.getAttribute('src') || '').startsWith('data:image/gif');
+function ppFixBroken(root = document) {
+  for (const img of root.querySelectorAll('img[data-pid]')) if (ppIsBroken(img)) ppFixPic(img);
+}
+document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG' && t.dataset && t.dataset.pid) setTimeout(() => ppFixPic(t), 400); }, true);
 // Your client's photo: the small copy kept with the finds, swapped for the real file from Drive.
 const OURS = new Map();
-const oursImg = p => (p && OURS.get(p.id)) || (p && p.thumb && safeImg(p.thumb)) || (p && p.th && (FC.pics.seen(p.id) || lazyPic(p, 'icons/icon48.png'))) || 'icons/icon48.png';
+const oursImg = p => (p && OURS.get(p.id)) || (p && p.thumb && safeImg(p.thumb)) || (p && p.th && (seenPic(p) || lazyPic(p, 'icons/icon48.png'))) || 'icons/icon48.png';
 async function loadOurs(root = document) {
   for (const img of root.querySelectorAll('img[data-our]')) {
     const id = img.dataset.our;

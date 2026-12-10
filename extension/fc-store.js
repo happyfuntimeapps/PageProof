@@ -154,6 +154,9 @@ const FC = (() => {
       return ids.map(id => PICMEM.get(id) || '');
     },
     get: async id => (await pics.getMany([id]))[0],
+    // 2026-12-10: read one picture again from the store (for a preview that showed up broken), and
+    // hand back its full text, not the short blob: address.
+    async fresh(id) { PICMEM.delete(id); forget(id); await pics.getMany([id]); return PICMEM.get(id) || ''; },
     async putMany(list) {                      // [[id, dataUrl], …]
       if (!list.length) return;
       const db = await picsOpen();
