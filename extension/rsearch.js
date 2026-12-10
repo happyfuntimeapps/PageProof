@@ -519,6 +519,9 @@
   async function onResultsPage() {
     const u = new URL(location.href);
     if (engine === 'google') {
+      // 2026-12-10: Google dropped the search and showed its home page (a coworker's Chrome, stuck on
+      // /webhp?udm=48): nothing will come, so say so now instead of waiting 40 seconds.
+      if (!u.hostname.startsWith('lens.') && u.pathname === '/webhp' && sessionStorage.getItem('ppGoogleExact') === null) throw new Error('Google dropped the picture search and showed its home page (stuck on ' + whereNow() + ')');
       if (u.hostname.startsWith('lens.') || u.pathname !== '/search') return lensEscape() ? 'moved' : 'wait';
       // Two pages: first Google's "Exact matches" (udm=48), then its "Visual matches" (udm=26),
       // which lists many more pages. PageProof's own line-up check sorts out which are really the same photo.

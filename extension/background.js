@@ -1235,25 +1235,10 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 // as soon as Google sends the tab to its default results page, so that page is never loaded.
 // Only Lens result pages (their address carries vsrid or lns_), never a typed Google search,
 // never a page that already shows a tab (udm). If this misses, rsearch.js moves on as before.
-const LENS_EXACT_SEEN = new Map();
-try {
-  api.webRequest.onBeforeRequest.addListener(d => {
-    if (d.tabId < 0 || d.type !== 'main_frame' || !api.storage.session) return;
-    let u;
-    try { u = new URL(d.url); } catch (e) { return; }
-    if (!/(^|\.)google\.[a-z.]+$/.test(u.hostname) || u.pathname !== '/search' || u.searchParams.has('udm')) return;
-    if (!u.searchParams.has('vsrid') && ![...u.searchParams.keys()].some(k => k.startsWith('lns_'))) return;
-    const k = 'rsTab:' + d.tabId;
-    api.storage.session.get(k).then(r => {
-      if (!r[k]) return;
-      // At most once a minute per tab, so a page that comes back without a tab can never loop.
-      if (Date.now() - (LENS_EXACT_SEEN.get(d.tabId) || 0) < 60000) return;
-      LENS_EXACT_SEEN.set(d.tabId, Date.now());
-      u.searchParams.set('udm', '48');
-      api.tabs.update(d.tabId, { url: u.href }).catch(() => {});
-    }).catch(() => {});
-  }, { urls: ['*://*/search*'], types: ['main_frame'] });
-} catch (e) { /* not available: rsearch.js moves on from the default page itself */ }
+// 2026-12-10: SWITCHED OFF. On a coworker's Chrome, changing the address while Google was still
+// setting up the Lens search made Google drop the search and show its home page (/webhp?udm=48):
+// every Google search failed all day. rsearch.js moves on from Google's first page through Google's
+// own tab link instead, which works on every browser. Never change a Lens tab's address mid-load.
 // 4.50 (pick): the clock for PageProof's search tabs. A search tab sits in the background,
 // and the browser stretches every short wait in a hidden tab to at least a second (tested: ten
 // waits of 0.15 s took 10 s). rsearch.js asks here instead: "answer me in N ms". The background's
