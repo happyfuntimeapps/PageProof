@@ -239,6 +239,40 @@ const PP_SOCIAL = (() => {
       return { acct, post: caption ? { caption: caption.slice(0, 400) } : null };
     } catch (e) { return null; }
   }
+  // 2026-12-10 (Ben: an X post in Copies found said "This post is from a suspended account"): is an
+  // X post still up? X's public embed answer (the one websites use to show a post) says so without
+  // signing in: a "tombstone" with X's own words for a suspended account or a deleted post, or
+  // "not found" (404) for a post that is gone. 404 is only believed when the oEmbed answer also
+  // says 404, so a hiccup never hides a live post. Answers:
+  //   { state: 'up' } | { state: 'suspended' | 'deleted', said } | { state: 'unknown', said? }
+  const xIdOf = url => { const m = /^https?:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/[^/?#]+\/status(?:es)?\/(\d{5,25})/i.exec(String(url || '')); return m ? m[1] : ''; };
+  const xToken = id => ((Number(id) / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, '');
+  function xTombstone(text) {
+    const t = String(text || '');
+    if (/suspended/i.test(t)) return 'suspended';
+    if (/\bdeleted\b|no longer exists|doesn'?t exist|deactivated/i.test(t)) return 'deleted';
+    return '';
+  }
+  async function xPostState(url) {
+    const id = xIdOf(url);
+    if (!id) return { state: 'unknown' };
+    try {
+      const r = await get('https://cdn.syndication.twimg.com/tweet-result?id=' + id + '&lang=en&token=' + xToken(id));
+      if (r.status === 404) {
+        const o = await get(OEMBED['x.com'](String(url).replace('//twitter.com/', '//x.com/'))).catch(() => null);
+        return o && o.status === 404 ? { state: 'deleted', said: 'X answers "not found" for this post' } : { state: 'unknown' };
+      }
+      if (!r.ok) return { state: 'unknown' };
+      const j = await r.json();
+      if (j && j.__typename === 'TweetTombstone') {
+        const said = String((j.tombstone && j.tombstone.text && j.tombstone.text.text) || '').replace(/\s*Learn more\s*$/i, '').trim();
+        const k = xTombstone(said);
+        return k ? { state: k, said } : { state: 'unknown', said };
+      }
+      if (j && (j.__typename === 'Tweet' || j.id_str)) return { state: 'up' };
+      return { state: 'unknown' };
+    } catch (e) { return { state: 'unknown' }; }
+  }
   // Numbers like "1,204" or "12.5K".
   const num = s => { const m = /^([\d.,]+)\s*([KkMm]?)$/.exec(String(s || '').trim()); if (!m) return null; let n = parseFloat(m[1].replace(/,/g, '')); if (/k/i.test(m[2])) n *= 1e3; if (/m/i.test(m[2])) n *= 1e6; return Math.round(n); };
   // The post page's own tags (read by PP_CHECKS.readPage, or in your browser): who posted it,
@@ -791,7 +825,7 @@ const PP_SOCIAL = (() => {
   const folBand = n => n == null ? 'nk' : String(FOL_BANDS.findIndex(([a, b]) => n >= a && n < b));
   const shortNum = n => n == null ? '' : n >= 1e9 ? (n / 1e9).toFixed(n >= 1e10 ? 0 : 1).replace(/\.0$/, '') + 'B' : n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'M' : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e4 ? 0 : 1).replace(/\.0$/, '') + 'k' : String(n);
 
-  return { SITES, ready, listed, isSocial, platform, postKind, fromUrl, fromTyped, isShort, unshort, publicInfo, hasPublic: url => !!OEMBED[listed(host(url))], fromTags, shapeOf, pageSigns, askFor, setMine, mine: () => mine, mineFor, ELSEWHERE, plainName, bareName, host,
+  return { SITES, ready, listed, isSocial, platform, postKind, fromUrl, fromTyped, isShort, unshort, publicInfo, xPostState, xIdOf, xTombstone, hasPublic: url => !!OEMBED[listed(host(url))], fromTags, shapeOf, pageSigns, askFor, setMine, mine: () => mine, mineFor, ELSEWHERE, plainName, bareName, host,
     big, quickType, kindOf, cardPic, personName, isGovText, profilePages, readProfileInTab, readProfile, openQuiet, closeQuiet, stopQuiet, halt, profileFacts, addShopSign, FOL_BANDS, folBand, shortNum };
 })();
 if (typeof self !== 'undefined') self.PP_SOCIAL = PP_SOCIAL;

@@ -21,6 +21,8 @@ function pick() {
   }
   return FILES.filter(f => parts[k - 1].f.includes(f));
 }
+// Added on its own line, away from the lists above, so it never clashes with other changes.
+FILES.push('checks-xgone.js'); TIMES['checks-xgone.js'] = 10;
 const RUN = pick();
 let bad = 0;
 for (const f of RUN) {
