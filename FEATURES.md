@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.147.2** (10 Dec 2026).
+Last updated: version **4.147.3** (10 Dec 2026).
 
 ---
 
@@ -741,3 +741,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.147 | 10 Dec | PageProof checks itself (blank readers, daily social check, Schedules, backup test, Drive drop hold, capture self-check) |
 | 4.147.1 | 10 Dec | Fix: Clients no longer show as a number |
 | 4.147.2 | 10 Dec | Fix: Google Lens reads its new tabs; failing search sites flagged at the 3rd failure |
+| 4.147.3 | 10 Dec | Fix: Google Lens works on Chrome again |
