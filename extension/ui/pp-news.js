@@ -116,7 +116,7 @@ function bnDayTable(d, cls, openKey) {
       const portal = a.known ? '<span class="bntag done" title="Already entered in the portal (from its export)">In the portal</span>' : entered.has(key) ? '<span class="bntag done">✓ Entered</span>' : a.status === 'look' ? '<span class="bntag none">To look at</span>' : '<span class="bntag none">To enter</span>';
       h += `<tr class="bnart${sel ? ' sel' : ''}${a.status === 'skip' ? ' skip' : ''}" data-act="bnopen" data-v="${esc(key)}" tabindex="0"><td class="bnu"><span class="u">${esc(a.url)}</span><small>${esc(a.title)}</small></td>
         <td><span class="bnmini" title="${plural(a.pics.length, 'picture')}">${a.pics.slice(0, 2).map(p => bnPic(p.img)).join('')}${a.pics.length > 2 ? `<b class="kfaint">+${a.pics.length - 2}</b>` : ''}</span></td>
-        <td>${a.status === 'skip' ? '<span class="bntag none">Not hers</span>' : st.length ? st.map(bnTag).join('') : '<span class="bntag none">No photo kept</span>'}${a.via && a.via.length === 1 && a.via[0] === 'list' ? '<span class="bnvia" title="Google did not list this one. It came from the site\'s own list of the day.">site list</span>' : ''}</td><td>${portal}</td></tr>`;
+        <td>${a.status === 'skip' ? '<span class="bntag none">Not theirs</span>' : st.length ? st.map(bnTag).join('') : '<span class="bntag none">No photo kept</span>'}${a.via && a.via.length === 1 && a.via[0] === 'list' ? '<span class="bnvia" title="Google did not list this one. It came from the site\'s own list of the day.">site list</span>' : ''}</td><td>${portal}</td></tr>`;
     }
     if (unread.length) h += `<tr class="bnnone"><td colspan="2"><b>Check by hand:</b> <span class="kfaint">${plural(unread.length, 'article')} Google listed could not be opened, so no No Image Found row.</span>${unread.map(l => `<div><a href="${safeUrl(l.url)}" target="_blank" rel="noreferrer">${esc(l.title || l.url)}</a></div>`).join('')}</td><td><span class="bntag rec">Check by hand</span></td><td><span class="kfaint">No row yet</span></td></tr>`;
     if (listed.length) h += `<tr class="bnnone"><td colspan="4"><details><summary class="kfaint">${plural(listed.length, 'other article')} Google listed for ${esc(n)}, read with no credited photo found</summary>${listed.map(l => `<div><a href="${safeUrl(l.url)}" target="_blank" rel="noreferrer">${esc(l.title || l.url)}</a></div>`).join('')}</details></td></tr>`;
@@ -160,7 +160,7 @@ function bnPanel(d, key) {
   const via = a.via.includes('google') && a.via.includes('list') ? 'Found by Google and the site\'s list' : a.via.includes('google') ? 'Found by Google' : 'Found only by the site\'s own list';
   const mark = (cap, words) => { let h = esc(cap); for (const w of words.sort((p, q) => q.length - p.length)) h = h.replace(new RegExp('(' + esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<mark>$1</mark>'); return h; };
   const cl = (BNS.cls || []).find(c => c.name === n) || { words: [n] };
-  const seg = (i, st) => `<div class="wseg kseg bnseg" role="group" aria-label="What is this photo">${[['new', 'New', 'N'], ['pool', 'Pool', 'P'], ['rec', 'Recycled', 'R'], ['no', 'Not hers', 'X']].map(([v, l]) => `<button class="${st === v ? 'on' : ''}" data-act="bnpic" data-v="${i}:${v}" aria-pressed="${st === v}">${l}</button>`).join('')}</div>`;
+  const seg = (i, st) => `<div class="wseg kseg bnseg" role="group" aria-label="What is this photo">${[['new', 'New', 'N'], ['pool', 'Pool', 'P'], ['rec', 'Recycled', 'R'], ['no', 'Not theirs', 'X']].map(([v, l]) => `<button class="${st === v ? 'on' : ''}" data-act="bnpic" data-v="${i}:${v}" aria-pressed="${st === v}">${l}</button>`).join('')}</div>`;
   const photos = a.pics.map((p, i) => `<div class="bnphoto${p.status === 'no' ? ' off' : ''}">${bnPic(p.img)}<div>
       <div class="bnph"><b>Photo ${i + 1}</b><a class="kfaint" href="${safeUrl(p.img)}" target="_blank" rel="noreferrer">biggest copy on the page ${BNI.ext}</a></div>
       <div class="bncap">${mark(p.cap, cl.words)}</div>${seg(i, p.status)}
@@ -174,10 +174,10 @@ function bnPanel(d, key) {
       ${photos}</div>
     <div class="bnopts"><label><input type="checkbox" id="bnProofOn" ${c.proof !== false ? 'checked' : ''}> Also save a proof PDF of the article (publish date and address printed on it)</label>
       <label><input type="checkbox" id="bnSoonOn" ${c.soon !== false ? 'checked' : ''}> Search these photos for copies first, once they are in Google Drive</label></div>
-    <div class="bnpanf"><button class="btn primary kbtn" data-act="bnsave" data-v="${esc(key)}"${kept.length ? '' : ' disabled data-why="Every photo is marked Not hers."'}>${BNI.down}Save ${plural(kept.length, 'photo')}</button>
-      <button class="btn kbtn" data-act="bnskip" data-v="${esc(key)}">${a.status === 'skip' ? 'Use this article again' : 'Not hers: skip article'}</button>
+    <div class="bnpanf"><button class="btn primary kbtn" data-act="bnsave" data-v="${esc(key)}"${kept.length ? '' : ' disabled data-why="Every photo is marked Not theirs."'}>${BNI.down}Save ${plural(kept.length, 'photo')}</button>
+      <button class="btn kbtn" data-act="bnskip" data-v="${esc(key)}">${a.status === 'skip' ? 'Use this article again' : 'Not theirs: skip article'}</button>
       <a class="btn kbtn" href="${safeUrl(a.url)}" target="_blank" rel="noreferrer">${BNI.ext}Open article</a><span class="sp"></span>
-      <span class="bnkeys"><b>N</b> new <b>P</b> pool <b>R</b> recycled <b>X</b> not hers <b>J</b>/<b>K</b> next/previous</span></div>
+      <span class="bnkeys"><b>N</b> new <b>P</b> pool <b>R</b> recycled <b>X</b> not theirs <b>J</b>/<b>K</b> next/previous</span></div>
     <p class="bnwhere">Saves to Downloads › PageProof › Breaking News › ${esc(n)} › ${esc(PP_NEWS.dots(d.day))}. Nothing is ever written to Google Drive.</p></aside>`;
 }
 

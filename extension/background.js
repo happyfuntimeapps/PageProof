@@ -1266,7 +1266,7 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 // Each coded link is a plain redirect: the background asks Google for it, notes where the
 // redirect points (webRequest), and stops right there, so the website itself is never opened.
 // Only Google's own /goto and /url links, only for PageProof's search tabs and readers.
-const GOTO_WAIT = new Map(), GOTO_REQ = new Map();
+const GOTO_WAIT = new Map(), GOTO_REQ = new Map(), GOTO_NEXT = new Map();
 const GOTO_OK = u => { try { const x = new URL(u); return /(^|\.)google\.[a-z.]+$/.test(x.hostname) && (x.pathname === '/goto' || x.pathname === '/url'); } catch (e) { return false; } };
 const gotoKey = u => { try { return new URL(u).href; } catch (e) { return String(u); } };
 try {
@@ -1302,25 +1302,57 @@ function gotoOne(url) {
     t = setTimeout(() => finish(''), 8000);
     fetch(url, { credentials: 'include', redirect: 'follow', signal: ctrl.signal, cache: 'no-store' })
       // No redirect seen: the answer may still be the address it ended on.
-      .then(r => finish(r && r.redirected && r.url && !GOTO_OK(r.url) ? r.url : ''))
+      .then(async r => {
+        if (r && r.redirected && r.url && !GOTO_OK(r.url)) return finish(r.url);
+        // 2026-12-10 (Ben: Breaking News found 1 of Stephen Yang's 6 articles; Google had listed
+        // all 6): after the first one or two coded links, Google answers the rest with a short
+        // "Verifying your request, you'll be able to continue in a few seconds" page that names
+        // the next link and how long to wait. That page used to count as "no answer", so the
+        // link was dropped. Now the wait and the next link are kept (see gotoReal).
+        if (r && r.ok && GOTO_WAIT.get(key) === finish) {
+          const t = await r.text().catch(() => '');
+          const m = /redirectUrl\s*=\s*'([^']+)'/.exec(t), dm = /delayMillis\s*=\s*(\d+)/.exec(t);
+          if (m) {
+            const raw = m[1].replace(/\\x([0-9a-f]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/&amp;/g, '&');
+            try { const next = new URL(raw, url).href; if (GOTO_OK(next)) GOTO_NEXT.set(key, { next, delay: Math.min(+(dm ? dm[1] : 5000) || 5000, 90000) }); } catch (e) { /* no next link */ }
+          }
+        }
+        finish('');
+      })
       .catch(() => finish(''));
   });
   finish.answer = answer;
   return answer;
 }
-async function gotoMany(urls) {
+// A coded link, following Google's "verifying your request" wait page when it shows one (up to
+// 3 times), as long as the time allowed lasts.
+async function gotoReal(url, until) {
+  let u = url;
+  for (let k = 0; k < 4; k++) {
+    const real = await gotoOne(u);
+    if (real) return real;
+    const nx = GOTO_NEXT.get(gotoKey(u)); GOTO_NEXT.delete(gotoKey(u));
+    if (!nx || Date.now() + nx.delay + 3000 > until) return '';
+    await new Promise(r => setTimeout(r, nx.delay + 400));
+    u = nx.next;
+  }
+  return '';
+}
+async function gotoMany(urls, long) {
   const list = [...new Set((urls || []).filter(GOTO_OK))].slice(0, 120), out = {};
   let i = 0;
   // At most 50 seconds in all (a slow Google could otherwise outlast the search page's own
-  // 75-second limit, and the links already worked out would be lost with it).
-  const t0 = Date.now();
-  const worker = async () => { while (i < list.length && Date.now() - t0 < 50000) { const u = list[i++]; const real = await gotoOne(u); if (/^https?:/i.test(real) && !GOTO_OK(real)) out[u] = real; } };
-  await Promise.all([1, 2, 3, 4].map(worker));
+  // 75-second limit, and the links already worked out would be lost with it). Breaking News
+  // asks only for the few links on its news site and may take 100 seconds (Google's wait
+  // pages grow a few seconds per link).
+  const t0 = Date.now(), until = t0 + (long ? 100000 : 50000);
+  const worker = async () => { while (i < list.length && Date.now() < until) { const u = list[i++]; const real = await gotoReal(u, until); if (/^https?:/i.test(real) && !GOTO_OK(real)) out[u] = real; } };
+  await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map(worker));
   return out;
 }
 api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || msg.type !== 'rsGoto' || sender.id !== api.runtime.id) return false;
-  gotoMany(msg.urls).then(sendResponse).catch(() => sendResponse({}));
+  gotoMany(msg.urls, !!msg.long).then(sendResponse).catch(() => sendResponse({}));
   return true;
 });
 // Messages from PageProof's own pages (never from websites).
