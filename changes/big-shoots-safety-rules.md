@@ -1,5 +1,0 @@
-type: new
-title: Smart big shoots search more where they could miss
-news: After the first Big shoots test (registered selects, where Smart missed a page in a 2-photo set), Smart big shoots now search more where they could miss. Sets of 2 or 3 search every photo. A shoot where nearly every photo is different (hand-picked selects) searches everything. A photo rests only when it looks at least 90% like its set's lead. Turn this off in Clients and photos › Big shoot settings ("Search more where Smart could miss"). The Big shoots test's "What if" replays a finished Full check with these rules on or off, and its "Why Smart searches these" counts each rule.
-timeline: Smart big shoots: safety rules for small sets, curated shoots and 90% likeness
-feature 4: **Smart big shoots: safety rules.** Sets of 2 or 3 and curated shoots (nearly every photo different) search every photo, and a photo rests only when it is at least 90% like its lead. One switch in Big shoot settings; the test's what-if replays it on or off.
