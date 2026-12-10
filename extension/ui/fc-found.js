@@ -165,6 +165,8 @@ async function readFC() {
   FC.checkGone(copies).then(n => { if (n) { FCD_STALE = true; if (state.shown === 'found') renderAuto(); } }).catch(() => {});
   // 2026-12-02: each new website copy's page is read once: gone pages and pictures not on the page.
   pageSweep(copies, photos).then(n => { if (n) { FCD_STALE = true; if (state.shown === 'found') renderAuto(); } }).catch(() => {});
+  // 2026-12-10: X posts from a suspended account, or deleted: hidden (new) or tagged (answered).
+  xSweep(copies).then(n => { if (n) { FCD_STALE = true; if (state.shown === 'found') renderAuto(); } }).catch(() => {});
   let unhid = [];
   try { unhid = (await (globalThis.browser || chrome).storage.local.get('ppSocialUnhid')).ppSocialUnhid || []; } catch (e) { /* none */ }
   return { unhid, copies, photos, clients: new Map(clients.map(c => [c.name, c])), countries, pursue, facts, owners: ownerList, ownerOf, ...soc };
@@ -468,6 +470,48 @@ async function pageSweep(copies, photos) {
   }
   return changed;
 }
+// 2026-12-10 (Ben: an X post in Copies found now says "This post is from a suspended account"):
+// every X post copy is asked once whether it is still up (X's public embed answer, no tab opened,
+// PP_SOCIAL.xPostState). A post from a suspended account, or a deleted post:
+//   - a New copy is hidden with the spam blogs and listed in Set aside ("Account suspended" or
+//     "Post deleted", with Bring back); nothing is answered for you
+//   - an answered copy (Stolen, Licensed, Check later...) only gets the tag, so you know the
+//     evidence may be gone. Stolen copies are never hidden.
+// New, Check later and Stolen copies are asked again once a week (an account can be suspended
+// after it was found, or come back). A post that is up again loses the tag.
+const XSWEEP_V = 1, XSWEEP_MAX = 40, XSWEEP_AGAIN = 7 * 864e5;
+let XSWEEP_BUSY = false;
+const xPostCopy = c => isSoc(c) && typeof PP_SOCIAL !== 'undefined' && !!PP_SOCIAL.xIdOf && !!PP_SOCIAL.xIdOf(c.url);
+const xDue = c => xPostCopy(c) && c.status !== 'removed' && (!c.xChk || c.xChk.v !== XSWEEP_V
+  || (['new', 'later', 'stolen'].includes(c.status) && Date.now() - (Date.parse(c.xChk.at) || 0) > XSWEEP_AGAIN));
+async function xSweep(copies) {
+  if (XSWEEP_BUSY || typeof PP_SOCIAL === 'undefined' || !PP_SOCIAL.xPostState) return 0;
+  if (navigator.webdriver && !globalThis.PP_SWEEP_ON) return 0;     // the automatic checks never ask the real X (checks-xgone.js turns it on)
+  // Never asked first, then the oldest answers.
+  const todo = copies.filter(xDue).sort((a, b) => (a.xChk ? Date.parse(a.xChk.at) || 1 : 0) - (b.xChk ? Date.parse(b.xChk.at) || 1 : 0)).slice(0, XSWEEP_MAX);
+  if (!todo.length) return 0;
+  XSWEEP_BUSY = true;
+  let changed = 0, i = 0;
+  const one = async c => {
+    const r = await PP_SOCIAL.xPostState(c.url);
+    const cc = await FC.DB.get('copies', c.id);
+    if (!cc) return;
+    const at = new Date().toISOString();
+    cc.xChk = c.xChk = { v: XSWEEP_V, at, state: r.state };
+    if (r.state === 'suspended' || r.state === 'deleted') {
+      if (!cc.xGone || cc.xGone.k !== r.state) { cc.xGone = c.xGone = { k: r.state, at, said: r.said || '' }; changed++; }
+    } else if (r.state === 'up' && cc.xGone) { delete cc.xGone; delete c.xGone; changed++; }
+    await FC.DB.put('copies', cc);
+    if (typeof PP_STATS !== 'undefined') PP_STATS.add('job.xchk.' + r.state);
+  };
+  try {
+    await Promise.all([0, 1].map(async () => { while (i < todo.length) { const c = todo[i++]; try { await one(c); } catch (e) { /* asked again next time */ } } }));
+  } finally { XSWEEP_BUSY = false; }
+  return changed;
+}
+const X_GONE_WORD = c => c.xGone ? (c.xGone.k === 'suspended' ? 'Account suspended' : 'Post deleted') : '';
+const X_GONE_TEXT = c => !c.xGone ? '' : (c.xGone.k === 'suspended' ? 'X now says this post is from a suspended account' : 'X says this post was deleted') + ' (checked ' + new Date(c.xGone.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + '). ' + (c.status === 'stolen' ? 'The post can\'t be seen any more, so make sure you already have a capture of it.' : c.status === 'new' ? 'It is hidden from New and listed in Set aside. Nothing was answered for you.' : 'The post can\'t be seen any more.');
+const xGoneTag = c => c.xGone ? `<span class="tag ${c.status === 'stolen' ? 'bad' : 'grey'}" style="font-size:11.5px" title="${esc(X_GONE_TEXT(c))}">${X_GONE_WORD(c)}</span>` : '';
 // 4.35: first the post's main picture (or video cover) from its public page; if that isn't the
 // photo, the post is opened in your signed-in browser (a quiet pinned tab) and EVERY picture of it
 // is checked, so a photo that is the 3rd picture of an album is not missed. Comments, link
@@ -708,7 +752,7 @@ const WEAK_MAYBE = 60;
 const weakMaybe = c => c.status === 'new' && c.match === 'maybe' && c.pct != null && c.pct >= 0 && c.pct < WEAK_MAYBE && !isSoc(c) && !c.repeat && !c.known && !c.rescued && !c.cover;
 const coverWait = c => !!c.cover && isSoc(c) && (!c.postChk || c.postChk.v !== POSTCHK_V);
 const COVER_WAIT = 'The search site listed this post for your photo, but its first picture is a different one. PageProof looks at every picture of the post in your browser, and keeps it only if your photo is one of them.';
-const notInPost = c => isSoc(c) && !acctPageLink(c) && ((c.early && c.removedBy === 'postcheck') || (c.postChk && c.postChk.state === 'notSeen' && !/^https?:/i.test(c.img || '')));
+const notInPost = c => isSoc(c) && !c.xGone && !acctPageLink(c) && ((c.early && c.removedBy === 'postcheck') || (c.postChk && c.postChk.state === 'notSeen' && !/^https?:/i.test(c.img || '')));
 // 2026-12-04 (Ben's B/R Walk-Off posts): Google listed two Instagram posts for a client's photo,
 // but both posts went up months BEFORE the photo was taken (the date is in the post's own link,
 // and the photo's date is in its file name). Google had matched one of the account's newer posts
@@ -822,11 +866,11 @@ function signals(c) {
 // its pages, or the same owner) was marked Stolen or is on your list. The quick filter shows all of them.
 const stolenBefore = c => !!c.known || (c.repeat > 0 && c.status === 'new' && !isSoc(c));
 const knownTag = c => c.known ? '<span class="tag bad" style="font-size:11.5px" title="This exact page is on your list of links stolen before (Settings › Site lists › Stolen before links)">Stolen before</span>' : '';
-const spamTag = c => !c.spam ? '' : c.spam[0] === FC.PAGE_GONE_WHY ? `<span class="tag grey" style="font-size:11.5px" title="Their page answers &quot;Page not found&quot;: the photo is not there (any more)">Page gone</span>` : c.spam[0] === FC.GONE_WHY ? `<span class="tag grey" style="font-size:11.5px" title="This website no longer exists: its address leads nowhere">Site gone</span>` : `<span class="tag grey" style="font-size:11.5px" title="${esc('Looks like a spam blog: ' + c.spam.join(', '))}">Spam blog</span>`;
+const spamTag = c => !c.spam || c.xGone ? '' : c.spam[0] === FC.PAGE_GONE_WHY ? `<span class="tag grey" style="font-size:11.5px" title="Their page answers &quot;Page not found&quot;: the photo is not there (any more)">Page gone</span>` : c.spam[0] === FC.GONE_WHY ? `<span class="tag grey" style="font-size:11.5px" title="This website no longer exists: its address leads nowhere">Site gone</span>` : `<span class="tag grey" style="font-size:11.5px" title="${esc('Looks like a spam blog: ' + c.spam.join(', '))}">Spam blog</span>`;
 // All copies review pick 6: on a row whose Match chip already says Maybe, the separate
 // "Maybe the same" tag is left out.
 const chipSaysMaybe = c => !!(state.fCols && state.fCols.pct) && c.match === 'maybe' && !coverWait(c);
-const sigIcons = c => { const s = signals(c).filter(x => !(x[3] === 'Maybe the same' && chipSaysMaybe(c))); return knownTag(c) + spamTag(c) + (s.length ? `<span class="sig">${s.map(([col, i, t, w]) => `<span class="tag ${col}" title="${esc(t)}">${ic(i, 13)}<span>${esc(w || t)}</span></span>`).join('')}</span>` : ''); };
+const sigIcons = c => { const s = signals(c).filter(x => !(x[3] === 'Maybe the same' && chipSaysMaybe(c))); return knownTag(c) + xGoneTag(c) + spamTag(c) + (s.length ? `<span class="sig">${s.map(([col, i, t, w]) => `<span class="tag ${col}" title="${esc(t)}">${ic(i, 13)}<span>${esc(w || t)}</span></span>`).join('')}</span>` : ''); };
 // Before a copy is marked Stolen: the kind of site (once per site) and the rules that apply.
 // Resolves 'stolen', 'removed' (Remove instead) or null (cancelled).
 async function ruleGate(c) {
@@ -916,7 +960,8 @@ async function drawer(list) {
   if (soc && c.rp && c.rp.state === 'repost') look.push(['warn', 'repeat', `${rpWord(c)} of ${origName(c)}'s post`, 'This account only passed someone else\'s post along. The original poster is the lead. See The post tab.', 'dtab', 'The post', 'page']);
   else if (soc && PP_REPOST.profileOnly(c) && !(c.rp && c.rp.post)) look.push(['warn', 'warn', 'Link goes to the account page, not the post', RP_BUSY.has(c.id) ? 'Finding the post now…' : 'PageProof looks for the exact post in your browser. See The post tab.', 'dtab', 'The post', 'page']);
   if (soc && !c.acct) look.push(['warn', 'who', 'Account not found yet', 'The link doesn\'t show who posted it. Set it in the Account tab.', 'dtab', 'Account', 'acct']);
-  if (c.spam && c.spam[0] === FC.PAGE_GONE_WHY) look.push(['warn', 'warn', 'Their page is gone', 'When PageProof read it, their page answered "Page not found". It is hidden with the spam blogs. Nothing was answered for you.']);
+  if (c.xGone) look.push([c.status === 'stolen' ? 'bad' : 'warn', 'warn', X_GONE_WORD(c), X_GONE_TEXT(c), 'openpost', 'Open post']);
+  else if (c.spam && c.spam[0] === FC.PAGE_GONE_WHY) look.push(['warn', 'warn', 'Their page is gone', 'When PageProof read it, their page answered "Page not found". It is hidden with the spam blogs. Nothing was answered for you.']);
   else if (c.spam) look.push(['warn', 'warn', 'Looks like a spam blog', c.spam.join(' · ') + '. Nothing was answered for you.', 'spamhide', 'Hide all of ' + esc(FC.baseOf(c.site)), esc(FC.baseOf(c.site))]);
   if (c.known) look.push(['bad', 'repeat', 'On your stolen-before list', 'This exact page is on your list of links stolen before (tracking tags, http or https, www and the end slash ignored). You already pursued it, so it stays out of New until you press the Stolen before quick filter. Nothing was answered for you.']);
   if (soc && c.repeat && c.status === 'new') look.push(['bad', 'repeat', `Known account: marked stolen ${c.repeat === 1 ? 'once' : c.repeat + ' times'} before`, `You marked ${c.acct.handle}'s posts stolen before${c.repeatAt && c.repeatAt.length ? ' (' + c.repeatAt.slice(-3).map(shortDate).join(', ') + ')' : ''}.`, 'dtab', 'Account', 'acct']);
@@ -2622,7 +2667,7 @@ V.review = async () => {
   const who = soc
     ? `<div class="sn"><h2>${c.acct ? acctHtml(c.acct) : '<span style="color:var(--warn)">Account not found yet</span>'}</h2><span class="hdl">${esc(postWord(c))} · found ${shortDate(c.firstSeen).replace(/^(Today|Yesterday)/, m => m.toLowerCase())}</span></div>`
     : `<div class="sn"><h2>${esc(c.site)}</h2><span class="hdl">${esc(FC.USE[c.use][0])} · found ${shortDate(c.firstSeen).replace(/^(Today|Yesterday)/, m => m.toLowerCase())}</span></div>`;
-  const tags = knownTag(c) + spamTag(c) + repeatTag(c) + flagWords(c);
+  const tags = knownTag(c) + xGoneTag(c) + spamTag(c) + repeatTag(c) + flagWords(c);
   const hasPct = c.pct >= 0 && c.pct != null;
   const match = `<div class="mbox ${c.match === 'same' ? 'same' : 'maybe'}">${hasPct ? `<div class="mn"><b class="num">${c.pct}%</b><span>lines up</span></div><div class="mbar"><i style="width:${c.pct}%"></i></div>` : '<div class="mbar none"></div>'}<span class="mpill">${c.match === 'same' ? 'Same photo' : 'Maybe the same'}</span></div>`;
   const chips = `<div class="cchips"><span class="cchip"><span class="cav" style="--h:${hue(c.clientName)}" aria-hidden="true">${esc(ini(String(c.clientName || '?').split(/\s+/).map(w => w[0]).join('')))}</span>${esc(c.clientName || 'Client unknown')}</span><span class="cchip plain">${RVI.pic} ${esc(c.photoName)}</span></div>`;
