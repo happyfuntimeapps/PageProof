@@ -222,6 +222,7 @@ function bigCfgBox(k) {
     <label class="bgf" for="bigLikely"><b>Folder names that mean likely</b><input id="bigLikely" type="text" value="${esc(wl)}"><span class="kfaint">Separate them with commas. Photos in these folders are always searched.</span></label>
     <label class="bgf" for="bigRest"><b>Folder names that mean rest</b><input id="bigRest" type="text" value="${esc(wr)}"></label>
     <label class="bgck"><input type="checkbox" id="bigSoft" ${k.softRest !== false ? 'checked' : ''}> Blurry, very dark or washed-out frames rest first</label>
+    <label class="bgck"><input type="checkbox" id="bigTune" ${k.bigTune !== false ? 'checked' : ''}> Search more where Smart could miss: sets of 2 or 3, shoots where nearly every photo is different, and frames less than 90% like their lead</label>
     <div class="row"><span class="sp"></span><button class="btn kbtn" data-act="bigcfg">Cancel</button><button class="btn kbtn accb" data-act="bigsave">Save</button></div></section>`;
 }
 // Why a frame rests (Smart big shoots), for its tag and the photo panel.
@@ -408,7 +409,7 @@ Object.assign(ACTS, {
   bigfrom: async v => { await FC.setKeep({ bigFrom: +v }); await FC.sortShoots(true); PH = null; render(true); },
   bigsave: async () => {
     const words = id => String((document.getElementById(id) || {}).value || '').split(',').map(w => w.trim()).filter(Boolean);
-    await FC.setKeep({ likelyWords: words('bigLikely'), restWords: words('bigRest'), softRest: !!(document.getElementById('bigSoft') || {}).checked });
+    await FC.setKeep({ likelyWords: words('bigLikely'), restWords: words('bigRest'), softRest: !!(document.getElementById('bigSoft') || {}).checked, bigTune: !!(document.getElementById('bigTune') || {}).checked });
     state.bigCfg = false; await FC.sortShoots(true); PH = null; await render(true); toast('Big shoot settings saved');
   },
   phbig: async v => { const ids = state.phPicked.slice(); if (!ids.length) return; const undo = await FC.setBig(ids, v); state.phPicked = []; PH = null; await render(true); toast({ likely: plural(ids.length, 'photo') + ' marked likely', rest: plural(ids.length, 'photo') + ' resting', lead: 'Lead frame changed', clear: 'PageProof decides again' }[v] || 'Done', async () => { await undo(); PH = null; render(true); }); },

@@ -26,7 +26,7 @@ const BTI = (() => {
   };
 })();
 const BT = { busy: '', busyId: '', n: 0, of: 0, err: '', open: '', name: '', mode: 'quick', auto: false, stopAsk: false, t0: 0, n0: 0, why: '',
-  hmap: {}, line: [], pumping: false, exp: {}, what: {}, whatSets: {}, sel: new Set(), go: {} };
+  hmap: {}, line: [], pumping: false, exp: {}, what: {}, whatSets: {}, whatTune: {}, sel: new Set(), go: {} };
 
 // ---- the page
 const btMin = ms => { const m = Math.round(ms / 60000); if (m < 1) return 'under a minute'; if (m < 90) return m + ' min'; const h = ms / 3600000; return (h < 36 ? Math.round(h * 10) / 10 + ' hours' : Math.round(h / 24 * 10) / 10 + ' days'); };
@@ -65,7 +65,7 @@ function btEta(ms, H) {
   const d = btFinish(ms, H), per = (H.to - H.from) * 3600000, wd = Math.ceil(ms / per);
   return 'done about ' + btWhen(d) + (ms > per * 0.9 ? ' (' + plural(wd, 'work day') + ')' : '');
 }
-const btHow = { lead: 'Lead frame', likely: 'Likely frame', small: 'Small shoot (all searched)', woken: 'Woken set', rest: 'Only the every-frame search' };
+const btHow = { lead: 'Lead frame', likely: 'Likely frame', safety: 'Safety rule (searched too)', small: 'Small shoot (all searched)', woken: 'Woken set', rest: 'Only the every-frame search' };
 function btName(t, i) { return t.hide ? 'Test shoot' + (i ? ' ' + i : '') : esc(t.name || t.folder || 'Test shoot'); }
 // Older tests (before 4.13x) kept "reading" until their searches were queued.
 function btState(t) {
@@ -83,6 +83,7 @@ function btWhyHtml(t) {
   if (!o.photos) return '';
   const rows = [['Lead photo of a look-alike set', o.lead, KC.blue], ['Extra lead photo of a set', o.lead2, KC.blue],
     ...Object.entries(o.likely).sort((a, b) => b[1] - a[1]).map(([k, n]) => ['Likely: ' + k.charAt(0).toLowerCase() + k.slice(1), n, KC.teal]),
+    ['Safety rule: set of 2 or 3, every photo searched', o.keep.small, KC.purple], ['Safety rule: curated shoot, nearly every photo different', o.keep.curated, KC.purple], ['Safety rule: less than 90% like its lead', o.keep.unlike, KC.purple],
     ['Small shoot (under the big shoot size): every photo searched', o.small, KC.amber], ['Other', o.other, '#9AA4B2']].filter(r => r[1]);
   const restRows = [['Rested: looks like its set\'s lead', o.rest], ['Rested: blurry or dark', o.soft], ['Rested: in a rest folder (Outtakes, Rejects…)', o.word]].filter(r => r[1]);
   const max = Math.max(1, ...rows.map(r => r[1]), ...restRows.map(r => r[1]));
@@ -118,14 +119,16 @@ async function btReportHtml(t) {
   // 14: what if (Full check only: every frame was searched)
   const nowLeads = [2, 3].includes(+k.bigLeads) ? +k.bigLeads : 1, wk = BT.what[t.id] || nowLeads;
   const nowSets = BT_SETS[k.bigSets] ? k.bigSets : 'moment', ws = BT.whatSets[t.id] || (t.sort && t.sort.setMode) || 'strict';
-  const W = !r.quick && r.pages ? PP_BIGTEST.whatIf(t, r, wk, ws) : null;
+  const nowTune = k.bigTune !== false, wt = BT.whatTune[t.id] != null ? BT.whatTune[t.id] : !!(t.sort && t.sort.tune);
+  const W = !r.quick && r.pages ? PP_BIGTEST.whatIf(t, r, wk, ws, wt) : null;
   const what = r.quick ? `<section class="btsec noprint" id="btWhat"><div class="kh3">What if Smart searched more lead frames?</div><p class="kfaint">This needs a Full check, where every frame is searched. A Quick check only searched ${btRateTxt(r.rate)} of the rested frames.</p></section>`
     : !r.pages ? '' : `<section class="btsec noprint" id="btWhat"><div class="kh3">What if Smart grouped or searched differently?</div>
       <div class="btwrow"><span>Look-alike sets</span><span class="btseg" role="group" aria-label="How look-alike sets are grouped">${Object.keys(BT_SETS).map(m => `<button type="button" data-act="btwsets" data-v="${m}" aria-pressed="${m === ws}">${BT_SETS[m]}${m === nowSets ? ' (now)' : ''}</button>`).join('')}</span><span class="kfaint">Strict: only near-identical frames. By moment: frames taken within about a minute of each other. Loose: bigger sets, fewer searches.</span></div>
       <div class="btwrow"><span>Lead frames per look-alike set</span><span class="btseg" role="group" aria-label="Lead frames per set">${[1, 2, 3].map(n => `<button type="button" data-act="btwhat" data-v="${n}" aria-pressed="${n === wk}">${n}${n === nowLeads ? ' (now)' : ''}</button>`).join('')}</span><span class="kfaint">Replays this test's own results. No new searching.</span></div>
-      <p class="btverdict" id="btWhatV">${BT_SETS[ws]} sets (${W.sets.toLocaleString()}) with ${plural(wk, 'lead')} per set: Smart ${W.missed ? `would catch ${W.caught} of ${W.pages} pages` : `would catch all ${W.pages} pages`} with ${btPct(W.searches, W.all)}% of the searches.</p>
+      <div class="btwrow"><span>Search more where Smart could miss</span><span class="btseg" role="group" aria-label="Safety rules">${[[false, 'Off'], [true, 'On']].map(([v, l]) => `<button type="button" data-act="btwtune" data-v="${v ? 1 : 0}" aria-pressed="${v === wt}">${l}${v === nowTune ? ' (now)' : ''}</button>`).join('')}</span><span class="kfaint">On: sets of 2 or 3 search every frame, shoots where nearly every photo is different search everything, and a frame less than 90% like its lead is searched too.</span></div>
+      <p class="btverdict" id="btWhatV">${BT_SETS[ws]} sets (${W.sets.toLocaleString()}) with ${plural(wk, 'lead')} per set${wt ? ' and the safety rules' : ''}: Smart ${W.missed ? `would catch ${W.caught} of ${W.pages} pages` : `would catch all ${W.pages} pages`} with ${btPct(W.searches, W.all)}% of the searches.</p>
       <div class="ktiles2 cltiles4 bttiles">${clTile(KC.blue, KI.photo, W.all.toLocaleString() + ' → ' + W.searches.toLocaleString(), 'Searches', btPct(Math.max(0, W.all - W.searches), W.all) + '% fewer')}${clTile(KC.green, KI.clock, r.perPhoto ? btMin(W.msAll) + ' → ' + btMin(W.ms) : '…', 'Search time', 'at this test\'s speed')}${clTile(KC.teal, KI.copies, W.caught + ' of ' + W.pages, 'Pages caught', btPct(W.caught, W.pages) + '% caught')}${clTile(W.missed ? KC.amber : KC.green, W.missed ? BTI.x : BTI.check, String(W.missed), 'Missed', W.missed ? 'only found by searching every frame' : 'nothing missed')}</div>
-      ${wk !== nowLeads || ws !== nowSets ? `<div class="btwrow"><button class="btn kbtn" data-act="btuse" data-v="${wk}:${ws}">Use ${BT_SETS[ws].toLowerCase()} sets and ${plural(wk, 'lead frame')} per set for my real searches</button><span class="kfaint">Changes Keep searching › Big shoots for every client. Nothing changes until you press it.</span></div>` : ''}</section>`;
+      ${wk !== nowLeads || ws !== nowSets || wt !== nowTune ? `<div class="btwrow"><button class="btn kbtn" data-act="btuse" data-v="${wk}:${ws}:${wt ? 1 : 0}">Use ${BT_SETS[ws].toLowerCase()} sets, ${plural(wk, 'lead frame')} per set and safety rules ${wt ? 'on' : 'off'} for my real searches</button><span class="kfaint">Changes Keep searching › Big shoots for every client. Nothing changes until you press it.</span></div>` : ''}</section>`;
   // 11: look-alike sets
   const gallery = r.gallery.length ? `<section class="btsec btfull" id="btSets"><div class="kh3">${r.gallery.length === 1 ? 'One' : r.gallery.length === 2 ? 'Two' : 'Three'} of the ${r.sets.toLocaleString()} look-alike sets</div><div class="btsets">${r.gallery.map((g, i) => `<div class="btset"><span class="kfaint">Set ${i + 1} · ${plural(g.n, 'frame')}</span>${g.frames.map(f => `<span class="btfr${f.lead ? ' lead' : f.label === 'Rested' ? ' dim' : ''}"><img src="${f.tb}" alt="${esc(f.name)}"><span>${esc(f.label)}</span></span>`).join('')}${g.n > g.frames.length ? `<span class="kfaint">+${g.n - g.frames.length} more</span>` : ''}</div>`).join('')}</div><p class="kfaint">Smart searches the lead (blue) and the likely frames. The rested frames wait, unless the set's lead finds a copy.</p></section>` : '';
   // 9: a year
@@ -526,10 +529,13 @@ Object.assign(ACTS, {
   btexp: async v => { BT.exp[v] = !BT.exp[v]; render(true); },
   btwhat: async v => { BT.what[BT.open] = +v; render(true); },
   btwsets: async v => { if (BT_SETS[v]) BT.whatSets[BT.open] = v; render(true); },
+  btwtune: async v => { BT.whatTune[BT.open] = String(v) === '1'; render(true); },
   btuse: async v => {
-    const [a, b] = String(v).split(':'), n = [1, 2, 3].includes(+a) ? +a : 1, sets = BT_SETS[b] ? b : null;
-    await FC.setKeep(sets ? { bigLeads: n, bigSets: sets } : { bigLeads: n });
-    toast('Big shoots now use ' + (sets ? BT_SETS[sets].toLowerCase() + ' look-alike sets and ' : '') + plural(n, 'lead frame') + ' per set. Sorting your shoots again…');
+    const [a, b, c] = String(v).split(':'), n = [1, 2, 3].includes(+a) ? +a : 1, sets = BT_SETS[b] ? b : null;
+    const g = sets ? { bigLeads: n, bigSets: sets } : { bigLeads: n };
+    if (c === '0' || c === '1') g.bigTune = c === '1';
+    await FC.setKeep(g);
+    toast('Big shoots now use ' + (sets ? BT_SETS[sets].toLowerCase() + ' look-alike sets and ' : '') + plural(n, 'lead frame') + ' per set' + (g.bigTune != null ? ', safety rules ' + (g.bigTune ? 'on' : 'off') : '') + '. Sorting your shoots again…');
     try { await FC.sortShoots(true); } catch (e) { /* sorted again on the next client page */ }
     render(true);
   },

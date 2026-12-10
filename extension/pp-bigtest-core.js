@@ -119,7 +119,7 @@ const PP_BIGTEST = (() => {
   // once, under its first reason; tags counts every photo with that tag, searched or not.
   const whyKey = w => { w = String(w); return /^Folder: /.test(w) ? 'In a "' + w.slice(8) + '" folder' : /^Edited/.test(w) ? 'Edited' : /^Rated/.test(w) ? 'Star rating' : w; };
   function whyCounts(t) {
-    const fr = t.frames.filter(f => !f.bad), o = { photos: fr.length, smart: 0, lead: 0, lead2: 0, small: 0, other: 0, likely: {}, tags: {}, rest: 0, soft: 0, word: 0 };
+    const fr = t.frames.filter(f => !f.bad), o = { photos: fr.length, smart: 0, lead: 0, lead2: 0, small: 0, other: 0, keep: { small: 0, curated: 0, unlike: 0 }, likely: {}, tags: {}, rest: 0, soft: 0, word: 0 };
     for (const f of fr) {
       for (const w of f.why || []) { const k = whyKey(w); o.tags[k] = (o.tags[k] || 0) + 1; }
       if (f.ph === 1) {
@@ -127,6 +127,7 @@ const PP_BIGTEST = (() => {
         if (f.lead) o.lead++;
         else if (f.lead2) o.lead2++;
         else if (f.why && f.why.length) { const k = whyKey(f.why[0]); o.likely[k] = (o.likely[k] || 0) + 1; }
+        else if (f.keepOn && o.keep[f.keepOn] != null) o.keep[f.keepOn]++;
         else if (!f.bigSet) o.small++;
         else o.other++;
       } else if (f.restWord) o.word++;
@@ -145,14 +146,15 @@ const PP_BIGTEST = (() => {
     const shoots = new Map();
     for (const f of frames) { if (f.bad) continue; const s = FC.shootKey(f); if (!shoots.has(s)) shoots.set(s, []); shoots.get(s).push(f); }
     let sets = 0, big = 0;
-    for (const ps of shoots.values()) { const r = FC.sortShoot(ps, bigFrom, wl, wr, leads, setMode); if (r.big) { big++; sets += r.sets.length; } }
+    const tune = k.bigTune !== false;
+    for (const ps of shoots.values()) { const r = FC.sortShoot(ps, bigFrom, wl, wr, leads, setMode, tune); if (r.big) { big++; sets += r.sets.length; } }
     for (const f of frames) {
       if (f.bad) { f.ph = 0; continue; }
       f.ph = FC.resting(f, null, k) ? 2 : 1;
       f.why = FC.likelyOf(f).slice(0, 3);
       f.lead = f.bigSet === f.id ? 1 : 0;
     }
-    return { bigFrom, leads, setMode, shoots: shoots.size, big, sets };
+    return { bigFrom, leads, setMode, tune, shoots: shoots.size, big, sets };
   }
   // The plan before any searching (pick 2): how many searches each side needs, and about how long.
   async function plan(t) {
@@ -329,12 +331,12 @@ const PP_BIGTEST = (() => {
     // its other frames are searched too (that is what Smart does when a lead finds a copy).
     const hitSets = new Set();
     for (const st of by.values()) if (st.f.ph === 1 && st.pages.length && st.f.bigSet) hitSets.add(st.f.bigSet);
-    const how = f => f.ph === 1 ? (f.why && f.why.length ? 'likely' : (f.lead || f.lead2) ? 'lead' : 'small') : f.bigSet && hitSets.has(f.bigSet) ? 'woken' : 'rest';
+    const how = f => f.ph === 1 ? (f.why && f.why.length ? 'likely' : (f.lead || f.lead2) ? 'lead' : f.keepOn ? 'safety' : 'small') : f.bigSet && hitSets.has(f.bigSet) ? 'woken' : 'rest';
     const smartF = new Set([...by.values()].filter(st => how(st.f) !== 'rest').map(st => st.f.id));
     for (const e of pages.values()) {
       e.smart = e.frames.some(id => smartF.has(id));
       const hs = e.frames.filter(id => smartF.has(id)).map(id => how(by.get(id).f));
-      e.how = ['lead', 'likely', 'small', 'woken'].find(h => hs.includes(h)) || 'rest';
+      e.how = ['lead', 'likely', 'safety', 'small', 'woken'].find(h => hs.includes(h)) || 'rest';
     }
     const all = [...pages.values()], caught = all.filter(e => e.smart), missed = all.filter(e => !e.smart);
     const ms = ph => (t1[ph] && t0[ph] < Infinity ? Math.max(0, t1[ph] - t0[ph]) : 0);
@@ -361,7 +363,7 @@ const PP_BIGTEST = (() => {
       g.sort(byName);
       const rank = f => (f.lead ? 0 : f.lead2 ? 1 : f.why && f.why.length ? 2 : 3);
       const show = g.slice().sort((a, b) => rank(a) - rank(b) || byName(a, b)).slice(0, 6).sort(byName);
-      return { n: g.length, frames: show.map(f => ({ tb: f.tb, name: f.name, label: f.lead ? 'Lead' : f.lead2 ? 'Lead' : f.why && f.why.length ? 'Likely: ' + String(f.why[0]).toLowerCase() : 'Rested', lead: !!(f.lead || f.lead2) })) };
+      return { n: g.length, frames: show.map(f => ({ tb: f.tb, name: f.name, label: f.lead ? 'Lead' : f.lead2 ? 'Lead' : f.why && f.why.length ? 'Likely: ' + String(f.why[0]).toLowerCase() : f.ph === 1 && f.keepOn ? 'Searched too' : 'Rested', lead: !!(f.lead || f.lead2) })) };
     });
     return { rate: t.mode === 'quick' ? ([5, 10].includes(+t.rate) ? +t.rate : BT_SAMPLE) : 1, smartDone: !!(of[1] && done[1] === of[1]), frames: t.frames.filter(f => !f.bad && !f.missing).length, bad: t.frames.filter(f => f.bad || f.missing).length, sets, leads: fr.filter(f => f.lead || f.lead2).length, likely: fr.filter(f => f.why && f.why.length).length,
       ph1: of[1], ph2: of[2], of3, quick, n1, n2, n3, all: n1 + n2 + n3, smartN, wokenN: [...by.values()].filter(st => how(st.f) === 'woken').length + woken3, hitSets: hitSets.size,
@@ -386,11 +388,11 @@ const PP_BIGTEST = (() => {
   // What if (pick 14, and speed pick 1): replay a finished Full check with other look-alike sets
   // (strict, by moment, loose) and 1, 2 or 3 lead frames per set. No new searching: every frame
   // was searched, so what each frame found is already known.
-  function whatIf(t, r, n, mode) {
+  function whatIf(t, r, n, mode, tune) {
     const fr = t.frames.filter(f => !f.bad && !f.missing && f.job && r.fp.has(f.id));
     const keepGroups = !mode || mode === ((t.sort && t.sort.setMode) || 'strict');
     // Smart's own frames that are not leads: likely frames and small shoots (rested-folder frames never).
-    const S = new Set(fr.filter(f => f.ph === 1 && !f.lead && !f.lead2 && !(f.bigSet && f.restWord)).map(f => f.id));
+    const S = new Set(fr.filter(f => f.ph === 1 && !f.lead && !f.lead2 && !f.keepOn && !(f.bigSet && f.restWord)).map(f => f.id));
     const sets = [];
     if (keepGroups) {
       const m = new Map();
@@ -401,13 +403,19 @@ const PP_BIGTEST = (() => {
       for (const f of fr) if (f.bigSet) { const k = FC.shootKey(f); if (!shoots.has(k)) shoots.set(k, []); shoots.get(k).push(f); }
       for (const g of shoots.values()) for (const s of FC.groupSets(g.slice().sort(byName), mode)) sets.push({ ps: s.ps, lead: FC.pickLead(s.ps) });
     }
+    // Safety rules (FC.keepOnOf), worked out shoot by shoot.
+    if (tune) {
+      const byShoot = new Map();
+      for (const s of sets) { const k = FC.shootKey(s.lead); if (!byShoot.has(k)) byShoot.set(k, []); byShoot.get(k).push(s); }
+      for (const ss of byShoot.values()) for (const [id] of FC.keepOnOf(ss, ss.reduce((a, s) => a + s.ps.length, 0))) { const f = fr.find(x => x.id === id); if (f && !f.restWord && !f.soft) S.add(id); }
+    }
     const setOf = new Map();
     sets.forEach((s, i) => { for (const f of s.ps) setOf.set(f.id, i); for (const id of FC.pickLeads(s.ps, s.lead, n)) { const f = s.ps.find(x => x.id === id); if (f && !f.restWord && !f.soft) S.add(id); } });
     const hit = new Set();
     for (const id of S) if ((r.fp.get(id) || []).length && setOf.has(id)) hit.add(setOf.get(id));
     const searched = new Set([...S, ...fr.filter(f => setOf.has(f.id) && hit.has(setOf.get(f.id))).map(f => f.id)]);
     const found = new Set(); for (const id of searched) for (const pk of r.fp.get(id) || []) found.add(pk);
-    return { n, mode: mode || (t.sort && t.sort.setMode) || 'strict', sets: sets.length, searches: searched.size, all: fr.length, caught: found.size, pages: r.pages, missed: Math.max(0, r.pages - found.size), ms: searched.size * (r.perPhoto || 0), msAll: fr.length * (r.perPhoto || 0) };
+    return { n, tune: !!tune, mode: mode || (t.sort && t.sort.setMode) || 'strict', sets: sets.length, searches: searched.size, all: fr.length, caught: found.size, pages: r.pages, missed: Math.max(0, r.pages - found.size), ms: searched.size * (r.perPhoto || 0), msAll: fr.length * (r.perPhoto || 0) };
   }
   // How far the searches are, and (speed pick 4) the latest long pause: the PC was off or the
   // browser closed, and the searches carried on by themselves afterwards.

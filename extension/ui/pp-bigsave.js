@@ -90,10 +90,10 @@ async function bsReadOne(root, x, k, bigFrom) {
   const wl = FC.bigWords(k.likelyWords, FC.BIG_WORDS_LIKELY), wr = FC.bigWords(k.restWords, FC.BIG_WORDS_REST);
   const leads = [2, 3].includes(+k.bigLeads) ? +k.bigLeads : 1, mode = FC.SET_MODES[k.bigSets] ? k.bigSets : 'moment';
   frames.sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true }));
-  const r = FC.sortShoot(frames, Math.min(bigFrom, frames.length || 1), wl, wr, leads, mode);
+  const r = FC.sortShoot(frames, Math.min(bigFrom, frames.length || 1), wl, wr, leads, mode, k.bigTune !== false);
   x.read = frames.length; x.sets = r.sets.length;
   x.rest = frames.filter(f => FC.resting(f, null, k)).length;
-  x.leads = frames.filter(f => f.bigSet === f.id || f.lead2).length;
+  x.leads = frames.filter(f => f.bigSet === f.id || f.lead2 || (f.keepOn && k.bigTune !== false)).length;
   x.likely = frames.filter(f => f.likelyWhy && f.likelyWhy.length && f.bigSet !== f.id).length;
   x.done = 1;
 }
