@@ -96,7 +96,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.goto(url('app.html#home')); await page.waitForTimeout(2500);
   const jobs = await page.evaluate(() => [...document.querySelectorAll('#homeJobs .job')].map(j => j.id + ' ' + j.className + ' ' + j.textContent.replace(/\s+/g, ' ').slice(0, 90)));
   ok(jobs.some(j => /^jobMissing .*lvl-bad.*can't be found.*Lakeside Weekly/.test(j)), 'Home shows a red line for a ticked folder that went missing');
-  ok(jobs.some(j => /^jobMoved .*lvl-info.*moved or renamed/.test(j)), 'Home says photos moved and kept their history');
+  ok(!jobs.some(j => /^jobMoved/.test(j)), 'photos moved is not on Home (taken off 2026-12-10)');
   const order = jobs.map(j => /lvl-bad/.test(j) ? 0 : /lvl-warn/.test(j) ? 1 : /lvl-info/.test(j) ? 2 : 3);
   ok(order.every((v, i) => !i || v >= order[i - 1]), 'Home lines stay most urgent first: ' + order.join(''));
 

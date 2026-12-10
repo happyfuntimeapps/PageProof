@@ -879,6 +879,60 @@ const PP_ALIGN = (() => {
     const out = {}; for (const k of sides) out[k] = Math.round(cut[k] * 1000) / 1000;
     return out;
   }
+  // ---------- 10. a photo of a screen (Ben, 2026-12-10) ----------
+  // Your photo shows a TV or monitor (a courtroom video call, a stadium screen) and the "copy"
+  // is the video itself (a news channel's frame of the same feed), not a copy of your photo.
+  // Sign: the whole copy sits inside your photo and on 3 or 4 of its sides your photo has a
+  // hard, plain border right where the copy ends (the screen's frame, the video-call background).
+  // A copy cut from your photo goes on past its edges with more of the same picture instead.
+  // A real copy cut to just the screen of your photo looks the same, so this never throws a copy
+  // out: it only keeps it from being called Same (PP_VERDICT) and tags it "Photo of a screen".
+  function screen(Abm, Bbm, T) {
+    const no = { screen: false, sides: 0 };
+    if (!T || Math.abs(T.r || 0) > 5 || Math.abs(T.k || 0) > 0.1) return no;
+    const b = bounds(T, Bbm), W = Abm.width, H = Abm.height;
+    const cov = (b.x1 - b.x0) * (b.y1 - b.y0) / (W * H);
+    if (cov < 0.03 || cov > 0.75) return no;
+    const sl = 0.01 * Math.max(W, H);
+    if (b.x0 < -sl || b.y0 < -sl || b.x1 > W + sl || b.y1 > H + sl) return no;
+    const f = Math.min(1, 640 / Math.max(W, H)), im = grayOf(Abm, W * f, H * f), w = im.w, h = im.h, g = im.g;
+    const px = (x, y) => g[Math.max(0, Math.min(h - 1, Math.round(y))) * w + Math.max(0, Math.min(w - 1, Math.round(x)))];
+    const x0 = b.x0 * f, x1 = b.x1 * f, y0 = b.y0 * f, y1 = b.y1 * f;
+    // each side: a point on the edge, the way along it, and the way out of the copy
+    const sides = [[x0, y0, 1, 0, 0, -1, x1 - x0], [x0, y1, 1, 0, 0, 1, x1 - x0], [x0, y0, 0, 1, -1, 0, y1 - y0], [x1, y0, 0, 1, 1, 0, y1 - y0]];
+    let framed = 0;
+    const per = [];
+    // On each side, look outward from the copy's edge (up to the end of your photo) for a line
+    // where the picture stops and a plain border starts. The screen can be bigger than the copy
+    // (a news channel zooms in on the person), so the frame may sit some way past the copy's edge.
+    const lineAt = (sx, sy, ax, ay, ox, oy, len, off) => {
+      const tones = [];
+      for (let i = 0; i < 24; i++) {
+        const t = len * (0.08 + 0.84 * i / 23), cx = sx + ax * t + ox * off, cy = sy + ay * t + oy * off;
+        let si = 0, so = 0, so2 = 0, n = 0;
+        for (let d = 2; d <= 7; d += 1) for (let l = -3; l <= 3; l += 2) {
+          const vi = px(cx - ox * d + ax * l, cy - oy * d + ay * l), vo = px(cx + ox * d + ax * l, cy + oy * d + ay * l);
+          si += vi; so += vo; so2 += vo * vo; n++;
+        }
+        const mi = si / n, mo = so / n, sd = Math.sqrt(Math.max(0, so2 / n - mo * mo));
+        if (Math.abs(mi - mo) >= 14 && sd < 9) tones.push(mo);
+      }
+      // a screen's frame or a video call's background is one plain tone all along: count only the
+      // border points close to the usual tone (plain patches of many colours are not a frame)
+      if (tones.length < 8) return tones.length / 24;
+      const mid = tones.slice().sort((p, q) => p - q)[tones.length >> 1];
+      return tones.filter(v => Math.abs(v - mid) <= 12).length / 24;
+    };
+    const room = [y0, h - y1, x0, w - x1];
+    sides.forEach(([sx, sy, ax, ay, ox, oy, len], si) => {
+      let best = 0, at = -1;
+      // the frame has to have some plain border past it, inside your photo
+      for (let off = 0; off <= room[si] - 8; off++) { const v = lineAt(sx, sy, ax, ay, ox, oy, len, off); if (v > best) { best = v; at = off; } }
+      per.push([+best.toFixed(2), at]); if (best >= 0.6 && len >= 20) framed++;
+    });
+    return { screen: framed >= 3, sides: framed, per, cov: +cov.toFixed(3) };
+  }
+
   // next round pick 7: where your photo (A) sits on the other picture (B), as shares of B.
   function whereOn(Abm, Bbm, T) {
     const { bw, bh } = sizes(T, Bbm), a = T.r * Math.PI / 180, cx = T.x + bw / 2, cy = T.y + bh / 2;
@@ -1492,5 +1546,5 @@ fn cy(y: i32) -> u32 { return u32(clamp(y, 0, i32(p.h) - 1)); }
     return B0;
   }
 
-  return { align, findCut, score, changes, spot, repeats, shot, grayOf, edgeCut, whereOn, place, drawCopy, bounds, reshape, sizes, mapPoint, ready, fast: () => !!W, gpu: gpuInUse, gpuKind: i => (i ? gpuKind(i) : GPU.kind || ''), gpuWhy: () => GPU.why + (Object.keys(CAL).length ? ' [' + Object.entries(CAL).map(([k, c]) => k + ' ' + (c.off ? 'off' : 'on') + (c.tries ? ' ' + Math.round(c.g / c.tries) + '/' + Math.round(c.c / c.tries) + ' ms' : '')).join(', ') + ']' : ''), _t: { detail, moment, features, match, W: () => W, grayOf, refine, refineGPU, gpuReady, featuresGPU, matchGPU, CAL } };
+  return { align, findCut, score, changes, spot, repeats, shot, screen, grayOf, edgeCut, whereOn, place, drawCopy, bounds, reshape, sizes, mapPoint, ready, fast: () => !!W, gpu: gpuInUse, gpuKind: i => (i ? gpuKind(i) : GPU.kind || ''), gpuWhy: () => GPU.why + (Object.keys(CAL).length ? ' [' + Object.entries(CAL).map(([k, c]) => k + ' ' + (c.off ? 'off' : 'on') + (c.tries ? ' ' + Math.round(c.g / c.tries) + '/' + Math.round(c.c / c.tries) + ' ms' : '')).join(', ') + ']' : ''), _t: { detail, moment, features, match, W: () => W, grayOf, refine, refineGPU, gpuReady, featuresGPU, matchGPU, CAL } };
 })();

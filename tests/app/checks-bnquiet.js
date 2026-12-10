@@ -1,6 +1,6 @@
 // Breaking News: gone quiet (Ben, 2026-12-03). A client on Breaking News with no article using
 // one of their photos for over 7 days shows on Home, on the Clients tab and in the pop-up;
-// Checked in starts the 7 days again (with Undo); skipped articles and Not hers photos don't
+// Checked in starts the 7 days again (with Undo); skipped articles and Not theirs photos don't
 // count; a portal export's newest find counts; a client added 2 days ago is not flagged.
 // Made-up names only.
 const { start } = require('./h.js');
@@ -53,7 +53,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     c.quietDays = 7; await N.setCfg(c);
     return out;
   });
-  ok(JSON.stringify(r.q1) === JSON.stringify(['Ann Quiet', 'Ed Skip', 'Fay Export']), 'quiet after 7 days: Ann (last find 10 days ago), Ed (only skipped / Not hers since), Fay (nothing since added); not Bo (3 days), Cy (added 2 days ago) or Di (off): ' + JSON.stringify(r.q1));
+  ok(JSON.stringify(r.q1) === JSON.stringify(['Ann Quiet', 'Ed Skip', 'Fay Export']), 'quiet after 7 days: Ann (last find 10 days ago), Ed (only skipped / Not theirs since), Fay (nothing since added); not Bo (3 days), Cy (added 2 days ago) or Di (off): ' + JSON.stringify(r.q1));
   ok(r.ann && r.ann.days === 10 && r.ann.unsearched === 0 && !r.ann.behind, 'Ann: 10 days, every day searched: ' + JSON.stringify(r.ann));
   ok(r.found, 'a portal export gives the newest find (not No Image Found rows)');
   ok(JSON.stringify(r.q2) === JSON.stringify(['Ann Quiet', 'Ed Skip']), 'the export takes Fay off the list: ' + JSON.stringify(r.q2));
@@ -64,7 +64,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
 
   await page.goto(url('app.html#home')); await page.waitForTimeout(2500);
   if (process.env.BNQ_SHOT) await page.screenshot({ path: process.env.BNQ_SHOT + '/home.png' });
-  const home = await page.evaluate(() => { const j = [...document.querySelectorAll('#homeJobs *')].find(e => /no photo found for over 7 days/.test(e.textContent || '') && e.children.length < 40); return j ? j.textContent.replace(/\s+/g, ' ').slice(0, 300) : ''; });
+  const home = await page.evaluate(() => { const j = [...document.querySelectorAll('#homeJobs .job')].find(e => /no photo found for over 7 days/.test(e.textContent || '')); return j ? j.textContent.replace(/\s+/g, ' ').slice(0, 300) : ''; });
   ok(/2 clients have had no photo found for over 7 days/.test(home) && /Ann Quiet/.test(home), 'Home: What to do now says who to check in with: ' + home);
 
   await page.goto(url('app.html#bn?tab=clients')); await page.waitForTimeout(2000);

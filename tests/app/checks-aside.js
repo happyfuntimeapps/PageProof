@@ -68,8 +68,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.goto(url('app.html#home')); await page.reload();
   let home = '';
   for (let i = 0; i < 20 && !/Weekly spot check/.test(home); i++) { await page.waitForTimeout(500); home = await page.evaluate(() => (document.getElementById('homeJobs') || document.body).innerText); }
-  ok(/PageProof set aside 3 copies since yesterday that need no answer\. \d+ new cop(y needs|ies need) you\./.test(home), 'Home: the set-aside line with how many are left ' + (home.match(/PageProof set aside[^\n]*/) || [''])[0]);
-  ok(/Not the same photo 1/.test(home.replace(/\s+/g, ' ')) && /See what was set aside/.test(home), 'Home: the reasons as chips and the button');
+  ok(!/PageProof set aside/.test(home), 'Home: no set-aside line (taken off Home, 2026-12-10)');
   ok(/Weekly spot check: was PageProof right to set these 3 aside\?/.test(home), 'Home: the weekly spot check');
   const spot = await page.evaluate(() => ({ ...PP_ASIDE.spot, wk: PP_ASIDE.weekOf() }));
   ok(spot && spot.ids.length === 3 && spot.week === spot.wk, 'the spot check picked this week\'s 3 set-aside copies');
@@ -96,8 +95,8 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(t.rows === 0 && /3 of 3 done/.test(t.body) && /All done, nothing left to check this week/.test(t.body) && t.fin, 'the last answer finishes it');
   await page.goto(url('app.html#home')); await page.reload();
   home = '';
-  for (let i = 0; i < 20 && !/Spot check done/.test(home); i++) { await page.waitForTimeout(500); home = await page.evaluate(() => (document.getElementById('homeJobs') || document.body).innerText); }
-  ok(/Spot check done for this week: 2 right/.test(home) && !/Carry on/.test(home), 'Home says it is done (no Carry on)');
+  await page.waitForTimeout(3000); home = await page.evaluate(() => (document.getElementById('homeJobs') || document.body).innerText);
+  ok(!/Spot check done/.test(home) && !/Weekly spot check/.test(home), 'Home drops the spot check once it is done (2026-12-10)');
 
   // ---- 4. the suggested answer
   await page.goto(url('app.html#found?filter=New')); await page.waitForTimeout(2500);

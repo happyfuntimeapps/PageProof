@@ -130,7 +130,7 @@ const PP_CTESTS = (() => {
     await PP_ALIGN.ready;
     const look = async fast => {
       const best = await PP_ALIGN.align(A, B, undefined, { fast });
-      if (best && best.sc.lines >= 0.3) { const Sh = PP_ALIGN.shot(A, B, best); Object.assign(best, { backdrop: Sh.backdrop, logos: Sh.logos, place: Sh.place, spot: Sh.emblem || Sh.slice || Sh.pattern, photo: Sh.photo }); }
+      if (best && best.sc.lines >= 0.3) { const Sh = PP_ALIGN.shot(A, B, best); Object.assign(best, { backdrop: Sh.backdrop, logos: Sh.logos, place: Sh.place, spot: Sh.emblem || Sh.slice || Sh.pattern, photo: Sh.photo, screen: PP_ALIGN.screen(A, B, best).screen }); }
       return PP_VERDICT.fields(best, 0);
     };
     const m = await look(true), v0 = PP_VERDICT.score(m);

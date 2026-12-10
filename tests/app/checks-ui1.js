@@ -12,15 +12,15 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.goto(url('app.html#help')); await page.waitForTimeout(1200);
   await seed(page); await page.goto(url('app.html#home')); await page.waitForTimeout(2500);
   const r = await page.evaluate(() => ({
-    tiles: document.querySelectorAll('#homeTiles .htile').length,
-    ring: !!document.querySelector('#homeFirstTile svg'),
+    tiles: document.querySelectorAll('#homeTiles .hsi').length,
+    ring: !!document.querySelector('#homeFirstTile .hsbar'),
     mains: document.querySelectorAll('#homeJobs .btn.primary').length,
     status: !!document.querySelector('.head #statusLine, .topr #statusLine') && !document.querySelector('#side #statusLine'),
     group: document.querySelectorAll('.top .tgroup button, .top .tgroup a').length,
     undoLabel: (document.querySelector('#undoBtn') || {}).getAttribute ? document.querySelector('#undoBtn').getAttribute('aria-label') : '',
   }));
-  ok(r.tiles === 2, 'Home shows 2 number tiles (4.115) (' + r.tiles + ')');
-  ok(r.ring, 'The "searched once" tile has its ring');
+  ok(r.tiles === 2, 'Home shows 2 numbers in one line (2026-12-10) (' + r.tiles + ')');
+  ok(r.ring, 'The "searched once" number has its bar');
   ok(r.mains <= 1, 'At most one big blue button in the job list (' + r.mains + ')');
   ok(r.status, 'The status tiles sit at the top right of the page, not in the menu');
   ok(r.group >= 2, 'Undo, help and colours are grouped in the top bar (' + r.group + ')');

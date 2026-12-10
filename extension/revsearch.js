@@ -1129,6 +1129,7 @@ async function measure(p, bmp, deep) {
       const A = deep ? await bigBitmap(p) : await origBitmap(p), Sh = PP_ALIGN.shot(A, small, best);
       Object.assign(best, { backdrop: Sh.backdrop, logos: Sh.logos, place: Sh.place, spot: Sh.emblem || Sh.slice || Sh.pattern, photo: Sh.photo });
       try { const cut = PP_ALIGN.edgeCut(A, small, best); if (cut) best.cut = cut; } catch (x) { /* no answer */ }
+      try { if (PP_ALIGN.screen(A, small, best).screen) best.screen = 1; } catch (x) { /* no answer */ }
     }
     const out = PP_VERDICT.fields(best, SCORE_VERSION);
     if (!deep) statCheck(out, Date.now() - t0 - (w && w._w || 0)); else PP_STATS.time('chk.deep', Date.now() - t0 - (w && w._w || 0));

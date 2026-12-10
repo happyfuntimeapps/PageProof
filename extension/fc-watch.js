@@ -150,13 +150,19 @@ const PP_WATCH = (() => {
   // Runs INSIDE the search tab: the result links, or a robot check.
   // 4.110: Google's result links are coded now (google.com/goto?url=<code>): the background is
   // asked where each one goes (it never opens the website), and those addresses are used.
-  async function readResultsInTab(eng) {
+  // 2026-12-10: o.host (Breaking News) = only the results whose shown address is on that news site
+  // are worked out (fewer questions to Google, and its wait pages are followed for longer).
+  async function readResultsInTab(eng, o) {
+    o = o || {};
+    const host = String(o.host || '').toLowerCase();
+    const shown = a => ((a.querySelector('cite') || {}).textContent || a.textContent || '').toLowerCase();
     if (eng !== 'bing') {
       try {
         const api2 = globalThis.chrome || globalThis.browser;
-        const coded = [...document.querySelectorAll('#search a[href], #rso a[href], a[href]')].filter(a => { try { const u = new URL(a.href); return /google\./.test(u.hostname) && (u.pathname === '/goto' || u.pathname === '/url') && !/^https?:/.test(u.searchParams.get('q') || u.searchParams.get('url') || ''); } catch (e) { return false; } });
+        let coded = [...document.querySelectorAll('#search a[href], #rso a[href], a[href]')].filter(a => { try { const u = new URL(a.href); return /google\./.test(u.hostname) && (u.pathname === '/goto' || u.pathname === '/url') && !/^https?:/.test(u.searchParams.get('q') || u.searchParams.get('url') || ''); } catch (e) { return false; } });
+        if (host) coded = coded.filter(a => a.querySelector('h3') && shown(a).includes(host));
         if (coded.length) {
-          const map = (await api2.runtime.sendMessage({ type: 'rsGoto', urls: [...new Set(coded.map(a => a.href))].slice(0, 30) })) || {};
+          const map = (await api2.runtime.sendMessage({ type: 'rsGoto', urls: [...new Set(coded.map(a => a.href))].slice(0, 30), long: !!host })) || {};
           for (const a of coded) if (map[a.href]) a.setAttribute('href', map[a.href]);
         }
       } catch (e) { /* read what is there */ }
@@ -187,7 +193,11 @@ const PP_WATCH = (() => {
     if (eng === 'bing') for (const a of document.querySelectorAll('#b_results li.b_algo h2 a, li.b_algo h2 a')) { push(unwrap(a.href), a.textContent); if (out.length >= 20) break; }
     else for (const h of document.querySelectorAll('#search a h3, #rso a h3, a h3')) { const a = h.closest('a'); push(a && unwrap(a.href), h.textContent); if (out.length >= 20) break; }
     if (!out.length && robotWords) return { robot: true, how: 'words', path: location.pathname, top: body.slice(0, 140) };
-    return { links: out };
+    // How many results the page showed (worked out or not), how many showed the news site's
+    // address, and whether there is a next page: Breaking News reads the next page only then.
+    const heads = eng === 'bing' ? [] : [...document.querySelectorAll('#search a h3, #rso a h3, a h3')].map(h => h.closest('a')).filter(Boolean);
+    const more = eng === 'bing' ? null : !!document.querySelector('#pnnext, a[aria-label="Next page"], a[aria-label="Next"]');
+    return { links: out, n: heads.length, onHost: host ? heads.filter(a => shown(a).includes(host)).length : null, more };
   }
   // 4.127: text searches rest on their own (FC.textResting): a Lens rest counts too, but a text
   // search's robot check no longer rests Google Lens.

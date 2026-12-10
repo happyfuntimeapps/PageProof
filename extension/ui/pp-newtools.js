@@ -260,6 +260,7 @@ function ppMaybeWhy(c) {
   if (c.via === 'credit' && !c.full) return 'Matched by its small fingerprint only, on a page that prints your client\'s credit.';
   if (c.via === 'watch') return 'Matched by its small fingerprint only, on a site you watch.';
   if (c.cover) return 'The post\'s cover is another picture. Your photo may be inside the post.';
+  if (c.scr) return 'Your client\'s photo shows a TV or screen, and their picture is what was on that screen. It is probably the video itself (another frame), not your client\'s photo.';
   if (/look-alike frame/.test(c.by || '')) return 'Found in the search of a look-alike frame: maybe the next frame of the shoot.';
   if (c.from === 'preview' && entSoc(c)) {
     const pc = c.postChk;
@@ -288,6 +289,7 @@ function ppRowTags(c) {
   if (c.via === 'credit') h += '<span class="tag blue" title="Found because the page prints your client\'s photo credit (Credit search)">Found by credit search</span>';
   if (c.via === 'watch') h += '<span class="tag blue" title="A new post on a site or account you marked Stolen before (Watching)">Found by the watch list</span>';
   h += ppFrameTag(c);
+  if (c.scr) h += '<span class="tag grey" title="Your client\'s photo shows a TV or screen (for example a courtroom video call), and their picture is what was on that screen: probably the video itself, not your client\'s photo. Never called Same.">Photo of a screen</span>';
   if (c.via === 'library') h += '<span class="tag blue" title="Spotted while PageProof searched a different photo: its small fingerprint matched this photo and the photo check agreed (whole library check).">Found while searching another photo</span>';
   const e = !entSoc(c) && entOf(c.site);
   if (e && e.status === 'Seemingly viable') h += `<span class="tag ok" title="${esc(e.entity || 'The company')} is actively registered${e.state ? ' in ' + esc(e.state) : ''}">✓ Seemingly viable</span>`;

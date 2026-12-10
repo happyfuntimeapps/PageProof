@@ -35,7 +35,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   slow = true;
   const t0 = Date.now(); const none = await mod.gotoOne('https://www.google.com/goto?url=SLOW');
   ok(none === '' && Date.now() - t0 < 9500, 'a link Google never answers gives up after 8 seconds');
-  ok(/Date\.now\(\) - t0 < 50000/.test(BG.slice(from, to)), 'the whole lookup stops starting new links after 50 seconds (search pages give up at 75)');
+  ok(/long \? 100000 : 50000/.test(BG.slice(from, to)) && /Date\.now\(\) < until/.test(BG.slice(from, to)), 'the whole lookup stops starting new links after 50 seconds (search pages give up at 75; Breaking News 100)');
 
   // ---- 2-4 in the app
   const { ctx, url } = await start();

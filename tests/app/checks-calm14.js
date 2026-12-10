@@ -141,9 +141,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/waiting for a capture/.test(nf.t) && /The oldest has waited \d+ days/.test(nf.t) && nf.cap && /^#library\?filter=Waiting/.test(nf.see) && /To send to legal/.test(nf.tab), 'Copies found › Not finished shows the waiting warning with Capture the oldest: ' + nf.t.slice(0, 80));
   await page.click('.ansbar [data-v="New"]'); await T(900);
   ok(!(await page.$('#nfWait')), 'The warning is only on the Not finished tab');
-  await page.goto(url('app.html#home')); await page.waitForSelector('#jobCapture', { timeout: 60000 });
-  const hm = await page.evaluate(() => ({ t: document.querySelector('#jobCapture').textContent.replace(/\s+/g, ' '), href: document.querySelector('#jobCapture a.btn').getAttribute('href'), old: !!document.querySelector('a[href="#tocapture"]') }));
-  ok(/need a capture|needs a capture/.test(hm.t) && /The oldest has waited \d+ days/.test(hm.t) && hm.href === '#found?filter=Not%20finished' && !hm.old, 'Home still warns how long the oldest has waited, and its button opens Not finished');
+  // 2026-12-10 (Ben): the capture reminder is off Home (they enter everything when they press Stolen); Not finished keeps it.
+  await page.goto(url('app.html#home')); await page.waitForSelector('#homeWork', { timeout: 60000 }); await T(900);
+  ok(!(await page.$('#jobCapture')) && !(await page.$('a[href="#tocapture"]')), 'Home has no capture reminder (taken off 2026-12-10)');
 
   // ---- narrow, dark, empty
   await page.goto(url('app.html#library')); await page.waitForSelector('#capGrid .evc', { timeout: 60000 });

@@ -178,7 +178,7 @@ const DRAW = `(seed, w, h) => { let s = seed; const r = () => (s = (s * 16807) %
   const ro = await page.evaluate(() => chrome.storage.local.get('fcReopened'));
   ok(!!back && ro.fcReopened && ro.fcReopened.at, 'Closing it by hand opens it again by itself');
   await go('home');
-  ok(/searching tab was closed, so PageProof opened it again/.test(await page.evaluate(() => document.body.textContent)), 'Home says it was opened again, with Pause searching');
+  ok(!/searching tab was closed, so PageProof opened it again/.test(await page.evaluate(() => document.body.textContent)), 'Home no longer says it was opened again (nothing to do; taken off Home 2026-12-10)');
   await page.waitForTimeout(2000);
   await back.close(); back = null; for (let i = 0; i < 12 && !back; i++) { await page.waitForTimeout(500); back = runner(); }
   ok(!!back, 'A second close brings it back too');
