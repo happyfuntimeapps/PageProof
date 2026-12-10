@@ -27,12 +27,13 @@ const PP_VERDICT = {
       place: best && best.place ? 1 : 0,                    // another shot of the same place (parallax)
       spot: best && best.spot ? 1 : 0,                      // only a seal / crest, a small slice, or a pattern (fence, floor)
       cut: best && best.cut ? best.cut : undefined,         // next round pick 3: what the copy cut off of your photo
+      scr: best && best.screen ? 1 : undefined,             // 2026-12-10: your photo shows a screen and the copy is what was on it
       sv,
     };
   },
   // The worker's answer (score-worker.js) as a line-up result for fields().
   skew: T => Math.max(Math.abs((T.w || 1) / (T.h || 1) - 1), Math.abs(T.k || 0)),
-  fromWorker(w) { return w && !w.none ? { inliers: w.inliers, sc: w, skew: w.skew, backdrop: w.backdrop, logos: w.logos, place: w.place, spot: w.spot, photo: w.photo, cut: w.cut } : null; },
+  fromWorker(w) { return w && !w.none ? { inliers: w.inliers, sc: w, skew: w.skew, backdrop: w.backdrop, logos: w.logos, place: w.place, spot: w.spot, photo: w.photo, cut: w.cut, screen: w.screen } : null; },
   // 4.47 (pick): a Same photo with a thin margin (few matching details, under 85%, or the
   // middle only just lining up) gets a second, slower look at full size before it reaches
   // Copies found. About 1 in 4 Same answers were removed by hand, and they were mostly these.
@@ -81,6 +82,11 @@ const PP_VERDICT = {
       // 4.52 (pick): a Same with under 40 matching details is a Maybe. In the team lead's answers every
       // such Same (mostly small news pictures, 75-98%) was removed; every kept copy had 200 or more.
       // These still get the full-size second look, which makes them Same when it finds enough.
+      // (Ben, 2026-12-10): a photo of a courtroom TV matched a news channel's frame of the
+      // same video call "Same 85%". It was another frame (he had moved). When your photo shows a
+      // screen and the copy is only what was on that screen, it is at most a Maybe: it may be the
+      // video itself, and the team rarely pursues these. A real copy cut to the screen stays Maybe.
+      if (l.scr) return 'maybe';
       return l.inl >= FEW_SAME ? 'same' : 'maybe';
     }
     // A high % on its own means nothing: two different photos can "line up" over a tiny shared patch.
