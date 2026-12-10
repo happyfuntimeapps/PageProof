@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.141.1** (10 Dec 2026).
+Last updated: version **4.142.0** (10 Dec 2026).
 
 ---
 
@@ -90,6 +90,7 @@ Last updated: version **4.141.1** (10 Dec 2026).
 - **Copy picture link.** Right-click a picture: its own web address is copied (on TikTok slideshows, with the slide number). (4.33)
 - **Only a seal, a slice or a pattern.** Different photos that share only a podium seal or wall crest, only a small slice of each picture, or only a repeating pattern (fence, checkered floor, tiles) are called "Different photo" and show a low %. (4.39)
 - **Video controls on Instagram and Facebook Reels.** PageProof's own bar over the video: seek bar, one frame back / on, speed, sound, stop at the end, videos wait for you, keys, save the frame as a JPG (and search it), copy the time with the link. Never in a capture. (4.96)
+- **Embed tag.** A copy that shows the picture straight from another website says Embed and names that site; cloud hosting, image services and sister sites don't count. (4.142)
 
 ## 4. Find copies of client photos
 
@@ -708,3 +709,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.140.1 | 10 Dec | Fix: Daily check waits for the browser to settle and tries again before warning |
 | 4.141 | 10 Dec | Smart big shoots: safety rules for small sets, curated shoots and 90% likeness |
 | 4.141.1 | 10 Dec | Fix: Bing's word search spotted and told plainly |
+| 4.142 | 10 Dec | Embed tag for pictures pulled from another site |
