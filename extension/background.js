@@ -712,13 +712,13 @@ async function saveVideoFrame(msg, tab) {
   const done = await waitForDownload(id);
   const key = 'vframe-' + Date.now();
   try {
-    await PP_DB.put({ id: key, time: new Date().toISOString(), dataUrl, name, page: msg.page || tab.url, at: msg.at || '' });
+    await PP_DB.put({ id: key, time: new Date().toISOString(), dataUrl, name, page: msg.page || tab.url, at: msg.at || '', posted: msg.posted || '' });
     const keys = (await PP_DB.keys()).filter(k2 => String(k2).startsWith('vframe-')).sort();
     for (const k2 of keys.slice(0, -5)) await PP_DB.del(k2);
   } catch (e) { /* Search this frame left out */ }
   const savedAs = ((done && done.filename) || name).split(/[\\/]/).pop();
   note(tab, 0, { kind: 'ok', title: '✓ Saved as JPG', thumb: dataUrl,
-    lines: [savedAs, 'Downloads › PageProof › Video frames', msg.at ? 'At ' + msg.at + ' in the video' : ''].filter(Boolean),
+    lines: [savedAs, 'Downloads › PageProof › Video frames', msg.at ? 'At ' + msg.at + ' in the video' : '', msg.posted ? 'Posted ' + msg.posted : ''].filter(Boolean),
     links: [{ label: 'Search this frame', msg: { type: 'vidSearch', id: key } }, { label: 'Show in folder', msg: { type: 'showDownload', id } }] });
   return { ok: true, name: savedAs };
 }

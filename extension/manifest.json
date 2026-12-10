@@ -93,6 +93,7 @@
         "*://*.facebook.com/*"
       ],
       "js": [
+        "postdate.js",
         "vidbar.js"
       ],
       "run_at": "document_idle"
