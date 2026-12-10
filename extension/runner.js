@@ -70,7 +70,7 @@ async function status(state, text, extra = {}) {
   if (state !== 'paused' && state !== 'off') text += acctLine();
   // 4.64: for 10 minutes after an update, say that it carried on by itself.
   if (S.picked && Date.now() - S.picked < 10 * 60000 && state !== 'off') text = (state === 'paused' ? 'PageProof was updated and stays paused, as you left it. ' : 'Picked up after the update. ') + text;
-  const st = { state, text, beat: Date.now(), win: S.win, tabId: S.me, jobTab: S.jobs[0] ? S.jobs[0].tab : null, jobs: S.jobs.length, ver: MY_VER, ...extra };
+  const st = { state, text, beat: Date.now(), win: S.win, tabId: S.me, jobTab: S.jobs[0] ? S.jobs[0].tab : null, jobs: S.jobs.length, ver: MY_VER, lanes: laneInfo(), ...extra };
   S.lastSt = st;
   await api.storage.local.set({ fcStatus: st });
   const LABEL = { starting: ['Starting', 'ok'], running: ['Searching', 'ok'], waiting: ['Resting', 'ok'], off: ['Off', 'grey'], paused: ['Paused', 'grey'], hours: ['Outside your hours', 'grey'], fifty: ['Big search running', 'ok'],
@@ -158,6 +158,20 @@ async function stopJob(why, only) {
   if (why && list.length) console.info('PageProof Keep searching:', why);
 }
 const firstCurrent = () => (S.jobs[0] && S.jobs[0].current) || null;
+// 2026-12-10 (Ben's picks 1-6): Keep searching › Now shows Google Lens and Yandex + Bing in two
+// boxes. Each lane says which photo it is searching (if any), when its next photo starts and the
+// gap between photos. A first full search runs Google with Yandex and Bing on the same photo: the
+// Yandex + Bing box then shows that photo too ("with Google").
+function laneInfo() {
+  try {
+  const act = activeJobs();
+  const gj = act.find(j => busyEngines(j).includes('google')) || null;
+  const fj = act.find(j => busyEngines(j).some(e => e !== 'google')) || null;
+  const cur = j => j && j.current ? { ...j.current, started: j.started } : null;
+  const a = S.laneAt || {};
+  return { g: { cur: cur(gj), at: a.g || 0, gap: a.gGap || 0 }, f: { cur: cur(fj), at: a.f || 0, gap: a.fGap || 0, withG: !!(fj && fj === gj) } };
+  } catch (e) { return null; }
+}
 // 2026-12-07 (Ben's speed pick 2): a search site's lane is free as soon as its own tab is done
 // (the photo's page reads, post checks and saving carry on behind). j.free = engines whose tab
 // is done. A photo whose every site is done is only "finishing". At most 3 photos at once.
@@ -346,6 +360,7 @@ async function step() {
   const g = usable.includes('google'), fastE = usable.filter(e => e !== 'google');
   const now = Date.now();
   const gAt = S.lastG + gapG, fAt = S.lastF + gapF;
+  S.laneAt = { g: gAt, f: fAt, gGap: gapG, fGap: gapF };
   const gReady = g && !busyE.has('google') && now >= gAt;
   const fReady = fastE.length > 0 && !fastE.some(e => busyE.has(e)) && now >= fAt;
   // The Google lane takes the next photo in line. The Yandex and Bing lane (Speed-ups, the team lead's
@@ -413,7 +428,7 @@ async function step() {
   const job = await RS_JOB.create([pic], { kind: 'keep', auto: true, engines, alike });
   if (!job) return status('resting', restText || 'No search sites are switched on. Tick them in Find copies › New search.');
   const j = { id: job.id, tab: null, started: Date.now(), photoId: p.id, engines: job.engines,
-    current: { id: p.id, name: p.name, sub: (p.client || 'Client unknown') + ' · ' + (owed ? 'catching up on ' : lane === 'fast' && firstTime ? 'quick look on ' : 'on ') + job.engines.map(e => NAMES[e]).join(', ') + (alike.length ? ' · with ' + alike.length + ' look-alike frame' + (alike.length > 1 ? 's' : '') : ''), thumb: pic.thumb } };
+    current: { id: p.id, name: p.name, client: p.client || '', owed: !!owed, sub: (p.client || 'Client unknown') + ' · ' + (owed ? 'catching up on ' : lane === 'fast' && firstTime ? 'quick look on ' : 'on ') + job.engines.map(e => NAMES[e]).join(', ') + (alike.length ? ' · with ' + alike.length + ' look-alike frame' + (alike.length > 1 ? 's' : '') : ''), thumb: pic.thumb } };
   S.jobs.push(j);
   if (job.engines.includes('google')) S.lastG = Date.now();
   if (job.engines.some(e => e !== 'google')) S.lastF = Date.now();

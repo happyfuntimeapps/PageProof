@@ -13,6 +13,8 @@
   const KINDS = {
     approved: 'Approved site',
     gone: 'Page gone',
+    xsusp: 'Account suspended',
+    xdel: 'Post deleted',
     sitegone: 'Site gone',
     spam: 'Spam blog',
     repost: 'Repost or share',
@@ -47,6 +49,8 @@
     const sp = spam === undefined ? c.spam : spam;
     if (sp && sp.length) {
       if (/^Their page is gone/.test(sp[0])) return one('gone', 'Their page answers "Page not found".');
+      if (sp[0] === FC.X_SUSP_WHY) return one('xsusp', 'X says this post is from a suspended account, so it can\'t be seen any more.');
+      if (sp[0] === FC.X_DEL_WHY) return one('xdel', 'X says this post was deleted.');
       if (/^Site no longer exists/.test(sp[0])) return one('sitegone', 'The website no longer exists (its address leads nowhere).');
       return one('spam', sp.join(' · ') + '.');
     }
@@ -54,7 +58,7 @@
     return null;
   }
   // When it was put away (for "since yesterday" and the weekly spot check).
-  const asideAt = (c, k) => Date.parse((k === 'gone' ? c.pageGone : (c.status === 'removed' || c.status === 'licensed') ? c.answered : '') || c.firstSeen || '') || 0;
+  const asideAt = (c, k) => Date.parse((k === 'gone' ? c.pageGone : (k === 'xsusp' || k === 'xdel') ? c.xGone && c.xGone.at : (c.status === 'removed' || c.status === 'licensed') ? c.answered : '') || c.firstSeen || '') || 0;
 
   // Every set-aside copy, worked out from the saved copies (Home and the spot check).
   async function asideList() {

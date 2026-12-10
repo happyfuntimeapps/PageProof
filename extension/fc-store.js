@@ -154,6 +154,9 @@ const FC = (() => {
       return ids.map(id => PICMEM.get(id) || '');
     },
     get: async id => (await pics.getMany([id]))[0],
+    // 2026-12-10: read one picture again from the store (for a preview that showed up broken), and
+    // hand back its full text, not the short blob: address.
+    async fresh(id) { PICMEM.delete(id); forget(id); await pics.getMany([id]); return PICMEM.get(id) || ''; },
     async putMany(list) {                      // [[id, dataUrl], …]
       if (!list.length) return;
       const db = await picsOpen();
@@ -2998,6 +3001,8 @@ const FC = (() => {
   // 2026-12-02: their page answered "not found" (404 / 410) or is a "Page not found" page
   // (Copies found reads each new website copy's page once: fc-found.js pageSweep).
   const PAGE_GONE_WHY = 'Their page is gone (it answers "Page not found")';
+  // 2026-12-10: X posts whose account was suspended, or that were deleted (fc-found.js xSweep).
+  const X_SUSP_WHY = 'The X account was suspended', X_DEL_WHY = 'The X post was deleted';
   const homeOnly = u => { const x = urlOf(u); return !!x && /^\/?(index\.(html?|php))?$/i.test(x.pathname) && !x.search; };
   // Speed check (2026-12-01): worked out once per list of copies (pages ask several times per
   // redraw with the same list), again when the list or the gone-sites answers change.
@@ -3025,6 +3030,7 @@ const FC = (() => {
     for (const c of copies) {
       if (c.backIn) continue;      // Set aside (Pixmole picks): you brought it back, so it stays in New
       if (c.pageGone && c.status !== 'stolen') { out.set(c.id, [PAGE_GONE_WHY]); continue; }
+      if (c.xGone && c.status !== 'stolen') { out.set(c.id, [c.xGone.k === 'suspended' ? X_SUSP_WHY : X_DEL_WHY]); continue; }
       const p = parts(c);
       if (skip(c, p)) continue;
       const first = p.sub.split('.')[0], rnd = !!first && randomPiece(first);
@@ -3371,6 +3377,12 @@ const FC = (() => {
         const rec = ((await api.storage.local.get('fcRecent')).fcRecent || []).filter(r => r && r.at);
         rec.unshift({ at: Date.now(), id: p.id, name: p.name || pic.name || '', client: p.client || '', eng: opts.engines || [], fresh, links: links.length, quick: quick ? 1 : 0, by, thumb: th.length <= 24000 ? th : '', ...(opts.crop ? { crop: opts.crop.found } : {}) });
         set.fcRecent = rec.slice(0, 8);
+        // Keep searching › Now (two lane boxes): the last photo each lane finished, kept apart, so
+        // Google's last result still shows after many quick looks have filled Last searches.
+        const ln = (opts.engines || []).includes('google') ? 'g' : 'f';
+        const last = (await api.storage.local.get('fcLastLane')).fcLastLane || {};
+        last[ln] = { at: rec[0].at, id: p.id, name: rec[0].name, client: rec[0].client, fresh, links: links.length, ...(opts.crop ? { crop: opts.crop.found } : {}) };
+        set.fcLastLane = last;
       } catch (e) { /* the list is only for show */ }
       await api.storage.local.set(set);
     });
@@ -4346,6 +4358,6 @@ const FC = (() => {
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine,
-    isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, embedFrom, picHost, ownHosting, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,
+    isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, embedFrom, picHost, ownHosting, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, X_SUSP_WHY, X_DEL_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,
     countDrive, otherKind, backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };
 })();

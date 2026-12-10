@@ -20,7 +20,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     return { id: p.id, name: p.name };
   });
   await page.goto(url('app.html#keep')); await page.waitForTimeout(1800);
-  const btn = page.locator('#keepNow [data-act="keepskip"]');
+  const btn = page.locator('#keepNow .klane2[data-lane="g"] [data-act="keepskip"]');
   ok(await btn.count() === 1, 'Now tab shows a Skip button on the photo being searched');
   ok(/Skip for now/.test(await btn.textContent().catch(() => '')), 'It says Skip for now');
   if (await btn.count()) { await btn.click(); await page.waitForTimeout(800); }
