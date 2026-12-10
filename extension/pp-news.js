@@ -246,7 +246,7 @@ const PP_NEWS = (() => {
         await new Promise(r => setTimeout(r, globalThis.PP_NEWS_URL ? 500 : 3000));
         try { await api.tabs.get(tab.id); } catch (e) { tab = null; return null; }      // closed: you said no
         let res = null;
-        try { const [r] = await late(api.scripting.executeScript({ target: { tabId: tab.id }, func: PP_WATCH.readResultsInTab, args: ['google'] }), 20000); res = r && r.result; } catch (e) { res = null; }
+        try { const [r] = await late(api.scripting.executeScript({ target: { tabId: tab.id }, func: PP_WATCH.readResultsInTab, args: ['google', { host: o.site || '' }] }), 150000); res = r && r.result; } catch (e) { res = null; }
         if (res && !res.robot) { stat('bn.google.answered'); return res; }
       }
       return null;
@@ -282,13 +282,14 @@ const PP_NEWS = (() => {
         tab = await PP_SOCIAL.openQuiet(u);
         await new Promise(r => setTimeout(r, 1200));
         // A time limit (bug check 2026-12-02): a results tab that never answers no longer holds the whole morning search.
-        const [r] = await late(api.scripting.executeScript({ target: { tabId: tab.id }, func: PP_WATCH.readResultsInTab, args: ['google'] }), 90000);
+        // 2026-12-10: up to 100 seconds to work out Google's coded links (its wait pages), see background gotoMany.
+        const [r] = await late(api.scripting.executeScript({ target: { tabId: tab.id }, func: PP_WATCH.readResultsInTab, args: ['google', { host: site }] }), 150000);
         res = r && r.result;
       } catch (e) { res = null; } finally { if (tab) PP_SOCIAL.closeQuiet(tab); }
       stat('bn.google');
       if (!res) return { why: 'Google could not be read', asked: true, links };
       if (res.robot && o.force) {
-        const got = await askPerson(u, o);
+        const got = await askPerson(u, { ...o, site });
         if (got) {
           // You answered it: Google's text-search rest is over (the count of robot checks today stays).
           const st = await api.storage.local.get('fcTextRest').catch(() => ({}));
@@ -304,7 +305,11 @@ const PP_NEWS = (() => {
       }
       const got = (res.links || []).map(l => (typeof FC !== 'undefined' && FC.cleanLink ? FC.cleanLink(l) : l)).filter(l => onSite(l.url, site) || (globalThis.PP_NEWS_URL && /^http:\/\/127\.0\.0\.1[:/]/.test(l.url)));
       links.push(...got);
-      if ((res.links || []).length < 10) break;
+      // 2026-12-10: the next page is read when Google has one and this page still showed the
+      // news site. (It used to stop when fewer than 10 links were worked out, which, with most
+      // coded links lost, was nearly always after page 1.)
+      if (res.n != null) { stat('bn.google.shown', res.onHost || 0); if (res.onHost != null && res.onHost > got.length) stat('bn.google.lost', res.onHost - got.length); }
+      if (res.more === false || res.onHost === 0 || (res.more == null && (res.links || []).length < 10)) break;
     }
     return { links, asked: true };
   }
@@ -570,7 +575,7 @@ const PP_NEWS = (() => {
           } else { d.retryAt = 0; d.gGaveUp = true; }
         } else if (!opts.one && !d.stopped) { d.retryAt = 0; d.gGaveUp = false; d.gTries = 0; }
         // Bug check 2026-12-02: "Search again" used to start the day from nothing, so your
-        // answers (New / Pool / Recycled / Not hers, file names, descriptions, Saved, skipped
+        // answers (New / Pool / Recycled / Not theirs, file names, descriptions, Saved, skipped
         // articles) were lost, and anything marked Entered while it ran was overwritten.
         // Now the day as it is right now is read again and kept, with the new finds added.
         try { keepReview(d, (await getDay(day)) || old, opts.one); } catch (e) { console.warn('PageProof Breaking News keep answers:', e); }
@@ -802,7 +807,7 @@ const PP_NEWS = (() => {
   // an image of theirs, we need an alert to check in." A client that is on (with news sites) and
   // has no article with one of their photos for over 7 days shows on Home, in the pop-up and on
   // the Clients tab. Checked in starts their 7 days again. The newest find comes from the kept
-  // days (an article skipped or every photo marked Not hers does not count) and from a portal
+  // days (an article skipped or every photo marked Not theirs does not count) and from a portal
   // export (Learn from a portal export: rows that are not No Image Found).
   // bnCfg.quietDays (default 7, 0 = off). Per client: lastFound 'YYYY-MM-DD' (from an export),
   // checks [{ at, by, note }] (newest last).
