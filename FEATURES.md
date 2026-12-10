@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.144.2** (10 Dec 2026).
+Last updated: version **4.145.0** (10 Dec 2026).
 
 ---
 
@@ -38,6 +38,7 @@ Last updated: version **4.144.2** (10 Dec 2026).
 - **Quick PDF.** A small button inside the pop-up's Capture this page card saves the whole page (with the banner and scroll boxes) as a plain PDF in Downloads › PageProof › Quick PDFs. No evidence pack, fingerprints, timestamps or capture log line, and nothing is kept in the browser after. (4.101)
 - **Where the photo is.** Capture packs from Copies found get where-the-photo-is.pdf: the screen with your client's photo boxed in red. The capture itself is never drawn on. (4.117)
 - **Facebook post pop-ups.** The post's scroll box is captured only as wide as the pop-up window, and hidden replies and long comments are opened first. (4.136.3)
+- **Post date in Video controls.** The video panel shows when the post went up, in your time zone, or "Not found". (4.145)
 
 ## 2. Prove it (the evidence pack)
 
@@ -721,3 +722,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.144 | 10 Dec | Keep searching › Now in two boxes (Google Lens / Yandex + Bing) |
 | 4.144.1 | 10 Dec | Fix: X posts from suspended accounts set aside |
 | 4.144.2 | 10 Dec | Fix: Breaking News finds every article Google lists |
+| 4.145 | 10 Dec | Video controls show when the post went up |
