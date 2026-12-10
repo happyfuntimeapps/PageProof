@@ -38,9 +38,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(r.before.length === 1 && r.after.length === 1, 'Approved account kept after reading the folders (' + JSON.stringify(r.after) + ', scan ' + JSON.stringify(r.res) + ')');
   ok(r.un.length === 1 && r.un[0].why === 'dot' && /Shoot one\.$/.test(r.un[0].rel), 'The folder Drive could not open is remembered with why (' + JSON.stringify(r.un) + ')');
   ok(r.warn && !/Shoot one|Client A/.test(r.warn) && /dot or space/.test(r.warn), 'The warning says why and has no folder name (' + r.warn + ')');
+  // 2026-12-10 (Ben): this warning lives on Clients › Client folders, not on Home.
   await page.goto(url('app.html#home')); await page.waitForTimeout(2500);
-  const home = await page.evaluate(() => (document.getElementById('jobUnread') || {}).textContent || '');
-  ok(/can't open one folder/.test(home) && /ends in a dot or a space/.test(home) && /2024 › Shoot one\./.test(home), 'Home says Google Drive can\'t open the folder and why (' + home.slice(0, 160) + ')');
+  ok(!(await page.$('#jobUnread')), 'Home has no "can\'t open" line');
+  await page.goto(url('app.html#folders')); await page.waitForTimeout(3000);
+  const home = await page.evaluate(() => (document.getElementById('fdUnread') || {}).textContent || '');
+  ok(/can't open one folder/.test(home) && /ends in a dot or a space/.test(home) && /2024 › Shoot one\./.test(home), 'Client folders says Google Drive can\'t open the folder and why (' + home.slice(0, 160) + ')');
   // 4. (2026-12-04, Ben's screenshot) A too-long address says how long it is and names the
   //    longest folder on the way; a new folder shows its own name, not just its client ID.
   const h2 = await page.evaluate(async () => {

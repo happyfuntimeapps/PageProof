@@ -32,9 +32,9 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   });
   await page.goto(url('app.html#home')); await page.waitForTimeout(2500);
   await SH(page, 'home');
-  const job = await page.evaluate(() => { const j = document.getElementById('jobLimit'); return j && j.innerText; });
-  ok(!!job && /near the 3-year time limit/.test(job) && /Counted from the day PageProof found/.test(job), 'Home warns about the 3-year limit: ' + String(job).split('\n')[0]);
-  await page.locator('#jobLimit a.btn').click(); await page.waitForTimeout(2200);
+  // 2026-12-10 (Ben): the 3-year limit line is off Home; the tag on each copy stays.
+  ok(!(await page.$('#jobLimit')), 'the 3-year limit line is not on Home (taken off 2026-12-10)');
+  await page.goto(url('app.html#found?lim=1')); await page.waitForTimeout(2200);
   const tag = await page.evaluate(id => { const r = document.querySelector(`.frow[data-v="${CSS.escape(id)}"] .lim3`); return r && { t: r.textContent, tip: r.title }; }, oldId);
   await SH(page, 'lim');
   ok(tag && /3-year limit: \d+ months left/.test(tag.t) && /counts from the day PageProof found this copy/.test(tag.tip), 'the copy shows the tag with the hover note: ' + (tag && tag.t));

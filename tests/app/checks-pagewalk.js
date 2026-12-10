@@ -15,8 +15,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // 1 Home: one slim line per client
   await go('home', 3000);
-  const hb = await page.evaluate(() => { const r = [...document.querySelectorAll('#hBoard .hbc')]; return { n: r.length, h: r[0] ? r[0].getBoundingClientRect().height : 0, s: r.every(x => x.querySelector('.hbs')), cols: r.length ? new Set(r.slice(0, 8).map(x => Math.round(x.getBoundingClientRect().x))).size : 0 }; });
-  ok(hb.n > 0 && hb.h <= 56 && hb.s && hb.cols >= 2, `Home: one slim line per client (${hb.n} lines, ${Math.round(hb.h)} px tall, ${hb.cols} columns)`);
+  // 2026-12-10 Home redesign (Ben): the Clients board left Home; the clients with the most new
+  // copies sit in a small table in Answer new copies, and every client is on the Clients page.
+  ok(!(await page.$('#hBoard')) && await page.locator('#homeWork .hwtbl tbody tr').count() > 0, 'Home: no Clients board, a small client table in Answer new copies instead');
 
   // 3 menu headings
   await go('found', 3000);

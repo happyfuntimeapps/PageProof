@@ -84,6 +84,29 @@
     }, 20000);
   }
 
+  // Folders inside a ticked client that Google Drive can't open. Since 2026-12-10 (Ben) this shows
+  // on Clients › Client folders, not on Home.
+  async function unreadJob() {
+      const un = (FC.unreadFolders ? await FC.unreadFolders() : []).filter(u => u.why !== 'long');
+      if (un.length) {
+        const WHY = { dot: 'its name ends in a dot or a space, which Windows can\'t open', long: 'its address is longer than Windows lets Chrome or Edge open (260 letters), and no extension can get around that', gone: 'it was moved or deleted while PageProof read it', other: 'Google Drive did not answer' };
+        const whyAll = [...new Set(un.map(u => u.why))];
+        // 2026-12-04 (Ben's screenshot): a too-long address is a limit of Windows and the browser
+        // (Chrome and Edge don't use Windows' long path switch), so no extension can open it, not
+        // even by going folder by folder. The line now says how far over it is and which folder
+        // name on the way is the longest, so the team knows the smallest change that fixes it.
+        const longs = un.filter(u => u.why === 'long'), fix = [];
+        if (longs.length === 1 && longs[0].len) {
+          const parts = longs[0].rel.split('/'), top = parts.reduce((a, b) => (b.length > a.length ? b : a), '');
+          fix.push('Its address is about ' + longs[0].len + ' letters long (Windows allows 260, with the photo\'s file name). The longest folder name on the way is "' + esc(top.length > 60 ? top.slice(0, 57) + '…' : top) + '" (' + top.length + ' letters): making that name shorter, or moving the folder up one level, fixes it');
+        } else if (longs.length) fix.push('Making the longest folder name on the way shorter, or moving the folder up one level, fixes it');
+        if (un.some(u => u.why === 'dot')) fix.push('Remove the dot or space at the end of the folder name');
+        return { lvl: 'warn', id: 'jobUnread', icon: 'files', title: un.length === 1 ? 'Google Drive can\'t open one folder' : 'Google Drive can\'t open ' + un.length + ' folders',
+          sub: esc(un.slice(0, 3).map(u => u.rel.split('/').slice(-2).join(' › ')).join(', ')) + (un.length > 3 ? ' and more' : '') + '. ' + (whyAll.length === 1 ? 'Why: ' + WHY[whyAll[0]] : 'Why: ' + whyAll.map(w => WHY[w]).join('; or ')) + '. ' + (un.length === 1 ? 'Its photos are' : 'Their photos are') + ' not searched. ' + (fix.length ? fix.join('. ') + '; the next folder check picks it up.' : 'Fix it in Google Drive; the next folder check picks it up.'),
+          btn: { href: '#clients', label: 'Clients and photos' } };
+      }
+      return null;
+  }
   const jobs = async () => {
     const out = [];
     try {
@@ -103,24 +126,7 @@
       // 2026-12-09 (Ben): folders whose address is too long are left out on purpose (the names
       // can't change: another program uses them). They are listed at the bottom of the client's
       // own page instead of a warning on Home every day.
-      const un = (FC.unreadFolders ? await FC.unreadFolders() : []).filter(u => u.why !== 'long');
-      if (un.length) {
-        const WHY = { dot: 'its name ends in a dot or a space, which Windows can\'t open', long: 'its address is longer than Windows lets Chrome or Edge open (260 letters), and no extension can get around that', gone: 'it was moved or deleted while PageProof read it', other: 'Google Drive did not answer' };
-        const whyAll = [...new Set(un.map(u => u.why))];
-        // 2026-12-04 (Ben's screenshot): a too-long address is a limit of Windows and the browser
-        // (Chrome and Edge don't use Windows' long path switch), so no extension can open it, not
-        // even by going folder by folder. The line now says how far over it is and which folder
-        // name on the way is the longest, so the team knows the smallest change that fixes it.
-        const longs = un.filter(u => u.why === 'long'), fix = [];
-        if (longs.length === 1 && longs[0].len) {
-          const parts = longs[0].rel.split('/'), top = parts.reduce((a, b) => (b.length > a.length ? b : a), '');
-          fix.push('Its address is about ' + longs[0].len + ' letters long (Windows allows 260, with the photo\'s file name). The longest folder name on the way is "' + esc(top.length > 60 ? top.slice(0, 57) + '…' : top) + '" (' + top.length + ' letters): making that name shorter, or moving the folder up one level, fixes it');
-        } else if (longs.length) fix.push('Making the longest folder name on the way shorter, or moving the folder up one level, fixes it');
-        if (un.some(u => u.why === 'dot')) fix.push('Remove the dot or space at the end of the folder name');
-        out.push({ lvl: 'warn', id: 'jobUnread', icon: 'files', title: un.length === 1 ? 'Google Drive can\'t open one folder' : 'Google Drive can\'t open ' + un.length + ' folders',
-          sub: esc(un.slice(0, 3).map(u => u.rel.split('/').slice(-2).join(' › ')).join(', ')) + (un.length > 3 ? ' and more' : '') + '. ' + (whyAll.length === 1 ? 'Why: ' + WHY[whyAll[0]] : 'Why: ' + whyAll.map(w => WHY[w]).join('; or ')) + '. ' + (un.length === 1 ? 'Its photos are' : 'Their photos are') + ' not searched. ' + (fix.length ? fix.join('. ') + '; the next folder check picks it up.' : 'Fix it in Google Drive; the next folder check picks it up.'),
-          btn: { href: '#clients', label: 'Clients and photos' } });
-      }
+      const uj = await unreadJob(); if (uj) out.push(uj);
       // 4.42: new client folders in Google Drive that nobody ticked yet.
       const nf = await FC.newFolders();
       if (nf.length) out.push({ lvl: 'info', id: 'jobNewFolders', icon: 'files', title: nf.length === 1 ? 'A new folder appeared in Google Drive' : nf.length + ' new folders appeared in Google Drive',
@@ -153,5 +159,5 @@
     newfoldersseen: async () => { await FC.newFoldersSeen(); render(true); },
     movedseen: async () => { const m = await FC.movedNote(); if (m) await FC.meta.set('movedNote', { ...m, seen: true }); render(true); },
   });
-  globalThis.PP_CHECKUP = { run: checkup };
+  globalThis.PP_CHECKUP = { run: checkup, unreadJob };
 })();

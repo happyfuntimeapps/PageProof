@@ -39,10 +39,10 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
 
   // 2. Home: What to do now
   await go('home'); await page.waitForTimeout(800); await shot('414-home');
-  const h = await page.evaluate(() => ({ jobs: [...document.querySelectorAll('#homeJobs .job')].map(j => j.className + ' ' + j.textContent.replace(/\s+/g, ' ').slice(0, 80)), newBtn: !!document.querySelector('#jobNew a[href="#review"]'), cap: !!document.querySelector('#jobCapture a[href="#found?filter=Not%20finished"]') }));
+  const h = await page.evaluate(() => ({ jobs: [...document.querySelectorAll('#homeJobs .job')].map(j => j.className + ' ' + j.textContent.replace(/\s+/g, ' ').slice(0, 80)), newBtn: !!document.querySelector('#homeWork a[href="#review"]'), cap: !!document.querySelector('#jobCapture') }));
   console.log(JSON.stringify(h.jobs));
   ok(h.newBtn, 'Home lists new copies to answer with Start');
-  ok(h.cap, 'Home lists stolen copies that need a capture');
+  ok(!h.cap, 'Home has no "stolen copies need a capture" line (Ben, 2026-12-10)');
   const order = h.jobs.map(j => /lvl-bad/.test(j) ? 0 : /lvl-warn/.test(j) ? 1 : /lvl-info/.test(j) ? 2 : 3);
   ok(order.every((v, i) => !i || v >= order[i - 1] || order[i - 1] === 1 && v === 1), 'Home: most urgent first');
 
