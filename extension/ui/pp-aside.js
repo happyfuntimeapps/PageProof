@@ -23,8 +23,9 @@
     notinpost: 'Not in the post',
     linkcard: 'Only a link preview',
     weak: 'Weak Maybe, never answered',
+    weaksoc: 'Weak social match',
   };
-  const RM = { checker: 'notsame', pagecheck: 'notonpage', postcheck: 'notinpost', linkcard: 'linkcard', weakmaybe: 'weak' };
+  const RM = { checker: 'notsame', pagecheck: 'notonpage', postcheck: 'notinpost', linkcard: 'linkcard', weakmaybe: 'weak', weaksocial: 'weaksoc' };
   const isSocC = c => c.use === 'social';
   // Why PageProof put this copy away by itself, or null. spam: the spam blog reasons (FC.spamMarks),
   // when the copy doesn't carry them (c.spam is filled in on Copies found).
@@ -39,6 +40,7 @@
         notonpage: 'Their picture is on another website, and none of the pictures on their own page is your client\'s photo.',
         notinpost: c.early && c.early.post ? 'The post went up on ' + new Date(c.early.post).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + ', before your client\'s photo was taken (' + new Date(c.early.photo).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + '), so it can\'t hold it. Google matched a picture elsewhere on that page.' : 'None of the post\'s own pictures is your client\'s photo (Google matched a comment, a link preview or a suggested post).',
         linkcard: 'The photo is only in a link preview of another site\'s article. The account didn\'t post it.',
+        weaksoc: ({ post: 'The post\'s own picture is a different photo. Google only had its small preview, and matched a picture elsewhere on that page.', date: 'The post\'s date is before your client\'s photo was taken, and Google only had its small preview.', low: 'Under 90% lines up on Google\'s small preview only, and the post itself never showed the photo.' })[c.weakSoc] || 'Google only had its small preview, and the post itself did not show the photo.',
         weak: 'A Maybe under ' + (typeof FC_RULES !== 'undefined' ? FC_RULES.WEAK_PCT : 50) + '% that nobody answered for ' + (typeof FC_RULES !== 'undefined' ? FC_RULES.WEAK_DAYS : 30) + ' days.',
       }[k]);
     }

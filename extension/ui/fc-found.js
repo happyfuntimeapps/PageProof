@@ -547,7 +547,7 @@ async function lineUpWith(ours, url) {
     const best = await PP_ALIGN.align(ours, bm, undefined, { fast: true });
     const pct = best ? Math.max(0, Math.min(100, Math.round(best.sc.lines * 100))) : 0;
     const inl = best ? best.inliers || 0 : 0;
-    return { pct, state: inl >= 12 && pct >= 60 ? 'seen' : inl < 10 || pct < 40 ? 'notSeen' : 'unsure' };
+    return { pct, inl, state: inl >= 12 && pct >= 60 ? 'seen' : inl < 10 || pct < 40 ? 'notSeen' : 'unsure' };
   } catch (e) { return null; } finally { if (bm) try { bm.close(); } catch (e) { /* freed */ } }
 }
 // Runs inside the post's tab: the post's own pictures (and video covers). Comments (posts inside
@@ -661,7 +661,7 @@ async function postInBrowser(c, ours) {
       const m = await lineUpWith(ours, u);
       if (!m) continue;
       n++;
-      if (m.state === 'seen') return { state: 'seen', pct: m.pct, pic: u, n };
+      if (m.state === 'seen') return { state: 'seen', pct: m.pct, inl: m.inl, pic: u, n };
       if (m.state === 'unsure') unsure = true;
     }
     return n ? { state: unsure ? 'unsure' : 'notSeen', n } : null;
@@ -688,7 +688,7 @@ async function postCheckNow(c, opts = {}) {
     if (ours && pf && pf.ok && pf.pic) {
       res.pic = pf.pic;
       const m = await lineUpWith(ours, pf.pic);
-      if (m) { res.pct = m.pct; res.state = m.state; }
+      if (m) { res.pct = m.pct; res.inl = m.inl; res.state = m.state; }
       // 4.35 : the main picture is a link preview of another site's article: not a copy.
       if (res.state === 'seen' && (PP_SOCIAL.cardPic(pf.pic) || (pf.card && pf.card.pic === pf.pic))) { res.state = 'card'; res.cardSite = (pf.card && pf.card.site) || ''; }
     }
@@ -701,7 +701,7 @@ async function postCheckNow(c, opts = {}) {
       if (b && b.held) { POST_HELD.set(c.id, Date.now()); return null; }
       if (b) {
         res.browser = b.state; res.n = b.n;
-        if (b.state === 'seen') { res.state = 'seen'; res.pct = b.pct; res.pic = b.pic; }
+        if (b.state === 'seen') { res.state = 'seen'; res.pct = b.pct; res.inl = b.inl; res.pic = b.pic; }
         else if (b.state === 'notSeen' && res.state !== 'unsure') res.state = 'notSeen';
         else res.state = 'unsure';
       }
@@ -721,6 +721,9 @@ async function postCheckNow(c, opts = {}) {
       await FC.answer([c.id], 'removed', { removedBy: 'postcheck' });
       c.status = 'removed'; c.removedBy = 'postcheck';
     }
+    // 2026-12-10: a preview-only Maybe the post speaks against is put aside; a good match is Same.
+    else if (c.status === 'new' && weakSocWhy(c)) await weakSocRemove(c, weakSocWhy(c));
+    else await postSame(c);
     return res;
   } finally {
     if (ours) try { ours.close(); } catch (e) { /* freed */ }
@@ -784,6 +787,58 @@ async function earlySweep() {
   const xs = FCD.copies.filter(earlyOut);
   for (const c of xs) await earlyRemove(c).catch(() => {});
   return xs.length;
+}
+// 2026-12-10 (Ben, Facebook group + Instagram rows): "we need to weed out these bad matches".
+// On social media Google only ever shows its small preview, never the post's own picture. Such a
+// Maybe is put aside by itself (Copies found › Set aside, with Bring back, never deleted, never a
+// Stolen copy) when the post itself speaks against it:
+//   post   the post check read the post's own picture and it is a different photo (even when the
+//          signed-in browser could not open the post, e.g. a Facebook group you are not in);
+//   date   the post's date is before the camera date of your client's photo;
+//   low    under 90% lines up and the post itself never showed the photo (the 4.140 rule for new
+//          links, now also for copies found before it).
+// A post whose own picture matches is never put aside; one that matches well is marked Same.
+const WEAKSOC_V = 1, WEAKSOC_MIN = 90;
+function weakSocWhy(c) {
+  if (!c || !isSoc(c) || c.status !== 'new' || c.match !== 'maybe' || /by hand/.test(c.by || '') || c.byHand) return '';
+  if (c.backIn || c.rescued || c.cover || c.weakSocV === WEAKSOC_V || acctPageLink(c)) return '';
+  if (/^https?:/i.test(c.img || '') || c.onPage === 'seen') return '';
+  const pc = c.postChk;
+  if (!pc || pc.v !== POSTCHK_V || pc.state === 'seen' || pc.state === 'unsure' || pc.state === 'card') return '';
+  if (pc.state === 'notSeen') return 'post';
+  if (typeof NX !== 'undefined' && FCD && NX.beforeCam(c, FCD.photos.get(c.photo))) return 'date';
+  if (c.pct != null && c.pct >= 0 && c.pct < WEAKSOC_MIN) return 'low';
+  return '';
+}
+async function weakSocRemove(c, why) {
+  const cc = await FC.DB.get('copies', c.id);
+  if (cc) { cc.weakSocV = WEAKSOC_V; cc.weakSoc = why; await FC.DB.put('copies', cc); }
+  c.weakSocV = WEAKSOC_V; c.weakSoc = why;
+  await FC.answer([c.id], 'removed', { removedBy: 'weaksocial' });
+  c.status = 'removed'; c.removedBy = 'weaksocial'; FCD_STALE = true;
+  if (typeof PP_STATS !== 'undefined') PP_STATS.add('drop.weakSoc.' + why);
+}
+// The post's own picture lines up well (checked at full size on the post): a true copy, so the
+// Maybe becomes Same photo (only ever upward, once).
+const POST_SAME_PCT = 80, POST_SAME_INL = 20;
+async function postSame(c) {
+  const pc = c.postChk;
+  if (!pc || pc.state !== 'seen' || !(pc.pct >= POST_SAME_PCT) || !(pc.inl >= POST_SAME_INL) || c.match !== 'maybe' || c.cover || !['new', 'later'].includes(c.status)) return false;
+  const cc = await FC.DB.get('copies', c.id);
+  if (cc) { cc.match = 'same'; cc.postSame = 1; await FC.DB.put('copies', cc); }
+  c.match = 'same'; c.postSame = 1; FCD_STALE = true;
+  return true;
+}
+// Copies found before this version: looked at once each (weakSocV), so Bring back sticks.
+async function weakSocSweep() {
+  if (!FCD) return 0;
+  let n = 0;
+  for (const c of FCD.copies.filter(x => isSoc(x) && x.status === 'new')) {
+    const why = weakSocWhy(c);
+    if (why) { await weakSocRemove(c, why).catch(() => {}); n++; }
+    else if (await postSame(c).catch(() => false)) n++;
+  }
+  return n;
 }
 const earlyDay = ms => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 const EARLY_WHY = c => c.early ? `This post went up on ${earlyDay(c.early.post)}, before your client's photo was taken (${earlyDay(c.early.photo)}, from ${c.early.from}). It can't hold the photo: Google matched a picture elsewhere on that page, often one of the account's newer posts in the "More posts" row.` : '';
@@ -1189,7 +1244,7 @@ function copyRow(c) {
     <input type="checkbox" class="cpick" aria-label="Pick ${esc(isSoc(c) && c.acct ? c.acct.handle : c.site)}" data-act="pick" data-v="${esc(c.id)}" ${state.picked.includes(c.id) ? 'checked' : ''}>
     <div class="cpair" data-hover="${esc(c.id)}"><img class="ours" src="${oursImg(p)}" alt="" loading="lazy"><img class="thumb" src="${theirImg(c)}" alt="" loading="lazy" referrerpolicy="no-referrer"></div>
     <div class="cinfo">
-      ${isSoc(c) ? socLine(c) : `<div class="l1">${newSince(c)}<b>${esc(c.site)}</b>${limTag(c)}${ctryTag(c)}${popTag(c)}${done || c.status === 'later' ? tagFor(c) : ''}${embedTag(c)}${sigIcons(c)}${typeof ppRowTags === 'function' ? ppRowTags(c) : ''}${typeof clRowTag === 'function' ? clRowTag(c) : ''}${nfTag(c)}${c.status === 'removed' && c.removedBy === 'stopped' ? '<span class="tag grey" title="Removed when you stopped searching this photo. Search again on the client\'s photos page brings it back.">Photo stopped</span>' : ''}${c.status === 'removed' && c.removedBy === 'pagecheck' ? '<span class="tag grey" title="Their picture is on another website, and none of the pictures on their own page is your client\'s photo. Put back if you see it there.">Not on their page</span>' : ''}${c.status === 'removed' && c.removedBy === 'weakmaybe' ? '<span class="tag grey" title="A Maybe under 50% that nobody answered for 30 days. Put back if it is a copy.">Weak Maybe, never answered</span>' : ''}${c.status === 'removed' && c.removedBy && !['stopped', 'pagecheck', 'weakmaybe'].includes(c.removedBy) ? `<span class="tag grey" title="PageProof moved this to Removed by itself. Put back if it is a copy.">${c.removedBy === 'postcheck' ? 'Not in the post' : c.removedBy === 'linkcard' ? 'Link preview only' : c.otherShot ? 'Another shot of the same place' : c.foldedInto ? 'Same page as a better frame' : 'Removed by PageProof'}</span>` : ''}</div>`}
+      ${isSoc(c) ? socLine(c) : `<div class="l1">${newSince(c)}<b>${esc(c.site)}</b>${limTag(c)}${ctryTag(c)}${popTag(c)}${done || c.status === 'later' ? tagFor(c) : ''}${embedTag(c)}${sigIcons(c)}${typeof ppRowTags === 'function' ? ppRowTags(c) : ''}${typeof clRowTag === 'function' ? clRowTag(c) : ''}${nfTag(c)}${c.status === 'removed' && c.removedBy === 'stopped' ? '<span class="tag grey" title="Removed when you stopped searching this photo. Search again on the client\'s photos page brings it back.">Photo stopped</span>' : ''}${c.status === 'removed' && c.removedBy === 'pagecheck' ? '<span class="tag grey" title="Their picture is on another website, and none of the pictures on their own page is your client\'s photo. Put back if you see it there.">Not on their page</span>' : ''}${c.status === 'removed' && c.removedBy === 'weakmaybe' ? '<span class="tag grey" title="A Maybe under 50% that nobody answered for 30 days. Put back if it is a copy.">Weak Maybe, never answered</span>' : ''}${c.status === 'removed' && c.removedBy && !['stopped', 'pagecheck', 'weakmaybe'].includes(c.removedBy) ? `<span class="tag grey" title="PageProof moved this to Removed by itself. Put back if it is a copy.">${c.removedBy === 'postcheck' ? 'Not in the post' : c.removedBy === 'weaksocial' ? 'Weak social match' : c.removedBy === 'linkcard' ? 'Link preview only' : c.otherShot ? 'Another shot of the same place' : c.foldedInto ? 'Same page as a better frame' : 'Removed by PageProof'}</span>` : ''}</div>`}
       ${state.fDense ? '<span class="dline">' : ''}<a class="curl" href="${safeUrl(c.url)}" target="_blank" rel="noreferrer" data-act="openlink" title="Open this page in a new tab"><span>${esc(String(c.url || '').replace(/^https?:\/\/(www\.)?/, ''))}</span>${ic('ext', 13)}</a>${state.fDense ? `<span class="dname" title="Your photo">${esc(c.photoName)}</span></span>` : ''}${c.alts && c.alts.length ? `<span class="tag grey altn" title="${esc(c.alts.join('\n'))}" data-gloss="Same page">+${c.alts.length} ${c.alts.length === 1 ? 'address' : 'addresses'}</span>` : ''}
       <div class="l3">${esc(c.photoName)}<span class="l3x">${isSoc(c) && c.acct ? ' · ' + esc(c.site) : ''}${c.pct >= 0 && c.pct != null ? ` · <b class="num" data-gloss="Lines up">${c.pct}%</b> lines up` : ''} · ${esc(FC.USE[c.use][0])}${c.country ? ' · ' + esc(c.country) : ''} · found ${shortDate(c.firstSeen).toLowerCase()}</span></div>
       ${claimLine(c)}${typeof ppMaybeLine === 'function' ? (state.fDense ? '' : ppMaybeLine(c)) : ''}${typeof ppAsideRow === 'function' ? ppAsideRow(c) : ''}
