@@ -65,7 +65,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     const xs = [
       mk('b1', 'https://x.com/pqe31/status/1'),                          // a person (read)
       mk('b2', 'https://x.com/pex/status/2', { title: 'Rep. Pat Example on X: "Today we…"' }),   // politician, not read
-      mk('b3', 'https://www.linkedin.com/in/pat-example-123/recent-activity/'),   // LinkedIn person
+      mk('b3', 'https://www.linkedin.com/posts/patexample_my-photo-activity-7530609408981123072-ybzb/'),   // LinkedIn person's post (profiles /in/ never show, 2026-12-11)
       mk('b4', 'https://www.instagram.com/examplebakery/p/BBB/'),          // a business (read)
       mk('b5', 'https://www.linkedin.com/company/example-co/posts/', { img: CARD }),   // link preview card only
       mk('b6', 'https://www.linkedin.com/in/sam-example-9/recent-activity/', { status: 'stolen' }),   // a person's copy you marked stolen
@@ -77,7 +77,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
       'x.com/pqe31': { ok: true, v: 5, at, name: 'Pat Q. Example', followers: 19000, fw: 'followers', verified: 'paid', type: 'Person', typeSure: 'guess', personWhy: 'only a person\'s name', signs: [] },
       'instagram.com/examplebakery': { ok: true, v: 5, at, name: 'Example Bakery', followers: 2200, fw: 'followers', verified: 'no', type: 'Business', typeSure: 'sure', category: 'Bakery', signs: [] },
       'x.com/pex': { ok: false, at, failAt: at, tries: 1 },
-      'linkedin.com/in/pat-example-123': { ok: false, at, failAt: at, tries: 1 },
+      'linkedin.com/in/patexample': { ok: false, at, failAt: at, tries: 1 },
       'linkedin.com/company/example-co': { ok: false, at, failAt: at, tries: 1 },
     });
   }, CARD);
@@ -106,7 +106,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok((await shown()) === 'b1,b3,b4,b6', 'Show personal accounts brings them back (' + (await shown()) + ' ' + JSON.stringify(await page.evaluate(() => [state.fView, state.fFilter, state.fPerson, state.fTab, state.open])) + ')');
   ok(await page.evaluate(async () => (await api.storage.local.get('ppShowPerson')).ppShowPerson === true), 'The tick is remembered');
   const row = await page.evaluate(() => { const r = document.querySelector('.crow[data-v="b3"]'); return r ? r.textContent.replace(/\s+/g, ' ') : ''; });
-  ok(/Person/.test(row), 'A LinkedIn /in/ row shows the Person type before its profile is read');
+  ok(/Person/.test(row), 'A LinkedIn person\'s post row shows the Person type before its profile is read');
   await page.click('[data-act="fperson"]'); await page.waitForTimeout(500);
 
   // ---- the type set by hand
