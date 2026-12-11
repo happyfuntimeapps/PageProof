@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.147.6** (11 Dec 2026).
+Last updated: version **4.147.7** (11 Dec 2026).
 
 ---
 
@@ -448,6 +448,8 @@ Last updated: version **4.147.6** (11 Dec 2026).
 - **Hide works on sites in other letters.** Sites like .рф are hidden for good, and show their readable name instead of the xn-- code. (4.147.4)
 - **Quiet Extensions page.** Page copies and outside pages never trigger "inline event handler" errors, and folders Drive can't open are listed on the client's page, not as errors. (4.147.5)
 - **Google speeds back up after a hiccup.** Only a real robot check slows Keep searching for the day; a blank page slows it one step for an hour. (4.147.6)
+- **LinkedIn's signed-out answer (999) is not "too many requests".** Only a real 429 rests LinkedIn. (4.147.7)
+- **LinkedIn personal profiles (linkedin.com/in/...) never show.** Company pages and posts still do. (4.147.7)
 
 ---
 
@@ -748,3 +750,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.147.4 | 11 Dec | Fix: Hide works on sites in other letters, readable names |
 | 4.147.5 | 11 Dec | Fix: No more PageProof errors on the Extensions page |
 | 4.147.6 | 11 Dec | Fix: Google speeds back up sooner after a hiccup |
+| 4.147.7 | 11 Dec | Fix: LinkedIn stops cooling down after every page; LinkedIn personal profiles dropped |
