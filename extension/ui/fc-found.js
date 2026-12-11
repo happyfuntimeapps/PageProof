@@ -421,8 +421,14 @@ function hideChoices(c) {
   const part = RS_SITE.part(c.url);
   if (part) out.push([part, 'Only this account', 'Other accounts and pages on ' + c.site + ' still show']);
   const base = FC.baseOf(c.site);
-  if (base !== c.site) out.push([c.site, 'Only ' + c.site, 'Other parts of ' + base + ' still show']);
-  out.push([base, 'All of ' + base, part ? 'Every account and page on it' : 'Every page and sub-site']);
+  // 2026-12-11 (Ben): a customer's site on a shared host (Google Cloud Run, App Engine) that comes
+  // back under a new version name each time: hiding the site hides every version of it.
+  const uv = RS_SITE.unversioned(c.site);
+  const host = typeof PP_POP !== 'undefined' && PP_POP.sharedHost ? PP_POP.sharedHost(c.site) : '';
+  if (uv) out.push([uv, 'This site, every version', 'Hides ' + RS_SITE.show(uv) + ' and every new version name it comes back under (…---' + uv.split('.')[0] + ')']);
+  else if (base !== c.site) out.push([c.site, 'Only ' + RS_SITE.show(c.site), 'Other parts of ' + base + ' still show']);
+  if (host && host !== c.site) out.push([host, 'All of ' + host, 'Every customer\'s site on this hosting service, not only this one', true]);
+  else out.push([base, 'All of ' + RS_SITE.show(base), part ? 'Every account and page on it' : 'Every page and sub-site']);
   return out;
 }
 // ---------------------------------------------------------------- firm checks (checks.js)

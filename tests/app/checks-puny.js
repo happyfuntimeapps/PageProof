@@ -22,6 +22,16 @@ const CODED = 'xn--80aaademhwo0czaihgp8c1exb.xn--p1ai', READ = 'скачатьв
     out.hidden = RS_LISTS.isHidden(CODED, 'https://' + CODED + '/watch/x');
     await RS_LISTS.remove('hidden', CODED);
     out.shown = siteShown(CODED);
+    // 2026-12-11: a Cloud Run site comes back under a new version name; hiding it covers them all.
+    const RUN = 'n7b2jlqp---app-b2ctx63wlq-lz.a.run.app', NEXT = 'q9zz01ab---app-b2ctx63wlq-lz.a.run.app';
+    out.uv = RS_SITE.unversioned(RUN);
+    out.uvPlain = [RS_SITE.unversioned('example.com'), RS_SITE.unversioned('app-b2ctx63wlq-lz.a.run.app'), RS_SITE.unversioned('v2-dot-myapp.appspot.com')];
+    out.choices = hideChoices({ site: RUN, url: 'https://' + RUN + '/articles/2025/06/23/a-story' }).map(x => x[0] + (x[3] ? '!' : ''));
+    await RS_LISTS.add('hidden', out.choices[0]);
+    out.nextHidden = RS_LISTS.isHidden(NEXT, 'https://' + NEXT + '/articles/x');
+    out.otherShown = !RS_LISTS.isHidden('other-zz99-lz.a.run.app', 'https://other-zz99-lz.a.run.app/');
+    out.copyHidden = FC.hiddenCopy({ site: NEXT, url: 'https://' + NEXT + '/a', status: 'new' }, RS_LISTS.hidden);
+    await RS_LISTS.remove('hidden', out.choices[0]);
     return out;
   }, [CODED, READ]);
   ok(r.show === READ, 'Coded site name reads as ' + READ + ' (' + r.show + ')');
@@ -30,6 +40,10 @@ const CODED = 'xn--80aaademhwo0czaihgp8c1exb.xn--p1ai', READ = 'скачатьв
   ok(r.tidy === CODED + '/watch/e7s_pe9uie0', 'A full link tidies to the site and part (' + r.tidy + ')');
   ok(r.added === true && r.hidden === true, 'Hide saves the site and its copies count as hidden (' + r.added + ', ' + r.hidden + ')');
   ok(r.shown.includes(READ) && r.shown.includes(CODED), 'Copies found shows the readable name with the coded address on hover');
+  ok(r.uv === 'app-b2ctx63wlq-lz.a.run.app', 'Cloud Run site without its version part (' + r.uv + ')');
+  ok(r.uvPlain[0] === '' && r.uvPlain[1] === '' && r.uvPlain[2] === 'myapp.appspot.com', 'Only versioned names change (' + JSON.stringify(r.uvPlain) + ')');
+  ok(r.choices[0] === 'app-b2ctx63wlq-lz.a.run.app' && r.choices[1] === 'run.app!', 'Hide offers this site (every version) first, and all of run.app with a warning (' + r.choices.join(', ') + ')');
+  ok(r.nextHidden && r.copyHidden && r.otherShown, 'A new version name of the hidden site stays hidden; other Cloud Run sites still show (' + [r.nextHidden, r.copyHidden, r.otherShown] + ')');
   await ctx.close();
   console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);
 })();
