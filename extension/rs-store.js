@@ -67,6 +67,17 @@ const RS_SITE = {
     if (!/xn--/i.test(s)) return s;
     return s.split('.').map(l => { if (!/^xn--/i.test(l)) return l; const d = RS_SITE.puny(l.slice(4).toLowerCase()); return d || l; }).join('.');
   },
+  // 2026-12-11 (Ben): a site on Google Cloud Run (tag---service-abc123-lz.a.run.app) or App
+  // Engine (version-dot-app.appspot.com) gets a new first part for every version the owner puts
+  // up, so hiding one version let the next one in. This is the site without the version part
+  // ('' when it has none).
+  unversioned(site) {
+    const s = String(site || ''), i = s.indexOf('.');
+    if (i < 0) return '';
+    const first = s.slice(0, i), rest = s.slice(i);
+    const m = /^[a-z0-9-]*?---(.+)$/.exec(first) || /^[a-z0-9-]*?-dot-(.+)$/.exec(first);
+    return m && m[1] && rest.split('.').length >= 3 ? m[1] + rest : '';
+  },
   // The punycode decoder from RFC 3492 (what browsers use for these names). '' when it isn't valid.
   puny(code) {
     const base = 36, tMin = 1, tMax = 26, skew = 38, damp = 700;
@@ -141,6 +152,9 @@ const RS_SITE = {
     // the site itself, then each shorter ending of it (m.facebook.com -> facebook.com -> com)
     const labels = site.split('.');
     for (let i = 0; i < labels.length - 1; i++) { const d = labels.slice(i).join('.'); if (ix.sites.has(d)) return d; }
+    // the same site without its version part (see unversioned)
+    const uv = ix.sites.size ? RS_SITE.unversioned(site) : '';
+    if (uv && ix.sites.has(uv)) return uv;
     const end = ix.ends.find(e => site.endsWith(e));
     if (end) return end;
     if (url && ix.parts.size) {
