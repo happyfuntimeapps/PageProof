@@ -43,7 +43,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   });
   ok(p1c.a && !p1c.b && p1c.ms < 500, 'a search never waits: a busy site is refused at once (' + p1c.ms + ' ms)');
   const p1d = await page.evaluate(async () => { await PP_PACE.note('https://www.linkedin.com/posts/x', 999); await PP_PACE.load(); const r = PP_PACE.resting('linkedin.com'); await chrome.storage.local.remove('ppSiteRest'); await PP_PACE.load(); return r; });
-  ok(p1d, "LinkedIn's 999 answer counts as too many requests");
+  ok(!p1d, "LinkedIn's 999 answer to PageProof's own (signed-out) read does not rest LinkedIn (2026-12-11)");
 
   // ---- 2. a 429 from their page: Instagram rests 1 hour, and nothing is fetched while it rests
   code = 429; hits = 0;

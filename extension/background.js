@@ -1215,6 +1215,8 @@ api.runtime.onStartup.addListener(() => { api.storage.local.set({ ppStartedAt: D
 api.runtime.onInstalled.addListener(d => {
   fiftySchedule(); bnSchedule(); newBadge();
   if (d.reason === 'update') { api.storage.local.set({ ppUpdatedAt: Date.now() }).catch(() => {}); freshStart(); }
+  // 2026-12-11: once, forget LinkedIn's rests from the "999" mix-up (pp-pace.js LI_DENIED).
+  if (d.reason === 'update' && typeof PP_PACE !== 'undefined') api.storage.local.get('ppLiFix').then(r => { if (r.ppLiFix) return; api.storage.local.set({ ppLiFix: 1 }); return PP_PACE.forgetLinkedIn999(); }).catch(() => {});
   if (d.reason === 'install') api.tabs.create({ url: api.runtime.getURL('app.html#setup') });
   // 4.13.1: PageProof no longer asks GitHub for new versions (hands updates out himself). Forget the old notes.
   if (d.reason === 'update') api.storage.local.remove(['ppUpdate', 'ppGhToken']).catch(() => {});

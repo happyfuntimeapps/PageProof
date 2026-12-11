@@ -335,18 +335,40 @@ const FC = (() => {
     await api.storage.local.set({ fcCrop: c });
   }
   const ladderTop = k => LADDER.indexOf([60, 40, 30].includes(+k.ladderTop) ? +k.ladderTop : 40);
+  // 2026-12-11 (Ben: "speed back up sooner after a failure that was our bug"): only a real robot
+  // check (Google's /sorry page, Yandex's or Bing's captcha) drops a lane 2 steps and holds it
+  // there for the day (fcRobotAt). A blank Google page (fcSoftAt: Google may be holding back, or
+  // its page changed and PageProof could not read it) drops ONE step and climbs back after the
+  // next calm hour as usual. A search that failed because of PageProof itself (no answer, stuck
+  // page, unreadable page) never touches the ladder.
+  const LADDER_FIX = '2026-12-11';
   async function ladder(k, now = Date.now(), lanes = ['g', 'f']) {
-    const st = await api.storage.local.get(['fcLadder', 'fcRobotAt']);
-    const L = st.fcLadder || {}, robot = st.fcRobotAt || {};
+    const st = await api.storage.local.get(['fcLadder', 'fcRobotAt', 'fcSoftAt', 'fcLadderFix']);
+    const L = st.fcLadder || {}, robot = st.fcRobotAt || {}, soft = st.fcSoftAt || {};
     const day = new Date(now).toDateString(), top = ladderTop(k);
     let changed = false;
+    // Once after this update: today's slow-down (from the Lens failures that were PageProof's own
+    // bug, 2026-12-10/11) is undone, back to one step below the fastest.
+    if (st.fcLadderFix !== LADDER_FIX) {
+      for (const lane of ['g', 'f']) {
+        const s = L[lane];
+        if (s && typeof s.step === 'number' && s.day === day && (s.drops || s.cap < top)) L[lane] = { ...s, step: Math.min(top, Math.max(s.step, top - 1)), cap: top, at: now, day };
+      }
+      await api.storage.local.set({ fcLadderFix: LADDER_FIX });
+      changed = true;
+    }
     for (const lane of ['g', 'f']) {
       let s = L[lane];
       if (!lanes.includes(lane) && s && typeof s.step === 'number') continue;   // only the lanes asked for move
       if (!s || typeof s.step !== 'number') { s = { step: 0, at: now, cap: top, day }; changed = true; }
       if (s.day !== day) { s = { step: Math.max(0, Math.min(s.step, top) - 1), at: now, cap: top, day }; changed = true; }
       const hit = Math.max(0, ...LADDER_LANES[lane].map(e => robot[e] || 0));
-      if (hit > s.at) {
+      const softHit = Math.max(0, ...LADDER_LANES[lane].map(e => soft[e] || 0));
+      if (hit <= s.at && softHit > s.at) {
+        const was = s.step;
+        s = { ...s, step: Math.max(0, s.step - 1), at: now, soft: (s.soft || 0) + 1 }; changed = true;
+        if (typeof PP_STATS !== 'undefined') { PP_STATS.add('keep.ladder.softDown'); if (was !== s.step) PP_STATS.pause(LADDER_LANES[lane].find(e => (soft[e] || 0) === softHit) || LADDER_LANES[lane][0], 'slower', { from: LADDER[was], to: LADDER[s.step], job: 'keep' }); }
+      } else if (hit > s.at) {
         const was = s.step;
         s = { ...s, step: Math.max(0, s.step - 2), at: now, drops: (s.drops || 0) + 1 }; s.cap = s.step; changed = true;
         if (typeof PP_STATS !== 'undefined') { PP_STATS.add('keep.ladder.down'); PP_STATS.pause(LADDER_LANES[lane].find(e => (robot[e] || 0) === hit) || LADDER_LANES[lane][0], 'slower', { from: LADDER[was], to: LADDER[s.step], job: 'keep' }); }

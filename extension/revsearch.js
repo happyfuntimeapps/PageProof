@@ -654,8 +654,10 @@ async function onLimited(t) {
   PP_STATS.add('eng.' + t.engine + '.limited');
   let fresh = false, ms = LIMIT_REST;
   try {
-    const st = await api.storage.local.get(['fcRobotAt', 'fcRest', 'fcRestWhy', 'fcRestAt', 'fcBlankAt']);
-    const ra = st.fcRobotAt || {}, rest = st.fcRest || {}, why = st.fcRestWhy || {}, rat = st.fcRestAt || {}, ba = st.fcBlankAt || {};
+    // 2026-12-11: a blank page drops the speed ladder one step (fcSoftAt), not two for the whole
+    // day like a real robot check (fcRobotAt): it climbs back after the next calm hour.
+    const st = await api.storage.local.get(['fcSoftAt', 'fcRest', 'fcRestWhy', 'fcRestAt', 'fcBlankAt']);
+    const ra = st.fcSoftAt || {}, rest = st.fcRest || {}, why = st.fcRestWhy || {}, rat = st.fcRestAt || {}, ba = st.fcBlankAt || {};
     ms = Date.now() - (ba[t.engine] || 0) < LIMIT_AGAIN ? LIMIT_REST : LIMIT_TEST;
     ra[t.engine] = Date.now();
     fresh = !(rest[t.engine] > Date.now());
@@ -664,7 +666,7 @@ async function onLimited(t) {
     if (fresh) PP_STATS.pause(t.engine, 'blank', { ms, job: job.kind });
     if (fresh) { rat[t.engine] = Date.now(); ba[t.engine] = Date.now(); why[t.engine] = 'blank'; }
     rest[t.engine] = Math.max(rest[t.engine] || 0, Date.now() + ms);
-    await api.storage.local.set({ fcRobotAt: ra, fcRest: rest, fcRestWhy: why, fcRestAt: rat, fcBlankAt: ba });
+    await api.storage.local.set({ fcSoftAt: ra, fcRest: rest, fcRestWhy: why, fcRestAt: rat, fcBlankAt: ba });
   } catch (e) { /* the rest is only a courtesy */ }
   const name = ENGINES[t.engine].short;
   finishTask(t, 'skip', name + ' sent a blank page: it is limiting searches from this internet connection for now. Not counted as "nothing found".');

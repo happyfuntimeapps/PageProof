@@ -35,7 +35,7 @@ const code = 'const engine = "google";\n' + piece('  const OWN =', '\n', 0) + '\
   ok(/msg\.type === 'rsLimited'\) \{ saveDiag\(t\.engine, 'blank', msg\.diag\);[^\n]*onLimited\(t\); \}/.test(RV), 'the search page handles rsLimited');
   const on = RV.slice(RV.indexOf('async function onLimited'), RV.indexOf('function captchaCleared'));
   ok(/finishTask\(t, 'skip'/.test(on) && !/finishTask\(t, 'done'/.test(on), 'a blank page finishes as skipped (not done), so it is not "nothing found"');
-  ok(/fcRest/.test(on) && /fcRobotAt/.test(on) && /fcRestWhy/.test(on), 'Google rests and the speed ladder steps down');
+  ok(/fcRest/.test(on) && /set\(\{ fcSoftAt: ra/.test(on) && !/fcRobotAt: ra/.test(on) && /fcRestWhy/.test(on), 'Google rests and the speed ladder steps down');
   ok(/saveDiag\(t\.engine, msg\.unreadable \? 'unreadable' : 'empty', msg\.diag\)/.test(RV) && /saveDiag\(t\.engine, 'blank', msg\.diag\)/.test(RV), 'empty and blank Google pages are kept for Copy details for support');
   ok(/fcEngineDiag/.test(fs.readFileSync(path.join(__dirname, '../../extension/ui/fc-health.js'), 'utf8')), 'Copy details for support lists them');
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
