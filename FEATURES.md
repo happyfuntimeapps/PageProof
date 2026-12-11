@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.147.5** (11 Dec 2026).
+Last updated: version **4.147.6** (11 Dec 2026).
 
 ---
 
@@ -447,6 +447,7 @@ Last updated: version **4.147.5** (11 Dec 2026).
 - **A failing search site is flagged early.** At the 3rd failure in a row (2nd if it never worked on that computer) Home and Health say so, with the reason, and the stuck page is saved for Claude. (4.147.2)
 - **Hide works on sites in other letters.** Sites like .рф are hidden for good, and show their readable name instead of the xn-- code. (4.147.4)
 - **Quiet Extensions page.** Page copies and outside pages never trigger "inline event handler" errors, and folders Drive can't open are listed on the client's page, not as errors. (4.147.5)
+- **Google speeds back up after a hiccup.** Only a real robot check slows Keep searching for the day; a blank page slows it one step for an hour. (4.147.6)
 
 ---
 
@@ -746,3 +747,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.147.3 | 10 Dec | Fix: Google Lens works on Chrome again |
 | 4.147.4 | 11 Dec | Fix: Hide works on sites in other letters, readable names |
 | 4.147.5 | 11 Dec | Fix: No more PageProof errors on the Extensions page |
+| 4.147.6 | 11 Dec | Fix: Google speeds back up sooner after a hiccup |

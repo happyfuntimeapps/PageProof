@@ -768,6 +768,7 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['Google speeds back up after a hiccup', 'Keep searching only stays slower for the day after a real "are you a robot?" check. A blank Google page now slows it by one step, and it speeds up again after the next calm hour. Today\'s slow-down is undone once by this update.'],
   ['No more PageProof errors on the Extensions page', 'Saving a page\'s HTML copy no longer reloads its pictures (which made Chrome log "inline event handler" errors), outside pages are cleaned more carefully before they are read, and a Drive folder PageProof can\'t open is only listed under Clients › Folders left out instead of also showing as an error.'],
   ['Hide works on sites written in other letters', 'Sites whose web address is in other letters (Russian .рф sites and similar) can now be hidden; before, Hide did nothing and their copies kept coming back. Their names also read normally (скачатьвидеосютуба.рф) instead of the xn-- code; point at the name to see the coded address.'],
   ['Google Lens works on Chrome again', 'On some Chrome PCs Google dropped every picture search and showed its home page, because PageProof jumped to Exact matches while Google was still setting the search up. PageProof now waits for Google\'s own page and uses its Exact matches link, which works on every browser. If Google ever drops a search like that again, PageProof says so straight away.'],
