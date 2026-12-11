@@ -149,8 +149,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   });
   const rv = await rp.evaluate(async POST => {
     // The Copies found steps above can reach the real LinkedIn, which answers GitHub's test
-    // computers with 999 ("too many requests"), so LinkedIn rests (pp-pace.js) and this read came
-    // back "paced" -> unknown on GitHub only. Start this check with no site resting.
+    // computers with 999. Start this check with no site resting, to be safe.
     await chrome.storage.local.remove('ppSiteRest'); await PP_PACE.load?.(); await new Promise(r => setTimeout(r, 200));
     job = { id: 't', pics: [{ i: 0, name: 'ours.jpg', blob: __ours, links: [] }], engines: ['google'] };
     const l = { url: POST, key: POST, site: 'linkedin.com', pic: 0, from: 'preview', pct: 100, inl: 60, tiles: 40, str: 1, mid: 1, n: 100, wall: 0, sv: SCORE_VERSION, engines: ['google'] };

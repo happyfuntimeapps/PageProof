@@ -42,8 +42,15 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     return { a, b, ms: Date.now() - t0 };
   });
   ok(p1c.a && !p1c.b && p1c.ms < 500, 'a search never waits: a busy site is refused at once (' + p1c.ms + ' ms)');
-  const p1d = await page.evaluate(async () => { await PP_PACE.note('https://www.linkedin.com/posts/x', 999); await PP_PACE.load(); const r = PP_PACE.resting('linkedin.com'); await chrome.storage.local.remove('ppSiteRest'); await PP_PACE.load(); return r; });
-  ok(p1d, "LinkedIn's 999 answer counts as too many requests");
+  const p1d = await page.evaluate(async () => {
+    await PP_PACE.note('https://www.linkedin.com/posts/x', 999); await PP_PACE.load(); const a = PP_PACE.resting('linkedin.com');
+    await PP_PACE.note('https://www.linkedin.com/posts/y', 429); await PP_PACE.load(); const b = PP_PACE.resting('linkedin.com');
+    // An old rest made by the 999 rule ends once, after the update.
+    await chrome.storage.local.remove('ppPaceLi999'); await PP_PACE.unrestLinkedIn(); await PP_PACE.load(); const c = PP_PACE.resting('linkedin.com');
+    await PP_PACE.note('https://www.linkedin.com/posts/z', 429); await PP_PACE.unrestLinkedIn(); await PP_PACE.load(); const d = PP_PACE.resting('linkedin.com');
+    await chrome.storage.local.remove('ppSiteRest'); await PP_PACE.load(); return { a, b, c, d };
+  });
+  ok(!p1d.a && p1d.b && !p1d.c && p1d.d, "LinkedIn's 999 (signed-out answer) is not 'too many requests', a real 429 still rests, old rests end once: " + JSON.stringify(p1d));
 
   // ---- 2. a 429 from their page: Instagram rests 1 hour, and nothing is fetched while it rests
   code = 429; hits = 0;
