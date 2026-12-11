@@ -110,7 +110,11 @@
     });
   }
   // A page answered: a 429 starts a rest.
-  const TOO_MANY = (status, url) => status === 429 || (status === 999 && siteOf(url) === 'linkedin.com');   // LinkedIn answers 999
+  // 2026-12-11: LinkedIn's 999 is NOT "too many requests". LinkedIn answers 999 to every plain read
+  // that isn't a signed-in browser (PageProof's reads never send your cookies), even the very first
+  // one of the day, so counting it made LinkedIn cool down after every single page (1h, 2h, 4h...).
+  // A 999 now only means "LinkedIn wouldn't show this page to a plain read"; a real 429 still rests.
+  const TOO_MANY = status => status === 429;
   // 4.94: a robot guard's answer. get(name) gives a response header. kind: 'page' (PageProof read a
   // page), 'pic' (a picture) or 'tab' (your own tab). A plain 403 on a picture is often only "no
   // hotlinking", so pictures and your tabs need the guard's own sign; a page read doesn't.
@@ -212,6 +216,7 @@
   // Background page only: watch for 429 answers from the social sites, in PageProof's own reads and
   // in your own tabs.
   function watch() {
+    unrestLinkedIn();
     try {
       api.webRequest.onCompleted.addListener(d => { if (TOO_MANY(d.statusCode, d.url)) rest(d.url, '429'); },
         { urls: ['*://*.instagram.com/*', '*://*.threads.net/*', '*://*.threads.com/*', '*://*.facebook.com/*', '*://*.x.com/*', '*://*.twitter.com/*', '*://*.tiktok.com/*', '*://*.linkedin.com/*', '*://*.tumblr.com/*', '*://*.youtube.com/*'], types: ['main_frame', 'sub_frame', 'xmlhttprequest'] });
@@ -228,11 +233,24 @@
     } catch (e) { /* no webRequest here */ }
   }
 
+  // 2026-12-11 (once): LinkedIn rests made by the old 999 rule end now, with their strikes.
+  async function unrestLinkedIn() {
+    try {
+      const F = 'ppPaceLi999';
+      if ((await api.storage.local.get(F))[F]) return;
+      await locked('linkedin.com', async () => {
+        const all = await load(), v = all['linkedin.com'];
+        if (v && (v.until || v.strikes)) { v.until = 0; v.strikes = 0; v.restAt = 0; v.why = ''; await save(all); }
+      });
+      await api.storage.local.set({ [F]: 1 });
+    } catch (e) { /* no storage here */ }
+  }
+
   // 4.94: one call for any background read: pictures by the picture pace, pages by the page pace.
   // Always answers (a 429 when the website rests right now), never sends cookies.
   globalThis.ppCalmFetch = async (url, kind = 'text', opts = {}) => {
     if (kind === 'blob' || kind === 'pic') return picFetch(url, { redirect: 'follow', ...opts });
     return (await pfetch(url, { redirect: 'follow', ...opts })) || new Response(null, { status: 429, statusText: 'PageProof is leaving this website alone for now' });
   };
-  globalThis.PP_PACE = { siteOf, baseOf, nameOf, restUntil, resting, rests, rest, note, guarded, turn, picTurn, picFetch, fetch: pfetch, watch, load, GAP, DAY };
+  globalThis.PP_PACE = { siteOf, baseOf, nameOf, restUntil, resting, rests, rest, note, guarded, turn, picTurn, picFetch, fetch: pfetch, watch, unrestLinkedIn, load, GAP, DAY };
 })();

@@ -273,9 +273,11 @@ const RS_DOCS = {
 // Copies you already marked Stolen always stay.
 // Also sites the team lead decided are not worth pursuing (Pinterest and Substack, 2026-12-02):
 // their links are dropped the same way, and copies found before stay off Copies found (Stolen stays).
+// And LinkedIn personal profiles (2026-12-11).
 const RS_FORUM = {
   HOST: /(^|\.)(reddit\.com|redd\.it|redditmedia\.com|reddituploads\.com)$/,
   NEVER: /(^|\.)(pinterest\.(com?\.)?[a-z]{2,3}|pin\.it|pinimg\.com|substack\.com|substackcdn\.com)$/,
+  LI_PERSON: /(^|\.)linkedin\.com$/,
   SUB: /^(forum|forums|boards)\./,
   PATH: /\/(forum|forums|threads)\/|\/(viewtopic|viewforum|showthread|forumdisplay|showpost)\.php|\/index\.php\?topic=|\/t\/[^/?#]+\/\d+(\/|$|\?|#)/i,
   is(site, url) {
@@ -284,6 +286,9 @@ const RS_FORUM = {
     h = h.replace(/^www\d?\./, '');
     if (!h) return false;
     if (RS_FORUM.HOST.test(h) || RS_FORUM.NEVER.test(h) || RS_FORUM.SUB.test(h)) return true;
+    // 2026-12-11 (Ben): LinkedIn personal profiles (linkedin.com/in/name, old /pub/name) are never
+    // pursued, so they never show. Company pages (/company/) and posts (/posts/) stay.
+    if (RS_FORUM.LI_PERSON.test(h) && path && /^\/(in|pub)\/[^/?#]/i.test(path)) return true;
     // Threads (the Meta app) is social media, not a forum.
     if (/(^|\.)threads\.(net|com)$/.test(h)) return false;
     return !!path && RS_FORUM.PATH.test(path);

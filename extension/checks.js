@@ -113,7 +113,7 @@ const PP_CHECKS = (() => {
       const r = await fetch(c.url, { credentials: 'omit', redirect: 'follow', signal: ctl.signal });
       clearTimeout(t);
       if (globalThis.PP_PACE) PP_PACE.note(r.url || c.url, r);
-      if (!r.ok) return { at, ok: false, status: r.status, why: 'The page answered ' + r.status, paced: r.status === 429 || r.status === 999 };
+      if (!r.ok) return { at, ok: false, status: r.status, why: r.status === 999 ? 'LinkedIn only shows this page to a signed-in browser' : 'The page answered ' + r.status, paced: r.status === 429 };
       if (!/html/i.test(r.headers.get('content-type') || 'html')) return { at, ok: false, why: 'Not a web page' };
       html = (await r.text()).slice(0, 3e6); final = r.url || c.url;
     } catch (e) { return { at, ok: false, why: 'The page did not answer' }; }
