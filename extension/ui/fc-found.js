@@ -995,7 +995,7 @@ async function ruleGate(c) {
     d.className = 'pp-ask rulegate';
     d.innerHTML = `<form method="dialog" style="display:flex;flex-direction:column;gap:12px;width:min(480px,86vw)">
       <b style="font-size:18px">Before you mark it Stolen</b>
-      <span class="muted" style="font-size:13.5px;overflow-wrap:anywhere">${esc(c.site)}</span>
+      <span class="muted" style="font-size:13.5px;overflow-wrap:anywhere">${siteShown(c.site)}</span>
       <label style="display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600">What kind of site is this? ${kindSelect(c, saved, 'gateKind')}<span class="faint" style="font-weight:400;font-size:12.5px">Saved for every copy on ${esc(FC.baseOf(c.site))}.</span></label>
       <div id="gateRules" style="display:flex;flex-direction:column;gap:6px"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button value="cancel" type="submit" class="btn">Cancel</button><button value="removed" type="submit" class="btn" id="gateRemove">Remove instead</button><button value="stolen" type="submit" class="btn stolen" id="gateStolen">Mark Stolen</button></div></form>`;
@@ -1282,7 +1282,7 @@ function copyRow(c) {
     <input type="checkbox" class="cpick" aria-label="Pick ${esc(isSoc(c) && c.acct ? c.acct.handle : c.site)}" data-act="pick" data-v="${esc(c.id)}" ${state.picked.includes(c.id) ? 'checked' : ''}>
     <div class="cpair" data-hover="${esc(c.id)}"><img class="ours" src="${oursImg(p)}" alt="" loading="lazy"><img class="thumb" src="${theirImg(c)}" alt="" loading="lazy" referrerpolicy="no-referrer"></div>
     <div class="cinfo">
-      ${isSoc(c) ? socLine(c) : `<div class="l1">${newSince(c)}<b>${esc(c.site)}</b>${limTag(c)}${ctryTag(c)}${popTag(c)}${done || c.status === 'later' ? tagFor(c) : ''}${embedTag(c)}${sigIcons(c)}${typeof ppRowTags === 'function' ? ppRowTags(c) : ''}${typeof clRowTag === 'function' ? clRowTag(c) : ''}${nfTag(c)}${c.status === 'removed' && c.removedBy === 'stopped' ? '<span class="tag grey" title="Removed when you stopped searching this photo. Search again on the client\'s photos page brings it back.">Photo stopped</span>' : ''}${c.status === 'removed' && c.removedBy === 'pagecheck' ? '<span class="tag grey" title="Their picture is on another website, and none of the pictures on their own page is your client\'s photo. Put back if you see it there.">Not on their page</span>' : ''}${c.status === 'removed' && c.removedBy === 'weakmaybe' ? '<span class="tag grey" title="A Maybe under 50% that nobody answered for 30 days. Put back if it is a copy.">Weak Maybe, never answered</span>' : ''}${c.status === 'removed' && c.removedBy && !['stopped', 'pagecheck', 'weakmaybe'].includes(c.removedBy) ? `<span class="tag grey" title="PageProof moved this to Removed by itself. Put back if it is a copy.">${c.removedBy === 'postcheck' ? 'Not in the post' : c.removedBy === 'weaksocial' ? 'Weak social match' : c.removedBy === 'linkcard' ? 'Link preview only' : c.otherShot ? 'Another shot of the same place' : c.foldedInto ? 'Same page as a better frame' : 'Removed by PageProof'}</span>` : ''}</div>`}
+      ${isSoc(c) ? socLine(c) : `<div class="l1">${newSince(c)}<b>${siteShown(c.site)}</b>${limTag(c)}${ctryTag(c)}${popTag(c)}${done || c.status === 'later' ? tagFor(c) : ''}${embedTag(c)}${sigIcons(c)}${typeof ppRowTags === 'function' ? ppRowTags(c) : ''}${typeof clRowTag === 'function' ? clRowTag(c) : ''}${nfTag(c)}${c.status === 'removed' && c.removedBy === 'stopped' ? '<span class="tag grey" title="Removed when you stopped searching this photo. Search again on the client\'s photos page brings it back.">Photo stopped</span>' : ''}${c.status === 'removed' && c.removedBy === 'pagecheck' ? '<span class="tag grey" title="Their picture is on another website, and none of the pictures on their own page is your client\'s photo. Put back if you see it there.">Not on their page</span>' : ''}${c.status === 'removed' && c.removedBy === 'weakmaybe' ? '<span class="tag grey" title="A Maybe under 50% that nobody answered for 30 days. Put back if it is a copy.">Weak Maybe, never answered</span>' : ''}${c.status === 'removed' && c.removedBy && !['stopped', 'pagecheck', 'weakmaybe'].includes(c.removedBy) ? `<span class="tag grey" title="PageProof moved this to Removed by itself. Put back if it is a copy.">${c.removedBy === 'postcheck' ? 'Not in the post' : c.removedBy === 'weaksocial' ? 'Weak social match' : c.removedBy === 'linkcard' ? 'Link preview only' : c.otherShot ? 'Another shot of the same place' : c.foldedInto ? 'Same page as a better frame' : 'Removed by PageProof'}</span>` : ''}</div>`}
       ${state.fDense ? '<span class="dline">' : ''}<a class="curl" href="${safeUrl(c.url)}" target="_blank" rel="noreferrer" data-act="openlink" title="Open this page in a new tab"><span>${esc(String(c.url || '').replace(/^https?:\/\/(www\.)?/, ''))}</span>${ic('ext', 13)}</a>${state.fDense ? `<span class="dname" title="Your photo">${esc(c.photoName)}</span></span>` : ''}${c.alts && c.alts.length ? `<span class="tag grey altn" title="${esc(c.alts.join('\n'))}" data-gloss="Same page">+${c.alts.length} ${c.alts.length === 1 ? 'address' : 'addresses'}</span>` : ''}
       <div class="l3">${esc(c.photoName)}<span class="l3x">${isSoc(c) && c.acct ? ' · ' + esc(c.site) : ''}${c.pct >= 0 && c.pct != null ? ` · <b class="num" data-gloss="Lines up">${c.pct}%</b> lines up` : ''} · ${esc(FC.USE[c.use][0])}${c.country ? ' · ' + esc(c.country) : ''} · found ${shortDate(c.firstSeen).toLowerCase()}</span></div>
       ${claimLine(c)}${typeof ppMaybeLine === 'function' ? (state.fDense ? '' : ppMaybeLine(c)) : ''}${typeof ppAsideRow === 'function' ? ppAsideRow(c) : ''}
@@ -1778,7 +1778,7 @@ function groupRow(b, cs, mk, wide) {
   const sites = [...new Set(cs.map(x => FC.baseOf(x.site)))];
   const photos = [...new Map(cs.map(x => [x.photo, x])).values()];
   const pics = (page ? photos : cs).slice(0, 5).map(x => `<img class="${page ? 'ours' : 'thumb'}" src="${page ? oursImg(FCD.photos.get(x.photo)) : theirImg(x)}" alt="" loading="lazy" referrerpolicy="no-referrer" style="width:52px;height:38px;object-fit:cover;border-radius:6px">`).join('');
-  const title = page ? `<b>${esc(c.site)}</b> <span class="tag copy">${photos.length} of your photos on this page</span>` : `<b>Same story on ${sites.length} sites</b> <span class="tag blue">${esc(cs.length + ' copies')}</span>`;
+  const title = page ? `<b>${siteShown(c.site)}</b> <span class="tag copy">${photos.length} of your photos on this page</span>` : `<b>Same story on ${sites.length} sites</b> <span class="tag blue">${esc(cs.length + ' copies')}</span>`;
   const sub = page ? `<a class="curl" href="${safeUrl(c.url)}" target="_blank" rel="noreferrer" data-act="openlink"><span>${esc(String(c.url || '').replace(/^https?:\/\/(www\.)?/, ''))}</span>${ic('ext', 13)}</a>`
     : `<span class="faint" style="overflow-wrap:anywhere">“${esc(c.title)}” · ${esc(sites.slice(0, 4).join(', '))}${sites.length > 4 ? ' and ' + (sites.length - 4) + ' more' : ''}. Often a news feed the client licenses.</span>`;
   const all = page ? 'all ' + photos.length : 'all ' + cs.length;
@@ -1868,7 +1868,7 @@ function bindHover() {
       const p = FCD.photos.get(c.photo);
       const card = hovCard = document.createElement('div'); card.className = 'hovcard';
       card.innerHTML = `<div class="pair"><div class="frame ours"><img src="${oursImg(p)}" alt=""><span class="lab">Your client's</span></div><div class="frame theirs"><img src="${theirImg(c)}" alt="" referrerpolicy="no-referrer"><span class="lab">Theirs</span></div></div>
-        <div class="row" style="gap:8px;font-size:13px"><b>${esc(c.site)}</b>${c.pct >= 0 && c.pct != null ? `<span class="muted">${c.pct}% lines up</span>` : ''}${c.w ? `<span class="faint" style="margin-left:auto">${c.w} × ${c.h}</span>` : ''}</div>`;
+        <div class="row" style="gap:8px;font-size:13px"><b>${siteShown(c.site)}</b>${c.pct >= 0 && c.pct != null ? `<span class="muted">${c.pct}% lines up</span>` : ''}${c.w ? `<span class="faint" style="margin-left:auto">${c.w} × ${c.h}</span>` : ''}</div>`;
       document.body.appendChild(card);
       ppLoadPics(card);
       const b = img.getBoundingClientRect();
@@ -2167,6 +2167,12 @@ async function drawerVerdict2(status, id, c) {
   await saved;     // the page is already drawn; this only lets a caller know when it is saved
 }
 
+// 2026-12-11 (Ben): a site in other letters reads as its real name (скачатьвидеосютуба.рф), not
+// the coded xn--... form; the coded web address shows when you point at it. Returns safe HTML.
+function siteShown(site) {
+  const s = String(site || ''), r = typeof RS_SITE !== 'undefined' && RS_SITE.show ? RS_SITE.show(s) : s;
+  return r === s ? esc(s) : `<span title="${esc('Web address in other letters. Coded form: ' + s)}">${esc(r)}</span>`;
+}
 async function hideSite(entry, label) {
   const was = state.open, cs = FCD ? FCD.copies : [];
   const e = RS_SITE.tidy(entry) || entry;
@@ -2180,12 +2186,13 @@ async function hideSite(entry, label) {
   });
   if (!RS_LISTS.hidden.includes(e)) {                 // not saved
     if (RS_LISTS.wholeSocial(e)) toast('A whole social site can\'t be hidden, only its accounts. Open a post and hide its account.');
+    else toast('Could not hide ' + (typeof RS_SITE !== 'undefined' && RS_SITE.show ? RS_SITE.show(e) : e) + '. It will still show.');
     return;
   }
   if (!state.recentHides.includes(e)) state.recentHides.push(e);
-  HIST.push({ label: (label || entry) + ' hidden', undo: async () => { await RS_LISTS.load(); await RS_LISTS.remove('hidden', e); }, open: was || undefined });
+  HIST.push({ label: (label || RS_SITE.show(entry)) + ' hidden', undo: async () => { await RS_LISTS.load(); await RS_LISTS.remove('hidden', e); }, open: was || undefined });
   const keptN = cs.filter(c => c.status === 'stolen' && RS_SITE.entryFor(c.site, c.url, [e])).length;
-  toastUndo(entry + ' hidden. It never shows again in any search.' + (keptN ? ' ' + plural(keptN, 'copy', 'copies') + ' you marked Stolen there stay' + (keptN === 1 ? 's' : '') + ' in your list.' : ''));
+  toastUndo(RS_SITE.show(entry) + ' hidden. It never shows again in any search.' + (keptN ? ' ' + plural(keptN, 'copy', 'copies') + ' you marked Stolen there stay' + (keptN === 1 ? 's' : '') + ' in your list.' : ''));
 }
 
 // What the Evidence report says about the use: dates, damages, credit line, signs it was on purpose.
@@ -2775,7 +2782,7 @@ V.review = async () => {
   const badge = soc ? `<span class="sbadge plat" style="--pc:${platOf(c).color}">${esc(platOf(c).short)}</span>` : `<span class="sbadge" style="--h:${hue(c.site)}" aria-hidden="true">${esc(ini(c.site))}</span>`;
   const who = soc
     ? `<div class="sn"><h2>${c.acct ? acctHtml(c.acct) : '<span style="color:var(--warn)">Account not found yet</span>'}</h2><span class="hdl">${esc(postWord(c))} · found ${shortDate(c.firstSeen).replace(/^(Today|Yesterday)/, m => m.toLowerCase())}</span></div>`
-    : `<div class="sn"><h2>${esc(c.site)}</h2><span class="hdl">${esc(FC.USE[c.use][0])} · found ${shortDate(c.firstSeen).replace(/^(Today|Yesterday)/, m => m.toLowerCase())}</span></div>`;
+    : `<div class="sn"><h2>${siteShown(c.site)}</h2><span class="hdl">${esc(FC.USE[c.use][0])} · found ${shortDate(c.firstSeen).replace(/^(Today|Yesterday)/, m => m.toLowerCase())}</span></div>`;
   const tags = knownTag(c) + xGoneTag(c) + spamTag(c) + repeatTag(c) + flagWords(c);
   const hasPct = c.pct >= 0 && c.pct != null;
   const match = `<div class="mbox ${c.match === 'same' ? 'same' : 'maybe'}">${hasPct ? `<div class="mn"><b class="num">${c.pct}%</b><span>lines up</span></div><div class="mbar"><i style="width:${c.pct}%"></i></div>` : '<div class="mbar none"></div>'}<span class="mpill">${c.match === 'same' ? 'Same photo' : 'Maybe the same'}</span></div>`;

@@ -50,11 +50,48 @@ const RS_SITE = {
     if (end) return '.' + end[1];
     if (!/^[a-z]+:\/\//.test(t)) t = 'http://' + t;
     const h = RS_SITE.of(t);
-    if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(h)) return '';
+    // 2026-12-11 (Ben): sites written in other letters (скачатьвидеосютуба.рф) reach PageProof
+    // coded as xn--... names, also the ending (.рф = .xn--p1ai). Those were refused here, so
+    // Hide did nothing and the copy came back after every hide.
+    if (!/^[a-z0-9.-]+\.([a-z]{2,}|xn--[a-z0-9-]+)$/.test(h)) return '';
     // "x.com/examplesports" or "site.com/forum": only that part of the site.
     let path = '';
     try { path = decodeURIComponent(new URL(t).pathname).replace(/\/+$/, ''); } catch (e) { /* none */ }
     return path && path !== '/' ? h + path : h;
+  },
+  // 2026-12-11: a site name the way people read it. Web addresses in other letters are kept as
+  // xn--... codes (punycode); this turns "xn--80aaademhwo0czaihgp8c1exb.xn--p1ai" back into
+  // "скачатьвидеосютуба.рф". Names without a coded part come back unchanged.
+  show(site) {
+    const s = String(site || '');
+    if (!/xn--/i.test(s)) return s;
+    return s.split('.').map(l => { if (!/^xn--/i.test(l)) return l; const d = RS_SITE.puny(l.slice(4).toLowerCase()); return d || l; }).join('.');
+  },
+  // The punycode decoder from RFC 3492 (what browsers use for these names). '' when it isn't valid.
+  puny(code) {
+    const base = 36, tMin = 1, tMax = 26, skew = 38, damp = 700;
+    const adapt = (delta, num, first) => { delta = first ? Math.floor(delta / damp) : delta >> 1; delta += Math.floor(delta / num); let k = 0; while (delta > 455) { delta = Math.floor(delta / 35); k += base; } return k + Math.floor(36 * delta / (delta + skew)); };
+    const dig = ch => { const c = ch.charCodeAt(0); return c >= 48 && c <= 57 ? c - 22 : c >= 97 && c <= 122 ? c - 97 : -1; };
+    const out = [], cut = code.lastIndexOf('-');
+    for (let j = 0; j < Math.max(0, cut); j++) { if (code.charCodeAt(j) >= 128) return ''; out.push(code.charCodeAt(j)); }
+    let n = 128, bias = 72, i = 0;
+    for (let ix = cut > 0 ? cut + 1 : 0; ix < code.length;) {
+      const old = i;
+      for (let w = 1, k = base; ; k += base) {
+        if (ix >= code.length) return '';
+        const d = dig(code[ix++]); if (d < 0) return '';
+        i += d * w;
+        const t = k <= bias ? tMin : k >= bias + tMax ? tMax : k - bias;
+        if (d < t) break;
+        w *= base - t;
+        if (i > 0x10FFFF * 4) return '';
+      }
+      bias = adapt(i - old, out.length + 1, old === 0);
+      n += Math.floor(i / (out.length + 1)); i %= out.length + 1;
+      if (n > 0x10FFFF) return '';
+      out.splice(i++, 0, n);
+    }
+    try { return String.fromCodePoint(...out); } catch (e) { return ''; }
   },
   // Does a link fall under a "site.com/part" entry?
   underPath(url, entry) {
