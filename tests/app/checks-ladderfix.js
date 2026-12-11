@@ -1,8 +1,7 @@
 // Speed back up after our own failures (Ben, 2026-12-11): only a real robot check holds the speed
 // ladder 2 steps down for the day; a blank Google page drops it one step and it climbs back after
 // the next calm hour; the once-after-update fix undoes today's slow-down; a reCAPTCHA frame on a
-// normal results page is not a robot check; LinkedIn's 999 to a signed-out read never rests it,
-// and the once-after-update fix forgets LinkedIn's rests. Made-up data only.
+// normal results page is not a robot check. Made-up data only.
 const fs = require('fs'), path = require('path');
 const { start } = require('./h.js');
 let fails = 0;
@@ -46,29 +45,11 @@ const EXT = path.join(__dirname, '../../extension');
   ok(M.g === 2 && M.cap === 3 && M.f === 3 && M.flag === '2026-12-11', 'after the update, today\'s slowed Google goes back to one step below the fastest (others untouched) ' + JSON.stringify(M));
   ok(M.again === 0, 'the fix runs only once');
 
-  // ---- 3. LinkedIn 999
-  const P = await page.evaluate(async () => {
-    await chrome.storage.local.remove('ppSiteRest'); await PP_PACE.load();
-    await PP_PACE.note('https://www.linkedin.com/posts/x', 999); await PP_PACE.load();
-    const a = PP_PACE.resting('linkedin.com');
-    await PP_PACE.note('https://www.linkedin.com/posts/x', 429); await PP_PACE.load();
-    const b = PP_PACE.resting('linkedin.com');
-    const forgot = await PP_PACE.forgetLinkedIn999(); await PP_PACE.load();
-    const c = PP_PACE.resting('linkedin.com');
-    await chrome.storage.local.remove('ppSiteRest'); await PP_PACE.load();
-    return { a, b, c, forgot };
-  });
-  ok(!P.a, 'LinkedIn\'s 999 to a PageProof read does not rest LinkedIn');
-  ok(P.b, 'a real 429 from LinkedIn still rests it');
-  ok(P.forgot && !P.c, 'the once-after-update fix forgets LinkedIn\'s rest');
   await ctx.close().catch(() => {});
 
   // ---- 4. source wiring
-  const RS = fs.readFileSync(path.join(EXT, 'rsearch.js'), 'utf8'), BG = fs.readFileSync(path.join(EXT, 'background.js'), 'utf8'), CK = fs.readFileSync(path.join(EXT, 'checks.js'), 'utf8'), PC = fs.readFileSync(path.join(EXT, 'pp-pace.js'), 'utf8');
+  const RS = fs.readFileSync(path.join(EXT, 'rsearch.js'), 'utf8');
   ok(/iframe\[src\*="recaptcha"\]'\) && !document\.querySelector\('#rso, #search'\)/.test(RS), 'a reCAPTCHA frame on a normal Google results page is not a robot check');
-  ok(/ppLiFix/.test(BG) && /forgetLinkedIn999/.test(BG), 'the update forgets LinkedIn\'s rests once');
-  ok(/paced: r\.status === 429 \}/.test(CK), 'a 999 page check is not "read again later" forever');
-  ok(/liSignedIn\(\)\.then/.test(PC), 'a 999 in a tab rests LinkedIn only while signed in');
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.log('CRASH', e); process.exit(1); });

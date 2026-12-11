@@ -110,14 +110,7 @@
     });
   }
   // A page answered: a 429 starts a rest.
-  // 2026-12-11 (Ben: "LinkedIn cools down every time after 1 search"): LinkedIn answers 999
-  // ("request denied") to EVERY page read that carries no sign-in, and PageProof's own reads never
-  // send cookies. So the first LinkedIn read of a search got 999, LinkedIn rested an hour, then 2,
-  // 4, 8, 12 hours ("time 5 today", 1 of 150 read). A 999 to one of PageProof's reads only means
-  // "LinkedIn won't show this page signed out": that page is left unread, no rest. Only a real
-  // 429, or a 999 in a browser tab (your own LinkedIn tab, signed in), still rests LinkedIn.
-  const TOO_MANY = status => status === 429;
-  const LI_DENIED = (status, url) => status === 999 && siteOf(url) === 'linkedin.com';
+  const TOO_MANY = (status, url) => status === 429 || (status === 999 && siteOf(url) === 'linkedin.com');   // LinkedIn answers 999
   // 4.94: a robot guard's answer. get(name) gives a response header. kind: 'page' (PageProof read a
   // page), 'pic' (a picture) or 'tab' (your own tab). A plain 403 on a picture is often only "no
   // hotlinking", so pictures and your tabs need the guard's own sign; a page read doesn't.
@@ -133,7 +126,6 @@
   function note(url, r, kind = 'page') {
     const status = typeof r === 'number' ? r : r && r.status;
     if (TOO_MANY(status, url)) return rest(url, '429');
-    if (LI_DENIED(status, url)) { try { if (typeof PP_STATS !== 'undefined') PP_STATS.add('limit.999.linkedin'); } catch (e) { /* no stats */ } return null; }
     if (r && typeof r === 'object' && r.headers) { const why = guarded(status, n => r.headers.get(n), kind); if (why) return rest(url, why); }
     return null;
   }
@@ -221,12 +213,7 @@
   // in your own tabs.
   function watch() {
     try {
-      api.webRequest.onCompleted.addListener(d => {
-        if (TOO_MANY(d.statusCode, d.url)) return rest(d.url, '429');
-        // A 999 only counts in a page tab while you are signed in to LinkedIn: signed out (or in
-        // PageProof's own reads) LinkedIn answers 999 to everything, however slowly it is read.
-        if (LI_DENIED(d.statusCode, d.url) && d.tabId >= 0 && d.type === 'main_frame') liSignedIn().then(on => { if (on) rest(d.url, '429'); else note(d.url, 999); });
-      },
+      api.webRequest.onCompleted.addListener(d => { if (TOO_MANY(d.statusCode, d.url)) rest(d.url, '429'); },
         { urls: ['*://*.instagram.com/*', '*://*.threads.net/*', '*://*.threads.com/*', '*://*.facebook.com/*', '*://*.x.com/*', '*://*.twitter.com/*', '*://*.tiktok.com/*', '*://*.linkedin.com/*', '*://*.tumblr.com/*', '*://*.youtube.com/*'], types: ['main_frame', 'sub_frame', 'xmlhttprequest'] });
     } catch (e) { /* no webRequest here */ }
     // 4.94: a robot check or "Access denied" page in one of your own tabs (any website): PageProof
@@ -247,19 +234,5 @@
     if (kind === 'blob' || kind === 'pic') return picFetch(url, { redirect: 'follow', ...opts });
     return (await pfetch(url, { redirect: 'follow', ...opts })) || new Response(null, { status: 429, statusText: 'PageProof is leaving this website alone for now' });
   };
-  async function liSignedIn() {
-    try { return !!(api.cookies && (await api.cookies.getAll({ domain: 'linkedin.com', name: 'li_at' })).length); } catch (e) { return false; }
-  }
-  // 2026-12-11: once after this update, LinkedIn's rests from the 999 mix-up above are forgotten
-  // (it was "cooling down until 9:18 PM" after 1 read today).
-  async function forgetLinkedIn999() {
-    return locked('linkedin.com', async () => {
-      const all = await load(), v = all['linkedin.com'];
-      if (!v || !(v.until || v.strikes)) return false;
-      all['linkedin.com'] = { ...v, until: 0, strikes: 0, restAt: 0, why: '' };
-      await save(all);
-      return true;
-    });
-  }
-  globalThis.PP_PACE = { forgetLinkedIn999, siteOf, baseOf, nameOf, restUntil, resting, rests, rest, note, guarded, turn, picTurn, picFetch, fetch: pfetch, watch, load, GAP, DAY };
+  globalThis.PP_PACE = { siteOf, baseOf, nameOf, restUntil, resting, rests, rest, note, guarded, turn, picTurn, picFetch, fetch: pfetch, watch, load, GAP, DAY };
 })();
