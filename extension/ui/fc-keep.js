@@ -385,7 +385,7 @@ V.keep = async () => {
     const g = lad && lad.g ? lad.g : { step: 0 }, f = lad && lad.f ? lad.f : { step: 0 };
     const dropped = lad && lad.g && lad.g.day === new Date().toDateString() && lad.g.drops;
     const ladOn = k.ladder !== false;
-    const ladder = pace !== 'Faster' ? '' : row(KC.purple, KI.step, 'Speed ladder', 'On Faster, it speeds up one step after every hour without a robot check. If a site asks, it rests an hour and comes back two steps slower for the day.',
+    const ladder = pace !== 'Faster' ? '' : row(KC.purple, KI.step, 'Speed ladder', 'On Faster, it speeds up one step after every hour without a robot check. If a site asks "are you a robot?", it rests and comes back two steps slower for the day. A blank Google page only slows it one step, and it speeds up again after the next calm hour.',
       `${ladOn ? `<span class="ktag ${dropped ? 'warn' : 'ok'}">Step ${g.step + 1} of ${nn}</span>` : '<span class="kfaint">Off: 1 photo every 2 min</span>'}${kSwitch('data-act="keepladder"', ladOn, 'Speed ladder')}`,
       ladOn ? `<div class="ksub"><div class="ladder kladder" role="img" aria-label="Speed step ${g.step + 1} of ${nn}">${FC.LADDER.slice(0, nn).map((sec, i) => `<span class="${i <= g.step ? 'on' : ''}" style="height:${30 + i * 70 / Math.max(1, nn - 1)}%"><small>${secWords(sec)}</small></span>`).join('')}</div>
         <span class="kmuted">Now: Google 1 photo every ${secWords(FC.LADDER[g.step])}, Yandex and Bing every ${secWords(FC.LADDER[f.step] / 2)}. About ${Math.round(rate.googlePerDay).toLocaleString()} Google searches a day.${dropped ? ' A site asked "are you a robot" today, so it stays at this step until tomorrow.' : g.step < nn - 1 ? ' Next step after an hour with no robot check.' : ''}</span>

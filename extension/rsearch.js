@@ -33,7 +33,10 @@
     const p = location.pathname, t = (document.title + ' ' + (document.body ? document.body.innerText.slice(0, 1500) : '')).toLowerCase();
     // Google's real robot check is its /sorry/ page (with a captcha form or reCAPTCHA box). A normal
     // results page is never treated as one, whatever its words say (4.125).
-    if (engine === 'google') return p.startsWith('/sorry') || !!document.querySelector('#captcha-form, form[action*="/sorry/"], iframe[src*="recaptcha"]');
+    // 2026-12-11: a reCAPTCHA frame alone only counts when the page has no results list: Google
+    // also loads invisible reCAPTCHA frames on normal pages, and a false robot check slowed Keep
+    // searching for the whole day.
+    if (engine === 'google') return p.startsWith('/sorry') || !!document.querySelector('#captcha-form, form[action*="/sorry/"]') || (!!document.querySelector('iframe[src*="recaptcha"]') && !document.querySelector('#rso, #search'));
     if (engine === 'yandex') return /showcaptcha|checkcaptcha/.test(p) || !!document.querySelector('.CheckboxCaptcha, .AdvancedCaptcha, form[action*="captcha"]');
     return !!document.querySelector('#b_captcha, iframe[src*="challenges.cloudflare"], iframe[src*="captcha"]') || /verify you are a human|one last step|solve the challenge/.test(t);
   }
