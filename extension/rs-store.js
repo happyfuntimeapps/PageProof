@@ -278,7 +278,7 @@ const RS_FORUM = {
   HOST: /(^|\.)(reddit\.com|redd\.it|redditmedia\.com|reddituploads\.com)$/,
   NEVER: /(^|\.)(pinterest\.(com?\.)?[a-z]{2,3}|pin\.it|pinimg\.com|substack\.com|substackcdn\.com)$/,
   LI_PERSON: /(^|\.)linkedin\.com$/,
-    SUB: /^(forum|forums|boards)\./,
+  SUB: /^(forum|forums|boards)\./,
   PATH: /\/(forum|forums|threads)\/|\/(viewtopic|viewforum|showthread|forumdisplay|showpost)\.php|\/index\.php\?topic=|\/t\/[^/?#]+\/\d+(\/|$|\?|#)/i,
   is(site, url) {
     let h = String(site || '').toLowerCase(), path = '';
