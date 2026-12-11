@@ -768,6 +768,7 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['Hiding a Cloud Run site hides every version of it', 'Sites on Google Cloud Run (names like abc---app-123-lz.a.run.app) and App Engine come back under a new name each time their owner puts up a new version, so hiding one let the next one in. Hide now offers "This site, every version", which keeps all of them out. Hiding all of run.app is still offered, with a warning.'],
   ['LinkedIn no longer cools down after every page', 'LinkedIn answers "999" to any read from a browser that isn\'t signed in, and PageProof took that as "too many requests", so LinkedIn rested after every single page. Now only a real "too many requests" makes LinkedIn rest, and any rest left from the old rule ends after this update.'],
   ['LinkedIn personal profiles never show', 'Links to someone\'s personal LinkedIn profile (linkedin.com/in/...) are now dropped from every search, and ones found before are cleared out of Copies found (ones you already marked Stolen stay). LinkedIn company pages and posts still show.'],
   ['Google speeds back up after a hiccup', 'Keep searching only stays slower for the day after a real "are you a robot?" check. A blank Google page now slows it by one step, and it speeds up again after the next calm hour. Today\'s slow-down is undone once by this update.'],

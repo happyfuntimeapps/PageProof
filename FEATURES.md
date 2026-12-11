@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.147.7** (11 Dec 2026).
+Last updated: version **4.147.8** (11 Dec 2026).
 
 ---
 
@@ -450,6 +450,7 @@ Last updated: version **4.147.7** (11 Dec 2026).
 - **Google speeds back up after a hiccup.** Only a real robot check slows Keep searching for the day; a blank page slows it one step for an hour. (4.147.6)
 - **LinkedIn's signed-out answer (999) is not "too many requests".** Only a real 429 rests LinkedIn. (4.147.7)
 - **LinkedIn personal profiles (linkedin.com/in/...) never show.** Company pages and posts still do. (4.147.7)
+- **Hide covers every version of Cloud Run / App Engine sites.** New version names of a hidden site stay hidden. (4.147.8)
 
 ---
 
@@ -751,3 +752,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.147.5 | 11 Dec | Fix: No more PageProof errors on the Extensions page |
 | 4.147.6 | 11 Dec | Fix: Google speeds back up sooner after a hiccup |
 | 4.147.7 | 11 Dec | Fix: LinkedIn stops cooling down after every page; LinkedIn personal profiles dropped |
+| 4.147.8 | 11 Dec | Fix: Hide covers every version of Cloud Run sites |
