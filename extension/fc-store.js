@@ -1091,7 +1091,12 @@ const FC = (() => {
             const name = String(dir.name || rel.split('/').pop() || ''), len = (cf.driveLabel || '').length + 1 + rel.length;
             const why = /[. ]$/.test(name) ? 'dot' : len > 245 ? 'long' : (e && e.name === 'NotFoundError') ? 'gone' : 'other';
             (cf.badDirs || (cf.badDirs = [])).push({ rel, why, len });
-            console.warn('PageProof could not read a folder: ' + ((e && e.name) || 'Error') + ' · ' + ({ dot: 'name ends in a dot or space', long: 'address about ' + len + ' letters long', gone: 'moved or deleted while reading', other: 'Drive did not answer' })[why] + ' · ' + (depth + 1) + ' folders deep');
+            // 4.147.5: written to PageProof's own error diary only, not the console: the client's
+            // page already lists the folder under "Folders left out" with the reason, and a console
+            // warning showed up as an error on the browser's Extensions page for something only
+            // the folder's owner can change (shorter names, or a folder moved up).
+            const msg = ((e && e.name) || 'Error') + ' · ' + ({ dot: 'name ends in a dot or space', long: 'address about ' + len + ' letters long', gone: 'moved or deleted while reading', other: 'Drive did not answer' })[why] + ' · ' + (depth + 1) + ' folders deep';
+            if (typeof PP_GUARD !== 'undefined') PP_GUARD.note('PageProof could not read a folder', msg); else console.info('PageProof could not read a folder: ' + msg);
             return;
           }
           await new Promise(r => setTimeout(r, 1500));

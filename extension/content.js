@@ -278,7 +278,12 @@
     // Save a copy of the page's HTML before we add any labels.
     let html = null;
     if (wantHtml) {
-      const copy = document.documentElement.cloneNode(true);
+      // 4.147.5: the copy is made in a separate, empty document that never loads anything. A copy
+      // made in the page itself started loading its pictures again, and a picture with the page's
+      // own onload= / onerror= made Chrome log "Executing inline event handler violates Content
+      // Security Policy" for PageProof. The saved HTML is exactly the same.
+      const inert = document.implementation.createHTMLDocument('');
+      const copy = inert.importNode(document.documentElement, true);
       // PageProof's own bits (video bar, notes, the capture card) are never part of the page's copy.
       copy.querySelectorAll('pageproof-vidbar, pageproof-note, pageproof-progress').forEach(e => e.remove());
       // Point every picture at the exact file the browser is showing right now.
@@ -297,7 +302,7 @@
       const origCanvas = document.querySelectorAll('canvas'), copyCanvas = copy.querySelectorAll('canvas');
       origCanvas.forEach((cv, i) => {
         try {
-          const img = document.createElement('img');
+          const img = inert.createElement('img');
           img.src = cv.toDataURL('image/png');
           img.width = cv.clientWidth; img.height = cv.clientHeight;
           copyCanvas[i] && copyCanvas[i].replaceWith(img);
@@ -309,7 +314,7 @@
       });
       copy.querySelectorAll('script, noscript').forEach(s => s.remove());
       const head = copy.querySelector('head') || copy;
-      const base = document.createElement('base');
+      const base = inert.createElement('base');
       base.href = location.href;
       head.prepend(base);
       html = '<!DOCTYPE html>\n<!-- Saved by PageProof from ' + location.href +
