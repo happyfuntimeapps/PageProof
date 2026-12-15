@@ -631,6 +631,12 @@ async function readPostPicsInTab() {
   }
   return out.slice(0, 15);
 }
+// Runs in the post's tab: the post is there and shows only a link preview card (X, LinkedIn,
+// Facebook), so "no picture" is the right answer for it.
+function postCardOnlyInTab() {
+  const root = document.querySelector('[role="dialog"] [role="article"], [role="main"] [role="article"], article');
+  return !!root && !!root.querySelector('[data-testid="card.wrapper"], [data-testid="card.layoutLarge.media"], [data-testid="card.layoutSmall.media"], .feed-shared-article, .update-components-article, a[href*="l.facebook.com"]');
+}
 // ---------------------------------------------------------------- hidden post dates (4.94)
 // Reads every date the open post holds for itself (postdate.js readHere) and keeps them on the copy.
 async function datesFromTab(c, tabId, video) {
@@ -697,7 +703,11 @@ async function postInBrowser(c, ours) {
     await datesFromTab(c, tab.id).catch(() => {});
     const urls = (res && res.result) || [];
     // 2026-12-10 (picks 1, 14): a post that opened but showed no picture is counted per site (and kept for Claude).
-    if (typeof PP_SELF !== 'undefined' && !PP_SOCIAL.halt.on) PP_SELF.reader('post', c.url, !urls.length, !urls.length ? await PP_SELF.pageOf(tab.id, 'post', c.url) : '');
+    // 2026-12-15 (Ben's problem pages): an X post that only shares a link shows the article's
+    // preview card and no picture of its own. That post did read fine, so it is not counted blank.
+    let cardOnly = false;
+    if (!urls.length) { try { const [cr] = await api.scripting.executeScript({ target: { tabId: tab.id }, func: postCardOnlyInTab }); cardOnly = !!(cr && cr.result); } catch (e) { /* tab gone */ } }
+    if (typeof PP_SELF !== 'undefined' && !PP_SOCIAL.halt.on) PP_SELF.reader('post', c.url, !urls.length && !cardOnly, !urls.length && !cardOnly ? await PP_SELF.pageOf(tab.id, 'post', c.url) : '');
     if (!urls.length) return null;                     // signed out, or the post is gone
     let n = 0, unsure = false;
     if (PP_SOCIAL.halt.on) return { held: true };       // paused while the post was open

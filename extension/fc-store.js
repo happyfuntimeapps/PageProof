@@ -2742,13 +2742,16 @@ const FC = (() => {
   // search: { photoId: { e: ['google'], at } } in storage fcOwed (newest 5,000). Keep searching
   // gives owed photos every other turn on that site once the rest is over (runner.js).
   let oweChain = Promise.resolve();
-  function oweUpdate(p, done, quick) {
+  // 2026-12-15: `more` = sites that had a one-off hiccup with this photo (Bing turned it down, a
+  // server error page): owed too, so the photo gets its search there on a later turn.
+  function oweUpdate(p, done, quick, more) {
     const run = async () => {
       const st = await api.storage.local.get(['rsSettings', 'fcRest', 'fcOwed']);
       const on = { google: true, yandex: true, bing: true, ...(((st.rsSettings || {}).engines) || {}) };
       const rest = st.fcRest || {}, broken = await brokenEngines(), now = Date.now();
       const owe = new Set((p.owe || []).filter(e => on[e]));
       for (const e of done) owe.delete(e);
+      for (const e of more || []) if (on[e] && !done.includes(e)) owe.add(e);
       for (const e of OWE_ENGINES) if (on[e] && !done.includes(e) && !(quick && e === 'google') && ((rest[e] || 0) > now || broken[e])) owe.add(e);
       const ix = st.fcOwed || {}, had = ix[p.id];
       if (owe.size) { p.owe = [...owe]; ix[p.id] = { e: p.owe, at: (had && had.at) || now }; } else { delete p.owe; delete ix[p.id]; }
@@ -3451,7 +3454,7 @@ const FC = (() => {
       // 4.42 bursts: this frame found copies, so the frames that waited behind it go now.
       if (fresh > 0) await wakeBurst(p).catch(() => {});
     }
-    if (opts.engines && !opts.shared) await oweUpdate(p, opts.engines, quick);
+    if (opts.engines && !opts.shared) await oweUpdate(p, opts.engines, quick, opts.owe);
     if (opts.crop) { p.cropAt = now; if (typeof PP_STATS !== 'undefined' && opts.crop.found) PP_STATS.add('keep.crop.found'); cropNote(!!opts.crop.found).catch(() => {}); }
     // Smart big shoots: found on a site where this client sells (their paper, agency, own site):
     // the frame is Published, searched every 7 days and never rests.

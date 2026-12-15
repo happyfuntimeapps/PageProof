@@ -31,12 +31,28 @@ const list = kind => { try { return fs.readdirSync(path.join(DIR, kind)).filter(
       if (e.followers && !(f.followers >= e.followers)) bad.push('followers ' + f.followers);
       if (e.verified && f.verified !== e.verified) bad.push('check ' + f.verified);
       if (e.type && f.type !== e.type) bad.push('type ' + f.type);
+      if ('gone' in e && !!f.gone !== e.gone) bad.push('gone ' + !!f.gone);
       ok(!bad.length, p.file + ': account details read (' + (bad.length ? 'wrong: ' + bad.join(', ') : [f.name, f.followers, f.verified, f.type].join(' / ')) + ')');
     } else {
       const got = await tab.evaluate(src => { (0, eval)(src); const r = globalThis.PP_POSTDATE.readHere({}); const b = globalThis.PP_POSTDATE.combine(r.found.filter(x => x.from !== 'link')); return b && b.ms ? b.ms : (r.found.find(x => x.ms) || {}).ms || 0; }, dateSrc);
       const off = got ? Math.abs(got - Date.parse(p.want.day + 'T12:00:00Z')) / 864e5 : Infinity;
       ok(off <= 1.5, p.file + ': post date read as ' + (got ? new Date(got).toISOString().slice(0, 10) : 'nothing') + ', should be ' + p.want.day);
     }
+  }
+  // 2026-12-15 (Ben's problem page from an ASP.NET shop): the whole page sits inside one <form>,
+  // and its picture must still count as the page's own. A real sign-up form's picture does not.
+  {
+    const src = fs.readFileSync(path.join(__dirname, '../../extension/revsearch.js'), 'utf8');
+    const code = src.slice(src.indexOf('const smallForm'), src.indexOf('// Has the page any words or pictures'));
+    const r = await app.evaluate(code => {
+      const run = h => new Function('doc', code + '; return pagePictures(doc, "https://shop.example/art/1", false);')(new DOMParser().parseFromString(h, 'text/html'));
+      return {
+        wrap: run('<html><body><form id="form"><header><img src="/Images/shop-logo"></header><h1>Harbour at dawn, 1980</h1><img src="https://cdn.example/art/1001_1.jpg" alt="x" class="img-responsive"></form></body></html>'),
+        small: run('<html><body><h1>Story</h1><form class="signup"><img src="https://cdn.example/join-us.jpg"></form></body></html>')
+      };
+    }, code);
+    ok(r.wrap.includes("https://cdn.example/art/1001_1.jpg"), 'A page inside one big <form> (ASP.NET sites) still gives its own picture: ' + JSON.stringify(r.wrap));
+    ok(!r.small.includes('https://cdn.example/join-us.jpg'), 'A picture inside a small sign-up form is still not the page\'s own');
   }
   // Saved pages: scripts out, data blocks (JSON, never run) kept when asked, a no-code rule on top.
   const d = await app.evaluate(() => {

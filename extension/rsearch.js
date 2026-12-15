@@ -368,6 +368,12 @@
     && ![...document.querySelectorAll('.iacfmit a[m]')].some(a => /"(purl|murl)"/.test(a.getAttribute('m') || '') || /mediaurl=/i.test(a.getAttribute('href') || ''));
   // Bing's own results page is showing (its "Pages with this image" tab is there), so no links
   // means Bing found no pages with this picture, not that Bing is broken.
+  // 2026-12-15 (Ben's problem pages): Bing sometimes refuses the picture itself ("Unable to process
+  // this search. Please try a different image or keywords.") and shows a word search under it.
+  // That is Bing turning down one photo, not Bing changing its page.
+  const bingRefused = () => [...document.querySelectorAll('#bcid-err-msg, #error-title, .errmsg, .error-title')].some(e => /unable to process this search/i.test(e.textContent || '') && e.getClientRects().length);
+  // A search site's own "server error" page (Google: "502. That's an error."): a short hiccup.
+  const serverError = () => { const t = ((document.body && document.body.innerText) || '').slice(0, 400); return /\b50[0-4]\.?\s+That[’']s an error\b/i.test(t) || /^\s*(?:50[0-4]\b|Service Unavailable|Bad Gateway|Gateway Time-?out)/i.test(t); };
   const bingPageOk = () => location.pathname === '/search' && !!(document.querySelector('.vs-ema') || document.querySelector('a[href*="vsa=3"]'));
   // Works on any layout: every link that leaves the search site, with the text and picture
   // nearest to it. Used for Google, and as a backup when the other sites change their pages.
@@ -477,6 +483,7 @@
       const u = new URL(location.href), bc = u.searchParams.get('bcid') || '1';
       if (u.searchParams.get('vsa') !== '2' && sessionStorage.getItem('ppBingVsa2') !== bc) { sessionStorage.setItem('ppBingVsa2', bc); u.searchParams.set('vsa', '2'); location.replace(u.href); return; }
       const got = bingLinks();
+      if (!got.length && bingRefused()) return send({ type: 'rsResults', links: [], pageUrl: location.href, refused: true, tm: { read: readMs } });
       if (!got.length) return send({ type: 'rsResults', links: [], pageUrl: location.href, wordSearch: true, tm: { read: readMs } });
     }
     let links = engine === 'yandex' ? yandexLinks() : engine === 'bing' ? bingLinks() : [];
@@ -513,6 +520,7 @@
     // Drop duplicates and tiny junk.
     const seen = new Set();
     links = links.filter(l => l.url && !seen.has(l.url) && seen.add(l.url)).slice(0, 150);
+    if (!links.length && engine === 'bing' && bingRefused()) return send({ type: 'rsResults', links: [], pageUrl: location.href, refused: true, tm: { read: readMs } });
     if (!links.length && resultsLookFull()) return send({ type: 'rsResults', links, pageUrl: location.href, unreadable: true, diag: diag || googleDiag(), page: pageCopy() });
     const read1 = +(sessionStorage.getItem('ppGoogleRead1') || 0); sessionStorage.removeItem('ppGoogleRead1');
     await send({ type: 'rsResults', links, pageUrl: location.href, pageOk: engine === 'bing' && bingPageOk(), diag, tm: { read: readMs + read1, read1 } });
@@ -654,9 +662,14 @@
     try {
       if (hi.stage === 'upload') { await upload(hi.pic); }
       // Pages that change without reloading (Yandex, Bing): keep checking the address.
-      const until = Date.now() + 40000;
+      const until = Date.now() + 40000, t0 = Date.now();
+      let again = false;
       while (Date.now() < until) {
         if (robotCheck()) { send({ type: 'rsCaptcha', seen: robotSeen() }); return; }
+        if (serverError()) { send({ type: 'rsFail', hiccup: true, why: ENGINE_NAME[engine] + ' had a short server hiccup (its own error page), so this photo is searched there again later' }); return; }
+        // 2026-12-15 (Ben's problem pages): Yandex sometimes stays on its start page after the
+        // picture was handed over. It gets the picture once more before giving up.
+        if (engine === 'yandex' && hi.stage === 'upload' && !again && Date.now() - t0 > 15000 && !new URL(location.href).searchParams.get('cbir_id')) { again = true; await upload(hi.pic).catch(() => {}); }
         const step = await onResultsPage();
         if (step === 'moved') return;
         if (step === 'read') { await readResults(); return; }
