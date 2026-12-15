@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.147.10** (15 Dec 2026).
+Last updated: version **4.148.0** (15 Dec 2026).
 
 ---
 
@@ -453,6 +453,7 @@ Last updated: version **4.147.10** (15 Dec 2026).
 - **Hide covers every version of Cloud Run / App Engine sites.** New version names of a hidden site stay hidden. (4.147.8)
 - **Problem pages from Dec 14 fixed.** Facebook/LinkedIn/TikTok names in their new layouts, gone accounts not counted as broken, whole-page forms, link-only X posts, Bing "Unable to process" and Google 502 no longer rest a search site. (4.147.9)
 - **All sites silent at once isn't the sites' fault.** When Google, Yandex and Bing all give no answer for the same photo, none of them is counted as failing. (4.147.10)
+- **Internet down pauses searching.** Keep searching and big searches wait while the internet is down and carry on by themselves after; the search sites are not blamed. (4.148)
 
 ---
 
@@ -757,3 +758,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.147.8 | 11 Dec | Fix: Hide covers every version of Cloud Run sites |
 | 4.147.9 | 15 Dec | Fix: Facebook, LinkedIn and TikTok account names read again; fewer false search site alarms |
 | 4.147.10 | 15 Dec | Fix: Teammate files retried, YouTube subscribers read again, all-site "no answer" no longer rests the sites |
+| 4.148 | 15 Dec | Internet down pauses searching, sites not blamed |
