@@ -174,13 +174,17 @@ const PP_CHECKS = (() => {
     return !!h && h.length < 80 && GONE_TEXT.test(h) && !doc.querySelector('article p + p');
   }
   // The page's own big pictures (in the article, not menus, side boxes or comments), at most 6.
-  const NOT_OWN = 'aside, nav, footer, form, [class*="related" i], [class*="sidebar" i], [class*="widget" i], [class*="comment" i], [class*="recommend" i], [class*="trending" i], [class*="popular" i], [class*="advert" i], [class*="promo" i]';
+  // 2026-12-15 (Ben's problem page from an art shop): many sites built with ASP.NET put the WHOLE page
+  // inside one <form>, so "pictures in a form are not the page's own" threw out every picture.
+  // Only a small form (a sign-up or search box, without the page's heading) is left out now.
+  const smallForm = im => { const f = im.closest('form'); return !!f && !f.querySelector('h1, main, article, [role="main"]'); };
+  const NOT_OWN = 'aside, nav, footer, [class*="related" i], [class*="sidebar" i], [class*="widget" i], [class*="comment" i], [class*="recommend" i], [class*="trending" i], [class*="popular" i], [class*="advert" i], [class*="promo" i]';
   function ownPics(doc, base) {
     const out = [], add = u => { try { const h = new URL(String(u || '').trim().split(/\s+/)[0], base).href; if (/^https?:/i.test(h) && !/(\.svg|\.gif|logo|icon|avatar|sprite|placeholder|pixel|gravatar|emoji)/i.test(h) && !out.includes(h)) out.push(h); } catch (e) { /* not an address */ } };
     const main = doc.querySelector('article, main, [role="main"], .entry-content, .post-content') || doc.body;
     for (const im of main ? main.querySelectorAll('img') : []) {
       if (out.length >= 6) break;
-      if (im.closest(NOT_OWN)) continue;
+      if (im.closest(NOT_OWN) || smallForm(im)) continue;
       const w = parseInt(im.getAttribute('width'), 10), h = parseInt(im.getAttribute('height'), 10);
       if ((w && w < 150) || (h && h < 150)) continue;
       add(im.getAttribute('data-src') || im.getAttribute('data-lazy-src') || im.getAttribute('data-original') || im.getAttribute('src'));

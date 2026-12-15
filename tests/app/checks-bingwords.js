@@ -12,7 +12,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
 const X = f => fs.readFileSync(path.join(__dirname, '../../extension/' + f), 'utf8');
 const SRC = X('rsearch.js'), RV = X('revsearch.js'), ST = X('fc-store.js'), HL = X('ui/fc-health.js'), APP = X('app.js'), REP = X('pp-report.js');
 // The content script with a hook to its inner parts (it stops itself: no reply to its hello).
-const HOOK = SRC.replace('  if (!engine) return;\n', '  if (!engine) return;\n  window.__T = () => ({ words: bingWords(), links: bingLinks(), ok: bingPageOk() });\n');
+const HOOK = SRC.replace('  if (!engine) return;\n', '  if (!engine) return;\n  window.__T = () => ({ words: bingWords(), links: bingLinks(), ok: bingPageOk(), refused: bingRefused(), err: serverError() });\n');
 ok(HOOK !== SRC, 'the test can reach the reader');
 
 const b64 = s => Buffer.from(s).toString('base64');
@@ -50,7 +50,17 @@ const NORMAL = `<div class="vs-ema"><a href="https://copy.example.com/page">A pa
   ok(n.links.length === 2 && n.links[0].url === 'https://copy.example.com/page', 'its "Pages with this image" link is read');
   ok(n.links[1] && n.links[1].url === 'https://site.example.com/post' && n.links[1].img === 'https://img.example.com/p.jpg', 'a Visual match gives the site\'s own page (not the title link that goes back to Bing) and its picture');
   ok(!n.links.some(l => /other\.example/.test(l.url)), 'web results below are still left out');
+  // 2026-12-15 (Ben's problem pages): Bing turned the picture down ("Unable to process this
+  // search") and showed a word search under it. That is one photo refused, not a changed page.
+  const rf = await look('<div id="bcid-err-msg" class="errmsg">Unable to process this search. Please try a different image or keywords.</div>' + WORDS, 'q=Visual+Search&bcid=EF56&FORM=SBIIRP&vsa=2');
+  ok(rf.refused === true, 'Bing\'s "Unable to process this search" is spotted');
+  ok(w.refused === false && n.refused === false, 'and a usual page or a plain word search is not taken for it');
+  const ge = await look('<p><b>502.</b> <ins>That’s an error.</ins></p><p>The server encountered a temporary error and could not complete your request.</p>', 'q=x&bcid=GH78');
+  ok(ge.err === true && n.err === false, 'a "502. That\'s an error." page is a short server hiccup, a results page is not');
   await browser.close();
+  ok(/refused: true/.test(SRC) && SRC.indexOf('refused: true') < SRC.indexOf('unreadable: true'), 'a refused photo is told before the "page changed" check (Bing is not rested for it)');
+  ok(/if \(msg\.refused\)/.test(RV) && /r\.refused \|\| r\.hiccup \? -3/.test(RV) && /!p\.runs\[e\]\.refused && !p\.runs\[e\]\.hiccup/.test(RV), 'a refused photo or a server hiccup counts nothing against the search site');
+  ok(/owe: job\.engines\.filter\(e => p\.runs\[e\]\.refused \|\| p\.runs\[e\]\.hiccup\)/.test(RV) && /for \(const e of more \|\| \[\]\)/.test(ST), 'and the photo is owed a search on that site (it is searched there again later)');
 
   // The steps around it (read from the code).
   ok(/engine === 'bing' && bingWords\(\)/.test(SRC) && /sessionStorage\.setItem\('ppBingVsa2', bc\); u\.searchParams\.set\('vsa', '2'\)/.test(SRC), 'a word search goes to Bing\'s Visual Matches tab once for this picture');

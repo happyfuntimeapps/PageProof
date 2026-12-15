@@ -449,6 +449,7 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   else if (msg.type === 'rsCaptcha') { if (!t.captcha) PP_STATS.restLog({ src: t.engine, why: 'robot', where: job.kind, ...(msg.seen || {}) }); onCaptcha(t); }
   else if (msg.type === 'rsLimited') { saveDiag(t.engine, 'blank', msg.diag); PP_STATS.restLog({ src: t.engine, why: 'blank', where: job.kind, path: (msg.diag || {}).path, top: (msg.diag || {}).top, links: (msg.diag || {}).links, again: !!(msg.diag || {}).again }); onLimited(t); }
   else if (msg.type === 'rsResults') onResults(t, msg);
+  else if (msg.type === 'rsFail' && msg.hiccup) { t.p.runs[t.engine].hiccup = true; PP_STATS.add('eng.' + t.engine + '.hiccup'); finishTask(t, 'fail', msg.why); }
   else if (msg.type === 'rsFail') { if (msg.page) { t.pageSaved = true; saveProblemPage(t.engine, msg.page); } finishTask(t, 'fail', msg.why || 'Something went wrong on the page'); }
   return false;
 });
@@ -793,6 +794,14 @@ function onResults(t, msg) {
     return;
   }
   if (msg.diag && !(msg.links || []).length) saveDiag(t.engine, msg.unreadable ? 'unreadable' : 'empty', msg.diag);
+  // 2026-12-15: Bing turned this one photo down ("Unable to process this search"). Nothing is
+  // broken and nothing is held against Bing; the photo is searched there again later.
+  if (msg.refused) {
+    PP_STATS.add('eng.' + t.engine + '.refused');
+    p.runs[t.engine].refused = true; p.runs[t.engine].pageUrl = msg.pageUrl;
+    finishTask(t, 'fail', ENGINES[t.engine].short + ' could not take this photo (it said "Unable to process this search"), so it is searched there again later.');
+    return;
+  }
   // 2026-12-10: Bing did a word search, not a picture search (no matches to read, nothing broken in PageProof).
   if (msg.wordSearch) {
     PP_STATS.add('eng.' + t.engine + '.word');
@@ -1456,7 +1465,11 @@ function verdict0(l) {
 }
 // The page's own pictures, best first: its share picture, then pictures in the article itself.
 // Pictures in comments, sidebars, "related" boxes, menus and footers are not the page's own.
-const NOT_OWN = 'aside, nav, footer, form, [class*="related" i], [id*="related" i], [class*="sidebar" i], [id*="sidebar" i], [class*="widget" i], [class*="comment" i], [id*="comment" i], [class*="recommend" i], [class*="trending" i], [class*="popular" i], [class*="more-stories" i], [class*="newsletter" i], [class*="advert" i], [class*="promo" i]';
+// 2026-12-15 (Ben's problem page from an art shop): many sites built with ASP.NET put the WHOLE page
+// inside one <form>, so "pictures in a form are not the page's own" threw out every picture.
+// Only a small form (a sign-up or search box, without the page's heading) is left out now.
+const smallForm = im => { const f = im.closest('form'); return !!f && !f.querySelector('h1, main, article, [role="main"]'); };
+const NOT_OWN = 'aside, nav, footer, [class*="related" i], [id*="related" i], [class*="sidebar" i], [id*="sidebar" i], [class*="widget" i], [class*="comment" i], [id*="comment" i], [class*="recommend" i], [class*="trending" i], [class*="popular" i], [class*="more-stories" i], [class*="newsletter" i], [class*="advert" i], [class*="promo" i]';
 const JUNK_IMG = /(^data:|\.svg(\?|$)|\.gif(\?|$)|logo|icon|avatar|sprite|placeholder|blank|spacer|pixel|gravatar|emoji|badge|\/ads?\/)/i;
 function pagePictures(doc, base, social) {
   const out = [];
@@ -1470,12 +1483,20 @@ function pagePictures(doc, base, social) {
   const imgs = [...(main ? main.querySelectorAll('img, source') : []), ...doc.querySelectorAll('img')];
   for (const im of imgs) {
     if (out.length >= 10) break;
-    if (im.closest(NOT_OWN) || (im.closest('header') && !im.closest('article, main, [role="main"]'))) continue;
+    if (im.closest(NOT_OWN) || smallForm(im) || (im.closest('header') && !im.closest('article, main, [role="main"]'))) continue;
     const w = parseInt(im.getAttribute('width'), 10), h = parseInt(im.getAttribute('height'), 10);
     if ((w && w < 150) || (h && h < 150)) continue;
     add(biggest(im.getAttribute('srcset') || im.getAttribute('data-srcset')) || im.getAttribute('data-src') || im.getAttribute('data-lazy-src') || im.getAttribute('data-original') || im.getAttribute('src'));
   }
   return out.slice(0, 8);
+}
+// Has the page any words or pictures of its own (not only code and styles waiting to draw it)?
+function pageDrawn(doc) {
+  if (!doc || !doc.body) return false;
+  if (doc.body.querySelector('img, picture, video')) return true;
+  let n = (doc.body.textContent || '').length;
+  for (const el of doc.body.querySelectorAll('style, script, noscript, template')) n -= (el.textContent || '').length;
+  return n > 200;
 }
 async function pageCheck(l) {
   const p = job.pics[l.pic];
@@ -1515,7 +1536,9 @@ async function pageCheck(l) {
       if (state !== 'seen' && state !== 'card' && tried) state = social ? 'postOnly' : 'notSeen';
       TIMES.pages = (TIMES.pages || 0) + 1;
       // 2026-12-10 (pick 1): a page that opened but showed no picture at all is counted per site.
-      PP_SELF.reader('page', final || l.url, !pics.length, !pics.length && (await PP_SELF.wantPage('page', final || l.url)) ? html : '');
+      // 2026-12-15: a page that only draws itself with code (TikTok sends an empty shell) never
+      // showed anything to read, so it is not counted as a blank read.
+      if (pics.length || pageDrawn(doc)) PP_SELF.reader('page', final || l.url, !pics.length, !pics.length && (await PP_SELF.wantPage('page', final || l.url)) ? html : '');
     }
   } catch (e) { /* their page did not answer (or Instagram has to wait): unknown */ if (!e || e.message !== 'paced') PP_STATS.site(l.url, 'f'); }
   l.onPage = state; l.pv = PV;
@@ -1840,7 +1863,7 @@ async function selfTestDone(p) {
   const res = {}, health = {}, why = {};
   for (const e of job.engines) {
     const r = p.runs[e];
-    res[e] = r.state === 'done' ? (r.count || 0) : r.unread ? -2 : r.word ? -4 : r.state === 'fail' ? -1 : -3;   // -3: robot check or limiting, not a fault
+    res[e] = r.state === 'done' ? (r.count || 0) : r.unread ? -2 : r.word ? -4 : r.refused || r.hiccup ? -3 : r.state === 'fail' ? -1 : -3;   // -3: robot check or limiting, not a fault
     if (res[e] >= 0 || res[e] === -2 || res[e] === -4) health[e] = res[e];
     if (res[e] < 0 && r.why) why[e] = String(r.why).replace(/[<>&"]/g, '').slice(0, 160);   // what went wrong, for Health and Claude
   }
@@ -1877,7 +1900,7 @@ function maybeIngest(p) {
   if (!p || p.ingested || !picDone(p) || R.watch) return;
   // What each search site gave back, for "is this site still working?" (-1 = no answer).
   const health = {};
-  for (const e of job.engines) { const st = p.runs[e].state; if (st === 'done') { const n = p.links.filter(l => (l.engines || []).includes(e)).length; if (n || !p.runs[e].pageOk) health[e] = n; } else if (st === 'fail') health[e] = p.runs[e].unread ? -2 : p.runs[e].word ? -4 : -1; }
+  for (const e of job.engines) { const st = p.runs[e].state; if (st === 'done') { const n = p.links.filter(l => (l.engines || []).includes(e)).length; if (n || !p.runs[e].pageOk) health[e] = n; } else if (st === 'fail' && !p.runs[e].refused && !p.runs[e].hiccup) health[e] = p.runs[e].unread ? -2 : p.runs[e].word ? -4 : -1; }
   // 2026-12-10: why each failed site failed, kept with the site's health (Health, Home, support details).
   const whys = {};
   for (const e of job.engines) if (p.runs[e].state === 'fail' && p.runs[e].why) whys[e] = String(p.runs[e].why).slice(0, 200);
@@ -1895,7 +1918,7 @@ function maybeIngest(p) {
   const done = job.engines.filter(e => p.runs[e].state === 'done');
   INGESTING.add(p);
   const cropped = p.crop === 'done' ? { found: links.filter(l => l.crop).length } : null;
-  FC.ingest(p, links, BY[job.kind] || 'a search', { engines: done, crop: cropped }).then(r => { statPhoto(p, r && r.fresh || 0); if (!p.healthNoted) { p.healthNoted = true; return FC.engineResults(health, r.photo.id, !links.length, whys); } })
+  FC.ingest(p, links, BY[job.kind] || 'a search', { engines: done, owe: job.engines.filter(e => p.runs[e].refused || p.runs[e].hiccup), crop: cropped }).then(r => { statPhoto(p, r && r.fresh || 0); if (!p.healthNoted) { p.healthNoted = true; return FC.engineResults(health, r.photo.id, !links.length, whys); } })
     .catch(err => { p.ingested = false; console.warn('PageProof: could not add the copies', err); })
     .then(() => alikeCheck(p))
     .finally(() => { INGESTING.delete(p); saveJob(); autoDone(); });

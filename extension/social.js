@@ -466,7 +466,18 @@ const PP_SOCIAL = (() => {
     }
     // 4.24: the profile's own name as the page shows it (Facebook, YouTube...): the big heading.
     const h1 = [...document.querySelectorAll('[role="main"] h1, #page-header h1, ytd-channel-name #text, h1')].map(e => (e.innerText || e.textContent || '').split('\n')[0].trim()).find(t => t && t.length <= 80 && !/^(notifications|facebook|youtube|home|chats|menu)$/i.test(t)) || '';
-    return { who, own, h1, url: location.href, title: document.title, desc: meta('og:description') || meta('description'), ogTitle: meta('og:title'), text: (document.body ? document.body.innerText : '').slice(0, 30000), about, data, badge, links, buttons, x };
+    // 2026-12-15 (Ben's problem pages): Facebook and LinkedIn no longer put the name in a heading.
+    // Two more places hold it: the site's own tab title (kept by brandTab before the tab was
+    // renamed) and a link to this very profile named after it (LinkedIn: aria-label="Their Name").
+    const siteTitle = document.documentElement.getAttribute('data-pp-site-title') || (/PageProof/.test(document.title) ? '' : document.title);
+    const pathKey = h => { try { const u = new URL(h, location.href); return decodeURIComponent(u.pathname).toLowerCase().replace(/\/+$/, '') + (u.pathname === '/profile.php' ? '?' + u.searchParams.get('id') : ''); } catch (e) { return ''; } };
+    const here = pathKey(location.href);
+    const selfName = here.length > 2 ? ([...document.querySelectorAll('a[href][aria-label]')].filter(a => pathKey(a.href) === here).map(a => (a.getAttribute('aria-label') || '').trim()).find(t => t && t.length <= 80 && !/\b(profile|photo|picture|cover|connect|follow|message|invite|more|menu|see|view|open|link|home|notifications?)\b/i.test(t)) || '') : '';
+    // The account is gone (TikTok "Couldn't find this account", Instagram "Sorry, this page isn't
+    // available") or the site sent the tab somewhere else (Instagram /popular/): no reader is broken.
+    const body = (document.body ? document.body.innerText : '').slice(0, 30000);
+    const gone = /couldn[’']t find this account|this account (?:doesn[’']t|does not) exist|sorry, this page isn[’']t available|this content isn[’']t available|this page isn[’']t available|page not found|user not found|this profile is not available|account suspended/i.test(body.slice(0, 6000)) ? 'gone' : '';
+    return { who, own, h1, siteTitle, selfName, gone, url: location.href, title: document.title, desc: meta('og:description') || meta('description'), ogTitle: meta('og:title'), text: body, about, data, badge, links, buttons, x };
   }
 
   // ---------- quiet lookup tabs (4.20) ----------
@@ -483,7 +494,9 @@ const PP_SOCIAL = (() => {
         links.forEach(l => l.remove());
         const l = document.createElement('link'); l.rel = 'icon'; l.type = 'image/png'; l.href = logo; document.head.appendChild(l);
       }
-      if (document.title !== title) document.title = title;
+      // 2026-12-15: the site's own title ("Name | Facebook") is the surest place for the
+      // account's name on Facebook and LinkedIn, so it is kept on the page before the tab is renamed.
+      if (document.title !== title) { if (document.title && document.documentElement) document.documentElement.setAttribute('data-pp-site-title', document.title.slice(0, 200)); document.title = title; }
     };
     fix();
     if (!document.head) document.addEventListener('DOMContentLoaded', fix, { once: true });
@@ -716,11 +729,28 @@ const PP_SOCIAL = (() => {
     // Instagram's and Threads' og:title is "1010 WINS (@1010wins) • Instagram photos and videos":
     // always the viewed account, never you.
     const ogName = (/^(.+?)\s*\(@([\w.]+)\)/.exec(prof.ogTitle || '') || [])[1] || '';
-    f.name = String((X && X.name) || (SCOPED ? ogName || dv('full_name') : prof.h1 || prof.ogTitle) || '').replace(/\s*[(•|].*$/, '').replace(/\s+-\s+(YouTube|Facebook|TikTok)$/i, '').trim().slice(0, 80);
+    f.name = String((X && X.name) || (SCOPED ? ogName || dv('full_name') || (plat === 'tiktok.com' ? prof.h1 : '') : prof.h1 || prof.ogTitle) || '').replace(/\s*[(•|].*$/, '').replace(/\s+-\s+(YouTube|Facebook|TikTok)$/i, '').trim().slice(0, 80);
     if (/^(log ?in|sign ?in|facebook|instagram|youtube|tiktok|x|error|page not found)$/i.test(f.name)) f.name = '';
+    // 2026-12-15 (Ben's problem pages: 15 of 17 Facebook profiles and every LinkedIn profile came
+    // back nameless): Facebook and LinkedIn dropped the heading the name was in. Next: a link to
+    // this profile named after it, the site's own tab title, then (Facebook) the line just above
+    // "7.2K followers" or "488 friends" at the top of the page.
+    if (!f.name && !isX && !SCOPED) {
+      const t = String(prof.siteTitle || '').replace(/^\(\d+\+?\)\s*/, '');
+      const fromTitle = /\s[|•·–-]\s*(Facebook|LinkedIn|YouTube)\s*$/i.test(t) ? t.replace(/\s[|•·–-]\s*(Facebook|LinkedIn|YouTube)\s*$/i, '').trim() : '';
+      const fbLine = plat === 'facebook.com' ? ((/(?:^|\n)[ \t]*([^\n]{2,80}?)[ \t]*\n[ \t]*[\d.,]+\s?[KkMm]?\s+(?:followers|friends|likes)\b/.exec(top) || [])[1] || '') : '';
+      f.name = String(prof.selfName || fromTitle || fbLine || '').trim().slice(0, 80);
+      if (/^(log ?in|sign ?in|facebook|linkedin|youtube|error|page not found|\d[\d.,\s]*[KkMm]?)$/i.test(f.name)) f.name = '';
+    }
+    // Instagram sends a profile that is no longer there to its /popular/ page.
+    let movedTo = ''; try { movedTo = new URL(prof.url).pathname; } catch (e) { /* no address */ }
+    if ((prof.gone || (plat === 'instagram.com' && /^\/popular\/?$/.test(movedTo))) && !f.name && f.followers == null) f.gone = true;
     const bio = String((X && X.bio) || dv('biography') || dv('signature') || desc || '').slice(0, 600);
     f.category = String((X && X.category) || dv('business_category_name') || dv('category_name') || '').trim();
     if (!f.category && plat === 'facebook.com') { const m = /(?:^|\n)\s*(?:Page|Profile)\s*·\s*([^\n·]{2,40})/.exec(text); if (m) f.category = m[1].trim(); }
+    // 2026-12-15: Facebook's new page header shows the category on its own line, just above the
+    // More / All / About tabs ("Community"). Not on a person's profile (that line is their town or work).
+    if (!f.category && plat === 'facebook.com' && !/(?:^|\n)\s*[\d.,]+\s?[KkMm]?\s+(?:mutual\s+)?friends\b/.test(top)) { const m = /(?:^|\n)[ \t]*([^\n\d·,|]{2,40}?)[ \t]*\n[ \t]*More[ \t]*\n[ \t]*All[ \t]*\n/.exec(top.slice(0, 2500)); if (m && !/^(message|follow|following|like|liked|search|share|more|all)$/i.test(m[1].trim())) f.category = m[1].trim(); }
     if (!f.category && plat === 'instagram.com') { const c = dv('category'); if (typeof c === 'string' && c.length < 40) f.category = c; }
     // Transparency: owner company, address, country, date created, old names.
     const after = (rx, max = 1) => { const m = rx.exec(tr); if (!m) return []; return m[1].split('\n').map(s => s.trim()).filter(Boolean).slice(0, max); };

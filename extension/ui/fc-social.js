@@ -133,6 +133,8 @@ function acctReadStat(acct, pages, f) {
   if (typeof PP_STATS === 'undefined' || !acct || !Array.isArray(pages) || !pages.length) return;   // nothing loaded (paced, paused, blocked) is not counted
   const k = ACCT_STAT_SITES[acct.plat || ''] || 'other';
   const X = isXAcct(acct) ? (pages.find(p => p.x && p.x.name) || {}).x : null;
+  // 2026-12-15: an account that is gone ("Couldn't find this account") is not a reader that broke.
+  if (f && f.gone) { PP_STATS.add('acctread.' + k + '.gone'); for (const p of pages) delete p.html; return; }
   const blank = !f || !f.ok || !f.name || (isXAcct(acct) && (!X || f.followers == null));
   PP_STATS.add('acctread.' + k + '.n');
   if (blank) PP_STATS.add('acctread.' + k + '.blank');
