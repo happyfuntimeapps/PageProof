@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.147.8** (11 Dec 2026).
+Last updated: version **4.147.9** (15 Dec 2026).
 
 ---
 
@@ -451,6 +451,7 @@ Last updated: version **4.147.8** (11 Dec 2026).
 - **LinkedIn's signed-out answer (999) is not "too many requests".** Only a real 429 rests LinkedIn. (4.147.7)
 - **LinkedIn personal profiles (linkedin.com/in/...) never show.** Company pages and posts still do. (4.147.7)
 - **Hide covers every version of Cloud Run / App Engine sites.** New version names of a hidden site stay hidden. (4.147.8)
+- **Problem pages from Dec 14 fixed.** Facebook/LinkedIn/TikTok names in their new layouts, gone accounts not counted as broken, whole-page forms, link-only X posts, Bing "Unable to process" and Google 502 no longer rest a search site. (4.147.9)
 
 ---
 
@@ -753,3 +754,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.147.6 | 11 Dec | Fix: Google speeds back up sooner after a hiccup |
 | 4.147.7 | 11 Dec | Fix: LinkedIn stops cooling down after every page; LinkedIn personal profiles dropped |
 | 4.147.8 | 11 Dec | Fix: Hide covers every version of Cloud Run sites |
+| 4.147.9 | 15 Dec | Fix: Facebook, LinkedIn and TikTok account names read again; fewer false search site alarms |

@@ -1,5 +1,0 @@
-type: fix
-title: Facebook and LinkedIn account details read again, and fewer false "changed its page" alarms
-news: Facebook and LinkedIn stopped putting the account's name in a heading, so most profiles came back blank (the red "Account details came back blank on Facebook" note). PageProof now finds the name in the new layout, and TikTok names read again too. Accounts that are gone are no longer counted as broken reads. Pictures on websites built inside one big form (like many art and shop sites) are found again, an X post that only shares a link is no longer counted as blank, and when Bing turns one photo down or Google shows a short server error, that photo is searched there again later instead of the site being rested as "changed its page". Yandex gets the picture a second time when it stays on its start page.
-timeline: Facebook, LinkedIn and TikTok account names read again; fewer false search site alarms
-feature 9: **Problem pages from Dec 14 fixed.** Facebook/LinkedIn/TikTok names in their new layouts, gone accounts not counted as broken, whole-page forms, link-only X posts, Bing "Unable to process" and Google 502 no longer rest a search site.
