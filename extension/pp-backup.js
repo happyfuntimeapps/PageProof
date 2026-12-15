@@ -314,15 +314,20 @@ const PP_SYNC = (() => {
         wrote = await writeFile(dir, myFile, JSON.stringify({ app: 'PageProof', kind: 'team', id: m.id, by: m.name, saved: nowIso, version: api.runtime.getManifest().version, events: mine, resolved: res, ...(touch ? { touch } : {}) }));
       }
       const people = [{ id: m.id, by: m.name, me: true, saved: nowIso, events: mine, resolved: res }];
+      // 2026-12-15 (Ben: "is our shared list not working?"): a teammate's file that Google Drive
+      // was too slow to hand over (it is fetched from the internet the first time) used to be
+      // skipped without a word. It is tried once more with longer, and still-unread files are
+      // counted so Settings can say so.
+      let unread = 0;
       for (const f of fs) {
         const id = (ID_RE.exec(f.name) || [])[1];
         if (!id || id === m.id) continue;
-        const file = await LATE(f.h.getFile(), 10000, null);
-        if (!file || file.size > 50e6) continue;
+        const file = (await LATE(f.h.getFile(), 10000, null)) || (await LATE(f.h.getFile(), 30000, null));
+        if (!file || file.size > 50e6) { unread++; continue; }
         try {
-          const j = JSON.parse(await LATE(file.text(), 15000, ''));
-          if (j && j.app === 'PageProof' && j.kind === 'team' && j.events && typeof j.events === 'object') people.push({ id, by: str(j.by).slice(0, 80) || 'Someone', saved: str(j.saved), modified: file.lastModified, events: j.events, resolved: j.resolved && typeof j.resolved === 'object' ? j.resolved : {}, touch: j.touch && typeof j.touch === 'object' ? j.touch : null });
-        } catch (e) { /* half-synced or broken file: try again next time */ }
+          const j = JSON.parse((await LATE(file.text(), 15000, '')) || (await LATE(file.text(), 30000, '')));
+          if (j && j.app === 'PageProof' && j.kind === 'team' && j.events && typeof j.events === 'object') people.push({ id, by: str(j.by).slice(0, 80) || 'Someone', saved: str(j.saved), ver: str(j.version).slice(0, 20), modified: file.lastModified, events: j.events, resolved: j.resolved && typeof j.resolved === 'object' ? j.resolved : {}, touch: j.touch && typeof j.touch === 'object' ? j.touch : null });
+        } catch (e) { unread++; /* half-synced or broken file: try again next time */ }
       }
       // 3. Newest answer wins. Also: who disagrees (one hid it, another approved it).
       const win = new Map(), sides = new Map(), resAt = new Map();
@@ -375,7 +380,7 @@ const PP_SYNC = (() => {
       team.who = new Map(Object.entries(who));
       await set({
         ppTeamMine: mine, ppTeamDirty: !wrote, ppTeamLast: { hidden: RS_LISTS.hidden, allowed: RS_LISTS.allowed }, ppTeamWho: who,
-        ppTeam: { at: Date.now(), state: 'granted', people: people.map(p => ({ by: p.me ? m.name : p.by, me: !!p.me, saved: p.saved, n: Object.values(p.events).filter(v => Array.isArray(v) && v[0] !== 'none').length })), disagree: disagree.slice(0, 500), nDisagree: disagree.length, applied, pending: wrote ? 0 : mineChanged + ((((await get('ppTeam')) || {}).pending) || 0) },
+        ppTeam: { at: Date.now(), state: 'granted', unread, people: people.map(p => ({ by: p.me ? m.name : p.by, me: !!p.me, saved: p.saved, ver: p.ver || '', n: Object.values(p.events).filter(v => Array.isArray(v) && v[0] !== 'none').length })), disagree: disagree.slice(0, 500), nDisagree: disagree.length, applied, pending: wrote ? 0 : mineChanged + ((((await get('ppTeam')) || {}).pending) || 0) },
         ppTeamProblem: wrote ? null : { at: Date.now(), why: 'write' },
       });
       if (applied) await set({ fcChanged: { what: 'team', at: Date.now() } });

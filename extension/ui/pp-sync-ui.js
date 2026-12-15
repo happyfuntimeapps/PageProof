@@ -70,7 +70,9 @@ function teamGuide(st) {
 function teamPeopleText(t) {
   if (!t || !t.people) return '';
   const others = t.people.filter(p => !p.me).map(p => esc(p.by));
-  return others.length ? `Shared with ${others.length} ${others.length === 1 ? 'teammate' : 'teammates'}: ${others.slice(0, 8).join(', ')}${others.length > 8 ? ' and more' : ''}.` : 'Only you so far. Your teammates show up here once they pick the folder.';
+  // 2026-12-15: a teammate's file Google Drive did not hand over in time is said, not skipped silently.
+  const un = t.unread ? ` ${t.unread} more ${t.unread === 1 ? 'teammate\'s file' : 'teammates\' files'} in the folder could not be read yet (Google Drive may still be downloading ${t.unread === 1 ? 'it' : 'them'}).` : '';
+  return (others.length ? `Shared with ${others.length} ${others.length === 1 ? 'teammate' : 'teammates'}: ${others.slice(0, 8).join(', ')}${others.length > 8 ? ' and more' : ''}.` : 'Only you so far. Your teammates show up here once they pick the folder.') + un;
 }
 
 // ---------------------------------------------------------------- Settings › Backups

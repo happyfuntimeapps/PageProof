@@ -392,6 +392,14 @@ const PP_SOCIAL = (() => {
         if (b) { b.click(); await wait(1200); const it = [...document.querySelectorAll('[role="dialog"] button, [role="dialog"] [role="button"], [role="dialog"] div')].find(e => /^about this account$/i.test((e.textContent || '').trim())); if (it) { it.click(); await wait(2200); const d = [...document.querySelectorAll('[role="dialog"]')].pop(); about = d ? d.innerText.slice(0, 4000) : ''; } }
       } catch (e) { /* menu not there */ }
     }
+    // 2026-12-15 (daily check: "YouTube: no followers found"): YouTube draws its channel header
+    // (with "15.2M subscribers") a moment after the page loads, later still in a background tab.
+    // Wait for it, up to 8 seconds, and keep the header's own count.
+    let ytSubs = '';
+    if (/(^|\.)youtube\.com$/.test(location.hostname)) {
+      const subs = () => { const h = document.querySelector('yt-page-header-renderer, #page-header, ytd-c4-tabbed-header-renderer, #channel-header'); const m = /([\d][\d.,]*\s?[KMB]?)\s*subscribers?\b/i.exec(String((h && h.innerText) || '').replace(/[\u200e\u200f\u2066-\u2069]/g, '')); return m ? m[1] : ''; };
+      for (let k = 0; k < 16 && !(ytSubs = subs()); k++) await wait(500);
+    }
     const html = document.documentElement.innerHTML.slice(0, 3e6);
     const rx = /"((?:[a-z_]*follower[a-z_]*)|(?:[a-z_]*verified[a-z_]*)|(?:edge_followed_by)|(?:subscriberCountText)|(?:category_name)|(?:business_category_name)|(?:category)|(?:is_business_account)|(?:is_professional_account)|(?:business_email)|(?:public_email)|(?:contact_phone_number)|(?:business_phone_number)|(?:external_url)|(?:biography)|(?:full_name)|(?:signature)|(?:verified_type)|(?:is_blue_verified)|(?:commerceUserInfo)|(?:ttSeller))"\s*:\s*("(?:[^"\\]|\\.){0,300}"|true|false|null|-?\d+(?:\.\d+)?|\{[^{}]{0,300}\})/gi;
     const data = []; let m, n = 0;
@@ -477,7 +485,7 @@ const PP_SOCIAL = (() => {
     // available") or the site sent the tab somewhere else (Instagram /popular/): no reader is broken.
     const body = (document.body ? document.body.innerText : '').slice(0, 30000);
     const gone = /couldn[’']t find this account|this account (?:doesn[’']t|does not) exist|sorry, this page isn[’']t available|this content isn[’']t available|this page isn[’']t available|page not found|user not found|this profile is not available|account suspended/i.test(body.slice(0, 6000)) ? 'gone' : '';
-    return { who, own, h1, siteTitle, selfName, gone, url: location.href, title: document.title, desc: meta('og:description') || meta('description'), ogTitle: meta('og:title'), text: body, about, data, badge, links, buttons, x };
+    return { who, own, h1, siteTitle, selfName, gone, ytSubs, url: location.href, title: document.title, desc: meta('og:description') || meta('description'), ogTitle: meta('og:title'), text: body, about, data, badge, links, buttons, x };
   }
 
   // ---------- quiet lookup tabs (4.20) ----------
@@ -690,7 +698,7 @@ const PP_SOCIAL = (() => {
     const D = {}; if (!isX && plat !== 'facebook.com') for (const p of pages) for (const [k, v, i] of (p.data || [])) { if (SCOPED && !(typeof i === 'number' && near(p, i))) continue; const key = k.toLowerCase(); if (!(key in D)) D[key] = v; }
     const X = isX ? (pages.find(p => p.x && p.x.name) || pages.find(p => p.x) || {}).x || null : null;
     const dv = k => k in D ? unq(D[k]) : undefined;
-    const text = noCopyright(prof.text), desc = String(prof.desc || ''), top = text.slice(0, 4000);
+    const text = String(noCopyright(prof.text) || '').replace(/[\u200e\u200f\u2066-\u2069]/g, ''), desc = String(prof.desc || ''), top = text.slice(0, 4000);   // YouTube wraps numbers in invisible direction marks
     // Followers (or subscribers, or members for groups).
     const jf = ['follower_count', 'followers_count', 'followercount', 'followers'].map(dv).find(v => typeof v === 'number');
     const ebf = D.edge_followed_by && /"count"\s*:\s*(\d+)/.exec(D.edge_followed_by);
@@ -701,6 +709,7 @@ const PP_SOCIAL = (() => {
       const sub = dv('subscribercounttext'); const sm = sub && /([\d.,]+\s?[KMB]?)\s*subscribers/i.exec(typeof sub === 'string' ? sub : JSON.stringify(sub));
       if (sm) { f.followers = big(sm[1]); f.fw = 'subscribers'; }
     }
+    if (f.followers == null && prof.ytSubs) { f.followers = big(prof.ytSubs); f.fw = 'subscribers'; }
     if (f.followers == null && !(isX && X && X.name)) {
       for (const [rx, w] of [[/([\d][\d.,]*\s?[KMBkmb]?)\s+(?:Followers|followers)\b/, 'followers'], [/([\d][\d.,]*\s?[KMBkmb]?)\s+subscribers\b/i, 'subscribers'], [/([\d][\d.,]*\s?[KMBkmb]?)\s+(?:total\s+)?members\b/i, 'members']]) {
         const m = rx.exec(desc) || rx.exec(top);

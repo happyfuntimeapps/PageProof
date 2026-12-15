@@ -1900,7 +1900,12 @@ function maybeIngest(p) {
   if (!p || p.ingested || !picDone(p) || R.watch) return;
   // What each search site gave back, for "is this site still working?" (-1 = no answer).
   const health = {};
-  for (const e of job.engines) { const st = p.runs[e].state; if (st === 'done') { const n = p.links.filter(l => (l.engines || []).includes(e)).length; if (n || !p.runs[e].pageOk) health[e] = n; } else if (st === 'fail' && !p.runs[e].refused && !p.runs[e].hiccup) health[e] = p.runs[e].unread ? -2 : p.runs[e].word ? -4 : -1; }
+  // 2026-12-15 (Ben: all three sites "may have changed their page" at once): when EVERY site timed
+  // out on the same photo, the browser or the computer stopped running the search tabs (asleep,
+  // offline, busy). That says nothing about any one site, so it is not counted against them.
+  const allNoAnswer = job.engines.length > 1 && job.engines.every(e => p.runs[e].state === 'fail' && /No answer/.test(p.runs[e].why || ''));
+  if (allNoAnswer) PP_STATS.add('keep.allNoAnswer');
+  if (!allNoAnswer) for (const e of job.engines) { const st = p.runs[e].state; if (st === 'done') { const n = p.links.filter(l => (l.engines || []).includes(e)).length; if (n || !p.runs[e].pageOk) health[e] = n; } else if (st === 'fail' && !p.runs[e].refused && !p.runs[e].hiccup) health[e] = p.runs[e].unread ? -2 : p.runs[e].word ? -4 : -1; }
   // 2026-12-10: why each failed site failed, kept with the site's health (Health, Home, support details).
   const whys = {};
   for (const e of job.engines) if (p.runs[e].state === 'fail' && p.runs[e].why) whys[e] = String(p.runs[e].why).slice(0, 200);
