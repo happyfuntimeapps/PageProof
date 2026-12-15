@@ -116,6 +116,7 @@ V.watching = async () => {
     const q = await FC.quietOK();
     if (!q.ok && live.length && !WA.barOff) {
       const [b, t, btn] = q.why === 'paused' ? ['Keep searching is paused, so watching waits', 'It carries on when you press Resume.', 'Keep searching']
+        : q.why === 'nonet' ? ['The internet is down, so watching waits', 'It carries on by itself when the internet is back.', 'Keep searching']
         : q.why === 'hours' ? ['Outside your hours, so watching waits until your hours start', 'Check now still puts a site first in line. Watching runs alongside Keep searching, in its hours.', 'Change hours']
         : ['Keep searching is off, so nothing is checked', 'Watching runs alongside Keep searching. Turn it on to use it.', 'Keep searching'];
       bar = `<div class="kbar info" id="watchBar" role="status">${kSq(KC.blue, KI.clock, 28)}<div><b>${b}</b><span>${t}</span></div><span class="sp"></span><a class="btn kbtn" href="#keep${q.why === 'hours' ? '?tab=settings' : ''}">${KI.clock}${btn}</a><button class="kx" data-act="watchbarx" title="Close" aria-label="Close">${WAI.x}</button></div>`;

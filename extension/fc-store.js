@@ -468,6 +468,9 @@ const FC = (() => {
     if (!k.on) return { ok: false, why: 'off' };
     if (st.fcPause) return { ok: false, why: 'paused' };
     if (!inHours(k)) return { ok: false, why: 'hours' };
+    // 2026-12-15: the internet is down (Keep searching looks every 30 s, ui/hardware.js ppNetDown).
+    const net = (await api.storage.local.get('ppNet')).ppNet;
+    if (net && net.down) return { ok: false, why: 'nonet' };
     return { ok: true };
   }
   // 4.42 (pick): a goal instead of a pace. "Every photo searched once by <date>": the work

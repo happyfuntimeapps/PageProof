@@ -7,6 +7,8 @@ exports.start = async (opts = {}) => {
   const id = sw.url().split('/')[2];
   // Site gone check: the pretend sites all "exist" unless a check says otherwise (never asks the real DNS).
   await ctx.route('https://dns.google/**', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ Status: (exports.goneHosts || []).some(h => r.request().url().includes('name=' + encodeURIComponent(h))) ? 3 : 0 }) }));
+  // The "is the internet down?" look (ui/hardware.js ppNetDown) never goes out: up, unless a check sets netDown.
+  await ctx.route(/^https:\/\/(www\.gstatic\.com\/generate_204|cp\.cloudflare\.com\/generate_204|www\.bing\.com\/favicon\.ico)/, r => exports.netDown ? r.abort('internetdisconnected') : r.fulfill({ status: 204, body: '' }));
   // Instagram's pace (one page every 30 seconds, 4.64) is off in the checks; checks-pace.js turns it on.
   await ctx.addInitScript(() => { globalThis.PP_PACE_GAP = 0; globalThis.PP_PACE_PAGE_GAP = 0; globalThis.PP_PACE_PIC_GAP = 0; });
   return { ctx, sw, id, url: p => `chrome-extension://${id}/${p}` };

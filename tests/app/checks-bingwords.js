@@ -60,7 +60,7 @@ const NORMAL = `<div class="vs-ema"><a href="https://copy.example.com/page">A pa
   await browser.close();
   ok(/refused: true/.test(SRC) && SRC.indexOf('refused: true') < SRC.indexOf('unreadable: true'), 'a refused photo is told before the "page changed" check (Bing is not rested for it)');
   ok(/if \(msg\.refused\)/.test(RV) && /r\.refused \|\| r\.hiccup \? -3/.test(RV) && /!p\.runs\[e\]\.refused && !p\.runs\[e\]\.hiccup/.test(RV), 'a refused photo or a server hiccup counts nothing against the search site');
-  ok(/owe: job\.engines\.filter\(e => p\.runs\[e\]\.refused \|\| p\.runs\[e\]\.hiccup\)/.test(RV) && /for \(const e of more \|\| \[\]\)/.test(ST), 'and the photo is owed a search on that site (it is searched there again later)');
+  ok(/owe: job\.engines\.filter\(e => p\.runs\[e\]\.refused \|\| p\.runs\[e\]\.hiccup \|\| /.test(RV) && /for \(const e of more \|\| \[\]\)/.test(ST), 'and the photo is owed a search on that site (it is searched there again later)');
 
   // The steps around it (read from the code).
   ok(/engine === 'bing' && bingWords\(\)/.test(SRC) && /sessionStorage\.setItem\('ppBingVsa2', bc\); u\.searchParams\.set\('vsa', '2'\)/.test(SRC), 'a word search goes to Bing\'s Visual Matches tab once for this picture');
