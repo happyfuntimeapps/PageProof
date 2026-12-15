@@ -1814,6 +1814,9 @@ async function runJob(onlyEngines) {
         await sleep(late + w * rand(sp.gap));
         while (q.length && !R.stop && !R.gaveUp[e]) {
           while (R.paused[e] && !R.stop && !R.gaveUp[e]) await sleep(500);
+          // 2026-12-15: internet down = wait here (nothing is counted against the site) and carry on when it is back.
+          while (!R.stop && typeof ppNetDown === 'function' && await ppNetDown()) { if (!R.netWait) { R.netWait = Date.now(); renderSoon(); } await sleep(15000); }
+          if (R.netWait) { R.netWait = 0; renderSoon(); }
           const p = q.shift();
           if (!p || R.stop || R.gaveUp[e]) { if (p) q.unshift(p); break; }
           if (p.runs[e].state !== 'wait') continue;      // skipped by you meanwhile (Skip on its square)
@@ -1903,8 +1906,19 @@ function maybeIngest(p) {
   // 2026-12-15 (Ben: all three sites "may have changed their page" at once): when EVERY site timed
   // out on the same photo, the browser or the computer stopped running the search tabs (asleep,
   // offline, busy). That says nothing about any one site, so it is not counted against them.
-  const allNoAnswer = job.engines.length > 1 && job.engines.every(e => p.runs[e].state === 'fail' && /No answer/.test(p.runs[e].why || ''));
-  if (allNoAnswer) PP_STATS.add('keep.allNoAnswer');
+  const noAns = e => p.runs[e].state === 'fail' && /No answer/.test(p.runs[e].why || '');
+  // 2026-12-15 (Ben's internet went down): a site that gave no answer gets one quick look at the
+  // internet first. When the internet is down, it is not counted against any site, and the site
+  // is owed this photo, so it is searched again once the internet is back.
+  if (job.engines.some(noAns) && p.netDown === undefined && typeof ppNetDown === 'function') {
+    p.netDown = null;
+    ppNetDown(true).then(d => { p.netDown = !!d; }, () => { p.netDown = false; }).then(() => maybeIngest(p));
+    return;
+  }
+  if (p.netDown === null) return;
+  if (p.netDown) PP_STATS.add('keep.netDown');
+  const allNoAnswer = !!p.netDown || (job.engines.length > 1 && job.engines.every(noAns));
+  if (allNoAnswer && !p.netDown) PP_STATS.add('keep.allNoAnswer');
   if (!allNoAnswer) for (const e of job.engines) { const st = p.runs[e].state; if (st === 'done') { const n = p.links.filter(l => (l.engines || []).includes(e)).length; if (n || !p.runs[e].pageOk) health[e] = n; } else if (st === 'fail' && !p.runs[e].refused && !p.runs[e].hiccup) health[e] = p.runs[e].unread ? -2 : p.runs[e].word ? -4 : -1; }
   // 2026-12-10: why each failed site failed, kept with the site's health (Health, Home, support details).
   const whys = {};
@@ -1923,7 +1937,7 @@ function maybeIngest(p) {
   const done = job.engines.filter(e => p.runs[e].state === 'done');
   INGESTING.add(p);
   const cropped = p.crop === 'done' ? { found: links.filter(l => l.crop).length } : null;
-  FC.ingest(p, links, BY[job.kind] || 'a search', { engines: done, owe: job.engines.filter(e => p.runs[e].refused || p.runs[e].hiccup), crop: cropped }).then(r => { statPhoto(p, r && r.fresh || 0); if (!p.healthNoted) { p.healthNoted = true; return FC.engineResults(health, r.photo.id, !links.length, whys); } })
+  FC.ingest(p, links, BY[job.kind] || 'a search', { engines: done, owe: job.engines.filter(e => p.runs[e].refused || p.runs[e].hiccup || (p.netDown && noAns(e))), crop: cropped }).then(r => { statPhoto(p, r && r.fresh || 0); if (!p.healthNoted) { p.healthNoted = true; return FC.engineResults(health, r.photo.id, !links.length, whys); } })
     .catch(err => { p.ingested = false; console.warn('PageProof: could not add the copies', err); })
     .then(() => alikeCheck(p))
     .finally(() => { INGESTING.delete(p); saveJob(); autoDone(); });
@@ -2281,6 +2295,8 @@ function renderResults() {
   // ---- info bars
   const bars = [];
   const held = busy && job.bg && KPAUSE.on;
+  if (busy && R.netWait) bars.push(h('div', { class: 'kbar warn', id: 'netBar', role: 'alert' }, h('span', { class: 'nbi' }, ni('pause', 20)),
+    h('div', {}, h('b', { text: 'The internet is down' }), h('span', { text: 'This search waits and carries on by itself when the internet is back. Nothing is lost, and the search sites are not blamed.' }))));
   if (held) bars.push(pauseBar('Keep searching is paused, and this search waits for it. It is not just waiting for the small pinned tab: it won\'t move until you press Resume. It carries on from where it stopped.'));
   if (busy && job.bg && !R.barOff && !held) bars.push(h('div', { class: 'kbar info', id: 'bgBar', role: 'status' }, h('span', { class: 'nbi' }, ni('pin', 20)),
     job.started ? h('div', {}, h('b', { text: 'This search runs in the small pinned PageProof tab' }), h('span', { text: 'You can close this page and keep working. Started ' + whenTxt + '.' }))

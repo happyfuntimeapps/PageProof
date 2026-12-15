@@ -157,3 +157,36 @@ function ppGentleLimits(cores, L, level) {
   const roomy = (cores || 4) >= 8 && (!level || level === 'Strong');
   return { roomy, checks: roomy ? Math.min(2, L.checks || 2) : 1, gpu: !roomy, rest: !roomy, dl: Math.min(4, L.dl || 4), decode: 1 };
 }
+
+// ---------- is the internet down? (2026-12-15) ----------
+// Ben's internet went down for hours: PageProof only noticed Google Drive, so it kept sending
+// photos to the search sites, every one "gave no answer", and all three sites were put to rest.
+// Now Keep searching (and a big search) first asks: does the browser say it is offline, or do
+// three small, well-known "am I online?" addresses all fail? Then it waits, says "Internet is
+// down" and carries on by itself when it is back. Nothing about you or your photos is sent.
+const PP_NET_HOSTS = ['https://www.gstatic.com/generate_204', 'https://cp.cloudflare.com/generate_204', 'https://www.bing.com/favicon.ico'];
+let ppNetMemo = { at: 0, down: false };
+async function ppNetTry(u) {
+  const ac = new AbortController();
+  const t = setTimeout(() => ac.abort(), 8000);
+  try { await fetch(u, { method: 'HEAD', mode: 'no-cors', cache: 'no-store', credentials: 'omit', signal: ac.signal }); return true; }
+  catch (e) { return false; }
+  finally { clearTimeout(t); }
+}
+// fresh = look now (after a site gave no answer); otherwise a look within the last 30 s is reused.
+async function ppNetDown(fresh) {
+  if (!fresh && Date.now() - ppNetMemo.at < 30000) return ppNetMemo.down;
+  let down = !!(globalThis.navigator && navigator.onLine === false);
+  if (!down) { down = true; for (const u of PP_NET_HOSTS) if (await ppNetTry(u)) { down = false; break; } }
+  ppNetMemo = { at: Date.now(), down };
+  // Kept for Home, Health and the support details: since when it is down, and the last time it was.
+  const api = globalThis.browser || globalThis.chrome;
+  try {
+    const o = (await api.storage.local.get('ppNet')).ppNet || {};
+    if (!!o.down !== down) {
+      await api.storage.local.set({ ppNet: down ? { down: true, since: Date.now(), lastDown: o.lastDown || null } : { down: false, back: Date.now(), lastDown: { since: o.since || 0, back: Date.now() } } });
+      if (down && typeof PP_STATS !== 'undefined') PP_STATS.add('net.down');
+    }
+  } catch (e) { /* no storage here */ }
+  return down;
+}

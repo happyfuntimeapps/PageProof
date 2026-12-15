@@ -55,7 +55,7 @@ function acctLine() {
   return '';
 }
 // How PageProof is doing: what stopped Keep searching (counted each time it starts waiting).
-const PAUSES = ['paused', 'fifty', 'offline', 'allow', 'busy', 'using', 'resting', 'setup'];
+const PAUSES = ['paused', 'fifty', 'nonet', 'offline', 'allow', 'busy', 'using', 'resting', 'setup'];
 async function status(state, text, extra = {}) {
   if (state !== S.statState) {
     // 2026-12-02: each break goes in the pause list when it ends, with how long it lasted and the
@@ -74,7 +74,7 @@ async function status(state, text, extra = {}) {
   S.lastSt = st;
   await api.storage.local.set({ fcStatus: st });
   const LABEL = { starting: ['Starting', 'ok'], running: ['Searching', 'ok'], waiting: ['Resting', 'ok'], off: ['Off', 'grey'], paused: ['Paused', 'grey'], hours: ['Outside your hours', 'grey'], fifty: ['Big search running', 'ok'],
-    offline: ['Google Drive offline', 'bad'], allow: ['Needs one click', 'warn'], busy: ['Computer busy', 'warn'], using: ['Waiting while you work', 'grey'], resting: ['Search sites resting', 'warn'], setup: ['Not set up', 'warn'], idle: ['Nothing due', 'ok'] };
+    nonet: ['Internet is down', 'bad'], offline: ['Google Drive offline', 'bad'], allow: ['Needs one click', 'warn'], busy: ['Computer busy', 'warn'], using: ['Waiting while you work', 'grey'], resting: ['Search sites resting', 'warn'], setup: ['Not set up', 'warn'], idle: ['Nothing due', 'ok'] };
   const [l, c] = LABEL[state] || ['Working', 'grey'];
   $('state').textContent = l; $('state').className = 'tag ' + c;
   $('text').textContent = text;
@@ -272,6 +272,9 @@ async function step() {
   const most = big || (hw.limits.tabs || 1) < 2 ? 1 : 2;
   if (activeJobs().length >= most || S.jobs.length >= Math.min(MOST_JOBS, most + 1)) return status('running', runningText(tally), { current: firstCurrent() });
   if (!inHours(k)) return status(S.jobs.length ? 'running' : 'hours', S.jobs.length ? runningText(tally) : 'Waiting for your hours (' + (k.hours === 'all' ? 'all day' : (k.from ?? 8) + ':00 to ' + (k.to ?? 18) + ':00' + (k.weekdays !== false ? ', weekdays' : '')) + '). ' + tally + '.', { current: firstCurrent() });
+  // 2026-12-15: no internet = nothing can be searched. Wait (a photo being searched is owed to
+  // the sites that gave no answer, not counted against them) and carry on when it is back.
+  if (await ppNetDown()) return status(S.jobs.length ? 'running' : 'nonet', S.jobs.length ? runningText(tally) : 'The internet is down, so searching is paused. Nothing is lost: it carries on by itself when the internet is back. ' + tally + '.', { current: firstCurrent() });
   const ds = await FC.driveState(true);
   if (ds === 'none') return status('setup', 'Connect your photos first: open Find copies and follow the 4 steps.');
   if (ds === 'prompt') {
@@ -286,7 +289,7 @@ async function step() {
   if (was) await api.storage.local.set({ fcDriveOffline: 0, fcDriveBack: Date.now() });
   // 2026-12-01: Drive answers again. Say so before the chores (an hourly folder read can take
   // minutes), so the old "needs one click" line doesn't stay up in the pop-up and Health.
-  if (S.lastSt && ['allow', 'offline', 'setup'].includes(S.lastSt.state)) { S.picked = 0; await status(S.jobs.length ? 'running' : 'waiting', S.jobs.length ? runningText(tally) : 'Google Drive is connected. Getting the next photo ready… ' + tally + '.', { current: firstCurrent() }); }
+  if (S.lastSt && ['allow', 'offline', 'setup', 'nonet'].includes(S.lastSt.state)) { S.picked = 0; await status(S.jobs.length ? 'running' : 'waiting', S.jobs.length ? runningText(tally) : (S.lastSt.state === 'nonet' ? 'The internet is back.' : 'Google Drive is connected.') + ' Getting the next photo ready… ' + tally + '.', { current: firstCurrent() }); }
   if (!activeJobs().length) await chores();
   // "While I'm using my PC: Pause searching" (a choice in Settings › Searching): no new photo
   // while you're at the PC. A photo already being searched finishes. Carries on a minute after

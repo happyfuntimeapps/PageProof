@@ -113,7 +113,7 @@ async function healthLights() {
 // Numbers and settings only. Never a photo's name, a client's name, a site or a folder path.
 async function supportDetails() {
   const t = async f => { const t0 = performance.now(); const r = await f(); return [Math.round(performance.now() - t0), r]; };
-  const st = await api.storage.local.get(['fcPerf', 'fcToday', 'fcStatus', 'rsHidden', 'rsAllowed', 'fcEngineDiag', 'ppRestLog']);
+  const st = await api.storage.local.get(['fcPerf', 'fcToday', 'fcStatus', 'rsHidden', 'rsAllowed', 'fcEngineDiag', 'ppRestLog', 'ppNet']);
   const hw = await ppHardware(), k = await FC.keep();
   const [msPhotos, nPhotos] = await t(() => FC.DB.count('photos'));
   const [msCopies, copies] = await t(() => FC.allCopies());
@@ -152,6 +152,7 @@ async function supportDetails() {
     'Search sites: ' + RS_JOB.ENGINES.map(e => e + ' ' + JSON.stringify({ lastGood: eng[e] && eng[e].ok ? agoText(eng[e].ok) : 'never', emptyInARow: (eng[e] || {}).zeros || 0, noAnswerInARow: (eng[e] || {}).fails || 0, resting: !!(eng[e] && eng[e].until > Date.now()), tries: (eng[e] || {}).tries || 0, lastFail: (eng[e] || {}).lastWhy || '', lastFailAgo: (eng[e] || {}).lastWhyAt ? agoText(eng[e].lastWhyAt) : '' })).join('; '), '',
     'Google pages with no links read off them (last few)',
     ...((st.fcEngineDiag || []).length ? st.fcEngineDiag.map(d => '  ' + new Date(d.at).toLocaleString() + ' ' + d.kind + ': ' + JSON.stringify({ path: d.path, udm: d.udm, params: d.params, rsoText: d.rso, searchText: d.search, links: d.links, outside: d.outside, viaUrl: d.viaUrl, coded: d.coded, solved: d.solved, inRso: d.inRso, pics: d.pics, clicky: d.clicky, frames: d.frames, cont: d.cont, top: d.top })) : ['  None.']), '',
+    'Internet: ' + (st.ppNet ? (st.ppNet.down ? 'DOWN since ' + new Date(st.ppNet.since).toLocaleString() : 'up') + (st.ppNet.lastDown && st.ppNet.lastDown.since ? ', last down ' + new Date(st.ppNet.lastDown.since).toLocaleString() + ' to ' + new Date(st.ppNet.lastDown.back).toLocaleString() : '') : 'never found down'), '',
     'Why search sites rested (last few, newest first)',
     ...((st.ppRestLog || []).length && typeof PP_STATS !== 'undefined' ? st.ppRestLog.slice(-8).reverse().map(r => '  ' + PP_STATS.restLine(r)) : ['  None logged yet.']), '',
     'Where the time goes (last 7 days, average each)',

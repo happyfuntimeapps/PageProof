@@ -20,7 +20,7 @@ const PP_REPORT = (() => {
   // Keep searching, minute by minute (runner.js): what each state means.
   const KEEP = {
     running: ['Searching a photo', 'work'], waiting: ['Resting between photos (the pace)', 'work'], fifty: ['A big search was running', 'work'], idle: ['Every photo up to date', 'work'],
-    paused: ['Paused by you', 'stop'], offline: ['Google Drive offline', 'stop'], allow: ['Waiting for one click on Allow', 'stop'], busy: ['Computer busy', 'stop'], using: ['Waiting while you used the PC', 'stop'], resting: ['Every search site resting', 'stop'], setup: ['Not set up', 'stop'],
+    paused: ['Paused by you', 'stop'], nonet: ['Internet down', 'stop'], offline: ['Google Drive offline', 'stop'], allow: ['Waiting for one click on Allow', 'stop'], busy: ['Computer busy', 'stop'], using: ['Waiting while you used the PC', 'stop'], resting: ['Every search site resting', 'stop'], setup: ['Not set up', 'stop'],
     hours: ['Outside your hours', 'off'], off: ['Switched off', 'off'],
   };
   const DROP = [
@@ -33,7 +33,7 @@ const PP_REPORT = (() => {
   const PZ_KIND = {
     robot: 'Robot check, rested', robotAsk: 'Robot check, waited for you to tick it', blank: 'Blank results page (limiting this connection), rested', zeros: 'Found nothing many times in a row, rested', unread: 'Showed results PageProof could not read (page changed), rested', word: 'Did word searches instead of picture searches, rested',
     noAnswer: 'No answer many times in a row, rested', slower: 'Speed ladder stepped down', 429: 'Too many requests, rested', guard: 'Robot guard or "access denied", rested',
-    dayCap: 'Reached the day\'s limit', busy: 'Computer busy', using: 'Waited while you used the PC', offline: 'Google Drive offline', resting: 'Every search site resting',
+    dayCap: 'Reached the day\'s limit', busy: 'Computer busy', using: 'Waited while you used the PC', nonet: 'Internet down', offline: 'Google Drive offline', resting: 'Every search site resting',
     allow: 'Waiting for one click on Allow', paused: 'Paused by you',
   };
   const PZ_SRC = { google: 'Google Lens', yandex: 'Yandex', bing: 'Bing', keep: 'Keep searching breaks', web: 'Other websites', 'instagram.com': 'Instagram', 'threads.net': 'Threads', 'facebook.com': 'Facebook', 'tiktok.com': 'TikTok', 'x.com': 'X', 'linkedin.com': 'LinkedIn', 'pinterest.com': 'Pinterest', 'tumblr.com': 'Tumblr', 'youtube.com': 'YouTube' };

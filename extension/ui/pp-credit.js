@@ -119,6 +119,7 @@ V.credit = async () => {
     const q = await FC.quietOK();
     if (!q.ok && cfg.on && !CR.barOff) {
       const [b, t, btn] = q.why === 'paused' ? ['Keep searching is paused, so the weekly searches wait', 'They carry on when you press Resume. Search now still works any time.', 'Keep searching']
+        : q.why === 'nonet' ? ['The internet is down, so the weekly searches wait', 'They carry on by themselves when the internet is back.', 'Keep searching']
         : q.why === 'hours' ? ['Outside your hours, so the weekly searches wait until your hours start', 'Search now still works any time. Credit search runs alongside Keep searching, in its hours.', 'Change hours']
         : ['Keep searching is off, so the weekly searches do not run', 'Credit search runs alongside Keep searching. Turn it on to use it. Search now still works any time.', 'Keep searching'];
       bar = `<div class="kbar info" id="creditBar" role="status">${kSq(KC.blue, KI.clock, 28)}<div><b>${b}</b><span>${t}</span></div><span class="sp"></span><a class="btn kbtn" href="#keep${q.why === 'hours' ? '?tab=settings' : ''}">${KI.clock}${btn}</a><button class="kx" data-act="creditbarx" title="Close" aria-label="Close">${CRI.x}</button></div>`;
@@ -138,7 +139,7 @@ V.credit = async () => {
     };
     let next = 'Off';
     if (cfg.on) { let q = { ok: true }; try { q = await FC.quietOK(); } catch (e) { /* assume fine */ }
-      next = !q.ok ? (q.why === 'hours' ? 'When your hours start' : q.why === 'paused' ? 'When you press Resume' : 'Keep searching is off') : S.queue.length ? 'After the waiting pages' : kClock(Math.max(Date.now(), (S.lastSearch || 0) + cfg.every * 60000)); }
+      next = !q.ok ? (q.why === 'hours' ? 'When your hours start' : q.why === 'nonet' ? 'When the internet is back' : q.why === 'paused' ? 'When you press Resume' : 'Keep searching is off') : S.queue.length ? 'After the waiting pages' : kClock(Math.max(Date.now(), (S.lastSearch || 0) + cfg.every * 60000)); }
     const sites = `<section class="card csites" id="creditSites" aria-label="Search sites"><div class="kh2">Search sites</div>${PP_WATCH.ENGINES.map(site).join('')}
       <div class="ksr">${kSq(KC.grey, KI.clock)}<span class="kn1"><b>Next weekly search</b><span>One wording at most every ${cfg.every} min, in your hours</span></span><span class="cst plain" id="creditNext">${esc(next)}</span></div>
       <p class="kfoot">PageProof never tries to get past a robot check. That site rests and the other carries on.</p></section>`;

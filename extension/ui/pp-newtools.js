@@ -12,7 +12,7 @@ async function ntCopy(text, what) {
 }
 const ntCard = (title, body, right = '') => `<section class="card pad" style="display:flex;flex-direction:column;gap:12px"><div class="row" style="gap:10px;flex-wrap:wrap"><h2 style="margin:0">${title}</h2><span style="margin-left:auto" class="row">${right}</span></div>${body}</section>`;
 async function ntKeepNote() {
-  try { const q = await FC.quietOK(); if (q.ok) return ''; return `<div class="banner info" style="padding:10px 12px"><span>${q.why === 'paused' ? 'Keep searching is paused, so this waits until you press Resume.' : q.why === 'hours' ? 'Outside your hours: this carries on when your hours start.' : 'Keep searching is off. This runs alongside Keep searching, so turn it on to use it.'} <a href="#keep">Keep searching</a></span></div>`; } catch (e) { return ''; }
+  try { const q = await FC.quietOK(); if (q.ok) return ''; return `<div class="banner info" style="padding:10px 12px"><span>${q.why === 'paused' ? 'Keep searching is paused, so this waits until you press Resume.' : q.why === 'hours' ? 'Outside your hours: this carries on when your hours start.' : q.why === 'nonet' ? 'The internet is down: this carries on by itself when it is back.' : 'Keep searching is off. This runs alongside Keep searching, so turn it on to use it.'} <a href="#keep">Keep searching</a></span></div>`; } catch (e) { return ''; }
 }
 
 // ================================================================ 1. Credit search: ui/pp-credit.js (calm look)
