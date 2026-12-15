@@ -143,7 +143,7 @@ const NX = (() => {
     return FCD.copies.filter(x => x.id !== c.id && x.status === 'new' && !PEND.has(x.id) && isSoc(x) === soc && (x.clientName || '') === (c.clientName || '')
       && (soc ? !!(x.acct && x.acct.key) && acctGroup(x.acct.key) === g : FC.baseOf(x.site) === g) && visible(x) && !ruleHidden(x));
   }
-  const MORE_VERB = { stolen: 'Stolen', licensed: 'Licensed', removed: 'Removed' };
+  const MORE_VERB = { stolen: 'Stolen', licensed: 'Licensed', removed: 'Removed' };   // answers that show the bar
   function showMore(c, status) {
     const old = document.getElementById('siteMore'); if (old) old.remove();
     if (!MORE_VERB[status]) return;
@@ -154,7 +154,7 @@ const NX = (() => {
     bar.id = 'siteMore';
     bar.className = 'banner info fastask nx-more';
     bar.setAttribute('role', 'status');
-    bar.innerHTML = `<div style="flex:1 1 240px"><b>${n} more new ${n === 1 ? 'copy' : 'copies'} ${soc ? 'from' : 'on'} ${esc(where)}</b><div style="font-size:13.5px">${c.clientName ? 'For ' + esc(c.clientName) + '. ' : ''}Give ${n === 1 ? 'it' : 'them all'} the same answer?</div></div><button class="btn ${status === 'stolen' ? 'stolen' : status === 'licensed' ? 'licensed' : 'primary'}" data-act="moreall">Mark ${n === 1 ? 'it' : 'all ' + n} ${MORE_VERB[status]}</button><button class="btn" data-act="morelook">Look at ${n === 1 ? 'it' : 'them'}</button><button class="btn ghost" data-act="moreno" aria-label="Close">✕</button>`;
+    bar.innerHTML = `<div style="flex:1 1 240px"><b>${n} more new ${n === 1 ? 'copy' : 'copies'} ${soc ? 'from' : 'on'} ${esc(where)}</b><div style="font-size:13.5px">${c.clientName ? 'For ' + esc(c.clientName) + '. ' : ''}Judge ${n === 1 ? 'it' : 'each one'} yourself: nothing else was changed.</div></div><button class="btn primary" data-act="morelook">Look at ${n === 1 ? 'it' : 'them'}</button><button class="btn ghost" data-act="moreno" aria-label="Close">✕</button>`;
     bar.dataset.ids = JSON.stringify(more.map(x => x.id));
     bar.dataset.status = status;
     bar.dataset.q = soc ? c.acct.handle : FC.baseOf(c.site);
@@ -165,16 +165,6 @@ const NX = (() => {
   }
   Object.assign(ACTS, {
     moreno: () => { const b = document.getElementById('siteMore'); if (b) b.remove(); },
-    moreall: async () => {
-      const b = document.getElementById('siteMore'); if (!b) return;
-      const ids = JSON.parse(b.dataset.ids || '[]').filter(id => !PEND.has(id)), status = b.dataset.status;
-      b.remove();
-      if (!ids.length || !MORE_VERB[status]) return;
-      const saved = answerQuick(ids, status, plural(ids.length, 'more copy', 'more copies') + ' ' + VERB[status]);
-      toastUndo(plural(ids.length, 'more copy', 'more copies') + ' ' + VERB[status] + '.');
-      await render(true);
-      await saved;
-    },
     morelook: async () => {
       const b = document.getElementById('siteMore'); if (!b) return;
       b.remove();

@@ -95,12 +95,12 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.evaluate(() => document.querySelector('#drawer [data-act="dverdict"][data-v="licensed"]').click());
   await page.waitForTimeout(800);
   const bar = await page.evaluate(() => { const b = document.getElementById('siteMore'); return b ? { t: b.textContent, n: JSON.parse(b.dataset.ids).length } : null; });
-  ok(bar && bar.n === 2 && /2 more new copies on nxsite\.com/.test(bar.t) && /Mark all 2 Licensed/.test(bar.t), 'Pick 5: the bar offers the 2 other new copies on the site: ' + JSON.stringify(bar));
+  ok(bar && bar.n === 2 && /2 more new copies on nxsite\.com/.test(bar.t) && /Look at them/.test(bar.t) && !/Mark all/.test(bar.t), 'Pick 5: the bar points out the 2 other new copies on the site, with no answer-them-all button: ' + JSON.stringify(bar));
+  ok(await page.evaluate(() => !document.querySelector('#siteMore [data-act="moreall"]')), 'Pick 5 (2026-12-15): no one-press answer for the other copies');
   await page.screenshot({ path: process.env.SHOT_DIR ? process.env.SHOT_DIR + '/nextround-more.png' : '/dev/null' }).catch(() => {});
-  await page.evaluate(() => document.querySelector('#siteMore [data-act="moreall"]').click());
-  await page.waitForTimeout(3000);
-  const st = await page.evaluate(async ids => Promise.all(ids.map(async id => (await FC.DB.get('copies', id)).status)), ids);
-  ok(st.every(s => s === 'licensed'), 'Pick 5: Mark all 2 Licensed answers them: ' + st.join(', '));
+  await page.waitForTimeout(1500);
+  const st = await page.evaluate(async ids => Promise.all(ids.slice(1).map(async id => (await FC.DB.get('copies', id)).status)), ids);
+  ok(st.every(s => s === 'new'), 'Pick 5: the other copies on the site stay New until judged one by one: ' + st.join(', '));
 
   // ---- 8: the setting is off to start with, and switches on.
   await page.goto(url('app.html#settings')); await page.waitForTimeout(1500);
