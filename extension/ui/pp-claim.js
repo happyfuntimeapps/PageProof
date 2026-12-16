@@ -253,7 +253,9 @@ function stolenAsk(c) {
     d.addEventListener('keydown', e => e.stopPropagation());
     d.addEventListener('cancel', e => { if (all && busy) e.preventDefault(); });   // Esc waits while making
     d.addEventListener('close', () => finish(false));   // Cancel or Esc
-    draw().then(() => d.showModal());
+    // Bug check 2026-12-16: a box that opens puts the keys on its first button, which is Cancel, so
+    // Enter right after pressing Stolen cancelled. Once open, the keys go where draw() meant them.
+    draw().then(() => { if (done) return; d.showModal(); const b = d.querySelector(all ? '#stStop' : last[step] ? '#stYes' : '#stGo'); if (b) b.focus(); });
   });
 }
 // "Make all 3 for me": what the question box shows while PageProof makes them.

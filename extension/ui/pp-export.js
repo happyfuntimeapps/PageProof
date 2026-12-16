@@ -11,7 +11,7 @@ const PP_EXPORT = (() => {
   const q = v => { let t = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
   const csv = (head, rows) => '﻿' + [head, ...rows].map(r => r.map(q).join(',')).join('\r\n') + '\r\n';
   const day = t => { if (!t) return ''; if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t; const d = new Date(t); return isNaN(d) ? String(t).slice(0, 10) : d.toLocaleDateString('en-CA'); };
-  const today = () => new Date().toISOString().slice(0, 10);
+  const today = () => RS_UTIL.today();   // the day here, not in UTC (an evening export was named for tomorrow)
   function save(name, text) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));

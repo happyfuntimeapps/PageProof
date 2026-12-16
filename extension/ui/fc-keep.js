@@ -399,7 +399,7 @@ V.keep = async () => {
     const cr = store.fcCrop || {}, crFresh = cr.foundAt && Date.now() - cr.foundAt < 30 * 864e5;
     const cropRow = row(KC.blue, KI.search, 'Close-crop second try', `When Google finds nothing, it tries once more with the middle of the photo. ${(cr.tried || 0).toLocaleString()} tries, ${(cr.found || 0).toLocaleString()} found a copy. ${crFresh ? 'A try found a copy lately, so every empty photo gets one.' : 'Now 1 in 5 empty photos. Every empty photo again once a try finds a copy.'}`,
       kSwitch('data-act="keepcrop"', k.crop !== false, 'Close-crop second try'), '', 'cropBox');
-    const min = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+    const minD = new Date(Date.now() + 864e5), min = minD.getFullYear() + '-' + String(minD.getMonth() + 1).padStart(2, '0') + '-' + String(minD.getDate()).padStart(2, '0');   // tomorrow here, not in UTC
     const gTag = !goal ? '' : goal.done ? '<span class="ktag ok">Goal met</span>' : goal.onTrack ? '<span class="ktag ok">On track</span>' : '<span class="ktag warn">Behind</span>';
     const gText = !goal ? 'Set a date and PageProof works out the pace for you, never faster than is safe.'
       : goal.done ? 'Every photo has had its first search, so the pace above is used again.'

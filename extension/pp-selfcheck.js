@@ -152,7 +152,7 @@ const PP_SELF = (() => {
     let ch = {}; try { ch = (typeof FC !== 'undefined' && FC.meta ? await FC.meta.get('chores') : null) || {}; } catch (e) { /* fine */ }
     let bkSet = false; try { bkSet = typeof PP_SYNC !== 'undefined' && PP_SYNC.supported && !!(await PP_SYNC.handle('bk')); } catch (e) { /* fine */ }
     const k = st.fcKeep || {}, keepOn = !!k.on && !st.fcPause;
-    const s = st.fcStatus || {}, alive = s.beat && Date.now() - s.beat < 3 * 60000 && !['hours', 'off', 'paused', 'offline', 'allow', 'setup'].includes(s.state);
+    const s = st.fcStatus || {}, alive = s.beat && Date.now() - s.beat < 3 * 60000 && !['hours', 'off', 'paused', 'offline', 'nonet', 'allow', 'setup'].includes(s.state);
     const now = Date.now(), weekly = (st.ppStats || {}).weekly || null, R = st.ppRan || {};
     const out = [];
     // hourly while Keep searching runs; daily = work days; weekly = 7 days

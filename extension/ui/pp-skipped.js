@@ -178,7 +178,7 @@ Object.assign(ACTS, {
     const lines = [['Photo', 'Client', 'Folder', 'Why', 'Skipped'], ...rows.map(x => [x[1], x[2] || 'Client unknown', skFolder(x[0], 1), SK_KIND[x[3]].n, String(x[4]).slice(0, 10)])];
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' }));
-    a.download = 'PageProof_skipped-photos_' + new Date().toISOString().slice(0, 10) + '.csv';
+    a.download = 'PageProof_skipped-photos_' + RS_UTIL.today() + '.csv';
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     toast(plural(rows.length, 'row') + ' saved to your Downloads folder.');
   },
