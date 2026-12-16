@@ -329,7 +329,7 @@ function passStatus(c, f = state.fFilter) {
   if (f === 'Removed') return c.status === 'removed';
   if (c.status === 'removed') return false;
   if (f === 'All') return true;
-  if (f === 'Not finished') return typeof clOpen === 'function' && clOpen(c);   // Stolen, not sent to legal yet (pp-claim.js)
+  if (f === 'Not finished') f = 'Stolen';   // 2026-12-16 (Ben): no To send to legal tab any more; old links show Stolen
   return STATUS[c.status][0] === f;
 }
 // Sister sites: after you mark a copy stolen, other new copies of the same photo (or the same
@@ -1408,7 +1408,7 @@ V.found = async () => {
     state.fClient = nm; state.fFilter = 'New';
     if (!routeArg('strong')) history.replaceState(null, '', '#found');   // the strong line below still needs its part
   }
-  if (routeArg('filter')) { state.fFilter = routeArg('filter'); state.fSpot = false; history.replaceState(null, '', '#found'); }
+  if (routeArg('filter')) { state.fFilter = routeArg('filter') === 'Not finished' ? 'Stolen' : routeArg('filter'); state.fSpot = false; history.replaceState(null, '', '#found'); }
   if (routeArg('spot')) { state.fFilter = 'Set aside'; state.fSpot = true; if (typeof ppSpotTab === 'function') switchTab(ppSpotTab(state.fTab)); history.replaceState(null, '', '#found'); }
   if (routeArg('via')) { state.fVia = routeArg('via'); state.fFilter = 'All'; switchTab(state.fVia === 'credit' ? 'web' : state.fTab); history.replaceState(null, '', '#found'); }
   if (routeArg('strong')) { state.fStrong = true; state.fFilter = 'New'; switchTab('web'); history.replaceState(null, '', '#found'); }
@@ -1629,7 +1629,7 @@ V.found = async () => {
   ${typeof ppAsideBar === 'function' ? ppAsideBar(everything.filter(asideIn)) : ''}
   <section class="card found-card">
     <div class="toolbar tidy">
-      <div class="tabs ansbar" role="tablist" aria-label="Status">${['New', 'Check later', 'Not finished', 'Stolen', 'Licensed', 'Removed', 'Set aside', 'All'].map(f => `<button role="tab" aria-selected="${state.fFilter === f}" class="${state.fFilter === f ? 'on' : ''}" data-act="ffilter" data-v="${f}"${f === 'All' ? ' title="Every copy except the removed ones"' : f === 'Set aside' ? ' title="Copies PageProof put away by itself, each with the reason. Bring back puts one in New."' : f === 'Not finished' ? ' title="Stolen copies not sent to legal yet. Each one shows the one thing still missing."' : ''}>${state.fFilter === f ? '<i class="tick" aria-hidden="true">✓</i>' : ''}${TAB_NAME(f)} <span>${cnt(f)}</span></button>`).join('')}${['Still online', 'Back online', 'Gone'].includes(state.fFilter) ? `<button role="tab" aria-selected="true" class="on" data-act="ffilter" data-v="${state.fFilter}"><i class="tick" aria-hidden="true">✓</i>${state.fFilter} <span>${cnt(state.fFilter)}</span></button>` : ''}</div>
+      <div class="tabs ansbar" role="tablist" aria-label="Status">${['New', 'Check later', 'Stolen', 'Licensed', 'Removed', 'Set aside', 'All'].map(f => `<button role="tab" aria-selected="${state.fFilter === f}" class="${state.fFilter === f ? 'on' : ''}" data-act="ffilter" data-v="${f}"${f === 'All' ? ' title="Every copy except the removed ones"' : f === 'Set aside' ? ' title="Copies PageProof put away by itself, each with the reason. Bring back puts one in New."' : f === 'Not finished' ? ' title="Stolen copies not sent to legal yet. Each one shows the one thing still missing."' : ''}>${state.fFilter === f ? '<i class="tick" aria-hidden="true">✓</i>' : ''}${TAB_NAME(f)} <span>${cnt(f)}</span></button>`).join('')}${['Still online', 'Back online', 'Gone'].includes(state.fFilter) ? `<button role="tab" aria-selected="true" class="on" data-act="ffilter" data-v="${state.fFilter}"><i class="tick" aria-hidden="true">✓</i>${state.fFilter} <span>${cnt(state.fFilter)}</span></button>` : ''}</div>
       ${rows.filter(isNewSince).length ? `<span class="newsince"><span class="newdot" aria-hidden="true"></span> ${rows.filter(isNewSince).length} new since you last looked</span>` : ''}
       ${social ? `<div class="seg sm" role="radiogroup" aria-label="Show">${[['copies', 'Copies'], ['accounts', 'Accounts']].map(([k, l]) => `<button role="radio" aria-checked="${state.sView === k}" class="${state.sView === k ? 'on' : ''}" data-act="sview" data-v="${k}">${l}</button>`).join('')}</div>` : ''}
       <span style="flex:1"></span>
@@ -1706,7 +1706,7 @@ V.found = async () => {
     <div class="cbody${state.fDense ? ' dense' : ''}${state.fView === 'client' ? ' grp-client' : ''}${DMG_EMPTY ? ' nodmg' : ''}">${social && state.sView === 'accounts' || !rows.length ? '' : colHead(list)}${social && state.sView === 'accounts' ? accountsView(all.filter(c => passMain(c) && passStatus(c))) : body || (state.fFilter === 'New' && !active.length && state.fWhen === 'any' && state.fMatch === 'any' ? caughtUp(cnt('Stolen'), cnt('Check later')) : state.fFilter === 'Not finished' && !rows.length ? `<div class="cempty"><b>Every Stolen copy is sent to legal</b>A copy you mark Stolen waits here until you press Mark sent to legal in its panel.</div>` : state.fFilter === 'Check later' && !rows.length ? `<div class="cempty"><b>Nothing saved to check later</b>Not sure about a copy? Press Check later (or the C key) and it waits here, out of the New list, until you answer it.</div>` : `<div class="cempty"><b>Nothing matches</b>Try another tab, or clear a filter.</div>`)}</div>
   </section>
   ${state.sis ? `<div class="bulk sis"><div style="flex:1 1 300px;min-width:0"><b>Same ${state.sis.same ? 'photo' : 'article'} on ${plural(state.sis.sites.length, 'sister site')} of ${esc(state.sis.owner)}</b><div style="font-size:13px;opacity:.85;overflow-wrap:anywhere">${esc(state.sis.sites.slice(0, 5).join(', '))}${state.sis.sites.length > 5 ? '…' : ''}</div></div><button class="btn" data-act="sisall">Mark ${state.sis.ids.length === 1 ? 'it' : 'all ' + state.sis.ids.length} stolen too</button><button class="btn" data-act="sisno">Not now</button></div>` : ''}
-  ${state.picked.length ? `<div class="bulk float" role="toolbar" aria-label="Answer the picked copies"><b class="num">${state.picked.length} picked</b><i class="bsep" aria-hidden="true"></i><button class="bb stolen" data-act="bulk" data-v="stolen">Stolen</button><button class="bb licensed" data-act="bulk" data-v="licensed">Licensed</button><button class="bb" data-act="bulk" data-v="removed">Remove</button><button class="bb" data-act="bulk" data-v="later">Check later</button>${['Stolen', 'Not finished'].includes(state.fFilter) ? '<button class="bb" data-act="bulksent" title="Mark the picked Stolen copies as already sent to legal">Sent to legal</button>' : ''}<button class="bb" data-act="bulkhide">${state.fTab === 'social' ? 'Hide accounts' : 'Hide sites'}</button><button class="bb x" data-act="clearpick" aria-label="Clear the picks" title="Clear">✕</button></div>` : ''}
+  ${state.picked.length ? `<div class="bulk float" role="toolbar" aria-label="Answer the picked copies"><b class="num">${state.picked.length} picked</b><i class="bsep" aria-hidden="true"></i><button class="bb stolen" data-act="bulk" data-v="stolen">Stolen</button><button class="bb licensed" data-act="bulk" data-v="licensed">Licensed</button><button class="bb" data-act="bulk" data-v="removed">Remove</button><button class="bb" data-act="bulk" data-v="later">Check later</button><button class="bb" data-act="bulkhide">${state.fTab === 'social' ? 'Hide accounts' : 'Hide sites'}</button><button class="bb x" data-act="clearpick" aria-label="Clear the picks" title="Clear">✕</button></div>` : ''}
   ${await drawer(me === RENDER_N ? (LIST = list) : list)}`;
 };
 // 4.24: one quiet line about spam blog copies: how many are hidden, and buttons to show them or
@@ -1946,6 +1946,8 @@ async function answerCopies(ids, status, label, h0) {
   }
   // Next round pick 8: a copy at the Internet Archive (only when turned on in Settings).
   if (typeof NX !== 'undefined') NX.onAnswer(ids, status);
+  // 2026-12-16: "Yes, it's captured" (said before it moved to Stolen) takes it off Waiting for a capture.
+  if (status === 'stolen' && typeof stolenSaved === 'function') await stolenSaved(ids);
   // 4.94: a Facebook post marked Stolen gets its hidden date read straight away (one at a time, quietly).
   if (status === 'stolen' && typeof PP_POSTDATE !== 'undefined') {
     const need = ids.map(id => FCD.copies.find(x => x.id === id)).filter(c => c && PP_POSTDATE.isFacebook(c.url) && !(PP_POSTDATE.ofCopy(c) || {}).ms && !(c.pdate && c.pdate.tried));
@@ -2165,7 +2167,7 @@ async function drawerVerdict(status) {
   try { await drawerVerdict2(status, id, c); } finally { DRAWER_BUSY.delete(id); }
 }
 async function drawerVerdict2(status, id, c) {
-  if (status === 'stolen') { status = await ruleGate(c); if (!status) return; }
+  if (status === 'stolen') { status = await ruleGate(c); if (!status) return; if (status === 'stolen' && typeof stolenAsk === 'function' && !(await stolenAsk(c))) return; }
   const i = LIST.indexOf(id), free = x => x !== id && !PEND.has(x);
   const nextId = LIST.slice(i + 1).find(free) || LIST.slice(0, Math.max(0, i)).reverse().find(free) || '';
   const sis = status === 'stolen' ? sistersOf(c) : null;
@@ -2336,7 +2338,7 @@ Object.assign(ACTS, {
     if (state.open === id && status !== 'new') return drawerVerdict(status);
     const c = FCD && FCD.copies.find(x => x.id === id);
     if (!c || PEND.has(id)) return;
-    if (status === 'stolen') { status = await ruleGate(c); if (!status) return; }
+    if (status === 'stolen') { status = await ruleGate(c); if (!status) return; if (status === 'stolen' && typeof stolenAsk === 'function' && !(await stolenAsk(c))) return; }
     const sis = status === 'stolen' ? sistersOf(c) : null;
     const who = isSoc(c) && c.acct ? c.acct.handle : c.site;
     const saved = answerQuick([id], status, who + ' ' + VERB[status]);
@@ -2553,18 +2555,7 @@ Object.assign(ACTS, {
     HIST.push({ label: 'client set to ' + name, undo, open: c.id });
     dropFC(); toastUndo('Client set to ' + name + ' for this photo.'); render(true);
   },
-  compare: async () => {
-    const c = FCD.copies.find(x => x.id === state.open);
-    const p = FCD.photos.get(c.photo);
-    try {
-      const a = await ourBlob(p);
-      let b = null, src = '';
-      for (const u of [c.img, await FC.thumbOf(c)].filter(Boolean)) { try { const r = await fetch(u, { credentials: 'omit' }); if (r.ok) { b = await r.blob(); src = u; break; } } catch (e) { /* next */ } }
-      if (!b) return toast('Their copy could not be downloaded. Open the page and save the photo instead.');
-      await PP_DB.put({ id: 'compare-rs', a: { blob: a, name: c.photoName }, b: { blob: b, name: c.site + ' copy', src: src.startsWith('data:') ? c.url : src } });
-      api.tabs.create({ url: api.runtime.getURL('compare.html?from=revsearch') });
-    } catch (e) { toast(String(e.message || e)); }
-  },
+  compare: async () => { const c = FCD.copies.find(x => x.id === state.open); if (c) await compareCopy(c); },
   capturecopy: async v => { await loadFC(); const c = FCD.copies.find(x => x.id === (v || state.open)); if (c) await captureCopy(c); },
   evidence: async v => {
     await loadFC();
@@ -2604,6 +2595,20 @@ Object.assign(ACTS, {
     a.download = 'PageProof_copies_found.csv'; a.click();
   },
 });
+// Compare the client's photo with a copy on the Compare page. video: line them up and record the
+// short Compare video by itself (asked for after pressing Stolen). Resolves true when the page opened.
+async function compareCopy(c, video) {
+  const p = FCD.photos.get(c.photo);
+  try {
+    const a = await ourBlob(p);
+    let b = null, src = '';
+    for (const u of [c.img, await FC.thumbOf(c)].filter(Boolean)) { try { const r = await fetch(u, { credentials: 'omit' }); if (r.ok) { b = await r.blob(); src = u; break; } } catch (e) { /* next */ } }
+    if (!b) { toast('Their copy could not be downloaded. Open the page and save the photo instead.'); return false; }
+    await PP_DB.put({ id: 'compare-rs', cid: c.id, a: { blob: a, name: c.photoName }, b: { blob: b, name: c.site + ' copy', src: src.startsWith('data:') ? c.url : src } });
+    api.tabs.create({ url: api.runtime.getURL('compare.html?from=revsearch' + (video ? '&video=1' : '')) });
+    return true;
+  } catch (e) { toast(String(e.message || e)); return false; }
+}
 // The Evidence report PDF for one copy (the match PageProof found), saved as its own file.
 async function matchReport(c, caseNo) {
   toast('Making the evidence report…');
@@ -2757,7 +2762,7 @@ V.review = async () => {
   // looked stays, with a note.
   const held = state.rvHold ? FCD.copies.find(x => x.id === state.rvHold && rvKindOk(x, state.rvKind)) : null;
   const heldOut = held && !Q.includes(held) && !USER_DONE.has(held.id) && !PEND.has(held.id) ? held : null;
-  if (!Q.length && !heldOut) return `${hd}<div class="rvn"><div class="rvn-ctl rvtop">${utabs}${kinds}</div><section class="card pad" style="text-align:center;padding:48px 22px;display:flex;flex-direction:column;align-items:center;gap:12px"><span class="tag ok" style="font-size:14px;padding:6px 14px">${ic('check', 16, 3)} All new copies reviewed</span><h2>Nothing left to review${state.rvKind === 'all' ? '' : ' in ' + (state.rvKind === 'web' ? 'Websites' : 'Social media')}</h2>${state.rvKind !== 'all' && kindN.all ? `<p class="muted" style="margin:0">${plural(kindN.all, 'new copy', 'new copies')} still waiting in ${state.rvKind === 'web' ? 'Social media' : 'Websites'}. <button class="btn sm" data-act="rvkind" data-v="all">Show all</button></p>` : ''}<p class="muted" style="margin:0;max-width:52ch">The ones you marked as stolen wait in Not finished until their claim steps are done.</p><div class="row" style="justify-content:center">${HIST.length ? `<button class="btn" data-act="undo">↶ Undo: ${esc(HIST[HIST.length - 1].label)}</button>` : ''}<a class="btn primary" href="#found">All copies</a></div></section></div>`;
+  if (!Q.length && !heldOut) return `${hd}<div class="rvn"><div class="rvn-ctl rvtop">${utabs}${kinds}</div><section class="card pad" style="text-align:center;padding:48px 22px;display:flex;flex-direction:column;align-items:center;gap:12px"><span class="tag ok" style="font-size:14px;padding:6px 14px">${ic('check', 16, 3)} All new copies reviewed</span><h2>Nothing left to review${state.rvKind === 'all' ? '' : ' in ' + (state.rvKind === 'web' ? 'Websites' : 'Social media')}</h2>${state.rvKind !== 'all' && kindN.all ? `<p class="muted" style="margin:0">${plural(kindN.all, 'new copy', 'new copies')} still waiting in ${state.rvKind === 'web' ? 'Social media' : 'Websites'}. <button class="btn sm" data-act="rvkind" data-v="all">Show all</button></p>` : ''}<div class="row" style="justify-content:center">${HIST.length ? `<button class="btn" data-act="undo">↶ Undo: ${esc(HIST[HIST.length - 1].label)}</button>` : ''}<a class="btn primary" href="#found">All copies</a></div></section></div>`;
   state.qi = Math.min(state.qi, Q.length - 1);
   const c = heldOut || (held && Q.includes(held) ? held : Q[0]);
   if (live()) state.rvHold = c.id;
@@ -2860,7 +2865,7 @@ Object.assign(ACTS, {
     answering = true;
     let saved;
     try {
-      if (v === 'stolen') { v = await ruleGate(c); if (!v) return; }
+      if (v === 'stolen') { v = await ruleGate(c); if (!v) return; if (v === 'stolen' && typeof stolenAsk === 'function' && !(await stolenAsk(c))) return; }
       // 4.97: the next copy shows now; the answer is saved behind (Undo is ready at once).
       saved = answerQuick([c.id], v, c.site + ' ' + VERB[v]);
       if (state.rvHold === c.id) state.rvHold = '';

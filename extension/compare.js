@@ -661,6 +661,7 @@ $('sPdf').onclick = async () => {
 };
 
 // A short video: the copy fades in, slides aside and back, fades out, then the difference view.
+let CMP_COPY = '';   // the copy in Copies found this compare is for (when opened from there)
 $('sVid').onclick = async () => {
   if (busyAnim) return;
   busyAnim = true; $('sVid').disabled = true;
@@ -699,7 +700,17 @@ $('sVid').onclick = async () => {
     await tween(2000, () => show(1, 'diff'));
     rec.stop(); await done;
     const ext = (rec.mimeType || type).includes('mp4') ? 'mp4' : 'webm';
-    download(new Blob(chunks, { type: rec.mimeType || type || 'video/webm' }), baseName() + '.' + ext);
+    const vname = baseName() + '.' + ext;
+    download(new Blob(chunks, { type: rec.mimeType || type || 'video/webm' }), vname);
+    // 2026-12-16 (Ben): opened from a copy in Copies found: remember the copy has its Compare video,
+    // so the questions after pressing Stolen can see it.
+    if (CMP_COPY) {
+      try {
+        const got = (await api.storage.local.get('fcCmpVideos')).fcCmpVideos || {};
+        got[CMP_COPY] = { at: new Date().toISOString(), file: vname };
+        await api.storage.local.set({ fcCmpVideos: got });
+      } catch (e) { /* the video is saved; only the note is lost */ }
+    }
     setStatus('Video saved to your Downloads (.' + ext + (ext === 'mp4' ? ', plays on Windows, Mac, phones and in PowerPoint' : ', plays in any web browser and VLC; update your browser to get MP4') + ').');
   } catch (e) { setStatus('Could not record the video: ' + e.message, true); }
   busyAnim = false; $('sVid').disabled = false; draw();
@@ -713,10 +724,16 @@ $('sVid').onclick = async () => {
     try {
       const rec = await PP_DB.get('compare-rs');
       if (rec && rec.a && rec.b) {
+        CMP_COPY = rec.cid || '';
         await setPicture('A', rec.a.blob, rec.a.name);
         await setPicture('B', rec.b.blob, rec.b.name, rec.b.src);
         setStatus('Your picture is the original and the one found online is the copy. Lining them up...');
-        setTimeout(() => { if (!$('auto').disabled) $('auto').click(); }, 300);
+        if (params.get('video') === '1') {
+          // "Make the video" after pressing Stolen: line them up, then record the video by itself.
+          await sleep(300);
+          if (!$('auto').disabled) await $('auto').onclick();
+          if (!$('sVid').disabled) await $('sVid').onclick();
+        } else setTimeout(() => { if (!$('auto').disabled) $('auto').click(); }, 300);
       }
     } catch (e) { /* start empty */ }
   }

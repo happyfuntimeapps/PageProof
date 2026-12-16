@@ -20,5 +20,8 @@ exports.start = async (opts = {}) => {
   });
   // Instagram's pace (one page every 30 seconds, 4.64) is off in the checks; checks-pace.js turns it on.
   await ctx.addInitScript(() => { globalThis.PP_PACE_GAP = 0; globalThis.PP_PACE_PAGE_GAP = 0; globalThis.PP_PACE_PIC_GAP = 0; });
+  // The three questions after pressing Stolen (2026-12-16) answer Yes by themselves in the checks,
+  // unless a check sets exports.stolenAsk (checks-stolenask.js does, to check the questions).
+  if (!exports.stolenAsk) await ctx.addInitScript(() => { globalThis.PP_STOLEN_ASK_YES = true; });
   return { ctx, sw, id, url: p => `chrome-extension://${id}/${p}` };
 };

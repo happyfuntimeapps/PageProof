@@ -34,16 +34,12 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await SH(page, 'home');
   // 2026-12-10 (Ben): the 3-year limit line is off Home; the tag on each copy stays.
   ok(!(await page.$('#jobLimit')), 'the 3-year limit line is not on Home (taken off 2026-12-10)');
+  // 2026-12-16 (Ben): marking Stolen means it has gone to legal, so no Stolen copy gets the 3-year tag.
   await page.goto(url('app.html#found?lim=1')); await page.waitForTimeout(2200);
-  const tag = await page.evaluate(id => { const r = document.querySelector(`.frow[data-v="${CSS.escape(id)}"] .lim3`); return r && { t: r.textContent, tip: r.title }; }, oldId);
-  await SH(page, 'lim');
-  ok(tag && /3-year limit: \d+ months left/.test(tag.t) && /counts from the day PageProof found this copy/.test(tag.tip), 'the copy shows the tag with the hover note: ' + (tag && tag.t));
-  ok(await page.evaluate(() => state.fLim && document.querySelectorAll('.frow').length === 1), 'See them shows only the copies near the limit');
-  ok(await page.evaluate(async id => { await clSet(id, { sent: new Date().toISOString() }); return !ppLimit(FCD.copies.find(c => c.id === id)); }, oldId), 'a claim sent to legal has no time limit tag');
-  await page.evaluate(async id => clSet(id, { sent: '' }), oldId);
+  ok(await page.evaluate(id => !document.querySelector(`.frow[data-v="${CSS.escape(id)}"] .lim3`) && !ppLimit(FCD.copies.find(c => c.id === id)), oldId), 'a Stolen copy (already with legal) has no 3-year limit tag');
 
   // 2: quick filter numbers follow the search box.
-  await page.evaluate(() => { state.fLim = false; state.fFilter = 'New'; state.fView = 'client'; });
+  await page.evaluate(() => { state.fLim = false; state.fFilter = 'New'; state.fView = 'client'; return render(true); }); await page.waitForTimeout(1000);
   await page.goto(url('app.html#found')); await page.waitForTimeout(2000);
   const qf = () => page.evaluate(() => [...document.querySelectorAll('.qfrow .qf:not([data-v="spam"]):not([data-v="known"]) .num')].map(b => +b.textContent.replace(/,/g, '')));
   const before = await qf();
