@@ -83,9 +83,9 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   // ---- Ready for legal (stolen copies)
   await page.evaluate(async i => { const c = await FC.DB.get('copies', i); c.status = 'stolen'; await FC.DB.put('copies', c); FCD = null; state.open = i; await render(true); }, id);
   await page.waitForTimeout(1500);
-  // 2026-12-02: no claim steps; a Stolen copy has Portal lines and Mark sent to legal.
+  // 2026-12-02: no claim steps. 2026-12-16: no Mark sent to legal either; a Stolen copy has Portal lines.
   const lg = await page.evaluate(() => ({ steps: !!document.querySelector('#claimsteps'), b: [...document.querySelectorAll('.drawer .clfoot button')].map(x => x.textContent.trim()).join('|') }));
-  ok(!lg.steps && /Portal lines/.test(lg.b) && /Mark sent to legal/.test(lg.b), 'A Stolen copy has no steps, just Portal lines and Mark sent to legal (' + lg.b + ')');
+  ok(!lg.steps && /Portal lines/.test(lg.b) && !/Mark sent to legal/.test(lg.b), 'A Stolen copy has no steps and no Mark sent to legal, just Portal lines (' + lg.b + ')');
 
   // ---- Research steps on Who's behind this site
   await go('who?site=site0.com'); await page.waitForTimeout(1500);

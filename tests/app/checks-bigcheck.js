@@ -101,7 +101,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await pop.reload(); await pop.waitForSelector('#nums');
   const ms = Date.now() - t0;
   const rows = await pop.evaluate(() => [...document.querySelectorAll('#nums .nrow')].map(b => b.dataset.go + '=' + b.querySelector('b').textContent));
-  ok(rows[1] === 'found?filter=Not%20finished=' + cap.pop.toLocaleString('en-US') && !errs.length, 'The pop-up shows that number (' + rows.join(', ') + ')' + errs.join(' '));
+  ok(rows[1] === 'library?filter=Waiting%20for%20a%20capture=' + cap.pop.toLocaleString('en-US') && !errs.length, 'The pop-up shows that number (' + rows.join(', ') + ')' + errs.join(' '));
   const kept = await pop.evaluate(async () => !!(await chrome.storage.local.get('ppPopNums')).ppPopNums);
   ok(kept && ms < 3000, 'The pop-up\'s numbers are kept, so the next pop-up opens straight away (' + ms + ' ms)');
   // A change (a copy answered) makes them fresh again.
