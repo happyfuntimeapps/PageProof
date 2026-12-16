@@ -164,7 +164,9 @@ async function readFC() {
   // Websites of new copies not checked yet: does the site still exist? Checked once each, in the background.
   FC.checkGone(copies).then(n => { if (n) { FCD_STALE = true; if (state.shown === 'found') renderAuto(); } }).catch(() => {});
   // 2026-12-02: each new website copy's page is read once: gone pages and pictures not on the page.
-  pageSweep(copies, photos).then(n => { if (n) { FCD_STALE = true; if (state.shown === 'found') renderAuto(); } }).catch(() => {});
+  // 2026-12-16 (All copies took 1-2 minutes to open after 4.152): the sweep waits until the page has
+  // been open a while, so its page reads and photo reads never compete with opening the list.
+  pageSweepSoon();
   // 2026-12-10: X posts from a suspended account, or deleted: hidden (new) or tagged (answered).
   xSweep(copies).then(n => { if (n) { FCD_STALE = true; if (state.shown === 'found') renderAuto(); } }).catch(() => {});
   let unhid = [];
@@ -441,7 +443,7 @@ async function setKind(site, k) {
   await FC.meta.set('siteKinds', m);
   return was;
 }
-async function readTheirPage(c, again) {
+async function readTheirPage(c, again, quiet) {
   if (PF_BUSY.has(c.id) || (c.pf && !again)) return c.pf;
   PF_BUSY.add(c.id);
   try {
@@ -449,7 +451,9 @@ async function readTheirPage(c, again) {
     if (pf && pf.paced) return c.pf && c.pf.ok ? c.pf : pf;     // 4.64: Instagram has to wait: read again later
     const cc = await FC.DB.get('copies', c.id);
     if (cc) { cc.pf = pf; await FC.DB.put('copies', cc); }
-    c.pf = pf; FCD_STALE = true;      // 4.9: never cleared outright (it is also read in the background now)
+    c.pf = pf; if (!quiet) FCD_STALE = true;      // 4.9: never cleared outright (it is also read in the background now)
+    // (quiet: the background sweep. c is the copy in the list, already changed, so a read of every
+    // copy is not needed for each page; the sweep asks for one at its end only if something changed.)
     return pf;
   } finally { PF_BUSY.delete(c.id); }
 }
@@ -470,8 +474,19 @@ async function readTheirPage(c, again) {
 //     page" tag, hidden with the spam blogs (cc.pageWall)
 //   - a page with adult signs (age check, adult label, adult words) -> red "Adult site" tag, hidden
 //     the same way (cc.pageAdult = the reasons). Show them brings them back; nothing is answered.
-const PAGESWEEP_V = 2, PAGESWEEP_MAX = 24;
-let PAGESWEEP_BUSY = false;
+const PAGESWEEP_V = 2, PAGESWEEP_MAX = 24, PAGESWEEP_WAIT = 20000;
+let PAGESWEEP_BUSY = false, PAGESWEEP_T = 0;
+// Starts the sweep once All copies has been open (and on screen) for 20 seconds. Each later read of
+// the list starts the next wait, so a few dozen pages are read per visit, never during the opening.
+function pageSweepSoon() {
+  if (PAGESWEEP_T || PAGESWEEP_BUSY) return;
+  const wait = globalThis.PP_SWEEP_WAIT != null ? globalThis.PP_SWEEP_WAIT : PAGESWEEP_WAIT;
+  PAGESWEEP_T = setTimeout(() => {
+    PAGESWEEP_T = 0;
+    if (!FCD || state.shown !== 'found' || document.visibilityState !== 'visible') return;
+    pageSweep(FCD.copies, FCD.photos).then(n => { if (n) { FCD_STALE = true; if (state.shown === 'found') renderAuto(); } }).catch(() => {});
+  }, wait);
+}
 async function pageSweep(copies, photos) {
   if (PAGESWEEP_BUSY || typeof PP_CHECKS === 'undefined' || typeof PP_ALIGN === 'undefined') return 0;
   if (navigator.webdriver && !globalThis.PP_SWEEP_ON) return 0;     // the automatic checks never read real websites (checks-pagegone.js turns it on)
@@ -485,11 +500,14 @@ async function pageSweep(copies, photos) {
     return ours.get(c.photo);
   };
   const one = async c => {
-    const pf = c.pf && (c.pf.ok ? 'gone' in c.pf && 'adult' in c.pf : c.pf.status && 'wall' in c.pf) ? c.pf : await readTheirPage(c, true).catch(() => null);
+    const pf = c.pf && (c.pf.ok ? 'gone' in c.pf && 'adult' in c.pf : c.pf.status && 'wall' in c.pf) ? c.pf : await readTheirPage(c, true, true).catch(() => null);
     if (!pf || pf.paced) return;
     const res = { v: PAGESWEEP_V };
     if (pf.status === 404 || pf.status === 410 || (pf.ok && pf.gone)) res.gone = 1;
-    else if (pf.ok && FC.useOf(c) === 'embedded' && !pf.imgFound) {
+    // A copy the first sweep (v1) already lined up with your photo is not lined up again: v2 only
+    // looks for the new adult and "Checking your browser" signs. Lining up opens your client's photo
+    // from Google Drive, and doing that again for every copy made All copies slow after 4.152.
+    else if (pf.ok && FC.useOf(c) === 'embedded' && !pf.imgFound && !c.pgChk) {
       const pics = [...new Set([pf.pic, ...(pf.pics || [])].filter(u => /^https?:/i.test(u || '')))].slice(0, 4);
       const mine = pics.length ? await ourFor(c) : null;
       let n = 0, seen = false;
