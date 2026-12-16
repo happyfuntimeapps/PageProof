@@ -1,5 +1,0 @@
-type: fix
-title: Bug check: 6 small fixes
-news: A bug hunt through today's updates fixed six things. Pressing Enter right after Stolen no longer cancels the three questions (the keys now start on the button, not on Cancel). The update bar on a Mac names the Mac update file. Spreadsheets and case binders saved in the evening are named for today, not tomorrow. A photo you said belongs to another client is searched again if that client's copy is later removed. Account details and other quiet work no longer stay on hold after the internet comes back, and the Schedules list no longer goes red while the internet is down.
-timeline: Bug check: Stolen questions, Mac update bar, file dates, two-client photos, internet-down leftovers
-feature 9: **Bug check 5.** Enter no longer cancels the Stolen questions; the Mac update bar names the Mac file; evening file names carry today's date; a two-client photo is searched again once the owner's copy is gone; quiet work and Schedules recover after an internet outage.
