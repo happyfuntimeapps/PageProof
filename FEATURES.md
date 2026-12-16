@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.153.1** (16 Dec 2026).
+Last updated: version **4.153.2** (16 Dec 2026).
 
 ---
 
@@ -774,3 +774,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.152 | 16 Dec | Adult sites, hidden pages and listed adult/gambling sites hidden |
 | 4.153 | 16 Dec | Hide copies by their tag (Embed and the rest) |
 | 4.153.1 | 16 Dec | Fix: Approve clears the site's or account's copies from the list at once |
+| 4.153.2 | 16 Dec | Fix: All copies opens quickly again (page check waits, no photo re-reads) |
