@@ -3271,8 +3271,11 @@ const FC = (() => {
   // Copies found shows: copies on hidden sites or from hidden countries stay out of it. Before,
   // it counted every new copy in the store, so hidden ones kept the number up after "All caught up".
   // 4.23.1: the hidden list is read once and kept until it changes (a long list made every page slow).
-  let HID = null;
-  try { api.storage.onChanged.addListener(ch => { if (ch.rsHidden) HID = null; }); } catch (e) { /* no storage events here */ }
+  let HID = null, HID_GEN = 0;
+  // Speed (2026-12-16): the Stolen before links list (tens of thousands of links) is kept here
+  // until it changes. Before, every page draw read the whole list from the browser again.
+  let SBL = null, SBL_GEN = 0;
+  try { api.storage.onChanged.addListener(ch => { if (ch.rsHidden) { HID = null; HID_GEN++; } if (ch.rsStolen) { SBL = null; SBL_GEN++; } }); } catch (e) { /* no storage events here */ }
   // 4.24: also leaves out website copies from countries not shown, and government accounts
   // (unless Show government is on), the same as Copies found.
   // The two numbers (new copies, stolen copies waiting for a capture). Bug and speed check
@@ -3301,20 +3304,57 @@ const FC = (() => {
     return out;
   }
   // The page keys of the Stolen before links list (kept until the list changes).
-  let SB = { list: null, keys: new Set() };
-  function stolenPages(list) {
+  // Speed (2026-12-16): with 50,000 links, working out every link's page key took about half a
+  // second each time a PageProof page opened (and again in the background). The keys are now also
+  // kept in the browser's database (meta 'stolenKeys') next to a fingerprint of the list and of the
+  // page key rule itself, so a page that opens only reads them. A changed list, or a changed rule
+  // after an update, has another fingerprint and is worked out afresh.
+  let SB = { list: null, sig: '', arr: [], keys: new Set() }, SBP = null;
+  function listSig(list) {                       // (joined first: one tight loop over one text is about ten times quicker)
+    const text = list.join('\n');
+    let a = 0xdeadbeef, b = 0x41c6ce57;
+    for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+    b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+    return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+  }
+  let PK_RULE = '';
+  const pkRule = () => PK_RULE || (PK_RULE = listSig([String(pageKey1), String(TRACK), typeof RS_UTIL !== 'undefined' ? String(RS_UTIL.TRACK_TAG) : '']));
+  // The page key of every link of the list, in the list's order.
+  async function stolenKeys(list) {
+    if (!Array.isArray(list) || !list.length) return [];
+    if (SB.list === list && SB.arr.length === list.length) return SB.arr;
+    if (SBP && SBP.list === list) return SBP.p;
+    const p = (async () => {
+      const sig = list.length + ':' + listSig(list) + ':' + pkRule();
+      if (SB.sig === sig) { SB.list = list; return SB.arr; }
+      let rec = await meta.get('stolenKeys').catch(() => null);
+      if (!rec || rec.sig !== sig || !Array.isArray(rec.keys) || rec.keys.length !== list.length) {
+        rec = { sig, keys: list.map(pageKey1) };
+        meta.set('stolenKeys', rec).catch(() => {});
+      }
+      SB = { list, sig, arr: rec.keys, keys: new Set(rec.keys) };
+      return SB.arr;
+    })();
+    SBP = { list, p };
+    try { return await p; } finally { if (SBP && SBP.p === p) SBP = null; }
+  }
+  async function stolenPages(list) {
     if (!Array.isArray(list) || !list.length) return new Set();
-    if (SB.list !== list && (!SB.list || SB.list.length !== list.length || SB.list.some((x, i) => x !== list[i]))) SB = { list, keys: new Set(list.map(u => pageKey(u))) };
-    else SB.list = list;
+    await stolenKeys(list);
     return SB.keys;
   }
   async function countNew() { return (await newShown()).length; }
   // Check-up fix 2 (2026-11-29): the new copies Copies found shows, as a list, so Home counts the very same ones.
   async function newShown() {
-    const st = await api.storage.local.get(HID ? ['fcShownCountries', 'fcPursueSites', 'ppShowGov', 'ppShowReposts', 'ppShowPerson', 'rsStolen'] : ['rsHidden', 'fcShownCountries', 'fcPursueSites', 'ppShowGov', 'ppShowReposts', 'ppShowPerson', 'rsStolen']);
-    const known = stolenPages(st.rsStolen);
-    if (!HID) HID = st.rsHidden || [];
-    const hidden = HID, shown = Array.isArray(st.fcShownCountries) ? st.fcShownCountries : SHOWN_START, pursue = Array.isArray(st.fcPursueSites) ? st.fcPursueSites : [];
+    const gH = HID_GEN, gS = SBL_GEN, hadH = HID, hadS = SBL;
+    const st = await api.storage.local.get(['fcShownCountries', 'fcPursueSites', 'ppShowGov', 'ppShowReposts', 'ppShowPerson', ...(hadH ? [] : ['rsHidden']), ...(hadS ? [] : ['rsStolen'])]);
+    // (kept only when the list did not change while it was being read)
+    const stolen = hadS || st.rsStolen || [], hid = hadH || st.rsHidden || [];
+    if (!hadS && gS === SBL_GEN) SBL = stolen;
+    if (!hadH && gH === HID_GEN) HID = hid;
+    const known = await stolenPages(stolen);
+    const hidden = hid, shown = Array.isArray(st.fcShownCountries) ? st.fcShownCountries : SHOWN_START, pursue = Array.isArray(st.fcPursueSites) ? st.fcPursueSites : [];
     const every = await allCopies(), fresh = every.filter(c => c.status === 'new');
     // 4.24: spam blog copies are hidden on Copies found until you show them, so they don't count here.
     await goneLoad();
@@ -4539,7 +4579,7 @@ const FC = (() => {
     }
   }
 
-  return { sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedNext, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { stolenKeys, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedNext, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, crossDoubles, xOwnerSet, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine,
