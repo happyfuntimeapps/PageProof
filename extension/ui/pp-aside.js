@@ -17,6 +17,9 @@
     xdel: 'Post deleted',
     sitegone: 'Site gone',
     spam: 'Spam blog',
+    adult: 'Adult site',
+    gamble: 'Gambling or dating site',
+    wall: 'Hidden page',
     repost: 'Repost or share',
     notsame: 'Not the same photo',
     notonpage: 'Not on their page',
@@ -51,6 +54,10 @@
       if (/^Their page is gone/.test(sp[0])) return one('gone', 'Their page answers "Page not found".');
       if (sp[0] === FC.X_SUSP_WHY) return one('xsusp', 'X says this post is from a suspended account, so it can\'t be seen any more.');
       if (sp[0] === FC.X_DEL_WHY) return one('xdel', 'X says this post was deleted.');
+      if (sp[0] === FC.ADULT_WHY) return one('adult', 'Their page has ' + sp.slice(1).join(', ') + '.');
+      if (sp[0] === FC.LIST_ADULT_WHY) return one('adult', 'The site is on a free public list of adult sites.');
+      if (sp[0] === FC.LIST_GAMBLE_WHY) return one('gamble', 'The site is on a free public list of gambling or dating sites.');
+      if (sp[0] === FC.WALL_WHY) return one('wall', 'Their page only shows a "Checking your browser" screen, and the photo comes from another site.');
       if (/^Site no longer exists/.test(sp[0])) return one('sitegone', 'The website no longer exists (its address leads nowhere).');
       return one('spam', sp.join(' · ') + '.');
     }
@@ -65,6 +72,7 @@
     const st = await api.storage.local.get(['ppShowReposts', 'rsHidden']);
     const every = await FC.allCopies();
     await FC.goneLoad();
+    if (typeof PP_BAD !== 'undefined') await PP_BAD.prepare(every.filter(c => c.status === 'new').map(c => c.site)).catch(() => {});
     const spam = FC.spamMarks(every), hidden = (typeof RS_LISTS !== 'undefined' && RS_LISTS.hidden) || st.rsHidden || [];
     const shown = await FC.shownCountries(), pursue = await FC.pursueSites();
     const out = [];
