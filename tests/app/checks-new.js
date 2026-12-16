@@ -148,7 +148,8 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   console.log(JSON.stringify(dot));
   ok(dot.n === 1 && dot.again === 0 && dot.a === 'removed' && dot.b === 'new' && dot.c === 'new' && dot.s === 'stolen', 'Photo check: wrong "dot" matches already found go to Removed once; answered and hand-added copies stay');
 
-  // ---- 4.13.1: no update check at all (Ben hands out new versions himself)
+  // ---- 4.13.1: the old update check (GitHub, Update button) stays gone. The 2026-12-16 update bar
+  // (pp-upbar.js, ppUpBar) is separate and only reads the downloads page: see checks-upbar.js.
   ok(await page.evaluate(() => typeof ppUpCheck === 'undefined' && typeof PP_UPDATE === 'undefined'), 'Update: PageProof has no update check');
   await page.goto(url('app.html#health')); await page.waitForTimeout(900);
   ok(await page.evaluate(() => !document.querySelector('#updates,[data-act="upzip"],[data-act="upcheck"],[data-act="upgo"]')), 'Update: Is everything working? has no Updates card or Update button');

@@ -62,7 +62,7 @@ jobs:
           fi
           VERSION=$(python3 tools/release.py ${LAST:+--last ${LAST#v}} | tail -1)
           echo "version=$VERSION" >> $GITHUB_OUTPUT
-          git add -A extension/manifest.json extension/app.js FEATURES.md changes
+          git add -A extension/manifest.json extension/app.js FEATURES.md changes tools/downloads/updates.json
           git commit -q -m "Release $VERSION" || true
           git tag "v$VERSION"
           for i in 1 2 3; do
@@ -82,7 +82,7 @@ jobs:
         if: steps.v.outputs.skip != 'true'
         run: |
           rm -rf ff && cp -r extension ff
-          python3 -c "import json;p='ff/manifest.json';m=json.load(open(p));m.pop('key',None);m['background']={'scripts':['pp-guard.js','db.js','rs-store.js','social.js','fc-store.js','tiktok.js','postdate.js','background.js']};m['permissions']=[x for x in m['permissions'] if x not in ('sidePanel','system.cpu','system.memory')];json.dump(m,open(p,'w'),indent=2)"
+          python3 -c "import json;p='ff/manifest.json';m=json.load(open(p));m.pop('key',None);m['background']={'scripts':['pp-guard.js','db.js','rs-store.js','social.js','fc-store.js','tiktok.js','postdate.js','pp-upbar.js','background.js']};m['permissions']=[x for x in m['permissions'] if x not in ('sidePanel','system.cpu','system.memory')];json.dump(m,open(p,'w'),indent=2)"
           cd ff && zip -qr ../PageProof-Firefox.zip . -x '.*'
       # The Mac updater goes inside a zip: a .command file downloaded on its own loses its
       # "can run" mark, and the Mac then refuses to open it. A zip keeps the mark.
@@ -133,6 +133,9 @@ jobs:
           cp Update-PageProof-Mac.zip dl/
           git show origin/main:tools/downloads/README.md > dl/README.md
           echo "$VERSION" > dl/version.txt
+          # What PageProof's update bar reads: newest version, what each one changed, which are important.
+          git show origin/main:tools/downloads/updates.json > dl/updates.json 2>/dev/null || echo '{"latest":"'"$VERSION"'","versions":[]}' > dl/updates.json
+          python3 -c "import json,sys;p='dl/updates.json';j=json.load(open(p));j['latest']=sys.argv[1];json.dump(j,open(p,'w'),ensure_ascii=False)" "$VERSION"
           sed -i "s/{{VERSION}}/$VERSION/g" dl/README.md
           cd dl
           git init -q -b main

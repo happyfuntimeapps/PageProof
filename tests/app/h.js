@@ -9,6 +9,15 @@ exports.start = async (opts = {}) => {
   await ctx.route('https://dns.google/**', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ Status: (exports.goneHosts || []).some(h => r.request().url().includes('name=' + encodeURIComponent(h))) ? 3 : 0 }) }));
   // The "is the internet down?" look (ui/hardware.js ppNetDown) never goes out: up, unless a check sets netDown.
   await ctx.route(/^https:\/\/(www\.gstatic\.com\/generate_204|cp\.cloudflare\.com\/generate_204|www\.bing\.com\/favicon\.ico)/, r => exports.netDown ? r.abort('internetdisconnected') : r.fulfill({ status: 204, body: '' }));
+  // The update bar (2026-12-16) never asks the real downloads page: it hears "you have the newest
+  // version", unless a check sets exports.upJson (the updates.json answer) or exports.upFail.
+  const mine = JSON.parse(require('fs').readFileSync(path + '/manifest.json', 'utf8')).version;
+  await ctx.route(/happyfuntimeapps\/downloads/, r => {
+    exports.upAsked = (exports.upAsked || 0) + 1;
+    if (exports.upFail) return r.fulfill({ status: 404, body: 'Not found' });
+    if (/version\.txt/.test(r.request().url())) return r.fulfill({ contentType: 'text/plain', body: (exports.upJson ? exports.upJson.latest : mine) + '\n' });
+    r.fulfill({ contentType: 'application/json', body: JSON.stringify(exports.upJson || { latest: mine, versions: [] }) });
+  });
   // Instagram's pace (one page every 30 seconds, 4.64) is off in the checks; checks-pace.js turns it on.
   await ctx.addInitScript(() => { globalThis.PP_PACE_GAP = 0; globalThis.PP_PACE_PAGE_GAP = 0; globalThis.PP_PACE_PIC_GAP = 0; });
   return { ctx, sw, id, url: p => `chrome-extension://${id}/${p}` };

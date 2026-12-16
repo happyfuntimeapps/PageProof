@@ -11,7 +11,10 @@ small note file in changes/ (see changes/README.md). When the change lands on ma
   2. writes it into extension/manifest.json,
   3. adds each note to FEATURES.md (its group + one line in the version timeline) and to the
      What's new list (NEWS) in extension/app.js,
-  4. deletes the note files it used.
+  4. adds the version, its notes and any "important:" reason to tools/downloads/updates.json
+     (newest first, the last 40 versions), which the update bar in PageProof reads from the
+     public downloads page,
+  5. deletes the note files it used.
 
   python3 tools/release.py --check     only checks the notes are written right (used on pull requests)
   python3 tools/release.py --last X    X = the version of the last download (from its git tag)
@@ -28,7 +31,9 @@ NOTES = os.path.join(ROOT, 'changes')
 MANIFEST = os.path.join(ROOT, 'extension', 'manifest.json')
 FEATURES = os.path.join(ROOT, 'FEATURES.md')
 APP = os.path.join(ROOT, 'extension', 'app.js')
-KEYS = {'type', 'title', 'news', 'timeline'}
+KEYS = {'type', 'title', 'news', 'timeline', 'important'}
+# What the update bar reads (copied to the public downloads page as updates.json, 2026-12-16)
+UPDATES = os.path.join(ROOT, 'tools', 'downloads', 'updates.json')
 
 
 def read_notes():
@@ -132,7 +137,20 @@ def main():
         add = ''.join(f"  [{js_str(n['title'])}, {js_str(n['news'])}],\n" for n in notes)
         open(APP, 'w', encoding='utf-8').write(app[:at] + add + app[at:])
 
-    # 4. the notes are in now
+    # 4. updates.json for the update bar: what each version changed, and which ones are important
+    try:
+        up = json.load(open(UPDATES, encoding='utf-8'))
+    except (OSError, ValueError):
+        up = {'versions': []}
+    vers = [e for e in up.get('versions', []) if e.get('v') != version]
+    entry = {'v': version, 'day': f'{day} {year}', 'items': [[n['title'], n['news']] for n in notes]}
+    why = ' '.join(n['important'] for n in notes if n.get('important'))
+    if why:
+        entry['important'] = why
+    up = {'latest': version, 'versions': ([entry] + vers)[:40]}
+    open(UPDATES, 'w', encoding='utf-8').write(json.dumps(up, indent=1, ensure_ascii=False) + '\n')
+
+    # 5. the notes are in now
     for n in notes:
         os.remove(os.path.join(NOTES, n['file']))
     print(version)
