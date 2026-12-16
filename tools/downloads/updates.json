@@ -1,4 +1,15 @@
 {
- "latest": "4.148.1",
- "versions": []
+ "latest": "4.149.0",
+ "versions": [
+  {
+   "v": "4.149.0",
+   "day": "16 Dec 2026",
+   "items": [
+    [
+     "Update bar",
+     "When a new PageProof is out, a bar at the top of every PageProof page (and in the toolbar pop-up) says so and tells you to double-click Update-PageProof.cmd in Documents › PageProof. Show me how gives the steps, What's new lists what changed, and Later hides it until tomorrow morning. It turns yellow when you're 3 or more updates behind and red for an important fix. Once the update file has run, the bar turns green: press Finish update and PageProof restarts on the new version, with no trip to the extensions page. PageProof only reads the version number from the downloads page; it never downloads or installs anything itself."
+    ]
+   ]
+  }
+ ]
 }

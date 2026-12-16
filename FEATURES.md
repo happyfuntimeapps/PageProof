@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.148.1** (15 Dec 2026).
+Last updated: version **4.149.0** (16 Dec 2026).
 
 ---
 
@@ -348,6 +348,7 @@ Last updated: version **4.148.1** (15 Dec 2026).
 - **The pop-up opens at once.** Its numbers are kept until something changes, and To capture counts the same copies as Home. (4.96.15)
 - **Training round.** 20 made-up copies to practise on, then where you differ from the trainer and why. On/off in Settings › Backups and team. (4.99)
 - **Health lists every problem.** Each one on its own line with its own button; the Settings menu shows how many. (4.105)
+- **Update bar.** A bar at the top says when a new version is out and to double-click Update-PageProof.cmd (Show me how, What's new, Later until tomorrow; yellow when 3+ behind, red for important fixes). Finish update restarts PageProof once the new files are in. Reads only the version number from the downloads page. (4.149)
 
 ## 9. Safety nets
 
@@ -760,3 +761,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.147.10 | 15 Dec | Fix: Teammate files retried, YouTube subscribers read again, all-site "no answer" no longer rests the sites |
 | 4.148 | 15 Dec | Internet down pauses searching, sites not blamed |
 | 4.148.1 | 15 Dec | Fix: N more on this site only points out the other copies |
+| 4.149 | 16 Dec | Update bar (tells you to double-click the update file) |

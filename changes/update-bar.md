@@ -1,5 +1,0 @@
-type: new
-title: Update bar
-news: When a new PageProof is out, a bar at the top of every PageProof page (and in the toolbar pop-up) says so and tells you to double-click Update-PageProof.cmd in Documents › PageProof. Show me how gives the steps, What's new lists what changed, and Later hides it until tomorrow morning. It turns yellow when you're 3 or more updates behind and red for an important fix. Once the update file has run, the bar turns green: press Finish update and PageProof restarts on the new version, with no trip to the extensions page. PageProof only reads the version number from the downloads page; it never downloads or installs anything itself.
-timeline: Update bar (tells you to double-click the update file)
-feature 8: **Update bar.** A bar at the top says when a new version is out and to double-click Update-PageProof.cmd (Show me how, What's new, Later until tomorrow; yellow when 3+ behind, red for important fixes). Finish update restarts PageProof once the new files are in. Reads only the version number from the downloads page.
