@@ -2551,3 +2551,18 @@ body.ppbusy::before{content:"";position:fixed;left:0;top:0;height:3px;width:30%;
 .xdwarn{color:#c42b1c;font-size:13px}
 [data-theme="dark"] .xdwarn,.dark .xdwarn{color:#ff99a4}
 .xdmore{align-self:flex-start}
+/* Hide tags (2026-12-16): the menu beside Filters, the tag menu on a row, the line on One at a time. */
+.htmenu{min-width:330px;max-height:min(520px,70vh);overflow-y:auto}
+.htmenu label .tag{font-size:11.5px}
+.htmenu .htn{margin-left:auto;color:var(--muted);padding-left:14px}
+.htmenu .htft{border-top:1px solid var(--line);margin-top:4px;padding:6px 4px 2px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.htmenu .htft label{padding:4px 6px}
+.tag.tagbtn{cursor:pointer}
+.tag.tagbtn:hover,.tag.tagbtn:focus-visible{box-shadow:0 0 0 2px var(--accent);outline:none}
+.htpop{position:fixed;z-index:60;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--pop);padding:6px;width:340px;max-width:calc(100vw - 16px);display:flex;flex-direction:column;font-size:13.5px}
+.htpop .hd{padding:6px 10px}
+.htpop button{border:0;background:none;text-align:left;padding:8px 10px;border-radius:8px;font:inherit;color:var(--ink);cursor:pointer}
+.htpop button:hover,.htpop button:focus-visible{background:var(--sunk);outline:none}
+.htpop .why{padding:6px 10px 8px;color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);margin-top:4px}
+.qf.qfhide .qfx{color:var(--bad);font-weight:700;margin-right:2px}
+.rvht{margin:0 0 10px}

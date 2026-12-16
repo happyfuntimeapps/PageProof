@@ -3074,7 +3074,7 @@ const FC = (() => {
   }
   // The other website the picture is pulled from ('nypost.com'), or '' when it isn't an embed.
   const embedFrom = c => c.use === 'embedded' || (!c.use && useOf(c) === 'embedded') ? baseOf(picHost(c)) : '';
-  const USE = { copied: ['Copied onto their site', 'They saved the photo on their own server.'], embedded: ['Shown from another site', 'Their page shows the photo straight from another website (hotlinked or embedded).'],
+  const USE = { copied: ['Copied onto their site', 'They saved the photo on their own server.'], embedded: ['Embed', 'Their page shows the photo straight from another website (hotlinked or embedded).'],
     social: ['Social post', 'Posted on Facebook, Instagram, X or a similar site.'], shop: ['Shop or ad', 'A shop page, product listing or ad. Commercial use.'], unknown: ['Not known', 'The search site didn\'t say where the photo file lives.'] };
   // Signs a site may be a copycat or fly-by-night. Only things PageProof can actually see.
   function riskOf(c, facts) {
