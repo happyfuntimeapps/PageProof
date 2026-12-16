@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.152.0** (16 Dec 2026).
+Last updated: version **4.153.0** (16 Dec 2026).
 
 ---
 
@@ -291,6 +291,7 @@ Last updated: version **4.152.0** (16 Dec 2026).
 - **Weak social matches set aside.** Preview-only Facebook/Instagram Maybes the post itself speaks against go to Set aside; posts whose own picture lines up become Same photo. (4.143)
 - **Stolen asks 3 questions.** Capture, evidence report and Compare video, each with a button that makes it; then it moves to Stolen. No "sent to legal" step. (4.150)
 - **Make all 3 for me.** The Stolen questions can make the capture, the evidence report and the Compare video in a row, then mark the copy Stolen by themselves. (4.151)
+- **Hide tags.** Tick any row tag (Embed, Suspicious site, Worth a look ...) to take those copies out of Copies found and One at a time; click a tag on a row to hide it or show only it; Hide embeds quick filter; Stolen copies always show. (4.153)
 
 ## 6. Social media accounts
 
@@ -771,3 +772,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.151 | 16 Dec | Make all 3 for me, Compare video title card, photos under two clients |
 | 4.151.1 | 16 Dec | Fix: Edge cut off picture keeps its shape |
 | 4.152 | 16 Dec | Adult sites, hidden pages and listed adult/gambling sites hidden |
+| 4.153 | 16 Dec | Hide copies by their tag (Embed and the rest) |
