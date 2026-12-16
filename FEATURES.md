@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.150.0** (16 Dec 2026).
+Last updated: version **4.151.0** (16 Dec 2026).
 
 ---
 
@@ -93,6 +93,7 @@ Last updated: version **4.150.0** (16 Dec 2026).
 - **Only a seal, a slice or a pattern.** Different photos that share only a podium seal or wall crest, only a small slice of each picture, or only a repeating pattern (fence, checkered floor, tiles) are called "Different photo" and show a low %. (4.39)
 - **Video controls on Instagram and Facebook Reels.** PageProof's own bar over the video: seek bar, one frame back / on, speed, sound, stop at the end, videos wait for you, keys, save the frame as a JPG (and search it), copy the time with the link. Never in a capture. (4.96)
 - **Embed tag.** A copy that shows the picture straight from another website says Embed and names that site; cloud hosting, image services and sister sites don't count. (4.142)
+- **Compare video title card.** Every Compare video opens with what is compared and where the copy is, and keeps a caption bar with the client, photo, match, time and PageProof version. (4.151)
 
 ## 4. Find copies of client photos
 
@@ -203,6 +204,7 @@ Last updated: version **4.150.0** (16 Dec 2026).
 - **Two lanes on Keep searching › Now.** Google Lens and Yandex + Bing each have their own box: photo, Skip for now, countdown, last Google result and Up next. (4.144)
 - **Breaking News waits out Google's "Verifying your request" pages** so every article Google lists is read, not just the first one or two. (4.144.2)
 - **Photo of a screen.** A copy that is only what was on a TV or screen in your client's photo (a courtroom video call) is never called Same: Maybe, with a grey "Photo of a screen" tag. (4.145.1)
+- **Same photo under two clients.** Clients and photos asks whose a photo is when it sits in two clients' folders; the other copy is left out of searching. (4.151)
 
 ## 5. Review the copies found
 
@@ -287,6 +289,7 @@ Last updated: version **4.150.0** (16 Dec 2026).
 - **"Registration date: maybe …?"** When a folder name has a number, a date range and exactly one other date, that date is offered for you to confirm. (4.131)
 - **Weak social matches set aside.** Preview-only Facebook/Instagram Maybes the post itself speaks against go to Set aside; posts whose own picture lines up become Same photo. (4.143)
 - **Stolen asks 3 questions.** Capture, evidence report and Compare video, each with a button that makes it; then it moves to Stolen. No "sent to legal" step. (4.150)
+- **Make all 3 for me.** The Stolen questions can make the capture, the evidence report and the Compare video in a row, then mark the copy Stolen by themselves. (4.151)
 
 ## 6. Social media accounts
 
@@ -764,3 +767,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.148.1 | 15 Dec | Fix: N more on this site only points out the other copies |
 | 4.149 | 16 Dec | Update bar (tells you to double-click the update file) |
 | 4.150 | 16 Dec | Stolen asks capture, report and video, no "sent to legal" step |
+| 4.151 | 16 Dec | Make all 3 for me, Compare video title card, photos under two clients |
