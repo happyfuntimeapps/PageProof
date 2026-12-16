@@ -41,6 +41,19 @@ const RS_SITE = {
   of(url) {
     try { return new URL(url).hostname.toLowerCase().replace(/^(www\d?|m|mobile)\./, ''); } catch (e) { return ''; }
   },
+  // Speed (2026-12-16): the same answer as of() for a long list of full http(s) links, without
+  // reading every link apart. A link's site only depends on its start (up to the first / ? # or \
+  // after https://), and thousands of links share a few sites, so each start is worked out once.
+  ofMany() {
+    const seen = new Map();
+    return url => {
+      const m = /^https?:\/\/[^/?#\\]*/i.exec(url);
+      if (!m) return RS_SITE.of(url);
+      let v = seen.get(m[0]);
+      if (v === undefined) { v = RS_SITE.of(m[0]); seen.set(m[0], v); }
+      return v;
+    };
+  },
   // Turn whatever someone typed ("https://www.Pinterest.com/pin/1") into "pinterest.com".
   // A whole ending works too: ".gov", "*.gov" or "gov.uk" style endings typed with a dot first.
   tidy(text) {
@@ -309,6 +322,26 @@ const RS_FORUM = {
   },
 };
 
+// Speed (2026-12-16): the list files (hidden-sites.txt has thousands of lines, stolen-links.txt
+// tens of thousands) were read line by line, and copied into the browser again, every time any
+// PageProof page opened. Now a short fingerprint of the file's text is kept next to the browser's
+// copy (rsSeenHidden, rsSeenAllowed, rsSeenStolen). The same text read by the same version means
+// the browser's copy is already right: nothing is worked out again and nothing is written. A file
+// you changed by hand has another fingerprint, so it is read in full exactly as before.
+const RS_SEEN = {
+  hash(text) {                                   // cyrb53: 53 bits, far more than enough here
+    let a = 0xdeadbeef, b = 0x41c6ce57;
+    for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+    b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+    return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36) + '.' + text.length;
+  },
+  ver() { try { return (globalThis.browser || globalThis.chrome).runtime.getManifest().version; } catch (e) { return ''; } },
+  // Is the browser's copy (`stored`) the list this text was read into before?
+  ok: (mark, h, stored) => !!mark && mark.h === h && mark.v === RS_SEEN.ver() && Array.isArray(stored) && mark.n === stored.length && (mark.soc || !globalThis.PP_SOCIAL),
+  same: (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]),
+};
+
 // ---------- hidden and allowed sites ----------
 const RS_LISTS = {
   hidden: [], allowed: [], fileState: 'none', _seen: {},
@@ -322,29 +355,46 @@ const RS_LISTS = {
   // Read the lists: from the text files when they can be reached, otherwise the browser's copy.
   async load() {
     const api = globalThis.browser || globalThis.chrome;
-    const st = await api.storage.local.get(['rsHidden', 'rsAllowed']);
+    const st = await api.storage.local.get(['rsHidden', 'rsAllowed', 'rsSeenHidden', 'rsSeenAllowed']);
     RS_LISTS.hidden = st.rsHidden || [];
     RS_LISTS.allowed = st.rsAllowed || [];
     RS_LISTS.fileState = await RS_DOCS.state();
+    let known = false;                           // the hidden list is one that was fully read and checked before
     if (RS_LISTS.fileState === 'granted') {
       let wrote = false, fresh = false;
+      const marks = {};
       for (const kind of ['hidden', 'allowed']) {
         const t = await RS_DOCS.readText(RS_LISTS.FILES[kind]);
         if (t === undefined) continue;                              // folder too slow: keep the browser's copy
         // the file wins (4.22.1: an unchanged file is not read again, so a long list stays quick)
         if (t !== null) {
+          const K = kind === 'hidden' ? 'Hidden' : 'Allowed', stored = st['rs' + K] || [];
           const c = RS_LISTS._seen[kind], same = c && c.t === t;
-          if (!same || !c.stored || (st[kind === 'hidden' ? 'rsHidden' : 'rsAllowed'] || []).length !== c.a.length) fresh = true;
-          RS_LISTS[kind] = same ? c.a : RS_LISTS.parse(t); RS_LISTS._seen[kind] = { t, a: RS_LISTS[kind], stored: true };
+          if (same) { if (!c.stored || stored.length !== c.a.length) fresh = true; RS_LISTS[kind] = c.a; if (kind === 'hidden') known = !!c.known; }
+          else {
+            const h = RS_SEEN.hash(t);
+            // Speed (2026-12-16): the same text this version already read: the browser's copy is that list.
+            if (RS_SEEN.ok(st['rsSeen' + K], h, stored)) { RS_LISTS[kind] = stored; if (kind === 'hidden') known = true; }
+            else {
+              const a = RS_LISTS.parse(t);
+              if (RS_SEEN.same(a, stored)) RS_LISTS[kind] = stored; else { RS_LISTS[kind] = a; fresh = true; }
+              marks['rsSeen' + K] = { h, n: a.length, v: RS_SEEN.ver(), soc: !!globalThis.PP_SOCIAL };
+            }
+          }
+          RS_LISTS._seen[kind] = { t, a: RS_LISTS[kind], stored: true, known: kind === 'hidden' && known };
         }
         else { await RS_DOCS.writeText(RS_LISTS.FILES[kind], RS_LISTS.text(kind)); wrote = true; fresh = true; }
       }
       // 4.22.1: only copied into the browser when something changed (a big list made every page slow).
-      if (fresh) await api.storage.local.set({ rsHidden: RS_LISTS.hidden, rsAllowed: RS_LISTS.allowed });
+      // (2026-12-16: "changed" is now checked entry by entry. Before, every newly opened page wrote
+      // both lists again, which also made every other open PageProof page read its lists again.)
+      if (fresh) await api.storage.local.set({ rsHidden: RS_LISTS.hidden, rsAllowed: RS_LISTS.allowed, ...marks });
+      else if (Object.keys(marks).length) await api.storage.local.set(marks);
       RS_LISTS.wrote = wrote;
     }
     // 4.9.4: social sites hidden whole before are shown again (only accounts can be hidden now).
-    const whole = RS_LISTS.hidden.filter(d => RS_LISTS.wholeSocial(d));
+    // (A list already checked by this version holds none, so it is not gone through again.)
+    const whole = known ? [] : RS_LISTS.hidden.filter(d => RS_LISTS.wholeSocial(d));
     if (whole.length) {
       RS_LISTS.hidden = RS_LISTS.hidden.filter(d => !whole.includes(d));
       const old = (await api.storage.local.get('ppSocialUnhid')).ppSocialUnhid || [];
@@ -365,6 +415,7 @@ const RS_LISTS = {
   async save() {
     const api = globalThis.browser || globalThis.chrome;
     await api.storage.local.set({ rsHidden: RS_LISTS.hidden, rsAllowed: RS_LISTS.allowed, rsListsSaved: Date.now() });
+    await api.storage.local.remove(['rsSeenHidden', 'rsSeenAllowed']).catch(() => {});   // the next page that opens reads the files in full once
     if ((await RS_DOCS.state()) === 'granted') {
       for (const kind of ['hidden', 'allowed']) { const t = RS_LISTS.text(kind); await RS_DOCS.writeText(RS_LISTS.FILES[kind], t); RS_LISTS._seen[kind] = { t, a: RS_LISTS[kind], stored: true }; }
       RS_LISTS.fileState = 'granted';
@@ -419,20 +470,42 @@ const RS_STOLEN = {
   async load() {
     const api = globalThis.browser || globalThis.chrome;
     const old = RS_STOLEN.items;
-    RS_STOLEN.items = (await api.storage.local.get('rsStolen')).rsStolen || [];
-    if ((await RS_DOCS.state()) === 'granted') {
-      const t = await RS_DOCS.readText(RS_STOLEN.FILE);
+    const granted = (await RS_DOCS.state()) === 'granted';
+    const t = granted ? await RS_DOCS.readText(RS_STOLEN.FILE) : undefined;
+    if (t != null && t === RS_STOLEN._t) { RS_STOLEN.items = RS_STOLEN._a; await RS_STOLEN.warm(); return RS_STOLEN; }   // unchanged: nothing to do
+    const st = await api.storage.local.get(['rsStolen', 'rsSeenStolen']);
+    RS_STOLEN.items = st.rsStolen || [];
+    if (granted) {
       if (t === undefined) { /* folder too slow: keep the browser's copy */ }
-      else if (t !== null && t === RS_STOLEN._t) { RS_STOLEN.items = RS_STOLEN._a; return RS_STOLEN; }   // unchanged: nothing to do
-      else if (t !== null) { RS_STOLEN.items = RS_STOLEN._a = RS_STOLEN.parse(t); RS_STOLEN._t = t; await api.storage.local.set({ rsStolen: RS_STOLEN.items }); }
+      else if (t !== null) {
+        const h = RS_SEEN.hash(t);
+        // Speed (2026-12-16): the same text this version already read: the browser's copy is that
+        // list, so tens of thousands of links are not read one by one and written again.
+        if (!RS_SEEN.ok(st.rsSeenStolen, h, RS_STOLEN.items)) {
+          const a = RS_STOLEN.parse(t), mark = { rsSeenStolen: { h, n: a.length, v: RS_SEEN.ver(), soc: true } };
+          if (RS_SEEN.same(a, RS_STOLEN.items)) await api.storage.local.set(mark);
+          else { RS_STOLEN.items = a; await api.storage.local.set({ rsStolen: a, ...mark }); }
+        }
+        RS_STOLEN._a = RS_STOLEN.items; RS_STOLEN._t = t;
+      }
       else if (RS_STOLEN.items.length) await RS_DOCS.writeText(RS_STOLEN.FILE, RS_STOLEN.text());
     }
     if (old.length !== RS_STOLEN.items.length || old.some((x, i) => x !== RS_STOLEN.items[i])) RS_STOLEN._ix = null;
+    await RS_STOLEN.warm();
     return RS_STOLEN;
+  },
+  // Speed (2026-12-16): the page keys of the list are worked out once and kept (FC.stolenKeys),
+  // so index() below does not work them out again for every page that opens.
+  async warm() {
+    const FCx = typeof FC !== 'undefined' ? FC : globalThis.FC, a = RS_STOLEN.items;
+    if (!FCx || !FCx.stolenKeys || (RS_STOLEN._pk && RS_STOLEN._pk.list === a)) return;
+    try { const keys = await FCx.stolenKeys(a); if (Array.isArray(keys) && keys.length === a.length) RS_STOLEN._pk = { list: a, keys }; } catch (e) { /* index() works them out itself */ }
   },
   async save() {
     const api = globalThis.browser || globalThis.chrome;
     await api.storage.local.set({ rsStolen: RS_STOLEN.items });
+    await api.storage.local.remove('rsSeenStolen').catch(() => {});
+    RS_STOLEN._pk = null;
     if ((await RS_DOCS.state()) === 'granted') { const t = RS_STOLEN.text(); await RS_DOCS.writeText(RS_STOLEN.FILE, t); RS_STOLEN._t = t; RS_STOLEN._a = RS_STOLEN.items; }
     RS_STOLEN._ix = null;
   },
@@ -442,9 +515,12 @@ const RS_STOLEN = {
     if (RS_STOLEN._ix) return RS_STOLEN._ix;
     const FCx = typeof FC !== 'undefined' ? FC : globalThis.FC, S = typeof PP_SOCIAL !== 'undefined' ? PP_SOCIAL : globalThis.PP_SOCIAL;
     const pages = new Set(), sites = new Map(), accts = new Map();
+    const pk = RS_STOLEN._pk && RS_STOLEN._pk.list === RS_STOLEN.items && RS_STOLEN._pk.keys.length === RS_STOLEN.items.length ? RS_STOLEN._pk.keys : null;
+    let n = 0;
+    const siteOf = RS_SITE.ofMany();
     for (const u of RS_STOLEN.items) {
-      pages.add(FCx && FCx.pageKey ? FCx.pageKey(u) : u.toLowerCase());
-      const site = RS_SITE.of(u);
+      pages.add(pk ? pk[n++] : FCx && FCx.pageKey ? FCx.pageKey(u) : u.toLowerCase());
+      const site = siteOf(u);
       const social = !!(S && S.isSocial && S.isSocial(site));
       const a = social && S.fromUrl ? S.fromUrl(u) : null;
       if (a && a.key) accts.set(a.key, (accts.get(a.key) || 0) + 1);

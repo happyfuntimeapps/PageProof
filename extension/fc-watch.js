@@ -552,8 +552,9 @@ const PP_WATCH = (() => {
     const items = RS_STOLEN.items || [];
     if (LISTC && LISTC.src === items && LISTC.n === items.length) return LISTC.out;
     const m = new Map(), S = typeof PP_SOCIAL !== 'undefined' ? PP_SOCIAL : null;
+    const siteOf = RS_SITE.ofMany ? RS_SITE.ofMany() : RS_SITE.of;
     for (const u of items) {
-      const site = RS_SITE.of(u);
+      const site = siteOf(u);
       if (!site) continue;
       let e;
       if (S && S.isSocial(site)) {

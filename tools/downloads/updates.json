@@ -1,6 +1,26 @@
 {
- "latest": "4.153.1",
+ "latest": "4.153.3",
  "versions": [
+  {
+   "v": "4.153.3",
+   "day": "16 Dec 2026",
+   "items": [
+    [
+     "Every page opens and redraws quicker with long lists",
+     "With a long Stolen before links list or hidden sites list, PageProof went through both lists again every time a page opened, and read the Stolen before list again on every click. It now remembers them until they change, so every page opens and answers quicker. Nothing looks or works differently."
+    ]
+   ]
+  },
+  {
+   "v": "4.153.2",
+   "day": "16 Dec 2026",
+   "items": [
+    [
+     "All copies opens quickly again",
+     "Since 4.152, All copies could take a minute or two to open, because it went back over every new copy's page to look for adult sites and opened your client's photo from Google Drive again for each one. Now it only reads the pages again (your photo is not opened for copies it already checked), and only after the page has been open for 20 seconds, so opening the list is never held up."
+    ]
+   ]
+  },
   {
    "v": "4.153.1",
    "day": "16 Dec 2026",
