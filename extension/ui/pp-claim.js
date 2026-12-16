@@ -120,28 +120,91 @@ function stolenAsk(c) {
     d.style.cssText = 'border:1px solid var(--line);border-radius:16px;padding:22px;background:var(--surface);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)';
     document.body.appendChild(d);
     let step = 1, note = '', busy = false, done = false, last = {};
+    // 2026-12-16 (Ben's pick 1): "Make all 3 for me" makes the missing ones in a row, here.
+    let all = null;   // { st: {1,2,3: 'have'|'skip'|'wait'|'run'|'ok'|'bad'}, why, stop }
     const who = isSoc(c) && c.acct ? c.acct.handle : siteShown(c.site);
     const when = t => { const x = new Date(t); return isNaN(x) ? '' : x.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
     const draw = async () => {
       const h = await stHave(c);
       if (done) return;
       last = h;
+      if (all) { d.innerHTML = stAllHtml(all, who); stAllBind(); return; }
       const S = ST_STEPS[step], have = h[step];
+      const miss = [1, 2, 3].filter(k => !h[k]).length;
+      const ph = typeof FCD !== 'undefined' && FCD && FCD.photos ? FCD.photos.get(c.photo) : null;
+      const notOurs = ph && ph.notOurs ? `<span class="xdwarn" style="font-size:13.5px">Careful: you said this photo is ${esc(ph.notOurs)}'s (it is in both clients' folders).</span>` : '';
       d.innerHTML = `<form method="dialog" style="display:flex;flex-direction:column;gap:12px;width:min(480px,86vw)">
         <span class="muted" style="font-size:13px">Step ${step} of 3 · before it moves to Stolen</span>
-        <b style="font-size:18px">${S.q}</b>
+        <b style="font-size:18px">${S.q}</b>${step === 1 ? notOurs : ''}
         <span class="muted" style="font-size:13.5px;overflow-wrap:anywhere">${S.line ? S.line : who}</span>
         ${have ? `<span><span class="sx-tag ok">✓ ${S.seen} ${esc(when(have))}</span></span>` : ''}${note ? `<span style="font-size:13.5px">${note}</span>` : ''}
         <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px">
           <button value="cancel" type="submit" class="btn">Cancel</button>
           ${step > 1 ? '<button type="button" class="btn" id="stBack">Back</button>' : ''}
+          ${step === 1 && miss ? `<button type="button" class="btn" id="stAll"${busy ? ' disabled' : ''} title="PageProof saves the capture, makes the report and records the video one after another, then marks it Stolen">${miss === 3 ? 'Make all 3 for me' : 'Make the missing ' + miss + ' for me'}</button>` : ''}
           <button value="go" type="button" class="btn${have ? '' : ' primary'}" id="stGo"${busy ? ' disabled' : ''}>${S.go}</button>
           <button type="button" class="btn${have ? ' primary' : ''}" id="stYes">Yes</button></div></form>`;
       d.querySelector('#stGo').addEventListener('click', go);
+      if (d.querySelector('#stAll')) d.querySelector('#stAll').addEventListener('click', makeAll);
       d.querySelector('#stYes').addEventListener('click', yes);
       if (d.querySelector('#stBack')) d.querySelector('#stBack').addEventListener('click', back);
       (d.querySelector(have ? '#stYes' : '#stGo') || d).focus();
     };
+    function stAllBind() {
+      const b = id => d.querySelector(id);
+      if (b('#stStop')) b('#stStop').addEventListener('click', () => { all.stop = true; draw(); });
+      if (b('#stHand')) b('#stHand').addEventListener('click', () => { all = null; step = [1, 2, 3].find(k => !last[k]) || 3; note = ''; draw(); });
+      if (b('#stCancel')) b('#stCancel').addEventListener('click', () => finish(false));
+      (b('#stStop') || b('#stHand') || d).focus();
+    }
+    async function makeAll() {
+      if (busy || all) return;
+      const h = await stHave(c);
+      const need = k => !h[k];
+      let caseNo = '';
+      if (need(2) || need(1)) { caseNo = await PP_EVIDENCE.ask('Case number for the capture and the report'); if (caseNo === null) return; }
+      let collector = (await getName().catch(() => '')) || '';
+      if (need(1) && !collector) { collector = await stAskName(); if (!collector) return; await api.storage.local.set({ lastCase: { ...(((await api.storage.local.get('lastCase')).lastCase) || {}), collector } }).catch(() => {}); }
+      all = { st: { 1: need(1) ? 'wait' : 'have', 2: need(2) ? 'wait' : 'have', 3: need(3) ? 'wait' : 'have' }, why: '', stop: false };
+      busy = true; draw();
+      const back = async () => { try { const me = await api.tabs.getCurrent(); if (me) await api.tabs.update(me.id, { active: true }); } catch (e) { /* stays */ } };
+      const fail = async (k, why) => { all.st[k] = 'bad'; all.why = why; busy = false; await back(); draw(); };
+      const run = {
+        1: async () => {
+          const url = await capPrep(c), batch = 'st' + Date.now();
+          const r = await api.runtime.sendMessage({ type: 'captureQueued', url, batch, idx: 0, caseNo, collector }).catch(e => ({ ok: false, error: String(e && e.message || e) }));
+          const m = r && r.ok ? await cqWait(batch, 0, 5 * 60000) : { ok: false, problem: (r && r.error) || 'the page could not be captured' };
+          await back();
+          if (!m.ok) return String(m.problem || m.error || 'the capture was not saved').replace(/\.$/, '');
+          await FC.markCaptured(c.id).catch(() => {});
+          if (typeof PP_STATS !== 'undefined') PP_STATS.add('stolenAll.capture');
+          return '';
+        },
+        2: async () => (await matchReport(c, caseNo).catch(() => null)) ? '' : 'the evidence report could not be made',
+        3: async () => {
+          const t0 = new Date().toISOString();
+          const tab = await compareCopy(c, true);
+          if (!tab) return 'Compare could not open with their picture';
+          const got = await stVideoWait(c.id, t0, 3 * 60000);
+          if (tab && tab.id != null) setTimeout(() => api.tabs.remove(tab.id).catch(() => {}), 2500);
+          await back();
+          return got ? '' : 'the Compare video was not saved within 3 minutes';
+        },
+      };
+      for (const k of [1, 2, 3]) {
+        if (all.st[k] !== 'wait') continue;
+        if (all.stop) { busy = false; all = null; step = k; note = 'Stopped. Carry on by hand from here.'; draw(); return; }
+        all.st[k] = 'run'; draw();
+        let why = '';
+        try { why = await run[k](); } catch (e) { why = String((e && e.message) || e); }
+        if (done) return;
+        if (why) return fail(k, why);
+        all.st[k] = 'ok'; draw();
+      }
+      busy = false;
+      if (typeof PP_STATS !== 'undefined') PP_STATS.add('stolenAll.done');
+      finish(true);
+    }
     // Yes and Back change the question in place (the dialog stays open); Yes on the last one is done.
     function yes() {
       if (busy) return;
@@ -188,8 +251,45 @@ function stolenAsk(c) {
     const watch = (ch, area) => { if (area === 'local' && (ch.log || ch.fcReports || ch.fcCmpVideos)) draw(); };
     api.storage.onChanged.addListener(watch);
     d.addEventListener('keydown', e => e.stopPropagation());
+    d.addEventListener('cancel', e => { if (all && busy) e.preventDefault(); });   // Esc waits while making
     d.addEventListener('close', () => finish(false));   // Cancel or Esc
     draw().then(() => d.showModal());
+  });
+}
+// "Make all 3 for me": what the question box shows while PageProof makes them.
+const ST_ALL_NAME = { 1: 'Full page capture', 2: 'Evidence report', 3: 'Compare video' };
+function stAllHtml(A, who) {
+  const word = { have: 'already done', skip: 'skipped', wait: 'waiting', run: { 1: 'capturing the page in its own tab…', 2: 'making the report…', 3: 'recording the video in Compare…' }, ok: 'saved', bad: 'not saved' };
+  const row = k => { const s = A.st[k], w = s === 'run' ? word.run[k] : word[s];
+    return `<div class="stal" data-st="${s}" style="display:flex;gap:10px;align-items:center"><span class="stdot ${s}" aria-hidden="true">${s === 'ok' || s === 'have' ? '✓' : s === 'bad' ? '!' : ''}</span><span><b>${ST_ALL_NAME[k]}</b> <span class="muted" style="font-size:13px">${esc(w)}</span></span></div>`; };
+  const busy = Object.values(A.st).includes('run'), bad = Object.values(A.st).includes('bad');
+  return `<form method="dialog" style="display:flex;flex-direction:column;gap:12px;width:min(500px,86vw)">
+    <span class="muted" style="font-size:13px">Before it moves to Stolen · ${who}</span>
+    <b style="font-size:18px">${bad ? 'One of them could not be made' : 'Making all 3 for you'}</b>
+    <div class="stall" style="display:flex;flex-direction:column;gap:9px;border:1px solid var(--line);border-radius:10px;padding:12px 14px">${[1, 2, 3].map(row).join('')}</div>
+    <span class="muted" style="font-size:13.5px">${bad ? 'Why: ' + esc(A.why) + '. The copy stays where it was. Do the rest by hand, or cancel.' : 'Leave this open, about 1 to 2 minutes. The page and Compare open in their own tabs and close by themselves; please don\'t switch tabs while the page is captured. It moves to Stolen by itself when all 3 are saved.'}</span>
+    <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px">${busy ? `<button type="button" class="btn" id="stStop"${A.stop ? ' disabled' : ''}>${A.stop ? 'Stopping after this one…' : 'Stop after this one'}</button>` : bad ? '<button type="button" class="btn" id="stCancel">Cancel</button><button type="button" class="btn primary" id="stHand">Do the rest by hand</button>' : ''}</div></form>`;
+}
+// The Compare page notes the video it saved for this copy (fcCmpVideos); wait for a new one.
+function stVideoWait(id, since, ms) {
+  return new Promise(res => {
+    const t = setTimeout(() => { api.storage.onChanged.removeListener(on); res(false); }, ms);
+    function on(ch, area) { const v = area === 'local' && ch.fcCmpVideos && (ch.fcCmpVideos.newValue || {})[id]; if (v && v.at >= since) { clearTimeout(t); api.storage.onChanged.removeListener(on); res(true); } }
+    api.storage.onChanged.addListener(on);
+  });
+}
+// Your name goes in every evidence pack ("Collected by"); asked once if PageProof doesn't know it.
+function stAskName() {
+  return new Promise(resolve => {
+    const d = document.createElement('dialog');
+    d.className = 'pp-ask stname';
+    d.style.cssText = 'border:1px solid var(--line);border-radius:16px;padding:22px;background:var(--surface);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)';
+    d.innerHTML = '<form method="dialog" style="display:flex;flex-direction:column;gap:12px;min-width:min(420px,86vw)"><b style="font-size:18px">Your name</b><label style="display:flex;flex-direction:column;gap:6px;font-size:14px">Goes in the evidence pack as "Collected by".<input name="n" autocomplete="name" style="font:inherit;font-size:16px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink)"></label><div style="display:flex;gap:8px;justify-content:flex-end"><button value="cancel" type="submit" class="btn">Cancel</button><button value="ok" type="submit" class="btn primary">Go on</button></div></form>';
+    document.body.appendChild(d);
+    const i = d.querySelector('input');
+    d.addEventListener('keydown', e => e.stopPropagation());
+    d.addEventListener('close', () => { const v = d.returnValue === 'ok' ? i.value.trim().slice(0, 80) : ''; d.remove(); resolve(v); });
+    d.showModal(); i.focus();
   });
 }
 // After a Stolen answer is saved: "Yes, it's captured" with no capture PageProof knew of takes the

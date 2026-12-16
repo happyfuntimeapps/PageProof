@@ -1095,6 +1095,8 @@ async function drawer(list) {
   else if (ck.dmg && ck.dmg.lvl === 'bad') look.push(['bad', 'clock', ck.dmg.title, ck.dmg.text, 'dtab', 'This copy', 'sum']);
   else if (ck.dmg && ck.dmg.lvl === 'unk') look.push(['warn', 'clock', ck.dmg.title, ck.dmg.text, 'dtab', 'This copy', 'sum']);
   else if (ck.dmg && ck.dmg.lvl === 'ok') fine.push('Statutory damages');
+  // 2026-12-16 (pick 5): the same photo is in another client's folder and you said it is theirs.
+  if (p && p.notOurs) look.push(['bad', 'who', 'This photo is ' + p.notOurs + '\'s', 'The same photo is also in ' + p.notOurs + '\'s folder, and you said it is their photo (Clients and photos). A claim for this copy belongs to ' + p.notOurs + '.']);
   if (!c.clientName) look.push(['warn', 'who', 'Client unknown', 'Set the client in the This copy tab.', 'dtab', 'This copy', 'sum']);
   // Next round picks 3, 4 and 6.
   if (typeof NX !== 'undefined') {
@@ -2604,9 +2606,12 @@ async function compareCopy(c, video) {
     let b = null, src = '';
     for (const u of [c.img, await FC.thumbOf(c)].filter(Boolean)) { try { const r = await fetch(u, { credentials: 'omit' }); if (r.ok) { b = await r.blob(); src = u; break; } } catch (e) { /* next */ } }
     if (!b) { toast('Their copy could not be downloaded. Open the page and save the photo instead.'); return false; }
-    await PP_DB.put({ id: 'compare-rs', cid: c.id, a: { blob: a, name: c.photoName }, b: { blob: b, name: c.site + ' copy', src: src.startsWith('data:') ? c.url : src } });
-    api.tabs.create({ url: api.runtime.getURL('compare.html?from=revsearch' + (video ? '&video=1' : '')) });
-    return true;
+    // The video's title card and caption bar (pick 4, 2026-12-16).
+    const reg = p ? await FC.regFor(p).catch(() => null) : null;
+    const info = { client: c.clientName || c.client || '', site: c.site || '', page: (c.rp && c.rp.post) || c.url || '', reg: reg ? (reg.va || (reg.app ? 'applied ' + reg.app : '')) : '' };
+    await PP_DB.put({ id: 'compare-rs', cid: c.id, info, a: { blob: a, name: c.photoName }, b: { blob: b, name: c.site + ' copy', src: src.startsWith('data:') ? c.url : src } });
+    // Resolves the new tab (Make all 3 closes it again once the video is saved).
+    return (await api.tabs.create({ url: api.runtime.getURL('compare.html?from=revsearch' + (video ? '&video=1' : '')) }).catch(() => null)) || true;
   } catch (e) { toast(String(e.message || e)); return false; }
 }
 // The Evidence report PDF for one copy (the match PageProof found), saved as its own file.

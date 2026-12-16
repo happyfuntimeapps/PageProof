@@ -662,10 +662,55 @@ $('sPdf').onclick = async () => {
 
 // A short video: the copy fades in, slides aside and back, fades out, then the difference view.
 let CMP_COPY = '';   // the copy in Copies found this compare is for (when opened from there)
+let CMP_INFO = null; // and what Copies found knows about it: client, registration, their page, picture
+// 2026-12-16 (Ben's pick 4): every video opens with a 3-second title card (what is compared, where
+// the copy is, when it was made) and keeps a thin caption bar with the same facts on every frame,
+// so anyone watching it later knows what they are looking at.
+const vidWhen = () => new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+function vidFit(ctx, t, w) {
+  t = String(t || '');
+  if (ctx.measureText(t).width <= w) return t;
+  let lo = 0, hi = t.length;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (ctx.measureText(t.slice(0, m) + '…').width <= w) lo = m; else hi = m - 1; }
+  return t.slice(0, lo) + '…';
+}
+function vidCaption(pct, when) {
+  const I = CMP_INFO || {};
+  return [I.client, P.A && P.A.name, I.site || (P.B && P.B.name), pct != null ? pct + '% lines up' : '', 'Recorded ' + when, 'PageProof ' + api.runtime.getManifest().version].filter(Boolean).join('  ·  ');
+}
+function vidBar(ctx, W, y, h, text) {
+  ctx.save();
+  ctx.fillStyle = '#0b0f17'; ctx.fillRect(0, y, W, h);
+  ctx.fillStyle = '#ffffff'; ctx.font = '500 ' + Math.round(h * 0.42) + 'px "Segoe UI", system-ui, Arial, sans-serif'; ctx.textBaseline = 'middle';
+  ctx.fillText(vidFit(ctx, text, W - h), h * 0.5, y + h / 2);
+  ctx.restore();
+}
+function vidCard(ctx, W, H, pct, when) {
+  const I = CMP_INFO || {}, A = P.A, B = P.B, F = '"Segoe UI", system-ui, Arial, sans-serif', m = Math.round(W * 0.04);
+  ctx.save();
+  ctx.fillStyle = '#0b0f17'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#ffffff'; ctx.textBaseline = 'alphabetic';
+  const big = Math.max(16, Math.round(W * 0.03)), sm = Math.max(11, Math.round(W * 0.016));
+  ctx.font = '600 ' + big + 'px ' + F; ctx.fillText('Photo comparison', m, m + big);
+  const top = m + big * 2, colW = (W - m * 3) / 2, lines = 3, textH = (sm * 1.5) * (lines + 1);
+  const picH = Math.max(40, H - top - textH - m);
+  const col = (bm, x, colr, head, rows) => {
+    const k = Math.min(colW / bm.width, picH / bm.height), w = bm.width * k, h = bm.height * k;
+    ctx.drawImage(bm, x + (colW - w) / 2, top + (picH - h) / 2, w, h);
+    ctx.strokeStyle = colr; ctx.lineWidth = Math.max(2, Math.round(W * 0.002)); ctx.strokeRect(x + (colW - w) / 2, top + (picH - h) / 2, w, h);
+    let y = top + picH + sm * 1.6;
+    ctx.fillStyle = colr; ctx.font = '600 ' + sm + 'px ' + F; ctx.fillText(head, x, y);
+    ctx.fillStyle = '#e6e9ef'; ctx.font = sm + 'px ' + F;
+    for (const r of rows.filter(Boolean).slice(0, lines)) { y += sm * 1.5; ctx.fillText(vidFit(ctx, r, colW), x, y); }
+  };
+  col(A.bitmap, m, '#4CC2FF', I.client ? 'Client\'s photo' : 'Original', [[I.client, A.name].filter(Boolean).join(' · '), I.reg ? 'Registration ' + I.reg : '', A.bitmap.width + ' × ' + A.bitmap.height]);
+  col(B.bitmap, m * 2 + colW, '#F2994A', I.page ? 'Their copy' : 'Copy', [I.page || B.name, B.src && B.src !== I.page ? 'Picture: ' + B.src : '', B.bitmap.width + ' × ' + B.bitmap.height]);
+  ctx.restore();
+}
 $('sVid').onclick = async () => {
   if (busyAnim) return;
   busyAnim = true; $('sVid').disabled = true;
-  setStatus('Recording a short video (about 9 seconds)...');
+  setStatus('Recording a short video (about 12 seconds)...');
   try {
     const A = P.A.bitmap, B = P.B.bitmap, slide = A.width * 0.25;
     // The frame is big enough to hold the copy when it slides aside.
@@ -673,11 +718,15 @@ $('sVid').onclick = async () => {
     const L = Math.min(0, bb.x0), Tp = Math.min(0, bb.y0), m2 = Math.round(Math.max(A.width, A.height) * 0.02);
     const Rt = Math.max(A.width, bb.x1 + slide), Bt = Math.max(A.height, bb.y1);
     const w = Rt - L + m2 * 2, h = Bt - Tp + m2 * 2, k = Math.min(1, 1280 / Math.max(w, h));
-    const c = document.createElement('canvas'); c.width = Math.round(w * k / 2) * 2; c.height = Math.round(h * k / 2) * 2;
+    const c = document.createElement('canvas'); c.width = Math.round(w * k / 2) * 2;
+    const picH = Math.round(h * k / 2) * 2, barH = Math.max(28, Math.round(c.width * 0.026 / 2) * 2);
+    c.height = picH + barH;
     const ctx = c.getContext('2d');
     const at = { ox: m2 - L, oy: m2 - Tp };
-    const show = (o, m) => paint(ctx, c.width, c.height, k, o, m, { ...at, changes: false, spots: false });
-    show(0, 'overlay');
+    const when = vidWhen(), pct = scoreInfo && scoreInfo.pct != null ? Math.round(scoreInfo.pct) : null, cap = vidCaption(pct, when);
+    const show = (o, m) => { paint(ctx, c.width, picH, k, o, m, { ...at, changes: false, spots: false }); vidBar(ctx, c.width, picH, barH, cap); };
+    const card = () => { vidCard(ctx, c.width, picH, pct, when); vidBar(ctx, c.width, picH, barH, cap); };
+    card();
     const stream = c.captureStream(30);
     // MP4 plays everywhere (Windows, Mac, phones, PowerPoint). Older browsers can only make WebM.
     const type = ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '';
@@ -689,6 +738,7 @@ $('sVid').onclick = async () => {
     // frames, which made the pauses (and the difference view at the end) vanish from the video.
     const tween = async (ms, fn) => { const t0 = performance.now(); for (;;) { const t = Math.min(1, (performance.now() - t0) / ms); fn(t); if (t >= 1) break; await sleep(33); } };
     const keepX = T.x;
+    await tween(3000, card);   // the title card
     await tween(800, () => show(0, 'overlay'));
     await tween(1800, t => show(t, 'overlay'));
     await tween(500, () => show(1, 'overlay'));
@@ -724,7 +774,7 @@ $('sVid').onclick = async () => {
     try {
       const rec = await PP_DB.get('compare-rs');
       if (rec && rec.a && rec.b) {
-        CMP_COPY = rec.cid || '';
+        CMP_COPY = rec.cid || ''; CMP_INFO = rec.info || null;
         await setPicture('A', rec.a.blob, rec.a.name);
         await setPicture('B', rec.b.blob, rec.b.name, rec.b.src);
         setStatus('Your picture is the original and the one found online is the copy. Lining them up...');
