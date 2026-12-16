@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.151.0** (16 Dec 2026).
+Last updated: version **4.151.1** (16 Dec 2026).
 
 ---
 
@@ -768,3 +768,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.149 | 16 Dec | Update bar (tells you to double-click the update file) |
 | 4.150 | 16 Dec | Stolen asks capture, report and video, no "sent to legal" step |
 | 4.151 | 16 Dec | Make all 3 for me, Compare video title card, photos under two clients |
+| 4.151.1 | 16 Dec | Fix: Edge cut off picture keeps its shape |

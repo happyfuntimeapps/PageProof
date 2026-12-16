@@ -1,6 +1,16 @@
 {
- "latest": "4.151.0",
+ "latest": "4.151.1",
  "versions": [
+  {
+   "v": "4.151.1",
+   "day": "16 Dec 2026",
+   "items": [
+    [
+     "Edge cut off picture keeps its shape",
+     "The \"Edge cut off\" picture in a copy's details now shows the left or right strip of your client's photo at its real shape, instead of stretched across the whole panel."
+    ]
+   ]
+  },
   {
    "v": "4.151.0",
    "day": "16 Dec 2026",
