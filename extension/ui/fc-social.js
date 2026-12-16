@@ -796,13 +796,19 @@ Object.assign(ACTS, {
   approveacct: async v => {
     const c = FCD.copies.find(x => x.id === state.open);
     if (!c || !c.acct) return;
-    const who = v === 'client' ? c.clientName : '';
-    const undo = await FC.approveAccount(c.acct, who, c.id);
+    const who = v === 'client' ? c.clientName : '', key = c.acct.key;
     const i = LIST.indexOf(c.id);
-    const nextId = LIST.slice(i + 1).find(id => { const x = FCD.copies.find(y => y.id === id); return x && !(x.acct && x.acct.key === c.acct.key); }) || '';
-    HIST.push({ label: c.acct.handle + ' approved' + (who ? ' for ' + who : ' for every client'), undo, open: c.id });
-    FCD_STALE = true; state.open = nextId;
+    const nextId = LIST.slice(i + 1).find(id => { const x = FCD.copies.find(y => y.id === id); return x && !(x.acct && x.acct.key === key); }) || '';
+    // 2026-12-16: every New post from this account leaves the list at the click (approveNow in fc-found.js).
+    const ids = approveNow(x => x.acct && x.acct.key === key && (!who || x.clientName === who), c.id);
+    state.open = nextId;
     toastUndo(c.acct.handle + ' is approved' + (who ? ' for ' + who : ' for every client') + '. Their posts are marked Licensed.');
+    render(true);
+    let undo;
+    try { undo = await FC.approveAccount(c.acct, who, c.id); }
+    catch (e) { console.error(e); approveDone(ids, true); return render(true); }
+    approveDone(ids);
+    HIST.push({ label: c.acct.handle + ' approved' + (who ? ' for ' + who : ' for every client'), undo, open: c.id });
     render(true);
   },
   socmark: async v => {
