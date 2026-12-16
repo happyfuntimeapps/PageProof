@@ -274,10 +274,10 @@ async function loadOurs(root = document) {
 
 // ---------------------------------------------------------------- the filters
 function passMain(c) {
-  return (state.fClient === 'Any' || (c.clientName || 'Client unknown') === state.fClient) && (state.fUse === 'Any' || c.use === state.fUse) &&
+  return (state.fClient === 'Any' || (c.clientName || 'Client unknown') === state.fClient) && (state.fUse === 'Any' || (state.fUse === 'embedded' ? !!embedOf(c) : c.use === state.fUse)) &&
     (state.fRisk === 'Any' || c.risk.level === state.fRisk) && (state.fCredit === 'Any' || (c.credit || '') === state.fCredit) && (!state.fShop || c.use === 'shop') && (!state.fRepeat || (c.repeat > 0 && c.status === 'new')) && (!state.fKnown || (state.fKnown === 'only' ? c.known : state.fKnown === 'any' ? stolenBefore(c) : !c.known)) && (state.fSpam !== 'only' || !!c.spam) && popPass(c) &&
     (!state.fOwner || (FCD.ownerOf.get(c.site) || {}).key === state.fOwner) && (state.fPlat === 'Any' || platOf(c).key === state.fPlat) &&
-    (!state.fAcct || (state.fAcct === '~' ? !c.acct : !!c.acct && acctGroup(c.acct.key) === acctGroup(state.fAcct))) && (!state.fFresh || (c.dmg && c.dmg.end && Date.now() <= c.dmg.end.getTime())) && (!isSoc(c) || passAcct(c)) && passMore(c);
+    (!state.fAcct || (state.fAcct === '~' ? !c.acct : !!c.acct && acctGroup(c.acct.key) === acctGroup(state.fAcct))) && (!state.fFresh || (c.dmg && c.dmg.end && Date.now() <= c.dmg.end.getTime())) && (!isSoc(c) || passAcct(c)) && passMore(c) && !tagOut(c) && tagOnly(c);
 }
 // 4.58: site popularity filter. Top 10K also shows the Top 1K sites, and so on.
 const POPF = { '1k': 4, '10k': 3, '100k': 2, '1m': 1 };
@@ -1001,7 +1001,7 @@ const spamTag = c => !c.spam || c.xGone ? '' : c.spam[0] === FC.ADULT_WHY ? `<sp
 // All copies review pick 6: on a row whose Match chip already says Maybe, the separate
 // "Maybe the same" tag is left out.
 const chipSaysMaybe = c => !!(state.fCols && state.fCols.pct) && c.match === 'maybe' && !coverWait(c);
-const sigIcons = c => { const s = signals(c).filter(x => !(x[3] === 'Maybe the same' && chipSaysMaybe(c))); return knownTag(c) + xGoneTag(c) + spamTag(c) + (s.length ? `<span class="sig">${s.map(([col, i, t, w]) => `<span class="tag ${col}" title="${esc(t)}">${ic(i, 13)}<span>${esc(w || t)}</span></span>`).join('')}</span>` : ''); };
+const sigIcons = c => { const s = signals(c).filter(x => !(x[3] === 'Maybe the same' && chipSaysMaybe(c))); return knownTag(c) + xGoneTag(c) + spamTag(c) + (s.length ? `<span class="sig">${s.map(([col, i, t, w]) => { const hn = htName(w || t); return `<span class="tag ${col}${hn ? ' tagbtn' : ''}" title="${esc(t)}"${hn ? ` data-act="tagmenu" data-v="${esc(hn)}" role="button" tabindex="0"` : ''}>${ic(i, 13)}<span>${esc(w || t)}</span></span>`; }).join('')}</span>` : ''); };
 // Before a copy is marked Stolen: the kind of site (once per site) and the rules that apply.
 // Resolves 'stolen', 'removed' (Remove instead) or null (cancelled).
 async function ruleGate(c) {
@@ -1352,7 +1352,7 @@ function fillCountriesSoon() {
 const USER_DONE = new Set();     // copies you answered or hid on this page
 let HOLD_NEW = 0;
 function holdKey() {
-  return JSON.stringify(Object.keys(state).filter(k => (/^[fs][A-Z]/.test(k) || k === 'fq') && k !== 'fCols' && (state[k] == null || typeof state[k] !== 'object')).sort().map(k => [k, state[k]]));
+  return JSON.stringify(Object.keys(state).filter(k => (/^[fs][A-Z]/.test(k) || k === 'fq') && k !== 'fCols' && (state[k] == null || typeof state[k] !== 'object')).sort().map(k => [k, state[k]])) + JSON.stringify([state.hideTags, state.htShow]);   // Hide tags (2026-12-16)
 }
 function holdRows(rows, draw) {
   const key = holdKey(), z = state.fz;
@@ -1395,6 +1395,7 @@ V.found = async () => {
   else await loadFCSoft(() => { if (state.shown === 'found') renderAuto(); });
   fillCountriesSoon();
   popSoon();
+  await htLoad();
   if (!state.fCols || !state.dView) {
     const pr = await api.storage.local.get(['fcCols', 'fcDense', 'fcDView', 'fcCalmCols', 'fcNoUseCol', 'fcDrawerW', 'fcSeenAt']).catch(() => ({}));
     state.fDense = !!pr.fcDense;   // 4.104 Roomy / Compact, remembered on this computer
@@ -1595,6 +1596,7 @@ V.found = async () => {
   if (state.fOwner) { const o = FCD.owners.find(z => z.key === state.fOwner); active.push(['fOwner', 'Owner: ' + (o ? o.name : '?')]); }
   if (state.fPhoto) { const p = FCD.photos.get(state.fPhoto); active.push(['fPhoto', 'Photo: ' + (p ? p.name : 'one photo')]); }
   if (state.fq) active.push(['fq', 'Search: ' + state.fq]);
+  if (state.fOnlyTag) active.push(['fOnlyTag', 'Only tagged ' + state.fOnlyTag]);
   if (social) for (const [k, l] of [['fVer', 'Verified'], ['fFol', 'Followers'], ['fType', 'Type'], ['fCountry', 'Country']]) if (state[k] !== 'Any') active.push([k, l + ': ' + (k === 'fFol' ? (state[k] === 'nk' ? 'Not known' : PP_SOCIAL.FOL_BANDS[+state[k]][2]) : k === 'fVer' ? { real: 'Really verified', paid: 'Paid check', gold: 'Organisation', grey: 'Government', meta: 'Instagram/Facebook check', yes: 'Verified by the site', no: 'No check', nk: 'Not known' }[state[k]] : state[k] === 'nk' ? 'Not known' : state[k])]);
   if (state.fAcct) { const e = FCD.accts.get(state.fAcct); active.push(['fAcct', state.fAcct === '~' ? 'Account not found yet' : 'Account: ' + (e ? e.acct.handle : state.fAcct)]); }
   const shownOn = [...(state.fWhen !== 'any' ? [['fWhen', 'Found ' + WHEN[state.fWhen][0].toLowerCase()]] : []), ...(state.fMatch !== 'any' ? [['fMatch', state.fMatch[0].toUpperCase() + state.fMatch.slice(1) + ' match']] : []), ...(state.fFresh ? [['fFresh', 'Published in the last 3 months']] : []), ...active];
@@ -1604,7 +1606,9 @@ V.found = async () => {
   // Sites kept out by their country ending, most copies first, so one press says "We can pursue this site".
   const outSites = (() => { const m = new Map(); for (const c of everything) if (c.status !== 'removed' && !siteHidden(c) && countryOut(c)) { const b = FC.pursueKey(c.site); m.set(b, (m.get(b) || 0) + 1); } return [...m].sort((a, b) => b[1] - a[1]); })();
   const recent = state.recentHides.filter(h => RS_LISTS.hidden.includes(h));
-  const nNew = live.filter(c => c.status === 'new').length;
+  const nNew = live.filter(c => c.status === 'new' && !tagOut(c)).length;
+  // Hide tags (2026-12-16): the copies this tab and status would show with no tag hidden.
+  const htB = htBase(all);
   const bigTabs = `<div class="bigtabs" role="tablist" aria-label="Websites or social media">${[['web', 'Websites', nWeb], ['social', 'Social media', nSoc]].map(([k, l, n]) => `<button role="tab" aria-selected="${state.fTab === k}" class="${state.fTab === k ? 'on' : ''}" data-act="ftab" data-v="${k}">${l} <span class="n num">${n}</span></button>`).join('')}</div>`;
   if (!everything.length && everyTab.length) {
     return `${foundHead(bigTabs)}
@@ -1647,6 +1651,7 @@ V.found = async () => {
       <span style="flex:1"></span>
       ${dd('fView', cmdIc(CMD.group) + 'Group', social ? [['account', 'Account'], ['client', 'Client'], ['photo', 'Photo'], ['site', 'Platform'], ['list', 'None']] : [['client', 'Client'], ['photo', 'Photo'], ['site', 'Site'], ['owner', 'Site owner'], ['list', 'None']], state.fView)}
       <button class="ddb cmd${state.showFilters ? ' on' : ''}${active.length || state.fWhen !== 'any' || state.fMatch !== 'any' ? ' chosen' : ''}" data-act="togglefilters" aria-expanded="${state.showFilters}">${cmdIc(CMD.filter)}Filters${active.length + (state.fWhen !== 'any') + (state.fMatch !== 'any') ? ` <b class="num">${active.length + (state.fWhen !== 'any') + (state.fMatch !== 'any')}</b>` : ''}</button>
+      ${htButton(htB)}
       ${dd('fSort', cmdIc(CMD.sort) + 'Sort', [['act', 'Best claims first'], ['pct', 'Lines up most'], ...(social ? [['fol', 'Most followers']] : [['risk', 'Most suspicious'], ['pop', 'Most popular site', 'Biggest websites first (Tranco top 1 million list)']]), ['newest', 'Newest']], state.fSort, true)}
       <span class="cmdsep" aria-hidden="true"></span>
       <details class="ddw right" data-dd="dl"><summary class="ddb cmd" title="Save a spreadsheet file in your Downloads folder">${cmdIc(CMD.down)}Download</summary><div class="ddm"><button data-act="fcsv">Every copy</button><button data-act="exportstolen">Stolen copies, with claim details</button></div></details>
@@ -1667,10 +1672,12 @@ V.found = async () => {
       ${qf2('Selling something', qn({ fShop: true }), state.fShop, 'qtoggle', 'shop', 'ok')}
       ${qf2('Credit removed', qn({ fCredit: 'removed' }), state.fCredit === 'removed', 'qtoggle', 'credit', 'copy')}
       ${''/* pick 8: "Copied onto their site" left: it matched nearly every copy */}
-      ${qf2('Shown from another site', qn({ fUse: 'embedded' }), state.fUse === 'embedded', 'qtoggle', 'embedded')}
+      ${''/* Hide tags pick 9: called Embed, the same name and rule as the row tag */}${qf2('Embed', qn({ fUse: 'embedded' }), state.fUse === 'embedded', 'qtoggle', 'embedded')}
+      ${''/* Hide tags pick 4: one press hides every embed */}${social ? '' : (() => { const on = htList('web').includes('Embed'), n = htB.filter(c => c.status !== 'stolen' && htTags(c).includes('Embed')).length; return n || on ? `<button class="qf qfhide${on ? ' on' : ''}" data-act="qtoggle" data-v="hideembed" aria-pressed="${on}" title="Take every copy tagged Embed out of this list (and One at a time). Press again to show them.">${on ? '<span class="tick" aria-hidden="true">✓</span>' : '<span class="qfx" aria-hidden="true">⊘</span>'}Hide embeds <span class="num">${n}</span></button>` : ''; })()}
     </div>
     ${state.fFilter === 'Removed' ? (() => { const rm = all.filter(c => passMain(c) && passStatus(c)), pp = rm.filter(c => c.removedBy).length, by = state.fRmBy || '';
       return `<div class="qfrow rmby" aria-label="Removed by"><span class="qflabel">Removed by</span>${[['', 'Everyone', rm.length], ['you', 'You', rm.length - pp], ['pp', 'PageProof', pp]].map(([k, l, n]) => `<button class="qf${by === k ? ' on' : ''}" data-act="frmby" data-v="${k}" aria-pressed="${by === k}"${k === 'pp' ? ' title="Copies PageProof moved to Removed by itself (a weak Maybe nobody answered, not on their page, the photo was stopped). Look them over and Put back any it got wrong."' : ''}>${by === k ? '<span class="tick" aria-hidden="true">✓</span>' : ''}${l} <span class="num">${n}</span></button>`).join('')}</div>`; })() : ''}
+    ${htLine(htB)}
     ${hiddenN && !state.showFilters ? `<div class="ctryline" role="status"><span class="ctrydot" aria-hidden="true"></span><span>Showing ${esc(FCD.countries.length ? FCD.countries.join(' and ').replace(/ and (?=.* and )/g, ', ') : 'no countries')} only${FCD.countries.length ? ' (and sites without a country ending, like .com)' : ''}. <b class="num">${plural(hiddenN, 'copy', 'copies')}</b> from other countries ${hiddenN === 1 ? 'is' : 'are'} hidden.</span><button class="linkbtn" data-act="togglefilters">Show them</button></div>` : ''}
     ${!social && state.fFilter !== 'Set aside' ? spamLine(spamCs) : ''}
     ${social ? platChips(all.filter(c => passMore(c) && passStatus(c) && passMainNoPlat(c))) : ''}
@@ -2317,10 +2324,10 @@ Object.assign(ACTS, {
   qcredit: v => { state.fCredit = v; state.fFilter = 'All'; render(true); },
   togglefilters: () => { state.showFilters = !state.showFilters; render(true); },
   unfilter: v => {
-    if (v === 'all') Object.assign(state, { fWhen: 'any', fMatch: 'any', fVer: 'Any', fFol: 'Any', fType: 'Any', fCountry: 'Any', fAcct: '', fPlat: 'Any', fFresh: false, fClient: 'Any', fUse: 'Any', fRisk: 'Any', fCredit: 'Any', fShop: false, fRepeat: false, fStrong: false, fLim: false, fVia: '', fKnown: '', fSpam: 'hide', fOwner: '', fPop: 'Any', fBad: false, fYear: 'Any', fQuarter: 'Any', fPhoto: '', fq: '' });
+    if (v === 'all') Object.assign(state, { fWhen: 'any', fMatch: 'any', fVer: 'Any', fFol: 'Any', fType: 'Any', fCountry: 'Any', fAcct: '', fPlat: 'Any', fFresh: false, fClient: 'Any', fUse: 'Any', fRisk: 'Any', fCredit: 'Any', fShop: false, fRepeat: false, fStrong: false, fLim: false, fVia: '', fKnown: '', fSpam: 'hide', fOwner: '', fPop: 'Any', fBad: false, fYear: 'Any', fQuarter: 'Any', fPhoto: '', fq: '', fOnlyTag: '' });
     else if (v === 'fWhen' || v === 'fMatch') state[v] = 'any';
     else if (v === 'fSpam') state.fSpam = 'hide';
-    else state[v] = v === 'fShop' || v === 'fBad' || v === 'fRepeat' || v === 'fFresh' || v === 'fStrong' || v === 'fLim' ? false : ['fOwner', 'fPhoto', 'fq', 'fAcct', 'fKnown', 'fVia'].includes(v) ? '' : 'Any';
+    else state[v] = v === 'fShop' || v === 'fBad' || v === 'fRepeat' || v === 'fFresh' || v === 'fStrong' || v === 'fLim' ? false : ['fOwner', 'fPhoto', 'fq', 'fAcct', 'fKnown', 'fVia', 'fOnlyTag'].includes(v) ? '' : 'Any';
     render(true);
   },
   // Group by, Found, Match: the little switches above the list.
@@ -2338,6 +2345,7 @@ Object.assign(ACTS, {
     else if (v === 'fresh') { state.fFresh = !state.fFresh; if (state.fFresh) state.fFilter = 'New'; }
     else if (v === 'shop') state.fShop = !state.fShop;
     else if (v === 'credit') state.fCredit = state.fCredit === 'removed' ? 'Any' : 'removed';
+    else if (v === 'hideembed') htSet('web', 'Embed', !htList('web').includes('Embed'));
     else state.fUse = state.fUse === v ? 'Any' : v;
     state.more = 250; render(true);
   },
@@ -2701,7 +2709,7 @@ function setRvKind(k) {
   api.storage.local.set({ fcRvKind: k }).catch(() => {});
 }
 function reviewQueue(k) {
-  return FCD.copies.filter(c => c.status === 'new' && visible(c) && rvKindOk(c, k))
+  return FCD.copies.filter(c => c.status === 'new' && visible(c) && rvKindOk(c, k) && !tagOut(c))
     .sort((a, b) => (!!a.skipped - !!b.skipped) || (a.skipped || '').localeCompare(b.skipped || '') || (b.repeat > 0) - (a.repeat > 0) || (b.match === 'same') - (a.match === 'same') || (b.pct || 0) - (a.pct || 0));
 }
 // Calm look: the small Windows-style icons of One at a time.
@@ -2734,9 +2742,12 @@ V.review = async () => {
   // 4.97: a click shows the list in memory at once (your answers are already in it); a fresh read follows.
   if ((state.draw || {}).auto) await loadFC();
   else await loadFCSoft(() => { if (state.shown === 'review') renderAuto(); });
+  await htLoad();
   if (!state.rvKind) { const pr = await api.storage.local.get('fcRvKind').catch(() => ({})); state.rvKind = RV_KINDS.some(([v]) => v === pr.fcRvKind) ? pr.fcRvKind : 'all'; }
   if (routeArg('kind')) { setRvKind(routeArg('kind')); history.replaceState(null, '', '#review'); }
   const Q = reviewQueue();
+  // Hide tags pick 6: the copies One at a time skips because of a hidden tag, in one line.
+  const htRv = htReviewLine(FCD.copies.filter(c => c.status === 'new' && visible(c) && rvKindOk(c, state.rvKind)));
   // 2026-12-02 (Ben): on the Maybe pile the All / Websites / Social media numbers count the Maybe pile.
   const inTab = q => state.rvTab === 'grid' ? q.filter(x => x.match === 'maybe') : q;
   const kindN = Object.fromEntries(RV_KINDS.map(([v]) => [v, inTab(v === state.rvKind ? Q : reviewQueue(v)).length]));
@@ -2777,7 +2788,7 @@ V.review = async () => {
   // looked stays, with a note.
   const held = state.rvHold ? FCD.copies.find(x => x.id === state.rvHold && rvKindOk(x, state.rvKind)) : null;
   const heldOut = held && !Q.includes(held) && !USER_DONE.has(held.id) && !PEND.has(held.id) ? held : null;
-  if (!Q.length && !heldOut) return `${hd}<div class="rvn"><div class="rvn-ctl rvtop">${utabs}${kinds}</div><section class="card pad" style="text-align:center;padding:48px 22px;display:flex;flex-direction:column;align-items:center;gap:12px"><span class="tag ok" style="font-size:14px;padding:6px 14px">${ic('check', 16, 3)} All new copies reviewed</span><h2>Nothing left to review${state.rvKind === 'all' ? '' : ' in ' + (state.rvKind === 'web' ? 'Websites' : 'Social media')}</h2>${state.rvKind !== 'all' && kindN.all ? `<p class="muted" style="margin:0">${plural(kindN.all, 'new copy', 'new copies')} still waiting in ${state.rvKind === 'web' ? 'Social media' : 'Websites'}. <button class="btn sm" data-act="rvkind" data-v="all">Show all</button></p>` : ''}<div class="row" style="justify-content:center">${HIST.length ? `<button class="btn" data-act="undo">↶ Undo: ${esc(HIST[HIST.length - 1].label)}</button>` : ''}<a class="btn primary" href="#found">All copies</a></div></section></div>`;
+  if (!Q.length && !heldOut) return `${hd}<div class="rvn"><div class="rvn-ctl rvtop">${utabs}${kinds}</div>${htRv}<section class="card pad" style="text-align:center;padding:48px 22px;display:flex;flex-direction:column;align-items:center;gap:12px"><span class="tag ok" style="font-size:14px;padding:6px 14px">${ic('check', 16, 3)} All new copies reviewed</span><h2>Nothing left to review${state.rvKind === 'all' ? '' : ' in ' + (state.rvKind === 'web' ? 'Websites' : 'Social media')}</h2>${state.rvKind !== 'all' && kindN.all ? `<p class="muted" style="margin:0">${plural(kindN.all, 'new copy', 'new copies')} still waiting in ${state.rvKind === 'web' ? 'Social media' : 'Websites'}. <button class="btn sm" data-act="rvkind" data-v="all">Show all</button></p>` : ''}<div class="row" style="justify-content:center">${HIST.length ? `<button class="btn" data-act="undo">↶ Undo: ${esc(HIST[HIST.length - 1].label)}</button>` : ''}<a class="btn primary" href="#found">All copies</a></div></section></div>`;
   state.qi = Math.min(state.qi, Q.length - 1);
   const c = heldOut || (held && Q.includes(held) ? held : Q[0]);
   if (live()) state.rvHold = c.id;
@@ -2835,7 +2846,7 @@ V.review = async () => {
       <div class="stabs" role="tablist"><button role="tab" aria-selected="${!about}" class="${about ? '' : 'on'}" data-act="rvside" data-v="page">${soc ? 'The post' : 'Their page'}</button><button role="tab" aria-selected="${about}" class="${about ? 'on' : ''}" data-act="rvside" data-v="about">About this copy</button></div>
       <div class="tpane${about ? ' det' : ''}">${about ? facts : (soc ? postCard(c) : pageBoxHtml(c))}</div>
     </div></aside>`;
-  return `${hd}<div class="rvn">${ctl}<div class="rvn-body split rv"><section class="card rvn-main review-cap" aria-label="Your client's photo and their copy">${pics}${rep}${ans}${cmd}</section>${side}</div></div>`;
+  return `${hd}<div class="rvn">${ctl}${htRv}<div class="rvn-body split rv"><section class="card rvn-main review-cap" aria-label="Your client's photo and their copy">${pics}${rep}${ans}${cmd}</section>${side}</div></div>`;
 };
 V.review.guard = V.found.guard;
 // 2026-12-02 (Ben, pick 1): One at a time keeps the parts that did not change (title line, buttons,
