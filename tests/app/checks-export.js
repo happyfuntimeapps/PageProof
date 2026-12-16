@@ -62,7 +62,7 @@ const grab = async (page, click) => {
   ok(sl[0].startsWith('"Client","Photo","Site","Account","Page"') && sl.length - 1 === setup.stolen, `One row per Stolen copy (${sl.length - 1} of ${setup.stolen})`);
   const sentRow = sl.find(l => l.includes(setup.sent));
   ok(sentRow && sentRow.includes('"Sent to legal"') && sentRow.includes('"Tester"'), 'The copy sent to legal says so, with who sent it');
-  ok(sl.slice(1).some(l => l.includes('"Not finished"')), 'Copies not sent yet say Not finished');
+  ok(!sl.slice(1).some(l => l.includes('"Not finished"')), 'No Stolen copy says Not finished (marking Stolen means it went to legal)');
   const dl = await grab(page, async () => { await page.click('details[data-dd="dl"] summary'); await page.waitForTimeout(200); await page.click('[data-act="fcsv"]'); });
   ok(dl.name === 'PageProof_copies_found.csv', 'Download › Every copy still gives the full spreadsheet');
   await ctx.close();

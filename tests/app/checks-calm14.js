@@ -97,7 +97,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---- waiting filter (what is left of Needs a capture)
   await page.click('.evfil [data-act="evfilter"][data-v="waiting"]'); await page.waitForSelector('#evWaiting .evwr');   // 4.115: the bar's See them went; the quick filter does it
   const w = await page.evaluate(() => ({ ids: [...document.querySelectorAll('#evWaiting .evwr')].map(r => r.dataset.id), solid: document.querySelectorAll('#evWaiting .btn.primary').length, ages: [...document.querySelectorAll('#evWaiting .evwd')].map(a => a.textContent), bar: !!document.querySelector('#evWaitBar'), foot: document.querySelector('#evWaiting .kfoot').textContent, sort: !!document.querySelector('select[data-act="evsort"]') }));
-  ok(w.ids.join() === S.waiting.join() && w.solid === 1 && w.ages.every(a => /Waiting \d+ days?|Marked Stolen today/.test(a)) && !w.bar && /Not finished/.test(w.foot), 'Waiting for a capture lists them oldest first, each with how long it has waited, one solid Capture now');
+  ok(w.ids.join() === S.waiting.join() && w.solid === 1 && w.ages.every(a => /Waiting \d+ days?|Marked Stolen today/.test(a)) && !w.bar && /leaves this list by itself/.test(w.foot), 'Waiting for a capture lists them oldest first, each with how long it has waited, one solid Capture now');
   await page.click('#evWaiting .evwr [data-act="capdone"]'); await T(900);
   const w2 = await page.evaluate(async id => ({ there: !!document.querySelector(`.evwr[data-id="${CSS.escape(id)}"]`), n: document.querySelectorAll('#evWaiting .evwr').length, toast: (document.querySelector('.toast') || document.querySelector('#toast') || {}).textContent || '' }), S.waiting[0]);
   ok(!w2.there && w2.n === S.waiting.length - 1 && /waiting list/.test(w2.toast), 'Captured another way takes a copy off the waiting list: ' + w2.toast.trim().slice(0, 60));
@@ -135,12 +135,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/kept in this browser/.test(foot.t) && /Downloads folder/.test(foot.t) && foot.btn, 'One footer line says where things are kept, with Show in Downloads');
   await page.click('#evCtl .utabs [data-v="captures"]'); await T();
 
-  // ---- Not finished tab + Home keep the waiting warning (A1)
-  await page.goto(url('app.html#found?filter=Not%20finished')); await page.waitForSelector('#nfWait', { timeout: 60000 });
-  const nf = await page.evaluate(() => { const b = document.querySelector('#nfWait'); return { t: b.textContent.replace(/\s+/g, ' '), cap: !!b.querySelector('[data-act="capturecopy"]'), see: b.querySelector('a').getAttribute('href'), tab: document.querySelector('.ansbar .on').textContent }; });
-  ok(/waiting for a capture/.test(nf.t) && /The oldest has waited \d+ days/.test(nf.t) && nf.cap && /^#library\?filter=Waiting/.test(nf.see) && /To send to legal/.test(nf.tab), 'Copies found › Not finished shows the waiting warning with Capture the oldest: ' + nf.t.slice(0, 80));
-  await page.click('.ansbar [data-v="New"]'); await T(900);
-  ok(!(await page.$('#nfWait')), 'The warning is only on the Not finished tab');
+  // ---- 2026-12-16 (Ben): no Not finished tab; an old link to it opens Stolen
+  await page.goto(url('app.html#found?filter=Not%20finished')); await page.waitForSelector('.ansbar', { timeout: 60000 }); await T(900);
+  ok(await page.evaluate(() => state.fFilter === 'Stolen' && !document.querySelector('.ansbar [data-v="Not finished"]') && !document.querySelector('#nfWait')), 'An old Not finished link opens the Stolen tab, with no Not finished tab');
   // 2026-12-10 (Ben): the capture reminder is off Home (they enter everything when they press Stolen); Not finished keeps it.
   await page.goto(url('app.html#home')); await page.waitForSelector('#homeWork', { timeout: 60000 }); await T(900);
   ok(!(await page.$('#jobCapture')) && !(await page.$('a[href="#tocapture"]')), 'Home has no capture reminder (taken off 2026-12-10)');

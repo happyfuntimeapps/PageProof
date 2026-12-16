@@ -79,9 +79,9 @@ const PP_EXPORT = (() => {
       .map(c => {
         const cl = claims[c.id] || {};
         const r = [c.url, ...(c.alts || [])].map(u => rep.get(FC.pageKey(u))).find(Boolean);
-        const claim = cl.sent ? 'Sent to legal' : cl.closed ? 'Closed (not viable)' : 'Not finished';
+        const claim = cl.closed ? 'Closed (not viable)' : 'Sent to legal';   // 2026-12-16 (Ben): marking Stolen means it went to legal
         return [c.clientName, c.photoName, c.site, soc(c) && c.acct ? c.acct.handle : '', c.url, (c.rp && c.rp.post) || '', c.pct == null ? '' : c.pct,
-          day(c.firstSeen), day(c.answered), claim, day(cl.sent), cl.by || '', (r && r.caseNo) || '', r ? day(r.at) : '', c.times || 1];
+          day(c.firstSeen), day(c.answered), claim, cl.closed ? '' : day(cl.sent || c.answered), cl.by || '', (r && r.caseNo) || '', r ? day(r.at) : '', c.times || 1];
       });
   }
   async function stolenCopies() {

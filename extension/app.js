@@ -242,7 +242,11 @@ window.addEventListener('hashchange', () => render());
 // day (the real start date is a question for the firm, and the tag says so). Only Stolen copies not
 // sent to legal (or closed) count, and only in their last 6 months (or once the 3 years are up).
 const PP_LIMIT_MS = 3 * 365.25 * 86400000, PP_LIMIT_WARN = PP_LIMIT_MS / 6;
+// 2026-12-16 (Ben): a copy marked Stolen has already gone to legal (no "sent to legal" step any
+// more), so no Stolen copy waits on the 3-year limit here. The legal team keeps track of it.
+const PP_LIMIT_OFF = true;
 function ppLimit(c, claims) {
+  if (PP_LIMIT_OFF) return null;
   if (!c || c.status !== 'stolen' || !c.firstSeen) return null;
   const cl = (claims || (typeof PP_CLAIMS !== 'undefined' ? PP_CLAIMS : null) || {})[c.id] || {};
   if (cl.sent || cl.closed) return null;
@@ -578,7 +582,7 @@ function capJob(up) {
   const days = up.length ? ppDaysSince(up.oldest || (up[0] && (up[0].answered || up[0].firstSeen))) : 0;
   const sites = (up.sites || [...new Set(up.map(c => c.site))]).slice(0, 3);
   return { lvl: days >= 3 ? 'bad' : 'warn', icon: 'capture', id: 'jobCapture', title: `${up.length.toLocaleString()} stolen ${up.length === 1 ? 'copy needs' : 'copies need'} a capture`,
-    sub: (days >= 1 ? `<b class="hwait">The oldest has waited ${days} ${days === 1 ? 'day' : 'days'}.</b> ` : '') + 'Capture them before the sites take them down.' + homeChips(sites.map(x => homeChip(x, null, '#found?filter=Not%20finished'))), btn: { href: '#found?filter=Not%20finished', label: 'Capture them', main: 1 } };
+    sub: (days >= 1 ? `<b class="hwait">The oldest has waited ${days} ${days === 1 ? 'day' : 'days'}.</b> ` : '') + 'Capture them before the sites take them down.' + homeChips(sites.map(x => homeChip(x, null, '#library?filter=Waiting%20for%20a%20capture'))), btn: { href: '#library?filter=Waiting%20for%20a%20capture', label: 'Capture them', main: 1 } };
 }
 // Home card: every photo searched once. Uses the small copy saved by the last count, so Home
 // never reads every photo; a count older than an hour is redone after Home has drawn.

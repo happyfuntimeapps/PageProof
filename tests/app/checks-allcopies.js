@@ -65,16 +65,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.locator('[data-dd="fClient"] summary').click(); await page.locator(`[data-dd="fClient"] .ddm button[data-v="fClient|${cl}"]`).click(); await page.waitForTimeout(1000);
   ok(await page.evaluate(n => state.fClient === n && [...document.querySelectorAll('.clist .frow')].every(r => (FCD.copies.find(x => x.id === r.dataset.v) || {}).clientName === n), cl), 'Picking a client in the Client pill shows only that client');
   await page.locator('[data-act="unfilter"][data-v="all"]').click(); await page.waitForTimeout(800);
-  // 3: To send to legal, one button per row.
-  await page.locator('.ansbar [data-v="Not finished"]').click(); await page.waitForTimeout(1500);
-  const nf = await page.evaluate(() => ({ tab: document.querySelector('.ansbar [data-v="Not finished"]').textContent, btns: [...document.querySelectorAll('.clist .frow .acts .btn:not(.icon)')].map(b => b.textContent.trim()) }));
-  ok(/^To send to legal/.test(nf.tab.replace('✓', '')) && nf.btns.length > 0 && nf.btns.every(t => ['Capture', 'Portal lines', 'Mark sent to legal'].includes(t)), 'To send to legal: each row has the one thing left (' + [...new Set(nf.btns)].join(', ') + ')');
-  const id = await page.evaluate(async () => { const c = FCD.copies.find(x => x.status === 'stolen' && clOpen(x)); await FC.markCaptured(c.id, 'hand'); return c.id; });
-  await page.evaluate(() => render(true)); await page.waitForTimeout(1200);
-  ok(await page.locator(`.frow[data-v="${id}"] [data-act="nfportal"]`).count() === 1, 'A captured copy offers Portal lines');
-  await page.evaluate(i => clSet(i, { portal: new Date().toISOString() }), id); await page.evaluate(() => render(true)); await page.waitForTimeout(1000);
-  await page.locator(`.frow[data-v="${id}"] [data-act="nfsent"]`).click(); await page.waitForTimeout(1200);
-  ok(await page.evaluate(i => !!clOf({ id: i }).sent, id) && await page.locator(`.frow[data-v="${id}"]`).count() === 0, 'Mark sent to legal from the row sends it and it leaves the tab');
+  // 3 (changed 2026-12-16, Ben): no To send to legal tab any more; marking Stolen means it went to legal.
+  ok(await page.locator('.ansbar [data-v="Not finished"]').count() === 0, 'There is no To send to legal tab');
   // 13: Removed by you / PageProof.
   await page.evaluate(async () => { const c = FCD.copies.find(x => x.status === 'new'); await FC.answer([c.id], 'removed', { removedBy: 'weakmaybe' }); dropFC(); });
   await page.locator('.ansbar [data-v="Removed"]').click(); await page.waitForTimeout(1500);
