@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.153.2** (16 Dec 2026).
+Last updated: version **4.153.3** (16 Dec 2026).
 
 ---
 
@@ -461,6 +461,7 @@ Last updated: version **4.153.2** (16 Dec 2026).
 - **Problem pages from Dec 14 fixed.** Facebook/LinkedIn/TikTok names in their new layouts, gone accounts not counted as broken, whole-page forms, link-only X posts, Bing "Unable to process" and Google 502 no longer rest a search site. (4.147.9)
 - **All sites silent at once isn't the sites' fault.** When Google, Yandex and Bing all give no answer for the same photo, none of them is counted as failing. (4.147.10)
 - **Internet down pauses searching.** Keep searching and big searches wait while the internet is down and carry on by themselves after; the search sites are not blamed. (4.148)
+- **Long lists stay quick.** The hidden sites and Stolen before lists are only gone through again when they change, however long they are. (4.153.3)
 
 ---
 
@@ -775,3 +776,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.153 | 16 Dec | Hide copies by their tag (Embed and the rest) |
 | 4.153.1 | 16 Dec | Fix: Approve clears the site's or account's copies from the list at once |
 | 4.153.2 | 16 Dec | Fix: All copies opens quickly again (page check waits, no photo re-reads) |
+| 4.153.3 | 16 Dec | Fix: Long hidden and Stolen before lists no longer slow every page |

@@ -1,6 +1,16 @@
 {
- "latest": "4.153.2",
+ "latest": "4.153.3",
  "versions": [
+  {
+   "v": "4.153.3",
+   "day": "16 Dec 2026",
+   "items": [
+    [
+     "Every page opens and redraws quicker with long lists",
+     "With a long Stolen before links list or hidden sites list, PageProof went through both lists again every time a page opened, and read the Stolen before list again on every click. It now remembers them until they change, so every page opens and answers quicker. Nothing looks or works differently."
+    ]
+   ]
+  },
   {
    "v": "4.153.2",
    "day": "16 Dec 2026",
