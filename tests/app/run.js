@@ -26,6 +26,7 @@ FILES.push('checks-xgone.js'); TIMES['checks-xgone.js'] = 10;
 FILES.push('checks-googlelens.js'); TIMES['checks-googlelens.js'] = 20;
 FILES.push('checks-netdown.js'); TIMES['checks-netdown.js'] = 10;
 FILES.push('checks-inert.js'); TIMES['checks-inert.js'] = 10;
+FILES.push('checks-upbar.js'); TIMES['checks-upbar.js'] = 15;
 const RUN = pick();
 let bad = 0;
 for (const f of RUN) {

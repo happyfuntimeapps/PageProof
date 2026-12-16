@@ -8,6 +8,7 @@ if (typeof PP_STATS === 'undefined' && typeof importScripts === 'function') { tr
 if (typeof PP_PACE === 'undefined' && typeof importScripts === 'function') { try { importScripts('pp-pace.js'); } catch (e) { /* no site pace */ } }
 if (typeof PP_PACE !== 'undefined') PP_PACE.watch();   // a 429 from Instagram (even in your own tabs) = PageProof rests it
 if (typeof PP_TIKTOK === 'undefined' && typeof importScripts === 'function') { try { importScripts('tiktok.js'); } catch (e) { /* TikTok slide numbers left out */ } }
+if (typeof PP_UPBAR === 'undefined' && typeof importScripts === 'function') { try { importScripts('pp-upbar.js'); } catch (e) { /* no update bar */ } }
 if (typeof PP_POSTDATE === 'undefined' && typeof importScripts === 'function') { try { importScripts('postdate.js'); } catch (e) { /* post dates left out */ } }
 
 const api = globalThis.browser || globalThis.chrome;
@@ -1194,6 +1195,13 @@ async function bnPicData(url) {
   const bytes = new Uint8Array(await b.arrayBuffer());
   let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
   return { ok: true, type: b.type || 'image/jpeg', data: btoa(bin) };
+}
+// The update bar (2026-12-16): look on the downloads page for a newer version every 2 hours, and
+// a minute after the browser starts. Only reads a small file; never downloads or installs anything.
+if (api.alarms && typeof PP_UPBAR !== 'undefined') {
+  api.alarms.get('ppUpBar').then(a => { if (!a) api.alarms.create('ppUpBar', { delayInMinutes: 1, periodInMinutes: 120 }); }).catch(() => {});
+  api.alarms.onAlarm.addListener(a => { if (a.name === 'ppUpBar') PP_UPBAR.check().catch(() => {}); });
+  api.runtime.onStartup.addListener(() => { api.alarms.create('ppUpBar', { delayInMinutes: 1, periodInMinutes: 120 }); });
 }
 if (api.alarms) api.alarms.onAlarm.addListener(a => { if (a.name === 'bnMorning' || a.name === 'bnRetry') bnMorning().catch(e => console.warn('PageProof Breaking News:', e)); });
 // Pick 3 (2026-12-02): a Breaking News day Google skipped (robot check) runs again after its rest.

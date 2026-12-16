@@ -22,6 +22,7 @@ feature 9: **Pause really stops everything.** Pause or Off stops the photo being
 | `title:` | yes | The heading on PageProof's **What's new** page. Plain words. |
 | `news:` | yes | One or two sentences under that heading, for Ben's team |
 | `timeline:` | no | One short line for the version timeline in FEATURES.md (the title is used if left out) |
+| `important:` | no | Only for a fix everyone must get at once. A short reason, like `fixes Google Lens finding nothing`. Everyone's update bar turns red, with no Later button, until they update. |
 | `feature N:` | no | A line to add to group N of FEATURES.md (1 = Capture ... 9 = Safety nets). The version is added on the end by itself. Use as many as you need. |
 
 Lines starting with `#` are ignored. Keep it to one line per entry, and no client names, real
