@@ -28,9 +28,13 @@ const NX = (() => {
     if (!ks.length || !src || !p || !p.w || !p.h) return '';
     const k = ks[0], v = Math.max(0.04, Math.min(0.6, c.cut[k])), across = k === 't' || k === 'b';
     const pos = { t: 'top', b: 'bottom', l: 'left', r: 'right' }[k];
-    const box = across
-      ? `width:100%;aspect-ratio:${p.w} / ${Math.max(1, Math.round(p.h * v))};background-size:100% ${(100 / v).toFixed(2)}%;background-position:center ${pos}`
-      : `height:150px;max-width:100%;aspect-ratio:${Math.max(1, Math.round(p.w * v))} / ${p.h};background-size:${(100 / v).toFixed(2)}% 100%;background-position:${pos} center`;
+    // The strip keeps the photo's real shape: its box is sized from the strip's own width and height
+    // and never stretched to fill the panel (align-self:flex-start; a flex column stretches by default).
+    const sw = across ? p.w : Math.max(1, Math.round(p.w * v)), sh = across ? Math.max(1, Math.round(p.h * v)) : p.h;
+    const H = across ? 180 : 150, wMax = (H * sw / sh).toFixed(1);
+    const box = `align-self:flex-start;width:min(100%, ${wMax}px);aspect-ratio:${sw} / ${sh};` + (across
+      ? `background-size:100% ${(100 / v).toFixed(2)}%;background-position:center ${pos}`
+      : `background-size:${(100 / v).toFixed(2)}% 100%;background-position:${pos} center`);
     return `<div class="nx-cut"><div class="nx-strip" role="img" aria-label="The ${SIDE[k]} strip of your client's photo that their copy leaves out" style="${box};background-image:url(&quot;${esc(src)}&quot;)"></div><span class="faint">The ${SIDE[k]} ${Math.round(v * 100)}% of your client's photo, which their copy leaves out. Is a name or watermark there?</span></div>`;
   }
 
