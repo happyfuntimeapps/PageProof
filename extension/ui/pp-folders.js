@@ -686,7 +686,7 @@ Object.assign(ACTS, {
     const q = x => { let t = String(x == null ? '' : x); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['\ufeff' + fdcFlat(v).map(r => r.map(q).join(',')).join('\r\n') + '\r\n'], { type: 'text/csv' }));
-    a.download = 'PageProof folders - ' + fdName(v).replace(/[\\/:*?"<>|]+/g, ' ').trim() + ' - ' + new Date().toISOString().slice(0, 10) + '.csv';
+    a.download = 'PageProof folders - ' + fdName(v).replace(/[\\/:*?"<>|]+/g, ' ').trim() + ' - ' + RS_UTIL.today() + '.csv';
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     toast('Saved to your Downloads folder.');
   },

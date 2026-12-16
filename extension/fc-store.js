@@ -470,7 +470,10 @@ const FC = (() => {
     if (!inHours(k)) return { ok: false, why: 'hours' };
     // 2026-12-15: the internet is down (Keep searching looks every 30 s, ui/hardware.js ppNetDown).
     const net = (await api.storage.local.get('ppNet')).ppNet;
-    if (net && net.down) return { ok: false, why: 'nonet' };
+    // Bug check 2026-12-16: the note is only kept up to date while Keep searching's tab steps. If that
+    // tab was closed (or a big search ended) while the internet was down, the note said "down" for good
+    // and all quiet work waited. A page that can look itself looks again (at most every 30 s).
+    if (net && net.down && (typeof ppNetDown !== 'function' || await ppNetDown().catch(() => true))) return { ok: false, why: 'nonet' };
     return { ok: true };
   }
   // 4.42 (pick): a goal instead of a pace. "Every photo searched once by <date>": the work
@@ -1810,6 +1813,18 @@ const FC = (() => {
     }
     const out = { at: new Date().toISOString(), n: all.length, pairs: [...pairs.values()].slice(0, 500) };
     await meta.set('xDoubles', out);
+    // Bug check 2026-12-16: "it is the other client's photo" only holds while the other client's copy
+    // is still in their folder. When that copy is gone (deleted, moved, or now under the same client),
+    // this one would never be searched again without a word: it goes back to being searched.
+    const live = new Map(all.map(p => [p.id, p]));
+    let freed = 0;
+    for (const p of all) {
+      if (!p.notOurs || !p.notOursKey) continue;
+      const key = String(p.notOursKey), other = live.get(key.startsWith(p.id + '|') ? key.slice(p.id.length + 1) : key.slice(0, Math.max(0, key.length - p.id.length - 1)));
+      if (other && other.client !== p.client) continue;
+      delete p.notOurs; delete p.notOursKey; await DB.put('photos', p); freed++;
+    }
+    if (freed) { queueDirty(); touch('photos'); }
     // Answers you gave before (also after a restore from a backup): make sure they still hold.
     const own = (await meta.get('xOwner')) || {};
     const byId = new Map(all.map(p => [p.id, p]));

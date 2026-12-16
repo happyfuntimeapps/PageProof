@@ -28,6 +28,7 @@ FILES.push('checks-netdown.js'); TIMES['checks-netdown.js'] = 10;
 FILES.push('checks-inert.js'); TIMES['checks-inert.js'] = 10;
 FILES.push('checks-upbar.js'); TIMES['checks-upbar.js'] = 15;
 FILES.push('checks-hidetags.js'); TIMES['checks-hidetags.js'] = 20;
+FILES.push('checks-bugcheck5.js'); TIMES['checks-bugcheck5.js'] = 35;
 const RUN = pick();
 let bad = 0;
 for (const f of RUN) {

@@ -24,7 +24,9 @@ const PP_UPBAR = (() => {
     'https://github.com/happyfuntimeapps/downloads/raw/main/updates.json'];
   const VTXT = 'https://raw.githubusercontent.com/happyfuntimeapps/downloads/main/version.txt';
   const EVERY = 2 * 60 * 60 * 1000;
-  const mac = !!(globalThis.PP_OS && PP_OS.mac);
+  // PP_OS is a const of pp-guard.js, so it is not on globalThis: ask for it by name (bug check 2026-12-16:
+  // a Mac was told to double-click the Windows file).
+  const mac = typeof PP_OS !== 'undefined' && !!PP_OS.mac;
   const FILE = mac ? 'Update-PageProof.command' : 'Update-PageProof.cmd';
   const vt = v => String(v || '0').split('.').map(n => parseInt(n, 10) || 0).concat([0, 0, 0]).slice(0, 3);
   const newer = (a, b) => { const x = vt(a), y = vt(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };

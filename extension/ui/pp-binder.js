@@ -132,7 +132,7 @@ const PP_BINDER = (() => {
     const out = [];
     for (const c of pages) { const j = await c.convertToBlob({ type: 'image/jpeg', quality: 0.9 }); out.push({ jpeg: new Uint8Array(await j.arrayBuffer()), width: c.width, height: c.height }); }
     const blob = makePdf(out, { title: 'PageProof case binder ' + caseNo, subject: ex.length + ' evidence packs' });
-    const name = 'PageProof_case_binder_' + String(caseNo).replace(/[^\w.-]+/g, '_').slice(0, 40) + '_' + made.toISOString().slice(0, 10) + '.pdf';
+    const name = 'PageProof_case_binder_' + String(caseNo).replace(/[^\w.-]+/g, '_').slice(0, 40) + '_' + made.getFullYear() + '-' + String(made.getMonth() + 1).padStart(2, '0') + '-' + String(made.getDate()).padStart(2, '0') + '.pdf';
     return { blob, name, pages: total };
   }
   return { make, letter };
