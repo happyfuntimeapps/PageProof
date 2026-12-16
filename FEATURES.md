@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.151.1** (16 Dec 2026).
+Last updated: version **4.152.0** (16 Dec 2026).
 
 ---
 
@@ -205,6 +205,7 @@ Last updated: version **4.151.1** (16 Dec 2026).
 - **Breaking News waits out Google's "Verifying your request" pages** so every article Google lists is read, not just the first one or two. (4.144.2)
 - **Photo of a screen.** A copy that is only what was on a TV or screen in your client's photo (a courtroom video call) is never called Same: Maybe, with a grey "Photo of a screen" tag. (4.145.1)
 - **Same photo under two clients.** Clients and photos asks whose a photo is when it sits in two clients' folders; the other copy is left out of searching. (4.151)
+- **Adult sites kept out.** Adult signs on their page (age check, adult label, adult words) give a red "Adult site" tag, a "Checking your browser" page with the photo from another site gives "Hidden page", and sites on the adult and gambling lists are hidden too; all hide with the spam blogs. (4.152)
 
 ## 5. Review the copies found
 
@@ -769,3 +770,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.150 | 16 Dec | Stolen asks capture, report and video, no "sent to legal" step |
 | 4.151 | 16 Dec | Make all 3 for me, Compare video title card, photos under two clients |
 | 4.151.1 | 16 Dec | Fix: Edge cut off picture keeps its shape |
+| 4.152 | 16 Dec | Adult sites, hidden pages and listed adult/gambling sites hidden |
