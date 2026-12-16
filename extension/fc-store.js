@@ -3171,6 +3171,12 @@ const FC = (() => {
   // 2026-12-02: their page answered "not found" (404 / 410) or is a "Page not found" page
   // (Copies found reads each new website copy's page once: fc-found.js pageSweep).
   const PAGE_GONE_WHY = 'Their page is gone (it answers "Page not found")';
+  // 2026-12-16 (Ben's picks 1-3 after kanotie.com): adult signs on their page, a page that only shows
+  // a "Checking your browser" screen (photo from another site), and sites on the adult or gambling
+  // lists (badsites.js) are hidden with the spam blogs too. The first reason says which.
+  const ADULT_WHY = 'Adult site (signs on their page)', WALL_WHY = 'Their page only shows a "Checking your browser" screen';
+  const LIST_ADULT_WHY = 'On a public list of adult sites', LIST_GAMBLE_WHY = 'On a public list of gambling or dating sites';
+  const badOf = c => c.bad !== undefined ? c.bad : (typeof PP_BAD !== 'undefined' ? PP_BAD.of(c.site) : null);
   // 2026-12-10: X posts whose account was suspended, or that were deleted (fc-found.js xSweep).
   const X_SUSP_WHY = 'The X account was suspended', X_DEL_WHY = 'The X post was deleted';
   const homeOnly = u => { const x = urlOf(u); return !!x && /^\/?(index\.(html?|php))?$/i.test(x.pathname) && !x.search; };
@@ -3203,6 +3209,12 @@ const FC = (() => {
       if (c.xGone && c.status !== 'stolen') { out.set(c.id, [c.xGone.k === 'suspended' ? X_SUSP_WHY : X_DEL_WHY]); continue; }
       const p = parts(c);
       if (skip(c, p)) continue;
+      if (c.status !== 'stolen') {
+        if (c.pageAdult && c.pageAdult.length) { out.set(c.id, [ADULT_WHY, ...c.pageAdult]); continue; }
+        const bad = badOf(c);
+        if (bad && (bad.kind === 'adult' || bad.kind === 'gamble')) { out.set(c.id, [bad.kind === 'adult' ? LIST_ADULT_WHY : LIST_GAMBLE_WHY]); continue; }
+        if (c.pageWall) { out.set(c.id, [WALL_WHY]); continue; }
+      }
       const first = p.sub.split('.')[0], rnd = !!first && randomPiece(first);
       const cheap = SPAM_END.test(p.base), home = homeOnly(c.url), farm = (subs.get(p.base) || new Set()).size;
       const randomFarm = farm >= 3 && [...subs.get(p.base)].filter(x => randomPiece(x.split('.')[0])).length >= 2;
@@ -3306,6 +3318,7 @@ const FC = (() => {
     const every = await allCopies(), fresh = every.filter(c => c.status === 'new');
     // 4.24: spam blog copies are hidden on Copies found until you show them, so they don't count here.
     await goneLoad();
+    if (typeof PP_BAD !== 'undefined') await PP_BAD.prepare(fresh.map(c => c.site)).catch(() => {});   // 2026-12-16: list sites hide (pick 3)
     const spam = spamMarks(every);
     let info = {}, mine = {}, links = new Map();
     const kinds = typeof PP_SOCIAL !== 'undefined' && PP_SOCIAL.kindOf;
@@ -4530,6 +4543,6 @@ const FC = (() => {
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, crossDoubles, xOwnerSet, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine,
-    isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, embedFrom, picHost, ownHosting, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, X_SUSP_WHY, X_DEL_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,
+    isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, embedFrom, picHost, ownHosting, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, ADULT_WHY, WALL_WHY, LIST_ADULT_WHY, LIST_GAMBLE_WHY, X_SUSP_WHY, X_DEL_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,
     countDrive, otherKind, backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };
 })();

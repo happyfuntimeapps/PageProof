@@ -108,11 +108,11 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     return out;
   }, pics.ours);
   ok(s.use === 'embedded', 'the pretend copies are "Shown from another site"');
-  ok(/^new\/\/gone\/1$/.test(s.g1) && /^new\/\/gone\/1$/.test(s.g2), '404 and "Page not found" pages get Page gone, nothing answered (' + s.g1 + ', ' + s.g2 + ')');
+  ok(/^new\/\/gone\/2$/.test(s.g1) && /^new\/\/gone\/2$/.test(s.g2), '404 and "Page not found" pages get Page gone, nothing answered (' + s.g1 + ', ' + s.g2 + ')');
   ok(s.tag, 'Page gone copies are hidden with the spam blogs (Page gone tag)');
-  ok(s.g3 === 'new///1' && s.g7 === 'new///1', 'page naming the picture, or showing the photo itself: left alone (' + s.g3 + ', ' + s.g7 + ')');
-  ok(s.g4 === 'removed/pagecheck//1', 'page whose own pictures are another photo: moved to Removed (' + s.g4 + ')');
-  ok(s.g5 === 'new///1', 'page that could not be read (blocked): left alone, and not read again (' + s.g5 + ')');
+  ok(s.g3 === 'new///2' && s.g7 === 'new///2', 'page naming the picture, or showing the photo itself: left alone (' + s.g3 + ', ' + s.g7 + ')');
+  ok(s.g4 === 'removed/pagecheck//2', 'page whose own pictures are another photo: moved to Removed (' + s.g4 + ')');
+  ok(s.g5 === 'new///2', 'page that could not be read (blocked): left alone, and not read again (' + s.g5 + ')');
   ok(/^stolen\/\/\/0$/.test(s.g6), 'a Stolen copy is never touched (' + s.g6 + ')');
   ok(s.again === 0, 'pages already read are not read again');
 

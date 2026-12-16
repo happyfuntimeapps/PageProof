@@ -465,7 +465,12 @@ async function readTheirPage(c, again) {
 //     the page's own pictures must be the photo. When its pictures were checked and none is,
 //     the copy moves to Removed by itself (Put back works). An unreadable page is left alone.
 // Stolen, Licensed and answered copies are never touched. A few dozen per visit, 2 at a time.
-const PAGESWEEP_V = 1, PAGESWEEP_MAX = 24;
+// 2026-12-16 (Ben's picks 1 and 2, after kanotie.com): v2 reads each new copy's page once more and also
+//   - a "Shown from another site" copy whose page is only a "Checking your browser" screen -> "Hidden
+//     page" tag, hidden with the spam blogs (cc.pageWall)
+//   - a page with adult signs (age check, adult label, adult words) -> red "Adult site" tag, hidden
+//     the same way (cc.pageAdult = the reasons). Show them brings them back; nothing is answered.
+const PAGESWEEP_V = 2, PAGESWEEP_MAX = 24;
 let PAGESWEEP_BUSY = false;
 async function pageSweep(copies, photos) {
   if (PAGESWEEP_BUSY || typeof PP_CHECKS === 'undefined' || typeof PP_ALIGN === 'undefined') return 0;
@@ -480,7 +485,7 @@ async function pageSweep(copies, photos) {
     return ours.get(c.photo);
   };
   const one = async c => {
-    const pf = c.pf && (c.pf.ok ? 'gone' in c.pf : c.pf.status) ? c.pf : await readTheirPage(c, true).catch(() => null);
+    const pf = c.pf && (c.pf.ok ? 'gone' in c.pf && 'adult' in c.pf : c.pf.status && 'wall' in c.pf) ? c.pf : await readTheirPage(c, true).catch(() => null);
     if (!pf || pf.paced) return;
     const res = { v: PAGESWEEP_V };
     if (pf.status === 404 || pf.status === 410 || (pf.ok && pf.gone)) res.gone = 1;
@@ -495,12 +500,14 @@ async function pageSweep(copies, photos) {
     if (!cc) return;
     cc.pgChk = c.pgChk = PAGESWEEP_V;
     if (res.gone) { cc.pageGone = c.pageGone = new Date().toISOString(); changed++; }
+    if (!res.gone && pf.wall && FC.useOf(c) === 'embedded') { cc.pageWall = c.pageWall = new Date().toISOString(); changed++; }
+    if (!res.gone && pf.ok && pf.adult && pf.adult.length) { cc.pageAdult = c.pageAdult = pf.adult.slice(0, 4); changed++; }
     await FC.DB.put('copies', cc);
     if (res.notOnPage && cc.status === 'new') {
       await FC.answer([c.id], 'removed', { removedBy: 'pagecheck' });
       c.status = 'removed'; c.removedBy = 'pagecheck'; changed++;
     }
-    if (typeof PP_STATS !== 'undefined') PP_STATS.add('job.sweep.' + (res.gone ? 'gone' : res.notOnPage ? 'notOnPage' : 'ok'));
+    if (typeof PP_STATS !== 'undefined') PP_STATS.add('job.sweep.' + (res.gone ? 'gone' : cc.pageAdult ? 'adult' : cc.pageWall ? 'wall' : res.notOnPage ? 'notOnPage' : 'ok'));
   };
   try {
     await Promise.all([0, 1].map(async () => { while (i < todo.length) { const c = todo[i++]; try { await one(c); } catch (e) { /* left for next time */ } } }));
@@ -990,7 +997,7 @@ function signals(c) {
 // its pages, or the same owner) was marked Stolen or is on your list. The quick filter shows all of them.
 const stolenBefore = c => !!c.known || (c.repeat > 0 && c.status === 'new' && !isSoc(c));
 const knownTag = c => c.known ? '<span class="tag bad" style="font-size:11.5px" title="This exact page is on your list of links stolen before (Settings › Site lists › Stolen before links)">Stolen before</span>' : '';
-const spamTag = c => !c.spam || c.xGone ? '' : c.spam[0] === FC.PAGE_GONE_WHY ? `<span class="tag grey" style="font-size:11.5px" title="Their page answers &quot;Page not found&quot;: the photo is not there (any more)">Page gone</span>` : c.spam[0] === FC.GONE_WHY ? `<span class="tag grey" style="font-size:11.5px" title="This website no longer exists: its address leads nowhere">Site gone</span>` : `<span class="tag grey" style="font-size:11.5px" title="${esc('Looks like a spam blog: ' + c.spam.join(', '))}">Spam blog</span>`;
+const spamTag = c => !c.spam || c.xGone ? '' : c.spam[0] === FC.ADULT_WHY ? `<span class="tag bad" style="font-size:11.5px" title="${esc('Their page has ' + c.spam.slice(1).join(', '))}">Adult site</span>` : c.spam[0] === FC.LIST_ADULT_WHY || c.spam[0] === FC.LIST_GAMBLE_WHY ? '' : c.spam[0] === FC.WALL_WHY ? `<span class="tag grey" style="font-size:11.5px" title="Their page only shows a &quot;Checking your browser&quot; screen, and the photo comes from another site">Hidden page</span>` : c.spam[0] === FC.PAGE_GONE_WHY ? `<span class="tag grey" style="font-size:11.5px" title="Their page answers &quot;Page not found&quot;: the photo is not there (any more)">Page gone</span>` : c.spam[0] === FC.GONE_WHY ? `<span class="tag grey" style="font-size:11.5px" title="This website no longer exists: its address leads nowhere">Site gone</span>` : `<span class="tag grey" style="font-size:11.5px" title="${esc('Looks like a spam blog: ' + c.spam.join(', '))}">Spam blog</span>`;
 // All copies review pick 6: on a row whose Match chip already says Maybe, the separate
 // "Maybe the same" tag is left out.
 const chipSaysMaybe = c => !!(state.fCols && state.fCols.pct) && c.match === 'maybe' && !coverWait(c);
@@ -1085,6 +1092,9 @@ async function drawer(list) {
   else if (soc && PP_REPOST.profileOnly(c) && !(c.rp && c.rp.post)) look.push(['warn', 'warn', 'Link goes to the account page, not the post', RP_BUSY.has(c.id) ? 'Finding the post now…' : 'PageProof looks for the exact post in your browser. See The post tab.', 'dtab', 'The post', 'page']);
   if (soc && !c.acct) look.push(['warn', 'who', 'Account not found yet', 'The link doesn\'t show who posted it. Set it in the Account tab.', 'dtab', 'Account', 'acct']);
   if (c.xGone) look.push([c.status === 'stolen' ? 'bad' : 'warn', 'warn', X_GONE_WORD(c), X_GONE_TEXT(c), 'openpost', 'Open post']);
+  else if (c.spam && c.spam[0] === FC.ADULT_WHY) look.push(['bad', 'warn', 'Adult site', 'Their page has ' + c.spam.slice(1).join(', ') + '. It is hidden with the spam blogs. Nothing was answered for you.', 'spamhide', 'Hide all of ' + esc(FC.baseOf(c.site)), esc(FC.baseOf(c.site))]);
+  else if (c.spam && (c.spam[0] === FC.LIST_ADULT_WHY || c.spam[0] === FC.LIST_GAMBLE_WHY)) look.push(['bad', 'warn', c.spam[0] === FC.LIST_ADULT_WHY ? 'Known adult site' : 'Gambling or dating site', 'This site is on a free public list of ' + (c.spam[0] === FC.LIST_ADULT_WHY ? 'adult' : 'gambling and dating') + ' sites. It is hidden with the spam blogs. Nothing was answered for you.', 'spamhide', 'Hide all of ' + esc(FC.baseOf(c.site)), esc(FC.baseOf(c.site))]);
+  else if (c.spam && c.spam[0] === FC.WALL_WHY) look.push(['warn', 'warn', 'Their page hides behind a check', 'When PageProof read it, their page only showed a "Checking your browser" screen, and the photo comes from another site. Sites like this often hide adult or scam pages. It is hidden with the spam blogs. Nothing was answered for you.']);
   else if (c.spam && c.spam[0] === FC.PAGE_GONE_WHY) look.push(['warn', 'warn', 'Their page is gone', 'When PageProof read it, their page answered "Page not found". It is hidden with the spam blogs. Nothing was answered for you.']);
   else if (c.spam) look.push(['warn', 'warn', 'Looks like a spam blog', c.spam.join(' · ') + '. Nothing was answered for you.', 'spamhide', 'Hide all of ' + esc(FC.baseOf(c.site)), esc(FC.baseOf(c.site))]);
   if (c.known) look.push(['bad', 'repeat', 'On your stolen-before list', 'This exact page is on your list of links stolen before (tracking tags, http or https, www and the end slash ignored). You already pursued it, so it stays out of New until you press the Stolen before quick filter. Nothing was answered for you.']);

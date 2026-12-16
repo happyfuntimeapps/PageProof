@@ -113,7 +113,12 @@ const PP_CHECKS = (() => {
       const r = await fetch(c.url, { credentials: 'omit', redirect: 'follow', signal: ctl.signal });
       clearTimeout(t);
       if (globalThis.PP_PACE) PP_PACE.note(r.url || c.url, r);
-      if (!r.ok) return { at, ok: false, status: r.status, why: r.status === 999 ? 'LinkedIn only shows this page to a signed-in browser' : 'The page answered ' + r.status, paced: r.status === 429 };
+      if (!r.ok) {
+        // 2026-12-16: a 403 / 503 that is only a "Checking your browser" screen (wall: see wallPage).
+        let wall = false;
+        if ((r.status === 403 || r.status === 503) && /html/i.test(r.headers.get('content-type') || '')) { try { wall = wallPage(new DOMParser().parseFromString(ppInertHtml((await r.text()).slice(0, 2e5)), 'text/html')); } catch (e) { /* unreadable */ } }
+        return { at, ok: false, status: r.status, wall, why: r.status === 999 ? 'LinkedIn only shows this page to a signed-in browser' : 'The page answered ' + r.status, paced: r.status === 429 };
+      }
       if (!/html/i.test(r.headers.get('content-type') || 'html')) return { at, ok: false, why: 'Not a web page' };
       html = (await r.text()).slice(0, 3e6); final = r.url || c.url;
     } catch (e) { return { at, ok: false, why: 'The page did not answer' }; }
@@ -153,7 +158,7 @@ const PP_CHECKS = (() => {
     const soc = socTags(doc, html, final);
     const embeds = embedAccounts(doc);
     return {
-      soc, embeds, gone: softGone(doc), pics: ownPics(doc, final),
+      soc, embeds, gone: softGone(doc), pics: ownPics(doc, final), wall: wallPage(doc), adult: adultSigns(doc, html),
       at, ok: true, url: final, imgFound, credit, agency: am ? am[1].replace(/\b\w/g, x => x.toUpperCase()) : '',
       sells: { product, cart, price: price ? String(price).slice(0, 24) : '' }, ads, yt, embedPost,
       // 4.30: the page's own main picture (a post's photo or video cover), so a social match
@@ -172,6 +177,44 @@ const PP_CHECKS = (() => {
     const t = clean((doc.querySelector('title') || {}).textContent), h = clean((doc.querySelector('h1') || {}).textContent);
     if (t && t.length < 120 && GONE_TEXT.test(t)) return true;
     return !!h && h.length < 80 && GONE_TEXT.test(h) && !doc.querySelector('article p + p');
+  }
+  // 2026-12-16 (Ben: kanotie.com, an adult site, showed as a copy): some sites only show a fake
+  // "Checking your browser…" screen until the page's own code runs in a real browser, so a read
+  // gets no pictures and no words. True for such a screen: its title or heading says so, and the
+  // page has almost no text and none of its own pictures.
+  const WALL_TEXT = /(checking (your|the|if the site connection is secure|you are human)|just a moment|verify(ing)? (that )?(you are|you're) (a )?human|are you (a )?(human|robot)|security check|ddos protection|attention required|please (wait|enable (javascript|js)|turn on javascript)|javascript is (required|disabled)|enable javascript (and cookies )?to (continue|view)|one moment,? please|human verification)/i;
+  function wallPage(doc) {
+    if (!doc || !doc.body) return false;
+    const box = doc.body.cloneNode(true);
+    for (const x of box.querySelectorAll('script, style, noscript, template, svg')) x.remove();
+    const text = clean(box.textContent), t = clean((doc.querySelector('title') || {}).textContent);
+    const head = clean([...doc.querySelectorAll('h1, h2')].map(h => h.textContent).join(' ')).slice(0, 300);
+    if (text.length > 600 || ownPics(doc, 'https://x.invalid/').length) return false;
+    return WALL_TEXT.test(t) || WALL_TEXT.test(head) || (text.length < 200 && WALL_TEXT.test(text));
+  }
+  // 2026-12-16 (Ben's pick 2): signs on their page that it is an adult (porn) site. Returns the
+  // reasons found ([] when none). One strong sign is enough: the adult-site label many porn sites
+  // carry (RTA), a page rating of "adult", an "Are you 18?" check, or the site's own name being
+  // adult. Adult words in the title and description need two different ones, so a news story
+  // with one such word in its headline stays clear.
+  const ADULT_HARD = /(^|[^a-z])(porn\w*|xxx|hentai|nsfw|sex ?(cams?|videos?|chat|tube)|onlyfans leaks?|leaked nudes?|nudes?|naked|camgirls?|escorts?|milfs?|erotic\w*|adult (videos?|movies?|content|site)|fetish|hardcore|nude ?(pics|photos|videos?))(?=[^a-z]|$)/gi;
+  const AGE_BTN = /^(yes,? )?(i am|i'm) (over |at least )?(18|21)( years old| or older| \+)?|^enter( site)?,? (i am|i'm) (over )?18|^(i am|i'm) an adult|^yes,? i am 18|^enter \(18\+\)/i;
+  const AGE_HEAD = /(are you (over |at least )?(18|21)|you must be (18|21)|adults? only|18\+ only|age verification required|verify your age to (enter|continue)|this (website|site) contains (adult|sexually explicit))/i;
+  function adultSigns(doc, html) {
+    const out = [];
+    if (!doc) return out;
+    if (/RTA-5042-1996-1400-1577-RTA/i.test(html || '')) out.push('the adult-site label (RTA) porn sites carry');
+    const rating = clean((doc.querySelector('meta[name="rating" i], meta[http-equiv="rating" i]') || { getAttribute: () => '' }).getAttribute('content'));
+    if (/^(adult|mature|rta|restricted)/i.test(rating)) out.push('the page rates itself "' + rating.slice(0, 20) + '"');
+    const btns = [...doc.querySelectorAll('button, a, input[type="submit"], input[type="button"]')].map(b => clean(b.textContent || b.getAttribute('value'))).filter(x => x && x.length < 60);
+    const heads = [...doc.querySelectorAll('h1, h2, h3, label, [class*="age" i] p, [id*="age" i] p, dialog p')].map(h => clean(h.textContent)).filter(x => x && x.length < 160);
+    if (btns.some(b => AGE_BTN.test(b)) || heads.some(h => AGE_HEAD.test(h))) out.push('an "Are you 18?" check');
+    const meta = n => clean((doc.querySelector(`meta[property="${n}"], meta[name="${n}"]`) || { getAttribute: () => '' }).getAttribute('content'));
+    const site = meta('og:site_name') || meta('application-name');
+    if (site && (site.match(ADULT_HARD) || []).length) out.push('the site calls itself "' + site.slice(0, 40) + '"');
+    const words = new Set(((clean((doc.querySelector('title') || {}).textContent) + ' ' + meta('description') + ' ' + meta('keywords')).match(ADULT_HARD) || []).map(w => w.toLowerCase().replace(/^[^a-z]+/, '').replace(/s$/, '')));
+    if (words.size >= 2) out.push('adult words in its title or description (' + [...words].slice(0, 3).join(', ') + ')');
+    return out;
   }
   // The page's own big pictures (in the article, not menus, side boxes or comments), at most 6.
   // 2026-12-15 (Ben's problem page from an art shop): many sites built with ASP.NET put the WHOLE page
@@ -374,6 +417,6 @@ const PP_CHECKS = (() => {
   const POOL = /(^|[_\s.-])POOL([_\s.-]|$)/;
   const isPool = name => POOL.test(String(name || ''));
 
-  return { KINDS, KIND_NAME, LVL, guessKind, rules, readPage, onPurpose, pubDate, dateIn, dateHow, damages, legal, captureOf, isPool, fmt, short, fileKey, creditNear, AGENCY };
+  return { KINDS, KIND_NAME, LVL, guessKind, rules, readPage, wallPage, adultSigns, onPurpose, pubDate, dateIn, dateHow, damages, legal, captureOf, isPool, fmt, short, fileKey, creditNear, AGENCY };
 })();
 if (typeof module !== 'undefined') module.exports = PP_CHECKS;
