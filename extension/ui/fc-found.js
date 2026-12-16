@@ -1947,6 +1947,20 @@ function markNow(ids, status) {
   if (FCD) for (const c of FCD.copies) if (set.has(c.id)) c.status = status;
   dropRows(set);
 }
+// 2026-12-16 (Ben: approving a site or account "for this client" or "for every client" left its
+// other copies on the list): Approve changes every New copy on that site or from that account,
+// not only the one you clicked. They are all marked Licensed on screen at the click (same as an
+// answer), so they leave the list at once and no background redraw can keep them there.
+function approveNow(match, alsoId) {
+  const ids = FCD ? FCD.copies.filter(c => c.id === alsoId || (c.status === 'new' && match(c))).map(c => c.id) : [alsoId];
+  markNow(ids, 'licensed');
+  return ids;
+}
+function approveDone(ids, failed) {
+  for (const id of ids) { if (PEND.get(id) === 'licensed') PEND.delete(id); if (failed) USER_DONE.delete(id); }
+  if (failed) { dropFC(); toast('That approval could not be saved. The copies are back the way they were. Try again.'); }
+  else dropFCKept();
+}
 async function answerCopies(ids, status, label, h0) {
   if (!h0) markNow(ids, status);       // answerQuick already did it at the click
   let undo;
@@ -2457,12 +2471,17 @@ Object.assign(ACTS, {
     if (!c) return;
     if (isSoc(c)) { if (c.acct) return ACTS.approveacct(v); return toast('Set the account first. Approve works per account on social sites.'); }
     const base = FC.baseOf(c.site), who = v === 'client' ? c.clientName : '';
-    const undo = await FC.approveSite(base, who, c.id);
     const i = LIST.indexOf(c.id);
     const nextId = LIST.slice(i + 1).find(id => { const x = FCD.copies.find(y => y.id === id); return x && FC.baseOf(x.site) !== base; }) || '';
-    HIST.push({ label: base + ' approved' + (who ? ' for ' + who : ' for every client'), undo, open: c.id });
-    dropFC(); state.open = nextId;
+    const ids = approveNow(x => FC.baseOf(x.site) === base && (!who || x.clientName === who), c.id);
+    state.open = nextId;
     toastUndo(base + ' is approved' + (who ? ' for ' + who : ' for every client') + '. Its copies are marked Licensed.');
+    render(true);
+    let undo;
+    try { undo = await FC.approveSite(base, who, c.id); }
+    catch (e) { console.error(e); approveDone(ids, true); return render(true); }
+    approveDone(ids);
+    HIST.push({ label: base + ' approved' + (who ? ' for ' + who : ' for every client'), undo, open: c.id });
     render(true);
   },
   openhide: () => { ACTS.dtab('site'); const d = document.getElementById('hidebox'); if (d) { d.open = true; d.scrollIntoView({ block: 'center', behavior: 'smooth' }); } },
