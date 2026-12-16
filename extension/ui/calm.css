@@ -2534,3 +2534,20 @@ body.ppbusy::before{content:"";position:fixed;left:0;top:0;height:3px;width:30%;
 @media (max-width:900px){.klrow{grid-template-columns:1fr}.kldiv{height:1px}}
 .klh .kfaint{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .klh b{flex:none}
+/* 2026-12-16 Make all 3 for me: progress dots in the Stolen questions */
+.stdot{width:22px;height:22px;border-radius:50%;flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;border:2px solid var(--line)}
+.stdot.ok,.stdot.have{background:#1f8a4c;border-color:#1f8a4c;color:#fff}
+.stdot.bad{background:#c42b1c;border-color:#c42b1c;color:#fff}
+.stdot.run{border-color:var(--accent,#0f6cbd);border-right-color:transparent;animation:stspin 1s linear infinite}
+@keyframes stspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.stdot.run{animation:none}}
+/* 2026-12-16 the same photo in two clients' folders (Clients and photos) */
+.xdbox{display:flex;flex-direction:column;gap:10px;padding:16px 18px;margin:0 0 16px;border-color:rgba(183,135,31,.55)}
+.xdh{display:flex;gap:12px;align-items:center}
+.xdr{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.xdr .kn1{flex:1;min-width:260px}
+.xdpic{width:84px;height:56px;object-fit:cover;border-radius:4px;flex:none;background:var(--line)}
+.xdbtns{display:flex;gap:8px;flex-wrap:wrap}
+.xdwarn{color:#c42b1c;font-size:13px}
+[data-theme="dark"] .xdwarn,.dark .xdwarn{color:#ff99a4}
+.xdmore{align-self:flex-start}
