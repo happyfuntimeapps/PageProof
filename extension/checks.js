@@ -341,7 +341,9 @@ const PP_CHECKS = (() => {
     const range = /(\d{1,2}[._\-]\d{1,2}[._\-]\d{2,4})\s*(?:-|–|to|thru|through)\s*(\d{1,2}[._\-]\d{1,2}[._\-]\d{2,4})/i.exec(bare);
     return { date: h.date, from: range && dateIn(range[1]) && dateIn(range[1]).getTime() === h.date.getTime() ? 'the first day of the date range ' + range[1] + ' to ' + range[2] + ' in the folder name (the earliest it can have been published)' : 'the folder name ' + last };
   }
-  const addMonths = (d, n) => { const x = new Date(d); x.setMonth(x.getMonth() + n); return x; };
+  // Bug check 6 (2026-12-17): November 30 plus 3 months used to roll over February's end and
+  // land on March 2, which gave two days too many. A month with no such day ends on its last day.
+  const addMonths = (d, n) => { const x = new Date(d), day = x.getDate(); x.setDate(1); x.setMonth(x.getMonth() + n); x.setDate(Math.min(day, new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate())); return x; };
   const fmt = d => d.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
   // lvl: ok · warn · bad · '' (not enough to say)
   // their = when their post went up ({ ms }, from postdate.js), when known (4.94).
