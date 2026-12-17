@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.157.0** (17 Dec 2026).
+Last updated: version **4.157.1** (17 Dec 2026).
 
 ---
 
@@ -470,6 +470,7 @@ Last updated: version **4.157.0** (17 Dec 2026).
 - **Bug check 6.** The 3 months to register end on the last day of a short month (November 30 to February 28); the goal's "done about" day is right in the evening. (4.154.1)
 - **No stutter while searching.** Open pages keep their copies list when a search found nothing, and the photo library is read in small parts. (4.154.2)
 - **A pinned PageProof tab for everyone.** Added at browser start, after updates and when the setup ends, never twice. Its icon shows the copies waiting for an answer (blue, shortened); the tab name has the exact number. (4.156)
+- **One odd page is not a limit.** A single blank or "Image not found" Google page never rests Google or slows the pace; the photo is searched again later. Two blank pages in a row still rest it. (4.157.1)
 
 ---
 
@@ -792,3 +793,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.155 | 17 Dec | Every company behind a site, Company tag and filter |
 | 4.156 | 17 Dec | Pinned PageProof tab for everyone, with the copies waiting on its icon |
 | 4.157 | 17 Dec | New copies number matches the list, no video when pictures don't line up, calmer update bar, keys on the Stolen questions |
+| 4.157.1 | 17 Dec | Fix: One odd Google page no longer rests Google (only two blank pages in a row do) |
