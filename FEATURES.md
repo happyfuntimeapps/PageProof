@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.157.1** (17 Dec 2026).
+Last updated: version **4.157.2** (17 Dec 2026).
 
 ---
 
@@ -794,3 +794,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.156 | 17 Dec | Pinned PageProof tab for everyone, with the copies waiting on its icon |
 | 4.157 | 17 Dec | New copies number matches the list, no video when pictures don't line up, calmer update bar, keys on the Stolen questions |
 | 4.157.1 | 17 Dec | Fix: One odd Google page no longer rests Google (only two blank pages in a row do) |
+| 4.157.2 | 17 Dec | Fix: Rows no longer show through the top bar while scrolling |
