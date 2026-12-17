@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.153.4** (16 Dec 2026).
+Last updated: version **4.154.0** (17 Dec 2026).
 
 ---
 
@@ -206,6 +206,7 @@ Last updated: version **4.153.4** (16 Dec 2026).
 - **Photo of a screen.** A copy that is only what was on a TV or screen in your client's photo (a courtroom video call) is never called Same: Maybe, with a grey "Photo of a screen" tag. (4.145.1)
 - **Same photo under two clients.** Clients and photos asks whose a photo is when it sits in two clients' folders; the other copy is left out of searching. (4.151)
 - **Adult sites kept out.** Adult signs on their page (age check, adult label, adult words) give a red "Adult site" tag, a "Checking your browser" page with the photo from another site gives "Hidden page", and sites on the adult and gambling lists are hidden too; all hide with the spam blogs. (4.152)
+- **Faster by default.** Keep searching starts on Faster, drops Google to Steady for the rest of the day after an "are you a robot" check, and is back on Faster the next morning. (4.154)
 
 ## 5. Review the copies found
 
@@ -779,3 +780,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.153.2 | 16 Dec | Fix: All copies opens quickly again (page check waits, no photo re-reads) |
 | 4.153.3 | 16 Dec | Fix: Long hidden and Stolen before lists no longer slow every page |
 | 4.153.4 | 16 Dec | Fix: Bug check: Stolen questions, Mac update bar, file dates, two-client photos, internet-down leftovers |
+| 4.154 | 17 Dec | Faster is the starting pace; Steady for the day after a robot check |
