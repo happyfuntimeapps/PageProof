@@ -453,7 +453,9 @@ function renderNearby() {
 // ---------- lining up automatically ----------
 // The work is done in align.js (PP_ALIGN): it finds matching details in both pictures,
 // so it copes with crops, big size changes and headlines or logos printed over the copy.
+let AUTO_OK = false;   // did the last automatic line-up find the photo in the copy?
 $('auto').onclick = async () => {
+  AUTO_OK = false;
   $('auto').disabled = true;
   $('auto').textContent = '⏳ Lining up...';
   setStatus('Looking for the same details in both pictures...');
@@ -473,6 +475,8 @@ $('auto').onclick = async () => {
     // best.cut: the copy is a collage; the other picture in it is left out of the score (align.js findCut)
     T = PP_ALIGN.place({ s: best.s, w: best.w, h: best.h, r: best.r, k: best.k, flip: best.flip, x: best.x, y: best.y, cut: best.cut || null }); draw();
     await rescore();
+    // Lined up = the photo was found in the copy. "Bad" also covers pictures that DO line up but look like another shot (same backdrop, same place, only the logos): those still get their video.
+    AUTO_OK = !!scoreInfo && (scoreInfo.verdict[0] !== 'bad' || !!(scoreInfo.logos || scoreInfo.place || scoreInfo.only || scoreInfo.wall));
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
     if (scoreInfo.logos || scoreInfo.place || scoreInfo.only) setStatus('Lined up in ' + secs + ' s, but this is a different photo: ' + (scoreInfo.logos ? 'only the logos and lettering match.' : scoreInfo.only === 'emblem' ? 'only a seal or emblem matches.' : scoreInfo.only === 'slice' ? 'only a small part of each picture matches.' : scoreInfo.only === 'pattern' ? 'only a repeating pattern (a fence, a floor) matches.' : 'the same place, taken from another spot or at another time.') + ' Fade between them with the slider to see it.', true);
     else if (scoreInfo.verdict[0] === 'bad') setStatus('Could not find this photo inside the copy (' + secs + ' s). If you are sure it is there, drag the copy into place and use + Bigger / − Smaller.', true);
@@ -782,7 +786,13 @@ $('sVid').onclick = async () => {
           // "Make the video" after pressing Stolen: line them up, then record the video by itself.
           await sleep(300);
           if (!$('auto').disabled) await $('auto').onclick();
-          if (!$('sVid').disabled) await $('sVid').onclick();
+          // Picks 2026-12-17 (3): when the pictures could not be lined up, the video used to be
+          // recorded anyway (their copy lying somewhere over the photo) and counted for the case.
+          // Now nothing is recorded: this page says so, and so do the questions after Stolen.
+          if (!AUTO_OK) {
+            setStatus('PageProof could not line the two pictures up by itself, so no video was made. Drag the copy into place (+ Bigger / − Smaller), then press Make a video.', true);
+            if (CMP_COPY) await api.storage.local.set({ fcCmpFail: { id: CMP_COPY, at: new Date().toISOString() } }).catch(() => {});
+          } else if (!$('sVid').disabled) await $('sVid').onclick();
         } else setTimeout(() => { if (!$('auto').disabled) $('auto').click(); }, 300);
       }
     } catch (e) { /* start empty */ }

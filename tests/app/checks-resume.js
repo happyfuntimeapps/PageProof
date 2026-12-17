@@ -48,7 +48,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok(info && info.items.some(i => /Credit search for Client A/.test(i)), 'it lists the Credit search');
   ok(info && info.items.some(i => /PageProof pages you had open/.test(i)), 'it lists the pages opened again (' + (info && info.items.join(' | ')) + ')');
   await wait(3500);
-  const apps = ctx.pages().filter(p => /app\.html/.test(p.url()));
+  // 2026-12-17: after the update a pinned Home tab is added too (none was pinned): counted apart.
+  const pinnedUrls = await sw.evaluate(async () => (await chrome.tabs.query({ pinned: true })).map(t => t.url));
+  ok(pinnedUrls.filter(u => /app\.html/.test(u)).length === 1, 'a pinned PageProof tab is added after the update (' + pinnedUrls.join(', ') + ')');
+  const apps = ctx.pages().filter(p => /app\.html/.test(p.url()) && !pinnedUrls.includes(p.url()));
   const back = apps.find(p => /#help$/.test(p.url()));
   ok(apps.length === 2, 'no doubles: 2 PageProof pages, as before the update (' + apps.map(p => p.url().split('/').pop()).join(', ') + ')');
   ok(!!back && !/back=1/.test(back.url()), 'the closed page came back at the same place (#help)');

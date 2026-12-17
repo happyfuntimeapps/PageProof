@@ -1056,6 +1056,27 @@ async function reopenPages() {
   }
   return n;
 }
+// ---------- 2026-12-17 (Ben, pick 1): everyone has a pinned PageProof tab ----------
+// When the browser starts and after every update, PageProof looks for a pinned PageProof page in
+// your own windows. If there is none, it pins Home at the far left, in the background. Never a
+// second one (a pinned page that came back by itself, or was opened again after the update,
+// counts). Closed by hand: it comes back the next time the browser starts. Not before the
+// first-time setup is done (the setup page pins itself when you finish, app.js ppPinMe).
+const isOwnApp = t => (t.url || t.pendingUrl || '').startsWith(OWN + 'app.html');
+async function pinHome(afterUpdate) {
+  try {
+    if (!(await api.storage.local.get('ppSetupDone')).ppSetupDone) return false;
+    const wins = await normalWindows();
+    if (!wins.length || wins[0].id === undefined) return false;
+    if (wins.some(w => (w.tabs || []).some(t => t.pinned && isOwnApp(t)))) return false;
+    const win = wins.find(w => w.focused) || wins[0];
+    await api.tabs.create({ windowId: win.id, url: OWN + 'app.html' + (afterUpdate ? '?back=1' : '') + '#home', pinned: true, active: false, index: 0 });
+    return true;
+  } catch (e) { return false; }
+}
+// At browser start the browser first brings back the tabs it had (a pinned PageProof tab among
+// them), so PageProof waits a little before looking.
+api.runtime.onStartup.addListener(() => { setTimeout(() => pinHome(false), 10000); });
 // The browser restarted: tab numbers start again, so the old notes of open pages mean nothing.
 // (Pages the browser brings back by itself note themselves again after this started: kept.)
 const PAGES_T0 = Date.now();
@@ -1083,6 +1104,8 @@ async function pickUpAfterUpdate(prevVer, before) {
   const note = { at: Date.now(), from: prevVer, to: MY_VER, items, paused, seen: false };
   await api.storage.local.set({ ppPickedUp: note }).catch(() => {});
   const pages = await reopenPages().catch(() => 0);
+  await sleep(500);
+  await pinHome(true);
   if (pages) items.push(pages === 1 ? 'The PageProof page you had open, with its checks' : 'The ' + pages + ' PageProof pages you had open, with their checks');
   await api.storage.local.set({ ppPickedUp: { ...note, items } }).catch(() => {});
 }

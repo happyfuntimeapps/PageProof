@@ -3,7 +3,7 @@
 // (Stolen, Licensed, Remove, Skip), undo for every answer, hiding sites and countries, and
 // grouping by client, photo, site or site owner.
 Object.assign(state, {
-  open: '', picked: [], fFilter: 'New', fq: '', fWhen: 'any', fMatch: 'any', fYear: 'Any', fQuarter: 'Any', fPhoto: '', sis: null, fView: 'client', fSort: 'act', fClient: 'Any', fUse: 'Any', fRisk: 'Any', fCredit: 'Any', fShop: false, fRepeat: false, fStrong: false, fLim: false, fVia: '', fKnown: '', fSpam: 'hide', fOwner: '', fPop: 'Any',
+  open: '', picked: [], fFilter: 'New', fq: '', fWhen: 'any', fMatch: 'any', fYear: 'Any', fQuarter: 'Any', fPhoto: '', sis: null, fView: 'client', fSort: 'act', fClient: 'Any', fUse: 'Any', fRisk: 'Any', fCredit: 'Any', fShop: false, fCo: false, fRepeat: false, fStrong: false, fLim: false, fVia: '', fKnown: '', fSpam: 'hide', fOwner: '', fPop: 'Any',
   showFilters: false, fFresh: false, dTab: 'sum', dTabFor: '', dView: '', slide: 50, fCols: null, exp: [], more: 250, qi: 0, cmpMode: 'side', cut: 50, rvTab: 'review', recentHides: [],
 });
 const HIST = [];         // every answer and hide, newest last, so each one can be undone in turn
@@ -277,7 +277,7 @@ async function loadOurs(root = document) {
 // ---------------------------------------------------------------- the filters
 function passMain(c) {
   return (state.fClient === 'Any' || (c.clientName || 'Client unknown') === state.fClient) && (state.fUse === 'Any' || (state.fUse === 'embedded' ? !!embedOf(c) : c.use === state.fUse)) &&
-    (state.fRisk === 'Any' || c.risk.level === state.fRisk) && (state.fCredit === 'Any' || (c.credit || '') === state.fCredit) && (!state.fShop || c.use === 'shop') && (!state.fRepeat || (c.repeat > 0 && c.status === 'new')) && (!state.fKnown || (state.fKnown === 'only' ? c.known : state.fKnown === 'any' ? stolenBefore(c) : !c.known)) && (state.fSpam !== 'only' || !!c.spam) && popPass(c) &&
+    (state.fRisk === 'Any' || c.risk.level === state.fRisk) && (state.fCredit === 'Any' || (c.credit || '') === state.fCredit) && (!state.fShop || c.use === 'shop') && (!state.fCo || !!ppCoOf(c)) && (!state.fRepeat || (c.repeat > 0 && c.status === 'new')) && (!state.fKnown || (state.fKnown === 'only' ? c.known : state.fKnown === 'any' ? stolenBefore(c) : !c.known)) && (state.fSpam !== 'only' || !!c.spam) && popPass(c) &&
     (!state.fOwner || (FCD.ownerOf.get(c.site) || {}).key === state.fOwner) && (state.fPlat === 'Any' || platOf(c).key === state.fPlat) &&
     (!state.fAcct || (state.fAcct === '~' ? !c.acct : !!c.acct && acctGroup(c.acct.key) === acctGroup(state.fAcct))) && (!state.fFresh || (c.dmg && c.dmg.end && Date.now() <= c.dmg.end.getTime())) && (!isSoc(c) || passAcct(c)) && passMore(c) && !tagOut(c) && tagOnly(c);
 }
@@ -1447,7 +1447,8 @@ V.found = async () => {
   if (routeArg('photo')) { state.fPhoto = routeArg('photo'); state.fFilter = 'All'; state.fView = 'list'; history.replaceState(null, '', '#found'); }
   const everyTab = FCD.copies;
   // 4.9: two tabs, Websites and Social media. Each keeps its own filters.
-  const tabN = t => everyTab.filter(c => (t === 'social') === isSoc(c) && c.status === 'new' && visible(c) && !ruleHidden(c)).length;
+  const tabN = t => everyTab.filter(c => (t === 'social') === isSoc(c) && c.status === 'new' && visible(c) && !ruleHidden(c) && !tagOut(c)).length;
+  htStash();   // the menu, the pop-up and Home count the same New copies as this list
   const nWeb = tabN('web'), nSoc = tabN('social');
   if (state.fTab === 'social' && !everyTab.some(isSoc)) switchTab('web');
   const everything = everyTab.filter(inTab);
@@ -1605,6 +1606,7 @@ V.found = async () => {
   if (state.fPop && state.fPop !== 'Any') active.push(['fPop', POP_LABEL[state.fPop] || 'Site popularity']);
   if (state.fBad) active.push(['fBad', 'Known bad sites']);
   if (state.fShop) active.push(['fShop', 'Selling something']);
+  if (state.fCo) active.push(['fCo', 'Company named']);
   if (state.fRepeat) active.push(['fRepeat', 'Repeat offenders']);
   if (state.fStrong) active.push(['fStrong', 'Strong claims']);
   if (state.fLim) active.push(['fLim', 'Near the 3-year limit']);
@@ -1688,6 +1690,7 @@ V.found = async () => {
       ${social ? '' : qf2('Repeat offenders', qn({ fRepeat: true, fFilter: 'New' }), state.fRepeat, 'qtoggle', 'repeat', 'bad')}
       ${RS_STOLEN.items.length ? qf2('On my stolen before list', qnK({ fKnown: 'only' }), state.fKnown === 'only', 'qtoggle', 'knownonly', 'bad') + qf2('Hide ones on my stolen before list', qn({ fKnown: 'only' }), state.fKnown === 'hide', 'qtoggle', 'knownhide') : ''}
       ${qf2('Selling something', qn({ fShop: true }), state.fShop, 'qtoggle', 'shop', 'ok')}
+      ${''/* Entity finder (2026-12-17, Ben): copies where a real company is named behind the site or account */}${qf2('Company named', qn({ fCo: true }), state.fCo, 'qtoggle', 'co', 'ok')}
       ${qf2('Credit removed', qn({ fCredit: 'removed' }), state.fCredit === 'removed', 'qtoggle', 'credit', 'copy')}
       ${''/* pick 8: "Copied onto their site" left: it matched nearly every copy */}
       ${''/* Hide tags pick 9: called Embed, the same name and rule as the row tag */}${qf2('Embed', qn({ fUse: 'embedded' }), state.fUse === 'embedded', 'qtoggle', 'embedded')}
@@ -2356,10 +2359,10 @@ Object.assign(ACTS, {
   qcredit: v => { state.fCredit = v; state.fFilter = 'All'; render(true); },
   togglefilters: () => { state.showFilters = !state.showFilters; render(true); },
   unfilter: v => {
-    if (v === 'all') Object.assign(state, { fWhen: 'any', fMatch: 'any', fVer: 'Any', fFol: 'Any', fType: 'Any', fCountry: 'Any', fAcct: '', fPlat: 'Any', fFresh: false, fClient: 'Any', fUse: 'Any', fRisk: 'Any', fCredit: 'Any', fShop: false, fRepeat: false, fStrong: false, fLim: false, fVia: '', fKnown: '', fSpam: 'hide', fOwner: '', fPop: 'Any', fBad: false, fYear: 'Any', fQuarter: 'Any', fPhoto: '', fq: '', fOnlyTag: '' });
+    if (v === 'all') Object.assign(state, { fWhen: 'any', fMatch: 'any', fVer: 'Any', fFol: 'Any', fType: 'Any', fCountry: 'Any', fAcct: '', fPlat: 'Any', fFresh: false, fClient: 'Any', fUse: 'Any', fRisk: 'Any', fCredit: 'Any', fCo: false, fShop: false, fRepeat: false, fStrong: false, fLim: false, fVia: '', fKnown: '', fSpam: 'hide', fOwner: '', fPop: 'Any', fBad: false, fYear: 'Any', fQuarter: 'Any', fPhoto: '', fq: '', fOnlyTag: '' });
     else if (v === 'fWhen' || v === 'fMatch') state[v] = 'any';
     else if (v === 'fSpam') state.fSpam = 'hide';
-    else state[v] = v === 'fShop' || v === 'fBad' || v === 'fRepeat' || v === 'fFresh' || v === 'fStrong' || v === 'fLim' ? false : ['fOwner', 'fPhoto', 'fq', 'fAcct', 'fKnown', 'fVia', 'fOnlyTag'].includes(v) ? '' : 'Any';
+    else state[v] = v === 'fShop' || v === 'fCo' || v === 'fBad' || v === 'fRepeat' || v === 'fFresh' || v === 'fStrong' || v === 'fLim' ? false : ['fOwner', 'fPhoto', 'fq', 'fAcct', 'fKnown', 'fVia', 'fOnlyTag'].includes(v) ? '' : 'Any';
     render(true);
   },
   // Group by, Found, Match: the little switches above the list.
@@ -2376,6 +2379,7 @@ Object.assign(ACTS, {
     else if (v === 'badsite') state.fBad = !state.fBad;
     else if (v === 'fresh') { state.fFresh = !state.fFresh; if (state.fFresh) state.fFilter = 'New'; }
     else if (v === 'shop') state.fShop = !state.fShop;
+    else if (v === 'co') state.fCo = !state.fCo;
     else if (v === 'credit') state.fCredit = state.fCredit === 'removed' ? 'Any' : 'removed';
     else if (v === 'hideembed') htSet('web', 'Embed', !htList('web').includes('Embed'));
     else state.fUse = state.fUse === v ? 'Any' : v;

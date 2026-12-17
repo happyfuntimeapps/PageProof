@@ -1427,6 +1427,9 @@ tr.rowlink td.chev{color:var(--faint);font-size:18px;text-align:center} tr.rowli
 .ntt td{padding:8px 6px;border-top:1px solid var(--line);vertical-align:middle}
 .ntt tr:first-child td{border-top:0}
 .ntt tr.off td{opacity:.65}
+.ntt tr.entsvc td{opacity:.62}
+.entq{font-size:12px;color:var(--mut,#556);font-style:italic;margin-top:3px;overflow-wrap:anywhere}
+.clue.entfb{flex-direction:column;gap:3px;padding:10px 12px;border:0;border-radius:10px;background:var(--sunk)}
 .efields{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
 .efld{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted);min-width:0}
 .efld .sinput{width:100%;min-width:0}

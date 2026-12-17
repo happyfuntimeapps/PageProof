@@ -53,6 +53,7 @@
   // photo came back as a blank page while plain searches got the robot page.
   function googleBlank() {
     if (engine !== 'google') return false;
+    if (googleLostPic()) return false;
     const outside = [...document.querySelectorAll('a[href]')].some(a => !!external(a.href));
     if (outside) return false;
     const list = document.querySelector('#rso, #search');
@@ -63,6 +64,15 @@
       }
     }
     return false;
+  }
+  // 2026-12-17 (Ben's stats file): Google's "Image not found. The image you're searching with ..."
+  // page. Google lost the uploaded picture between its tabs. Its list is empty, so it was read as
+  // a blank page: Google rested 20 minutes and the speed ladder stepped down, although Google was
+  // not limiting anything. It is a one-off hiccup with this photo: searched there again later.
+  function googleLostPic() {
+    if (engine !== 'google' || !document.body) return false;
+    const t = clean(document.body.innerText).slice(0, 2000);
+    return /\bImage not found\b/i.test(t) && /image you.{0,2}re searching with/i.test(t);
   }
 
   // 4.110 (Ben, 2026-12-02): Google now hides each result behind a coded link
@@ -507,6 +517,7 @@
     if (!links.length && engine === 'google') links = await googleLinks(true);
     else if (!links.length && engine !== 'bing') links = genericLinks(true);
     let diag = engine === 'google' && !links.length ? googleDiag() : null;
+    if (diag && googleLostPic()) return send({ type: 'rsFail', hiccup: true, why: 'Google lost the picture before it showed any matches (its "Image not found" page), so this photo is searched there again later' });
     // 4.125 (Ben, 2026-12-03): a page that looks blank is given one more chance before Google is
     // rested: Google sometimes fills its list a few seconds late. Wait, look again, and read it if
     // results came in. Only a page that is still blank counts as Google limiting.
@@ -514,7 +525,7 @@
       await sleep(5000); eager(); window.scrollTo(0, document.body.scrollHeight); await sleep(1500); window.scrollTo(0, 0);
       if (robotCheck()) return send({ type: 'rsCaptcha', seen: robotSeen() });
       links = await googleLinks(false);
-      if (!links.length) { diag = googleDiag(); if (googleBlank()) return send({ type: 'rsLimited', diag: { ...diag, again: true } }); }
+      if (!links.length) { diag = googleDiag(); if (googleBlank()) return send({ type: 'rsLimited', diag: { ...diag, again: true }, page: pageCopy() }); }
       else diag = null;
     }
     // Drop duplicates and tiny junk.

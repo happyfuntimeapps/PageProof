@@ -48,6 +48,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.keyboard.press('Escape'); await page.waitForTimeout(700);
 
   await fake(true);
+  await require('./h.js').samePic(page, id);
   await page.locator('.dfoot [data-act="dverdict"][data-v="stolen"]').click(); await page.waitForTimeout(800);
   await page.click('dialog.stolenask #stAll'); await page.waitForTimeout(400);
   const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 40000 }).catch(() => null), page.click('dialog.pp-ask:not(.stolenask) [value="ok"]')]);

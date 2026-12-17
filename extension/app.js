@@ -274,6 +274,14 @@ document.getElementById('side').addEventListener('pointerover', e => {
 });
 const ppDaysSince = iso => { const t = Date.parse(iso || ''); return isNaN(t) ? 0 : Math.max(0, Math.floor((Date.now() - t) / 86400000)); };
 // The number of new copies next to Find copies in the menu.
+// The background works the number out again 2 seconds after each change (ppPopNums), so a tab
+// in the background (the pinned one) shows the new number without redrawing its page.
+api.storage.onChanged.addListener(ch => {
+  const v = ch.ppPopNums && ch.ppPopNums.newValue;
+  if (!v || typeof v.nNew !== 'number' || PP_BADGES.newCopies === v.nNew) return;
+  PP_BADGES.newCopies = v.nNew;
+  try { ppRenderSide(PP_ROUTES[route()] ? route() : 'home'); } catch (e) { /* drawn on the next page */ }
+});
 async function ppBadges() {
   try {
     const n = await FC.countNew();
@@ -398,9 +406,9 @@ function jobRow(j) {
 // copy found (counts by client, most copied photos, strong claims, stolen copies still to capture)
 // is kept as a small summary and only worked out again when copies, hidden sites or captures change.
 async function homeSum() {
-  const got = await api.storage.local.get(['fcChanged', 'ppHomeSum', 'fcShownCountries', 'fcPursueSites', 'ppShowGov', 'ppShowReposts', 'ppShowPerson', 'fcSpam']), log = await getLog();
+  const got = await api.storage.local.get(['fcChanged', 'ppHomeSum', 'fcShownCountries', 'fcPursueSites', 'ppShowGov', 'ppShowReposts', 'ppShowPerson', 'fcSpam', 'fcHtOut']), log = await getLog();
   // Check-up fix 2: the shown countries and Show switches change which new copies count, so they are in the key.
-  const key = ['v4', JSON.stringify([got.fcShownCountries || '', got.fcPursueSites || '', !!got.ppShowGov, !!got.ppShowReposts, !!got.ppShowPerson, got.fcSpam || '']), (got.fcChanged && got.fcChanged.at) || 0, RS_LISTS.hidden.length, log.length, log.reduce((n, e) => n + ((e.saves || []).length), 0), new Date().toDateString()].join('|');
+  const key = ['v4', JSON.stringify([got.fcShownCountries || '', got.fcPursueSites || '', !!got.ppShowGov, !!got.ppShowReposts, !!got.ppShowPerson, got.fcSpam || '', (got.fcHtOut && got.fcHtOut.at) || 0]), (got.fcChanged && got.fcChanged.at) || 0, RS_LISTS.hidden.length, log.length, log.reduce((n, e) => n + ((e.saves || []).length), 0), new Date().toDateString()].join('|');
   const old = got.ppHomeSum;
   if (old && old.key === key && Date.now() - old.at < 30 * 60000) { if (typeof PP_STATS !== 'undefined') PP_STATS.add('home.sumCached'); return old; }
   const t0 = Date.now();
@@ -772,6 +780,10 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['One odd Google page no longer rests Google', 'Google sometimes loses the picture mid-search and shows "Image not found". PageProof read that as Google limiting you: it rested Google for 20 minutes and slowed the pace. PageProof now knows that page. And as a permanent guard, one blank Google page of any kind never rests Google or slows the pace: that photo is simply searched again later and the page is saved to your problems folder. Only two blank pages in a row count as Google limiting.'],
+  ['Five small improvements from the bug hunts', 'Five things you picked. The New copies number in the menu, on the Websites tab, in the pop-up and on Home now counts what the list shows, so copies you hide with Hide tags no longer inflate it. The "Hiding 0 copies" line is gone when the ticked tag hides nothing on that tab. "Make the video" and "Make all 3 for me" no longer save a Compare video when PageProof could not line the two pictures up: the question box says so and Compare stays open so you can line them up by hand. The update bar now turns yellow after 3 days behind instead of 3 updates behind, and says how many updates are waiting. The Stolen questions show each button\'s key: Enter, Y for Yes, A for Make all 3, Esc for Cancel.'],
+  ['A pinned PageProof tab for everyone, with the copies waiting on it', 'Everyone now gets a pinned PageProof Home tab at the far left: it is added when the browser starts and after every update if there isn\'t one already (never a second one), and finishing the first-time setup pins that tab. Its icon shows how many copies are waiting for an answer on a small blue number (big numbers shortened, like 1.3k), and hovering over the tab shows the exact number. The toolbar icon still has no number.'],
+  ['Finds every company behind a site, and tags copies that name one', 'Find the company now keeps every company a site\'s Terms, Privacy, About and Contact pages name, with the sentence it came from, and says what each one is: likely owner, maybe the owner (a parent company), a ™ / ® brand mark, their lawyer, or a service company (hosting, web design / SEO, payments) that works for the site but doesn\'t own it. Service companies are greyed out and sorted last. The site\'s own Facebook Page transparency is now read by itself, and Instagram accounts you marked Stolen also get "About this account" read. Copies found shows a green "Company: …" tag on rows where a company is named, and a new "Company named" quick filter.'],
   ['Open pages no longer stutter while Keep searching runs', 'Every time Keep searching finished a photo, each open PageProof page read all your copies again, and the progress numbers read every photo in one go. Both froze the page for a moment. Pages now keep the copies list when no copy changed, and the photo library is read in small parts. Nothing looks or works differently.'],
   ['Bug check 6: the 3-month registration deadline', 'A second bug hunt fixed two date mistakes. For a photo published on the last days of a month, the 3 months to register could run two days long: published November 30, PageProof counted to March 2 instead of February 28, so a registration on March 1 to 3 was called "registered in time". It now ends on the last day of the shorter month. Other publish dates are unchanged. Also, Keep searching\'s goal said "done about" one day late when you looked in the evening.'],
   ['Keep searching starts on Faster', 'Keep searching now starts on the Faster pace, and a computer that was on Steady moves to Faster with this update (a smaller computer is still held to what it can take). If Google asks "are you a robot?", Google drops to the Steady pace for the rest of that day and starts on Faster again the next morning. You can still pick Steady or Gentle in Keep searching › Settings.'],
@@ -1495,7 +1507,7 @@ async function act(a, v, el) {
   else if (a === 'setup') {
     const n = document.getElementById('suName');
     if (n) await setName(n.value.trim());
-    if (v === 'done') { await api.storage.local.set({ ppSetupDone: true, ppSeenVersion: VERSION, ppReconnectVer: VERSION }); state.setup = 0; location.hash = 'home'; if (!(await api.storage.local.get('ppTourDone')).ppTourDone) setTimeout(() => act('tour'), 300); return; }
+    if (v === 'done') { await api.storage.local.set({ ppSetupDone: true, ppSeenVersion: VERSION, ppReconnectVer: VERSION }); ppPinMe(); state.setup = 0; location.hash = 'home'; if (!(await api.storage.local.get('ppTourDone')).ppTourDone) setTimeout(() => act('tour'), 300); return; }
     if (v === 'skipphotos') { state.setup = SETUP.length - 1; return render(true); }
     // No Google Drive yet: skip Back up and share too (it needs Drive), on to the computer step.
     if (v === 'skipdrive') { state.suDriveErr = ''; state.setup = Math.min(SETUP.length - 1, SETUP.findIndex(x => x.drive) + 2); return render(true); }
@@ -1572,6 +1584,18 @@ document.addEventListener('DOMContentLoaded', async () => {
 // This page notes which tab it is in and where it is (ppPage:<tab>), so that after an update (which
 // closes every PageProof tab) the background opens it again at the same place (background.js
 // reopenPages). Copies found's own checks (post checks, account details, previews) start again there.
+// 2026-12-17 (Ben, pick 1): finishing the first-time setup pins this tab (it turns into Home), so
+// every teammate has a pinned PageProof tab from day one. Not if one is pinned already.
+async function ppPinMe() {
+  try {
+    const me = await api.tabs.getCurrent();
+    if (!me || me.pinned) return;
+    const own = api.runtime.getURL('app.html');
+    const pinned = await api.tabs.query({ pinned: true });
+    if (pinned.some(t => (t.url || t.pendingUrl || '').startsWith(own))) return;
+    await api.tabs.update(me.id, { pinned: true });
+  } catch (e) { /* not in a tab */ }
+}
 async function ppNotePage() {
   try {
     const me = await api.tabs.getCurrent();

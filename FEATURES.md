@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.154.2** (17 Dec 2026).
+Last updated: version **4.157.1** (17 Dec 2026).
 
 ---
 
@@ -293,6 +293,8 @@ Last updated: version **4.154.2** (17 Dec 2026).
 - **Stolen asks 3 questions.** Capture, evidence report and Compare video, each with a button that makes it; then it moves to Stolen. No "sent to legal" step. (4.150)
 - **Make all 3 for me.** The Stolen questions can make the capture, the evidence report and the Compare video in a row, then mark the copy Stolen by themselves. (4.151)
 - **Hide tags.** Tick any row tag (Embed, Suspicious site, Worth a look ...) to take those copies out of Copies found and One at a time; click a tag on a row to hide it or show only it; Hide embeds quick filter; Stolen copies always show. (4.153)
+- **Every company behind a site.** Find the company lists every company, ™ brand mark and law firm the site's pages name, with the sentence it came from; hosting, SEO and payment companies are marked as service companies. The site's own Facebook Page transparency is read by itself. (4.155)
+- **Company tag and filter.** Copies found rows show "Company: …" when a company is named behind the site or account, with a "Company named" quick filter. (4.155)
 
 ## 6. Social media accounts
 
@@ -356,6 +358,7 @@ Last updated: version **4.154.2** (17 Dec 2026).
 - **Training round.** 20 made-up copies to practise on, then where you differ from the trainer and why. On/off in Settings › Backups and team. (4.99)
 - **Health lists every problem.** Each one on its own line with its own button; the Settings menu shows how many. (4.105)
 - **Update bar.** A bar at the top says when a new version is out and to double-click Update-PageProof.cmd (Show me how, What's new, Later until tomorrow; yellow when 3+ behind, red for important fixes). Finish update restarts PageProof once the new files are in. Reads only the version number from the downloads page. (4.149)
+- **Small improvements (17 Dec).** The New number counts what the list shows; no "Hiding 0 copies" line; no Compare video when the pictures can't be lined up; the update bar turns yellow after 3 days; the Stolen questions show their keys. (4.157)
 
 ## 9. Safety nets
 
@@ -466,6 +469,8 @@ Last updated: version **4.154.2** (17 Dec 2026).
 - **Bug check 5.** Enter no longer cancels the Stolen questions; the Mac update bar names the Mac file; evening file names carry today's date; a two-client photo is searched again once the owner's copy is gone; quiet work and Schedules recover after an internet outage. (4.153.4)
 - **Bug check 6.** The 3 months to register end on the last day of a short month (November 30 to February 28); the goal's "done about" day is right in the evening. (4.154.1)
 - **No stutter while searching.** Open pages keep their copies list when a search found nothing, and the photo library is read in small parts. (4.154.2)
+- **A pinned PageProof tab for everyone.** Added at browser start, after updates and when the setup ends, never twice. Its icon shows the copies waiting for an answer (blue, shortened); the tab name has the exact number. (4.156)
+- **One odd page is not a limit.** A single blank or "Image not found" Google page never rests Google or slows the pace; the photo is searched again later. Two blank pages in a row still rest it. (4.157.1)
 
 ---
 
@@ -785,3 +790,7 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.154 | 17 Dec | Faster is the starting pace; Steady for the day after a robot check |
 | 4.154.1 | 17 Dec | Fix: Bug check: 3-month registration deadline on month ends, goal date in the evening |
 | 4.154.2 | 17 Dec | Fix: Open pages no longer stutter while Keep searching runs |
+| 4.155 | 17 Dec | Every company behind a site, Company tag and filter |
+| 4.156 | 17 Dec | Pinned PageProof tab for everyone, with the copies waiting on its icon |
+| 4.157 | 17 Dec | New copies number matches the list, no video when pictures don't line up, calmer update bar, keys on the Stolen questions |
+| 4.157.1 | 17 Dec | Fix: One odd Google page no longer rests Google (only two blank pages in a row do) |

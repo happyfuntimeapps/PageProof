@@ -39,7 +39,7 @@ ok(/form\[action\*="\/sorry\/"\]/.test(RS) && !/form\[action\*="sorry"\]/.test(R
 const ST = X('pp-stats.js'), REP = X('pp-report.js'), HL = X('ui/fc-health.js');
 ok(/async function restLog\(/.test(ST) && /ppRestLog: list\.slice\(-20\)/.test(ST), 'the last 20 rests are kept');
 ok((RS.match(/type: 'rsCaptcha', seen: robotSeen\(\)/g) || []).length === 4, 'every Lens robot check sends what the page looked like');
-ok(/rsCaptcha'\) \{ if \(!t\.captcha\) PP_STATS\.restLog\(/.test(RV) && /rsLimited'\) \{[^\n]*PP_STATS\.restLog\(/.test(RV), 'robot checks and blank pages are logged');
+ok(/rsCaptcha'\) \{ if \(!t\.captcha\) PP_STATS\.restLog\(/.test(RV) && /async function blankPage\(t, msg\) \{[\s\S]{0,1500}?PP_STATS\.restLog\(\{ src: t\.engine, why: 'blank'/.test(RV), 'robot checks and blank pages are logged');
 ok(/restLog\(\{ src: eng, why: 'robot', where: 'credit'/.test(W) && /restLog\(\{ src: 'google', why: 'robot', where: 'news'/.test(NEWS), 'Credit search and Breaking News robot checks are logged');
 ok(/Why search sites rested/.test(REP) && /rests: m\.rests/.test(REP) && /Why search sites rested/.test(HL), 'the stats file and Copy details for support list them');
 {

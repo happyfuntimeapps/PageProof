@@ -35,12 +35,12 @@ const acctText = a => { const n = acctName(a); return n ? n + ' (' + a.handle + 
 const acctGroup = key => (FCD && FCD.acctLinkOf && FCD.acctLinkOf.get(key)) || key;
 
 // The tab state: each tab keeps its own filters.
-const TAB_KEYS = ['fFilter', 'fq', 'fWhen', 'fMatch', 'fYear', 'fQuarter', 'fPhoto', 'fView', 'fSort', 'fClient', 'fUse', 'fRisk', 'fCredit', 'fShop', 'fRepeat', 'fKnown', 'fOwner', 'fFresh', 'fPlat', 'fAcct', 'more', 'exp', 'sView', 'fVer', 'fFol', 'fType', 'fCountry'];
+const TAB_KEYS = ['fFilter', 'fq', 'fWhen', 'fMatch', 'fYear', 'fQuarter', 'fPhoto', 'fView', 'fSort', 'fClient', 'fUse', 'fRisk', 'fCredit', 'fShop', 'fCo', 'fRepeat', 'fKnown', 'fOwner', 'fFresh', 'fPlat', 'fAcct', 'more', 'exp', 'sView', 'fVer', 'fFol', 'fType', 'fCountry'];
 const TAB_START = { web: { fView: 'client' }, social: { fView: 'account' } };
 function switchTab(t) {
   if (t === state.fTab) return;
   state.tabSaved[state.fTab] = Object.fromEntries(TAB_KEYS.map(k => [k, Array.isArray(state[k]) ? state[k].slice() : state[k]]));
-  const base = { fFilter: 'New', fq: '', fWhen: 'any', fMatch: 'any', fYear: 'Any', fQuarter: 'Any', fPhoto: '', fSort: 'act', fClient: 'Any', fUse: 'Any', fRisk: 'Any', fCredit: 'Any', fShop: false, fRepeat: false, fKnown: '', fOwner: '', fFresh: false, fPlat: 'Any', fAcct: '', more: 250, exp: [], sView: 'copies', fVer: 'Any', fFol: 'Any', fType: 'Any', fCountry: 'Any' };
+  const base = { fFilter: 'New', fq: '', fWhen: 'any', fMatch: 'any', fYear: 'Any', fQuarter: 'Any', fPhoto: '', fSort: 'act', fClient: 'Any', fUse: 'Any', fRisk: 'Any', fCredit: 'Any', fShop: false, fCo: false, fRepeat: false, fKnown: '', fOwner: '', fFresh: false, fPlat: 'Any', fAcct: '', more: 250, exp: [], sView: 'copies', fVer: 'Any', fFol: 'Any', fType: 'Any', fCountry: 'Any' };
   Object.assign(state, base, TAB_START[t], state.tabSaved[t] || {});
   state.fTab = t; state.open = ''; state.picked = [];
 }
@@ -104,7 +104,10 @@ async function readAcctInfoNow(acct) {
   INFO_BUSY.add(acct.key);
   try {
     PP_SOCIAL.halt.on = false;
-    const pages = await PP_SOCIAL.readProfile(acct);
+    // Entity finder pick 8: Instagram accounts with a Stolen copy also get "About this account" read.
+    const ent = FCD && FCD.accts && FCD.accts.get(acct.key);
+    const igAbout = acct.plat === 'instagram.com' && !!ent && ent.copies.some(x => x.status === 'stolen');
+    const pages = await PP_SOCIAL.readProfile(acct, { igAbout });
     // Paused or switched off half way: nothing is saved, so this account is read again after Resume.
     if (PP_SOCIAL.halt.on) return null;
     const f = PP_SOCIAL.profileFacts(acct, pages);
@@ -118,6 +121,7 @@ async function readAcctInfoNow(acct) {
     const was = all[acct.key];
     // A failed read keeps what was known before (with its date).
     all[acct.key] = f.ok ? f : { ...(was && was.ok ? was : {}), ok: !!(was && was.ok), failAt: f.at, at: was && was.ok ? was.at : f.at, tries: ((was && was.tries) || 0) + 1 };
+    if (igAbout) { all[acct.key].igAboutTry = f.at; if (f.ok && pages.some(p => p.about)) all[acct.key].igAboutAt = f.at; else if (was && was.igAboutAt) all[acct.key].igAboutAt = was.igAboutAt; }
     await FC.meta.set('acctInfo', all);
     if (FCD) FCD.acctInfo = all;
     FCD_STALE = true;
@@ -199,6 +203,8 @@ async function acctOnOpen(c) {
   if (r) await siteNote(site, !!r.ok);
   return r;
 }
+// Entity finder pick 8: a Stolen Instagram account whose "About this account" wasn't read yet (tried at most once a week).
+const igAboutDue = (e, i) => e.acct.plat === 'instagram.com' && !!i && i.ok && !i.igAboutAt && !(i.igAboutTry && Date.now() - Date.parse(i.igAboutTry) < 7 * 864e5) && e.copies.some(x => x.status === 'stolen');
 const infoSay = v => api.storage.local.set({ fcAcctRead: { ...v, beat: Date.now() } }).catch(() => {});
 async function infoQueue() {
   if (infoQueueOn || !FCD) return;
@@ -213,7 +219,7 @@ async function infoQueue() {
       // Accounts with new copies first, then the rest; each account once.
       // Only accounts with a copy still waiting for your answer (answered and removed ones are skipped;
       // opening a copy reads its account then, see acctOnOpen).
-      const due = [...FCD.accts.values()].filter(e => e.copies.some(x => x.status === 'new') && !INFO_BUSY.has(e.key) && infoDue(info[e.key], e.acct));
+      const due = [...FCD.accts.values()].filter(e => !INFO_BUSY.has(e.key) && ((e.copies.some(x => x.status === 'new') && infoDue(info[e.key], e.acct)) || igAboutDue(e, info[e.key])));
       if (!due.length) { await infoSay({ state: 'done', done }); break; }
       const ok = await FC.quietOK();
       if (!ok.ok) { infoHeld = true; await infoSay({ state: 'held', why: ok.why, done, total: done + due.length }); await infoWait(); continue; }
@@ -435,7 +441,7 @@ function acctBadges(c) {
   const vk = verOf(c), v = vBadge(vk);
   const t = i.type && !(i.type === 'Organisation' && vk === 'gold') && !(i.type === 'Government' && vk === 'grey') ? `<span class="atype${i.type === 'Business' || i.type === 'Organisation' ? ' biz' : i.type === 'Government' ? ' gov' : ''}${i.typeSure === 'guess' ? ' guess' : ''}" title="${esc(i.type === 'Government' && i.gov ? 'Government, going by ' + i.gov + '. Hidden unless Show government is on.' : i.type === 'Person' ? 'A person\'s own account, going by ' + (k && k.why || 'the profile') + '. Hidden unless Show personal accounts is on.' : i.typeSure === 'you' ? 'Set by hand' : i.typeSure === 'guess' ? 'A guess from: ' + (i.signs || []).join(', ') : 'Read from the profile' + (i.category ? ': ' + i.category : ''))}">${esc(i.type)}${i.typeSure === 'guess' ? ' (guess)' : ''}</span>` : '';
   const f = i.followers != null ? `<span class="afol num" title="${esc(i.followers.toLocaleString() + ' ' + i.fw + ' on ' + shortDate(i.at))}">${PP_SOCIAL.shortNum(i.followers)} ${esc(i.fw)}</span>` : '';
-  const co = i.company ? `<span class="aco" title="Company named on the account">${esc(i.company)}</span>` : '';
+  const co = i.company ? `<span class="tag ok" title="${esc(i.company)}: named on the account${/facebook/.test(c.site || '') ? ' or its Facebook Page transparency' : ''}">Company: ${esc(i.company.length > 42 ? i.company.slice(0, 40) + '…' : i.company)}</span>` : '';
   return v + t + f + co;
 }
 // "About this account" in the panel's Account tab.
@@ -458,6 +464,7 @@ function acctAbout(c) {
   if (i.country) rows.push(['Based in', i.place && i.place !== i.country ? i.place : i.country]);
   if (i.created) rows.push(['Created', i.created]);
   if (i.oldNames && i.oldNames.length) rows.push(['Old names', i.oldNames.join(', ')]);
+  if (i.igAboutAt) rows.push(['About this account', 'Read from Instagram ' + fmtDate(i.igAboutAt)]);
   if (i.website) rows.push(['Website', i.website + (i.shop ? ' (sells things)' : '')]);
   if (i.email) rows.push(['Email', i.email]);
   if (i.phone) rows.push(['Phone', i.phone]);
