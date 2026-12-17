@@ -48,6 +48,23 @@ const FC = (() => {
     put: (s, v, k) => { stale(s); return tx(s, 'readwrite', o => (k === undefined ? o.put(v) : o.put(v, k))); },
     del: (s, k) => { stale(s); return tx(s, 'readwrite', o => o.delete(k)); },
     all: s => tx(s, 'readonly', o => o.getAll()),
+    // Every record a test lets through, read in parts (see each): only the kept ones stay in memory.
+    async allThat(s, keep) { const out = []; await DB.each(s, part => { for (const v of part) if (keep(v)) out.push(v); }); return out; },
+    // Speed (2026-12-17): every record of a store, a few thousand at a time, with a breath between
+    // the parts. Reading 60,000 photos in one go froze the page for a third of a second (longer on
+    // a bigger library) and held them all in memory at once. fn gets each part as a list. Only for
+    // stores whose records carry their own key (photos: id, copies: id).
+    async each(s, fn, size = 4000) {
+      const keyOf = { photos: 'id', copies: 'id', clients: 'name', sites: 'site' }[s];
+      let from = null;
+      for (;;) {
+        const part = await tx(s, 'readonly', o => o.getAll(from === null ? null : IDBKeyRange.lowerBound(from, true), size));
+        if (part.length) await fn(part);
+        if (part.length < size) return;
+        from = part[part.length - 1][keyOf];
+        await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+      }
+    },
     count: s => tx(s, 'readonly', o => o.count()),
     by: (s, index, v) => tx(s, 'readonly', o => o.index(index).getAll(v)),
     // How many (without reading them), and several by id in one go.
@@ -293,18 +310,24 @@ const FC = (() => {
   // looks, because reading thousands of copies or hundreds of thousands of photos takes seconds.
   // They are dropped the moment anything changes them, here or in another PageProof page.
   let COPIES = null, COPIES_GEN = 0, COVER = null, COVER_DIRTY = false;   // DIRTY = changed on this page: wait for fresh numbers
+  // Speed (2026-12-17): when this page last saved a copy. A change note sent more than 10 seconds
+  // after that says "no copy changed" (c: 0), so the other pages keep their copies list.
+  let COPY_W_AT = 0;
   function stale(store) {
-    if (store === 'copies') { COPIES = null; COPIES_GEN++; COPIES_LAST = null; }   // changed on this page: no old list
+    if (store === 'copies') { COPIES = null; COPIES_GEN++; COPIES_LAST = null; COPY_W_AT = Date.now(); }   // changed on this page: no old list
     if (store === 'photos' || store === 'clients') { COVER = null; COVER_DIRTY = true; }
   }
   try {
     api.storage.onChanged.addListener(ch => {
-      if (ch.fcChanged) { COPIES = null; COPIES_GEN++; COVER = null; }
+      // Most notes from Keep searching are "a photo was searched, nothing found": the copies are the
+      // same, so the list in memory stays (reading 6,000 copies again froze every open page a moment).
+      // Any note without the mark (a restore, the team lists, an older page) drops the list as before.
+      if (ch.fcChanged) { const v = ch.fcChanged.newValue; if (!(v && v.c === 0)) { COPIES = null; COPIES_GEN++; } COVER = null; }
       if (ch.fcQueueDirty) COVER = null;
     });
   } catch (e) { /* no storage events here */ }
   // Tell every open PageProof page that something changed (they redraw).
-  const touch = what => api.storage.local.set({ fcChanged: { what, at: Date.now() } }).catch(() => {});
+  const touch = what => api.storage.local.set({ fcChanged: { what, at: Date.now(), c: Date.now() - COPY_W_AT < 10000 ? 1 : 0 } }).catch(() => {});
 
   // ---------------------------------------------------------------- settings
   const KEEP_DEFAULT = { on: false, pace: 'Faster', hours: 'work', from: 8, to: 18, weekdays: true, fiftyTime: '09:00', fiftyAuto: false, perDay: 50, firstShare: 3, fiftyWhich: 'next', ladder: true, ladderTop: 40, bigFrom: 100, softRest: true };
@@ -1687,10 +1710,9 @@ const FC = (() => {
   // Photos still without a look (newest first). Read again every 6 hours and when used up.
   async function libTodo() {
     if (LIB_TODO && LIB_TODO.list.length && Date.now() - LIB_TODO.at < 6 * 3600000) return LIB_TODO;
-    const all = await DB.all('photos');
     let have = 0, total = 0, none = 0;
     const list = [];
-    for (const p of all) {
+    await DB.each('photos', part => { for (const p of part) {
       if (p.gone) continue;
       total++;
       const jpg = /\.jpe?g$/i.test(p.name || p.rel || '');
@@ -1700,7 +1722,7 @@ const FC = (() => {
       else if (p.lookTry) { none++; if (needInfo) list.push({ id: p.id, o: p.order || 0 }); }
       else if (IMAGE.test(p.name || p.rel || '') && jpg) list.push({ id: p.id, o: p.order || 0 });
       else none++;
-    }
+    } });
     list.sort((a, b) => b.o - a.o);
     LIB_TODO = { at: Date.now(), list: list.map(x => x.id) };
     await meta.set('libLooks', { have, none, total, left: list.length, at: Date.now() });
@@ -1752,7 +1774,7 @@ const FC = (() => {
       LIB_LIST = { at: Date.now(), a: kept.a, b: kept.b, ids: kept.ids, shoot: kept.shoot };
       return LIB_LIST;
     }
-    const ps = (await DB.all('photos')).filter(p => p.look && p.look.length === 16 && !p.gone && !plainLook(p.look));
+    const ps = await DB.allThat('photos', p => p.look && p.look.length === 16 && !p.gone && !plainLook(p.look));
     const a = new Uint32Array(ps.length), b = new Uint32Array(ps.length);
     ps.forEach((p, i) => { a[i] = parseInt(p.look.slice(0, 8), 16) >>> 0; b[i] = parseInt(p.look.slice(8), 16) >>> 0; });
     LIB_LIST = { at: Date.now(), a, b, ids: ps.map(p => p.id), shoot: ps.map(p => shootKey(p)) };
@@ -1803,7 +1825,7 @@ const FC = (() => {
   // Fast on big libraries: photos are only compared when one of 4 slices of their look is equal
   // (any two looks within 3 bits share at least one slice).
   async function crossDoubles() {
-    const all = (await DB.all('photos')).filter(p => !p.gone && p.client && ((p.look && p.look.length === 16 && !plainLook(p.look)) || p.hash));
+    const all = await DB.allThat('photos', p => !p.gone && p.client && ((p.look && p.look.length === 16 && !plainLook(p.look)) || p.hash));
     const pairs = new Map();
     const add = (a, b, how) => {
       if (a.client === b.client) return;
@@ -2215,7 +2237,7 @@ const FC = (() => {
     // Every photo searched at least once (4.10): per client [searched once, can be searched, can't].
     const first = { done: 0, total: 0, stopped: 0, cant: 0, pool: 0, broken: 0, week: 0, quick: 0, clients: {} };
     const weekAgo = new Date(Date.now() - 7 * DAY).toISOString();
-    for (const p of await DB.all('photos')) {
+    await DB.each('photos', part => { for (const p of part) {
       if (p.gone) continue;
       if (p.doubleOf) { doubles++; continue; }
       const c = clients.get(p.client);
@@ -2234,7 +2256,7 @@ const FC = (() => {
       const ok = k === 'top' ? since <= 7 : k === 'recent' ? since <= 30 : k === 'year' ? since <= 183 : since <= 365;
       g[k][1]++; if (ok) g[k][0]++;
       if (p.empty >= 5) quiet++;
-    }
+    } });
     first.never = first.total - first.done;
     first.pri = [...clients.values()].filter(c => c.priority).map(c => c.name);
     await firstFinished(first.clients).catch(() => {});
@@ -2493,7 +2515,7 @@ const FC = (() => {
     const bigFrom = [50, 100, 200].includes(+k.bigFrom) ? +k.bigFrom : 100;
     const wl = bigWords(k.likelyWords, BIG_WORDS_LIKELY), wr = bigWords(k.restWords, BIG_WORDS_REST);
     const clients = new Map((await DB.all('clients')).map(c => [c.name, c]));
-    const photos = (await DB.all('photos')).filter(p => !p.gone);
+    const photos = await DB.allThat('photos', p => !p.gone);
     const shoots = new Map();
     for (const p of photos) { const key = (p.client || '') + '|' + shootKey(p); if (!shoots.has(key)) shoots.set(key, []); shoots.get(key).push(p); }
     const put = [], summary = [];
@@ -3227,18 +3249,27 @@ const FC = (() => {
       return { site, base, sub: site.length > base.length ? site.slice(0, site.length - base.length - 1) : '' };
     };
     const skip = (c, p) => !p.site || BLOG_HOSTS.test(p.site) || c.use === 'social' || (typeof PP_SOCIAL !== 'undefined' ? PP_SOCIAL.isSocial(p.site) : SOCIAL.test(p.site));
-    for (const c of copies) {
-      const p = parts(c);
-      if (skip(c, p) || !p.sub) continue;
+    // Speed (2026-12-17): each copy's site is taken apart once per pass over the list, not twice,
+    // and each made-up-addresses answer is worked out once per site, not once per copy.
+    const ps = new Array(copies.length), sk = new Array(copies.length), farms = new Map();
+    for (let i = 0; i < copies.length; i++) {
+      const c = copies[i], p = ps[i] = parts(c);
+      if ((sk[i] = skip(c, p)) || !p.sub) continue;
       if (!subs.has(p.base)) subs.set(p.base, new Set());
       subs.get(p.base).add(p.sub);
     }
-    for (const c of copies) {
+    const randomFarmOf = base => {
+      let r = farms.get(base);
+      if (r === undefined) { r = [...subs.get(base)].filter(x => randomPiece(x.split('.')[0])).length >= 2; farms.set(base, r); }
+      return r;
+    };
+    for (let i = 0; i < copies.length; i++) {
+      const c = copies[i];
       if (c.backIn) continue;      // Set aside (Pixmole picks): you brought it back, so it stays in New
       if (c.pageGone && c.status !== 'stolen') { out.set(c.id, [PAGE_GONE_WHY]); continue; }
       if (c.xGone && c.status !== 'stolen') { out.set(c.id, [c.xGone.k === 'suspended' ? X_SUSP_WHY : X_DEL_WHY]); continue; }
-      const p = parts(c);
-      if (skip(c, p)) continue;
+      const p = ps[i];
+      if (sk[i]) continue;
       if (c.status !== 'stolen') {
         if (c.pageAdult && c.pageAdult.length) { out.set(c.id, [ADULT_WHY, ...c.pageAdult]); continue; }
         const bad = badOf(c);
@@ -3247,7 +3278,7 @@ const FC = (() => {
       }
       const first = p.sub.split('.')[0], rnd = !!first && randomPiece(first);
       const cheap = SPAM_END.test(p.base), home = homeOnly(c.url), farm = (subs.get(p.base) || new Set()).size;
-      const randomFarm = farm >= 3 && [...subs.get(p.base)].filter(x => randomPiece(x.split('.')[0])).length >= 2;
+      const randomFarm = farm >= 3 && randomFarmOf(p.base);
       // the site name itself made up, on a throwaway ending (fw65mw.fit). Stricter than for the
       // sub-address: no vowels at all, or letters and numbers switching 3+ times (k9dog, mp3juice don't count).
       const baseName = p.base.split('.')[0];
@@ -4490,7 +4521,7 @@ const FC = (() => {
     let list = flagsDirty ? null : await meta.get('flagsBackup');
     if (!Array.isArray(list)) {
       flagsDirty = false;
-      list = (await DB.all('photos')).filter(p => p.flag || p.notDouble || p.stopped || p.likelyHand || p.restHand || p.leadHand).map(p => [p.id, p.flag || '', p.notDouble ? 1 : 0, p.stopped ? 1 : 0, p.likelyHand ? 'l' : p.restHand ? 'r' : p.leadHand ? 'd' : '']);
+      list = (await DB.allThat('photos', p => p.flag || p.notDouble || p.stopped || p.likelyHand || p.restHand || p.leadHand)).map(p => [p.id, p.flag || '', p.notDouble ? 1 : 0, p.stopped ? 1 : 0, p.likelyHand ? 'l' : p.restHand ? 'r' : p.leadHand ? 'd' : '']);
       await meta.set('flagsBackup', list);
     }
     return list;
@@ -4501,7 +4532,7 @@ const FC = (() => {
   async function histList() {
     const c = await meta.get('histBackup');
     if (c && Array.isArray(c.list) && Date.now() - c.at < 6 * 3600000) return c.list;
-    const list = (await DB.all('photos')).filter(p => p.lastSearched && !p.unreadable).map(p => [p.id, p.lastSearched, p.searches || 0, p.empty || 0, p.firstAt || '']);
+    const list = (await DB.allThat('photos', p => p.lastSearched && !p.unreadable)).map(p => [p.id, p.lastSearched, p.searches || 0, p.empty || 0, p.firstAt || '']);
     await meta.set('histBackup', { at: Date.now(), list });
     return list;
   }
