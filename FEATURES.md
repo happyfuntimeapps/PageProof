@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.154.1** (17 Dec 2026).
+Last updated: version **4.154.2** (17 Dec 2026).
 
 ---
 
@@ -465,6 +465,7 @@ Last updated: version **4.154.1** (17 Dec 2026).
 - **Long lists stay quick.** The hidden sites and Stolen before lists are only gone through again when they change, however long they are. (4.153.3)
 - **Bug check 5.** Enter no longer cancels the Stolen questions; the Mac update bar names the Mac file; evening file names carry today's date; a two-client photo is searched again once the owner's copy is gone; quiet work and Schedules recover after an internet outage. (4.153.4)
 - **Bug check 6.** The 3 months to register end on the last day of a short month (November 30 to February 28); the goal's "done about" day is right in the evening. (4.154.1)
+- **No stutter while searching.** Open pages keep their copies list when a search found nothing, and the photo library is read in small parts. (4.154.2)
 
 ---
 
@@ -783,3 +784,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.153.4 | 16 Dec | Fix: Bug check: Stolen questions, Mac update bar, file dates, two-client photos, internet-down leftovers |
 | 4.154 | 17 Dec | Faster is the starting pace; Steady for the day after a robot check |
 | 4.154.1 | 17 Dec | Fix: Bug check: 3-month registration deadline on month ends, goal date in the evening |
+| 4.154.2 | 17 Dec | Fix: Open pages no longer stutter while Keep searching runs |
