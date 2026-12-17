@@ -71,6 +71,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(await page.evaluate(s1 => location.hash.startsWith('#review') && document.querySelector('.rvsite h2').textContent !== s1, s1), 'after the three Yes it moves to the next copy there');
   // The Compare page records the video by itself and remembers it for the copy.
   const c2 = await page.evaluate(() => FCD.copies.find(x => x.status === 'new').id);
+  await require('./h.js').samePic(page, c2);
   const [cmp] = await Promise.all([ctx.waitForEvent('page'), page.evaluate(id => compareCopy(FCD.copies.find(x => x.id === id), true), c2)]);
   const vdl = await cmp.waitForEvent('download', { timeout: 90000 }).catch(() => null);
   ok(vdl && /\.(mp4|webm)$/.test(vdl.suggestedFilename()), 'Make the video: Compare lines them up and saves the video by itself (' + (vdl && vdl.suggestedFilename()) + ')');

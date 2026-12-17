@@ -81,6 +81,7 @@ function htLine(base) {
   const tab = state.fTab === 'social' ? 'social' : 'web', on = htList(tab);
   if (!on.length) return '';
   const n = base.filter(c => c.status !== 'stolen' && htTags(c).some(t => on.includes(t))).length;
+  if (!n) return '';   // picks 2026-12-17 (2): no line about hiding nothing (the button still shows a tag is ticked)
   const chips = on.map(htChip).join(' ');
   if (state.htShow) return `<div class="ctryline htline" role="status"><span class="ctrydot" aria-hidden="true" style="background:var(--accent)"></span><span>Showing <b class="num">${plural(n, 'copy', 'copies')}</b> tagged ${chips} that you hide.</span><button class="linkbtn" data-act="htshow" data-v="0">Hide them again</button><button class="linkbtn" data-act="htclear">Stop hiding</button></div>`;
   return `<div class="ctryline htline" role="status"><span class="ctrydot" aria-hidden="true" style="background:var(--accent)"></span><span>Hiding <b class="num">${plural(n, 'copy', 'copies')}</b> tagged ${chips}.</span><button class="linkbtn" data-act="htshow" data-v="1">Show them</button><button class="linkbtn" data-act="htclear">Stop hiding</button></div>`;
@@ -100,6 +101,23 @@ function htSet(tab, name, on) {
   if (on && state.fOnlyTag === name) state.fOnlyTag = '';
   state.htShow = false; state.more = 250;
   htSave();
+}
+// Picks 2026-12-17 (1): the New number in the menu, the pop-up and on Home counts what the list
+// shows. The tags are worked out on this page only, so it leaves the ids of the New copies a tag
+// hides in storage (fcHtOut) and FC.newShown leaves those out. Written only when the list changes.
+let HT_OUT_WAS = null;
+function htStash() {
+  if (typeof FCD === 'undefined' || !FCD || !state.hideTags) return;
+  const any = htList('web').length || htList('social').length;
+  const ids = any ? FCD.copies.filter(c => c.status === 'new' && tagOut(c)).map(c => c.id).sort() : [];
+  const sig = ids.join(',');
+  if (sig === HT_OUT_WAS) return;
+  const first = HT_OUT_WAS === null; HT_OUT_WAS = sig;
+  api.storage.local.get('fcHtOut').then(st => {
+    const was = ((st.fcHtOut || {}).ids || []).join(',');
+    if (was === sig) return;
+    return api.storage.local.set({ fcHtOut: { ids, at: Date.now() } }).then(() => { if (typeof ppBadges === 'function') ppBadges(); });
+  }).catch(() => { if (first) HT_OUT_WAS = null; });
 }
 const htReopen = () => { const d = document.querySelector('[data-dd="hidetags"]'); if (d) d.open = true; };
 // Pick 3: a small menu by a clicked row tag.

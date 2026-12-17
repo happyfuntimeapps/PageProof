@@ -25,3 +25,13 @@ exports.start = async (opts = {}) => {
   if (!exports.stolenAsk) await ctx.addInitScript(() => { globalThis.PP_STOLEN_ASK_YES = true; });
   return { ctx, sw, id, url: p => `chrome-extension://${id}/${p}` };
 };
+
+// The pretend library gives a copy a different picture than its photo, so Compare can't line the
+// two up (and since 2026-12-17 then makes no video). For a check that needs the video: make their
+// picture of this one copy the same as the client's photo.
+exports.samePic = (page, id) => page.evaluate(async id => {
+  const c = FCD.copies.find(x => x.id === id), blob = await ourBlob(FCD.photos.get(c.photo));
+  const url = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); });
+  const was = FC.thumbOf; c.img = '';
+  FC.thumbOf = async r => (r && r.id === id ? url : was(r));
+}, id);

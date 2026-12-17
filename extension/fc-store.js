@@ -3348,9 +3348,9 @@ const FC = (() => {
   // "To capture" is now counted the same way as Home's "waiting for a capture" (a page whose pack
   // was saved from another capture of it is left out); it used to count more than Home.
   async function popNums() {
-    const got = await api.storage.local.get(['fcChanged', 'rsHidden', 'log', 'fcShownCountries', 'fcPursueSites', 'ppShowGov', 'ppShowReposts', 'ppShowPerson', 'fcSpam', 'ppPopNums']);
+    const got = await api.storage.local.get(['fcChanged', 'rsHidden', 'log', 'fcShownCountries', 'fcPursueSites', 'ppShowGov', 'ppShowReposts', 'ppShowPerson', 'fcSpam', 'ppPopNums', 'fcHtOut']);
     const log = got.log || [], hid = got.rsHidden || [];
-    const key = JSON.stringify(['p1', (got.fcChanged && got.fcChanged.at) || 0, hid.length, log.length, log.reduce((n, e) => n + ((e.saves || []).length), 0), got.fcShownCountries || '', got.fcPursueSites || '', !!got.ppShowGov, !!got.ppShowReposts, !!got.ppShowPerson, got.fcSpam || '', new Date().toDateString()]);
+    const key = JSON.stringify(['p1', (got.fcChanged && got.fcChanged.at) || 0, hid.length, log.length, log.reduce((n, e) => n + ((e.saves || []).length), 0), got.fcShownCountries || '', got.fcPursueSites || '', !!got.ppShowGov, !!got.ppShowReposts, !!got.ppShowPerson, got.fcSpam || '', (got.fcHtOut && got.fcHtOut.at) || 0, new Date().toDateString()]);
     const c = got.ppPopNums;
     if (c && c.key === key && Date.now() - c.at < 30 * 60000) return c;
     let nNew = 0, nStolen = 0;
@@ -3409,7 +3409,7 @@ const FC = (() => {
   // Check-up fix 2 (2026-11-29): the new copies Copies found shows, as a list, so Home counts the very same ones.
   async function newShown() {
     const gH = HID_GEN, gS = SBL_GEN, hadH = HID, hadS = SBL;
-    const st = await api.storage.local.get(['fcShownCountries', 'fcPursueSites', 'ppShowGov', 'ppShowReposts', 'ppShowPerson', ...(hadH ? [] : ['rsHidden']), ...(hadS ? [] : ['rsStolen'])]);
+    const st = await api.storage.local.get(['fcShownCountries', 'fcPursueSites', 'ppShowGov', 'ppShowReposts', 'ppShowPerson', 'fcHtOut', ...(hadH ? [] : ['rsHidden']), ...(hadS ? [] : ['rsStolen'])]);
     // (kept only when the list did not change while it was being read)
     const stolen = hadS || st.rsStolen || [], hid = hadH || st.rsHidden || [];
     if (!hadS && gS === SBL_GEN) SBL = stolen;
@@ -3428,8 +3428,10 @@ const FC = (() => {
       mine = (await meta.get('acctType').catch(() => null)) || {};
       for (const g of ((await meta.get('acctLinks').catch(() => null)) || [])) for (const k of g) links.set(k, g[0]);
     }
+    // Picks 2026-12-17 (1): New copies hidden by a tag on Copies found (Hide tags) don't count either.
+    const tagHid = new Set((st.fcHtOut && st.fcHtOut.ids) || []);
     return fresh.filter(c => {
-      if (spam.has(c.id) || hiddenCopy(c, hidden)) return false;
+      if (spam.has(c.id) || hiddenCopy(c, hidden) || tagHid.has(c.id)) return false;
       // 2026-12-03: a page on the Stolen before links list was already pursued (Copies found hides it too).
       if (known.size && [c.url, c.orig, ...(c.alts || [])].some(u => u && known.has(pageKey(u)))) return false;
       // 4.32: reposts and shares of someone else's post are hidden until you show them.
