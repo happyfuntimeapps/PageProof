@@ -1223,6 +1223,8 @@ api.runtime.onStartup.addListener(() => { api.storage.local.set({ ppStartedAt: D
 api.runtime.onInstalled.addListener(d => {
   fiftySchedule(); bnSchedule(); newBadge();
   if (d.reason === 'update') { api.storage.local.set({ ppUpdatedAt: Date.now() }).catch(() => {}); freshStart(); }
+  // 2026-12-17 (Ben): Faster is the default pace now; a computer still on Steady moves to it once.
+  if (d.reason === 'update' && typeof FC !== 'undefined' && FC.paceUp) FC.paceUp().catch(() => {});
   if (d.reason === 'install') api.tabs.create({ url: api.runtime.getURL('app.html#setup') });
   // 4.13.1: PageProof no longer asks GitHub for new versions (hands updates out himself). Forget the old notes.
   if (d.reason === 'update') api.storage.local.remove(['ppUpdate', 'ppGhToken']).catch(() => {});
