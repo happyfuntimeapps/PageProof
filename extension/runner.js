@@ -229,6 +229,20 @@ async function chores() {
       const known = new Set((await FC.DB.all('sites')).filter(f => !f.partial).map(f => f.site));
       const want = (await FC.allCopies()).find(c => c.status !== 'removed' && !known.has(c.site));
       if (want) await RS_LATE(FC.lookup(want.site, want.url), 90000, null);   // a slow site never holds Keep searching
+      // 2026-12-17 (entity finder): sites read before the entity finder are read once more, slowly,
+      // the ones with copies still New or Stolen first (one site a turn, only when no new site waits).
+      else {
+        const sites = new Map((await FC.DB.all('sites')).filter(f => !f.partial).map(f => [f.site, f]));
+        const cs = (await FC.allCopies()).filter(c => (c.status === 'new' || c.status === 'stolen') && !c.acct);
+        const old = cs.find(c => sites.has(c.site) && (sites.get(c.site).ev || 0) < FC.ENT_V);
+        if (old) await RS_LATE(FC.lookup(old.site, old.url), 90000, null);
+        // Pick 7: then one site's own Facebook page (every 10 minutes at most), if you allow account reads.
+        else if (now - (m.sitefb || 0) > 600000 && (await api.storage.local.get('ppAcctRead').catch(() => ({}))).ppAcctRead !== false && !(globalThis.PP_PACE && PP_PACE.resting('https://www.facebook.com/'))) {
+          ch.sitefb = now;
+          const fbWant = cs.find(c => { const f = sites.get(c.site); return f && !f.fbAt && (f.social || []).some(u => /facebook\.com/i.test(u)); });
+          if (fbWant) RS_LATE(FC.readSiteFacebook(fbWant.site), 120000, null).catch(() => {});   // not waited for
+        }
+      }
     }
     // 4.56.1: the country of new copies on .com and other sites whose ending says nothing.
     if (FC.fillCountries && now - (m.cc || 0) > 60000) { ch.cc = now; await FC.fillCountries(await FC.allCopies(), 6); }
