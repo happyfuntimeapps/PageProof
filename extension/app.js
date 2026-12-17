@@ -274,6 +274,14 @@ document.getElementById('side').addEventListener('pointerover', e => {
 });
 const ppDaysSince = iso => { const t = Date.parse(iso || ''); return isNaN(t) ? 0 : Math.max(0, Math.floor((Date.now() - t) / 86400000)); };
 // The number of new copies next to Find copies in the menu.
+// The background works the number out again 2 seconds after each change (ppPopNums), so a tab
+// in the background (the pinned one) shows the new number without redrawing its page.
+api.storage.onChanged.addListener(ch => {
+  const v = ch.ppPopNums && ch.ppPopNums.newValue;
+  if (!v || typeof v.nNew !== 'number' || PP_BADGES.newCopies === v.nNew) return;
+  PP_BADGES.newCopies = v.nNew;
+  try { ppRenderSide(PP_ROUTES[route()] ? route() : 'home'); } catch (e) { /* drawn on the next page */ }
+});
 async function ppBadges() {
   try {
     const n = await FC.countNew();
@@ -1496,7 +1504,7 @@ async function act(a, v, el) {
   else if (a === 'setup') {
     const n = document.getElementById('suName');
     if (n) await setName(n.value.trim());
-    if (v === 'done') { await api.storage.local.set({ ppSetupDone: true, ppSeenVersion: VERSION, ppReconnectVer: VERSION }); state.setup = 0; location.hash = 'home'; if (!(await api.storage.local.get('ppTourDone')).ppTourDone) setTimeout(() => act('tour'), 300); return; }
+    if (v === 'done') { await api.storage.local.set({ ppSetupDone: true, ppSeenVersion: VERSION, ppReconnectVer: VERSION }); ppPinMe(); state.setup = 0; location.hash = 'home'; if (!(await api.storage.local.get('ppTourDone')).ppTourDone) setTimeout(() => act('tour'), 300); return; }
     if (v === 'skipphotos') { state.setup = SETUP.length - 1; return render(true); }
     // No Google Drive yet: skip Back up and share too (it needs Drive), on to the computer step.
     if (v === 'skipdrive') { state.suDriveErr = ''; state.setup = Math.min(SETUP.length - 1, SETUP.findIndex(x => x.drive) + 2); return render(true); }
@@ -1570,6 +1578,18 @@ document.addEventListener('DOMContentLoaded', async () => {
 // This page notes which tab it is in and where it is (ppPage:<tab>), so that after an update (which
 // closes every PageProof tab) the background opens it again at the same place (background.js
 // reopenPages). Copies found's own checks (post checks, account details, previews) start again there.
+// 2026-12-17 (Ben, pick 1): finishing the first-time setup pins this tab (it turns into Home), so
+// every teammate has a pinned PageProof tab from day one. Not if one is pinned already.
+async function ppPinMe() {
+  try {
+    const me = await api.tabs.getCurrent();
+    if (!me || me.pinned) return;
+    const own = api.runtime.getURL('app.html');
+    const pinned = await api.tabs.query({ pinned: true });
+    if (pinned.some(t => (t.url || t.pendingUrl || '').startsWith(own))) return;
+    await api.tabs.update(me.id, { pinned: true });
+  } catch (e) { /* not in a tab */ }
+}
 async function ppNotePage() {
   try {
     const me = await api.tabs.getCurrent();
