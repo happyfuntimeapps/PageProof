@@ -31,7 +31,7 @@
       // One photo from Google Drive (only when the photos are connected).
       try {
         if ((await FC.drive()).done && (await FC.driveState(false)) === 'granted') {
-          const ps = (await FC.DB.all('photos')).filter(p => !p.gone && !p.unreadable && !/\.(tiff?|heic|heif)$/i.test(p.name || ''));
+          const ps = (await FC.DB.allThat('photos', p => !p.gone && !p.unreadable && !/\.(tiff?|heic|heif)$/i.test(p.name || '')));
           // Full check (2026-11-30): a photo moved or deleted in Drive since the last folder read
           // ("could not be found") is normal, not a broken Drive: up to 3 other photos are tried.
           let f = null;

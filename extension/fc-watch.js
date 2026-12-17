@@ -350,7 +350,7 @@ const PP_WATCH = (() => {
     if (typeof Worker === 'undefined' || typeof PP_VERDICT === 'undefined') return false;
     const day = articleDay(html) || Date.now();
     const from = day - FULL_DAYS * DAY, to = day + DAY;
-    const photos = (await FC.DB.all('photos')).filter(p => p.client === q.client && !p.gone && /\.(jpe?g|png|webp)$/i.test(p.name || ''))
+    const photos = (await FC.DB.allThat('photos', p => p.client === q.client && !p.gone && /\.(jpe?g|png|webp)$/i.test(p.name || '')))
       .map(p => ({ p, d: photoDay(p) })).filter(x => x.d && x.d >= from && x.d <= to).sort((a, b) => b.d - a.d).slice(0, FULL_MAX).map(x => x.p);
     stat('credit.full');
     if (!photos.length) { stat('credit.full.noPhotos'); return false; }
