@@ -1,5 +1,0 @@
-type: new
-title: Five small improvements from the bug hunts
-news: Five things you picked. The New copies number in the menu, on the Websites tab, in the pop-up and on Home now counts what the list shows, so copies you hide with Hide tags no longer inflate it. The "Hiding 0 copies" line is gone when the ticked tag hides nothing on that tab. "Make the video" and "Make all 3 for me" no longer save a Compare video when PageProof could not line the two pictures up: the question box says so and Compare stays open so you can line them up by hand. The update bar now turns yellow after 3 days behind instead of 3 updates behind, and says how many updates are waiting. The Stolen questions show each button's key: Enter, Y for Yes, A for Make all 3, Esc for Cancel.
-timeline: New copies number matches the list, no video when pictures don't line up, calmer update bar, keys on the Stolen questions
-feature 8: **Small improvements (17 Dec).** The New number counts what the list shows; no "Hiding 0 copies" line; no Compare video when the pictures can't be lined up; the update bar turns yellow after 3 days; the Stolen questions show their keys.

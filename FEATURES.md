@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.156.0** (17 Dec 2026).
+Last updated: version **4.157.0** (17 Dec 2026).
 
 ---
 
@@ -358,6 +358,7 @@ Last updated: version **4.156.0** (17 Dec 2026).
 - **Training round.** 20 made-up copies to practise on, then where you differ from the trainer and why. On/off in Settings › Backups and team. (4.99)
 - **Health lists every problem.** Each one on its own line with its own button; the Settings menu shows how many. (4.105)
 - **Update bar.** A bar at the top says when a new version is out and to double-click Update-PageProof.cmd (Show me how, What's new, Later until tomorrow; yellow when 3+ behind, red for important fixes). Finish update restarts PageProof once the new files are in. Reads only the version number from the downloads page. (4.149)
+- **Small improvements (17 Dec).** The New number counts what the list shows; no "Hiding 0 copies" line; no Compare video when the pictures can't be lined up; the update bar turns yellow after 3 days; the Stolen questions show their keys. (4.157)
 
 ## 9. Safety nets
 
@@ -790,3 +791,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.154.2 | 17 Dec | Fix: Open pages no longer stutter while Keep searching runs |
 | 4.155 | 17 Dec | Every company behind a site, Company tag and filter |
 | 4.156 | 17 Dec | Pinned PageProof tab for everyone, with the copies waiting on its icon |
+| 4.157 | 17 Dec | New copies number matches the list, no video when pictures don't line up, calmer update bar, keys on the Stolen questions |

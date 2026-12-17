@@ -1,6 +1,16 @@
 {
- "latest": "4.156.0",
+ "latest": "4.157.0",
  "versions": [
+  {
+   "v": "4.157.0",
+   "day": "17 Dec 2026",
+   "items": [
+    [
+     "Five small improvements from the bug hunts",
+     "Five things you picked. The New copies number in the menu, on the Websites tab, in the pop-up and on Home now counts what the list shows, so copies you hide with Hide tags no longer inflate it. The \"Hiding 0 copies\" line is gone when the ticked tag hides nothing on that tab. \"Make the video\" and \"Make all 3 for me\" no longer save a Compare video when PageProof could not line the two pictures up: the question box says so and Compare stays open so you can line them up by hand. The update bar now turns yellow after 3 days behind instead of 3 updates behind, and says how many updates are waiting. The Stolen questions show each button's key: Enter, Y for Yes, A for Make all 3, Esc for Cancel."
+    ]
+   ]
+  },
   {
    "v": "4.156.0",
    "day": "17 Dec 2026",
