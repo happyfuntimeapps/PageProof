@@ -527,7 +527,7 @@ const FC = (() => {
       // When it would end at the fastest safe pace.
       let mins = need * fast; const d = new Date(now);
       for (let i = 0; i < 2000 && mins > 0; i++) { const next = new Date(+d + DAY); mins -= workMinutes(k, d, next); d.setTime(+next); }
-      eta = d.toISOString().slice(0, 10);
+      eta = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');   // the day here, not in UTC (in the evening that was a day late)
     }
     return { done: false, gap, onTrack: want >= fast, never, perDay: Math.ceil(never / days), eta, goal: k.goal, left: Math.round(left) };
   }
