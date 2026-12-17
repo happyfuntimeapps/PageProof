@@ -139,11 +139,11 @@ function stolenAsk(c) {
         <span class="muted" style="font-size:13.5px;overflow-wrap:anywhere">${S.line ? S.line : who}</span>
         ${have ? `<span><span class="sx-tag ok">✓ ${S.seen} ${esc(when(have))}</span></span>` : ''}${note ? `<span style="font-size:13.5px">${note}</span>` : ''}
         <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px">
-          <button value="cancel" type="submit" class="btn">Cancel</button>
+          <button value="cancel" type="submit" class="btn">Cancel${stKey('Esc')}</button>
           ${step > 1 ? '<button type="button" class="btn" id="stBack">Back</button>' : ''}
-          ${step === 1 && miss ? `<button type="button" class="btn" id="stAll"${busy ? ' disabled' : ''} title="PageProof saves the capture, makes the report and records the video one after another, then marks it Stolen">${miss === 3 ? 'Make all 3 for me' : 'Make the missing ' + miss + ' for me'}</button>` : ''}
-          <button value="go" type="button" class="btn${have ? '' : ' primary'}" id="stGo"${busy ? ' disabled' : ''}>${S.go}</button>
-          <button type="button" class="btn${have ? ' primary' : ''}" id="stYes">Yes</button></div></form>`;
+          ${step === 1 && miss ? `<button type="button" class="btn" id="stAll"${busy ? ' disabled' : ''} title="PageProof saves the capture, makes the report and records the video one after another, then marks it Stolen">${miss === 3 ? 'Make all 3 for me' : 'Make the missing ' + miss + ' for me'}${stKey('A')}</button>` : ''}
+          <button value="go" type="button" class="btn${have ? '' : ' primary'}" id="stGo"${busy ? ' disabled' : ''}>${S.go}${have ? '' : stKey('Enter')}</button>
+          <button type="button" class="btn${have ? ' primary' : ''}" id="stYes">Yes${stKey('Y')}</button></div></form>`;
       d.querySelector('#stGo').addEventListener('click', go);
       if (d.querySelector('#stAll')) d.querySelector('#stAll').addEventListener('click', makeAll);
       d.querySelector('#stYes').addEventListener('click', yes);
@@ -186,9 +186,10 @@ function stolenAsk(c) {
           const tab = await compareCopy(c, true);
           if (!tab) return 'Compare could not open with their picture';
           const got = await stVideoWait(c.id, t0, 3 * 60000);
-          if (tab && tab.id != null) setTimeout(() => api.tabs.remove(tab.id).catch(() => {}), 2500);
+          // Compare could not line them up: its tab stays open so you can do it by hand there.
+          if (got !== 'nofit' && tab && tab.id != null) setTimeout(() => api.tabs.remove(tab.id).catch(() => {}), 2500);
           await back();
-          return got ? '' : 'the Compare video was not saved within 3 minutes';
+          return got === true ? '' : got === 'nofit' ? 'Compare could not line the two pictures up by itself, so no video was made. Compare is still open in its tab: drag the copy into place there and press Make a video' : 'the Compare video was not saved within 3 minutes';
         },
       };
       for (const k of [1, 2, 3]) {
@@ -248,9 +249,22 @@ function stolenAsk(c) {
       busy = false; draw();
     }
     // A capture saved, a report made or a video recorded in another tab while this is open: show it.
-    const watch = (ch, area) => { if (area === 'local' && (ch.log || ch.fcReports || ch.fcCmpVideos)) draw(); };
+    const watch = (ch, area) => {
+      if (area !== 'local') return;
+      // Picks 2026-12-17 (3): Compare could not line them up, so it made no video. Say so here.
+      const f = ch.fcCmpFail && ch.fcCmpFail.newValue;
+      if (f && f.id === c.id && !all && step === 3) { note = '<b>No video was made.</b> PageProof could not line the two pictures up by itself. Compare is still open in its tab: drag their copy into place there, press <b>Make a video</b>, then come back and press Yes.'; draw(); return; }
+      if (ch.log || ch.fcReports || ch.fcCmpVideos) draw();
+    };
     api.storage.onChanged.addListener(watch);
-    d.addEventListener('keydown', e => e.stopPropagation());
+    // Picks 2026-12-17 (6): the keys shown on the buttons. Y = Yes, A = Make all 3 (Enter and Esc are the browser's own).
+    d.addEventListener('keydown', e => {
+      e.stopPropagation();
+      if (all || busy || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '')) return;
+      const k = (e.key || '').toLowerCase();
+      if (k === 'y') { e.preventDefault(); yes(); }
+      else if (k === 'a' && d.querySelector('#stAll')) { e.preventDefault(); makeAll(); }
+    });
     d.addEventListener('cancel', e => { if (all && busy) e.preventDefault(); });   // Esc waits while making
     d.addEventListener('close', () => finish(false));   // Cancel or Esc
     // Bug check 2026-12-16: a box that opens puts the keys on its first button, which is Cancel, so
@@ -258,6 +272,8 @@ function stolenAsk(c) {
     draw().then(() => { if (done) return; d.showModal(); const b = d.querySelector(all ? '#stStop' : last[step] ? '#stYes' : '#stGo'); if (b) b.focus(); });
   });
 }
+// A small key hint on a button of the question box.
+const stKey = k => `<kbd aria-hidden="true" style="margin-left:8px;padding:0 5px;border:1px solid currentColor;border-radius:4px;font:600 10.5px/1.6 inherit;opacity:.7">${k}</kbd>`;
 // "Make all 3 for me": what the question box shows while PageProof makes them.
 const ST_ALL_NAME = { 1: 'Full page capture', 2: 'Evidence report', 3: 'Compare video' };
 function stAllHtml(A, who) {
@@ -276,7 +292,12 @@ function stAllHtml(A, who) {
 function stVideoWait(id, since, ms) {
   return new Promise(res => {
     const t = setTimeout(() => { api.storage.onChanged.removeListener(on); res(false); }, ms);
-    function on(ch, area) { const v = area === 'local' && ch.fcCmpVideos && (ch.fcCmpVideos.newValue || {})[id]; if (v && v.at >= since) { clearTimeout(t); api.storage.onChanged.removeListener(on); res(true); } }
+    function on(ch, area) {
+      if (area !== 'local') return;
+      const v = ch.fcCmpVideos && (ch.fcCmpVideos.newValue || {})[id], f = ch.fcCmpFail && ch.fcCmpFail.newValue;
+      const got = v && v.at >= since ? true : f && f.id === id && f.at >= since ? 'nofit' : null;
+      if (got) { clearTimeout(t); api.storage.onChanged.removeListener(on); res(got); }
+    }
     api.storage.onChanged.addListener(on);
   });
 }

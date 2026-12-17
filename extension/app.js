@@ -406,9 +406,9 @@ function jobRow(j) {
 // copy found (counts by client, most copied photos, strong claims, stolen copies still to capture)
 // is kept as a small summary and only worked out again when copies, hidden sites or captures change.
 async function homeSum() {
-  const got = await api.storage.local.get(['fcChanged', 'ppHomeSum', 'fcShownCountries', 'fcPursueSites', 'ppShowGov', 'ppShowReposts', 'ppShowPerson', 'fcSpam']), log = await getLog();
+  const got = await api.storage.local.get(['fcChanged', 'ppHomeSum', 'fcShownCountries', 'fcPursueSites', 'ppShowGov', 'ppShowReposts', 'ppShowPerson', 'fcSpam', 'fcHtOut']), log = await getLog();
   // Check-up fix 2: the shown countries and Show switches change which new copies count, so they are in the key.
-  const key = ['v4', JSON.stringify([got.fcShownCountries || '', got.fcPursueSites || '', !!got.ppShowGov, !!got.ppShowReposts, !!got.ppShowPerson, got.fcSpam || '']), (got.fcChanged && got.fcChanged.at) || 0, RS_LISTS.hidden.length, log.length, log.reduce((n, e) => n + ((e.saves || []).length), 0), new Date().toDateString()].join('|');
+  const key = ['v4', JSON.stringify([got.fcShownCountries || '', got.fcPursueSites || '', !!got.ppShowGov, !!got.ppShowReposts, !!got.ppShowPerson, got.fcSpam || '', (got.fcHtOut && got.fcHtOut.at) || 0]), (got.fcChanged && got.fcChanged.at) || 0, RS_LISTS.hidden.length, log.length, log.reduce((n, e) => n + ((e.saves || []).length), 0), new Date().toDateString()].join('|');
   const old = got.ppHomeSum;
   if (old && old.key === key && Date.now() - old.at < 30 * 60000) { if (typeof PP_STATS !== 'undefined') PP_STATS.add('home.sumCached'); return old; }
   const t0 = Date.now();

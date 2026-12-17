@@ -1447,7 +1447,8 @@ V.found = async () => {
   if (routeArg('photo')) { state.fPhoto = routeArg('photo'); state.fFilter = 'All'; state.fView = 'list'; history.replaceState(null, '', '#found'); }
   const everyTab = FCD.copies;
   // 4.9: two tabs, Websites and Social media. Each keeps its own filters.
-  const tabN = t => everyTab.filter(c => (t === 'social') === isSoc(c) && c.status === 'new' && visible(c) && !ruleHidden(c)).length;
+  const tabN = t => everyTab.filter(c => (t === 'social') === isSoc(c) && c.status === 'new' && visible(c) && !ruleHidden(c) && !tagOut(c)).length;
+  htStash();   // the menu, the pop-up and Home count the same New copies as this list
   const nWeb = tabN('web'), nSoc = tabN('social');
   if (state.fTab === 'social' && !everyTab.some(isSoc)) switchTab('web');
   const everything = everyTab.filter(inTab);

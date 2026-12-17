@@ -70,6 +70,9 @@ const PP_UPBAR = (() => {
     try { const r = await fetch(api.runtime.getURL('manifest.json') + '?t=' + Date.now(), { cache: 'no-store' }); const v = (await r.json()).version; return ok(v) ? v : ''; }
     catch (e) { return ''; }
   }
+  // "17 Dec 2026" (how the release writes the day) as a time here, 0 when it can't be read.
+  const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  function dayOf(t) { const m = /^(\d{1,2}) ([A-Za-z]{3})[a-z]* (\d{4})$/.exec(String(t || '').trim()), mo = m ? MON.indexOf(m[2].toLowerCase()) : -1; return mo < 0 ? 0 : new Date(+m[3], mo, +m[1]).getTime(); }
   // What to show: null (nothing), or { kind: 'ready' | 'info' | 'warn' | 'bad', ... }.
   function view(st, later, onDisk, now = Date.now()) {
     const have = mine();
@@ -78,9 +81,14 @@ const PP_UPBAR = (() => {
     const list = (st.list || []).filter(e => newer(e.v, have) && !newer(e.v, st.latest));
     const behind = Math.max(1, list.length);
     const imp = list.find(e => e.important);
-    const kind = imp ? 'bad' : behind >= 3 ? 'warn' : 'info';
+    // Picks 2026-12-17 (4): yellow counts days, not updates. Three small updates in one morning
+    // used to turn it yellow by lunch. Now: 3 days since the oldest update you don't have yet.
+    // (A list without days, from an older downloads page, keeps the old count of 3 updates.)
+    const first = list.length ? dayOf(list[list.length - 1].day) : 0;
+    const days = first ? Math.max(0, Math.floor((now - first) / 864e5)) : -1;
+    const kind = imp ? 'bad' : (days >= 0 ? days >= 3 : behind >= 3) ? 'warn' : 'info';
     if (kind !== 'bad' && later && later.until > now) return null;
-    return { kind, have, latest: st.latest, behind, list, why: imp ? imp.important : '' };
+    return { kind, have, latest: st.latest, behind, days, list, why: imp ? imp.important : '' };
   }
   // 6 AM tomorrow, the person's own time.
   function tomorrow(now = Date.now()) { const d = new Date(now); d.setDate(d.getDate() + 1); d.setHours(6, 0, 0, 0); return d.getTime(); }
@@ -124,12 +132,13 @@ const PP_UPBAR = (() => {
 .ppub-pop.bad{background:var(--bad-soft,#FCE8EB);border-color:color-mix(in srgb,var(--bad,#BF2A3F) 50%,transparent)}.ppub-pop.bad .ppub-ic{background:var(--bad,#BF2A3F)}.ppub-pop.bad button{color:var(--bad,#BF2A3F)}`;
 
   const where = 'Documents › PageProof';
+  const behindWords = v => v.days >= 3 ? v.days + ' days' : v.behind + ' updates';
   function line(v) {
     const f = `<code>${FILE}</code>`;
     if (v.kind === 'ready') return `<b>Almost done:</b> the new files (${esc(v.latest)}) are in. Press <b>Finish update</b> to switch over. It takes about 5 seconds and everything running carries on.`;
     if (v.kind === 'bad') return `<b>Important update: ${esc(v.latest)}${v.why ? ' ' + esc(v.why.replace(/^[^a-z0-9]+/i, '').replace(/[.!]?$/, '.')) : '.'}</b> Please stop and double-click ${f} in ${where} now, then come back here.`;
-    if (v.kind === 'warn') return `<b>You're ${v.behind} updates behind (${esc(v.have)}, newest is ${esc(v.latest)}).</b> Please double-click ${f} in ${where} today, then come back here.`;
-    return `<b>A new PageProof is ready: ${esc(v.latest)}</b> <span class="ppub-m">(you have ${esc(v.have)})</span>. Double-click ${f} in ${where}, then come back here.`;
+    if (v.kind === 'warn') return `<b>You're ${behindWords(v)} behind (${esc(v.have)}, newest is ${esc(v.latest)}).</b> Please double-click ${f} in ${where} today, then come back here.`;
+    return `<b>A new PageProof is ready: ${esc(v.latest)}</b> <span class="ppub-m">(you have ${esc(v.have)}${v.behind > 1 ? ', ' + v.behind + ' updates waiting' : ''})</span>. Double-click ${f} in ${where}, then come back here.`;
   }
   function how() {
     const steps = mac
@@ -157,7 +166,7 @@ const PP_UPBAR = (() => {
       host.innerHTML = `<div class="ppub-pop ${cls}" role="status"><span class="ppub-ic">${ic}</span><div>${v.kind === 'ready'
         ? `<b>Almost done:</b> the new files (${esc(v.latest)}) are in.<button class="ppub-go" data-ub="finish">Finish update</button>`
         : v.kind === 'bad' ? `<b>Important update ${esc(v.latest)}.</b> Double-click ${FILE} in ${where} now. <button data-ub="howfull">Show me how</button>`
-          : v.kind === 'warn' ? `<b>You're ${v.behind} updates behind.</b> Double-click ${FILE} in ${where} today. <button data-ub="howfull">Show me how</button>`
+          : v.kind === 'warn' ? `<b>You're ${behindWords(v)} behind.</b> Double-click ${FILE} in ${where} today. <button data-ub="howfull">Show me how</button>`
             : `<b>New PageProof ${esc(v.latest)} is ready.</b> Double-click ${FILE} in ${where}. <button data-ub="howfull">Show me how</button>`}</div></div>`;
       return;
     }
