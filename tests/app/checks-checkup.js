@@ -45,11 +45,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await go(r, 3000);
     const f = await page.evaluate(() => { const h = document.querySelector('#view > .head h1'), fr = document.querySelector('#view iframe.tool'); const d = fr && fr.contentDocument; const nh = d && d.querySelector('.nhead h1'); return { h1: h ? h.textContent.replace(/\s+/g, ' ').trim() : '', tiles: !!document.querySelector('#view > .head #statusLine'), inner: nh ? getComputedStyle(nh).display : 'none', fh: fr ? fr.getBoundingClientRect().height : 0, title: document.title }; });
     ok(f.h1.endsWith(t) && f.tiles && f.inner === 'none' && f.fh > 600, `${t}: the usual page title with status tiles, the frame's own title hidden (${f.h1}, frame ${Math.round(f.fh)} px)`);
-    ok(f.title.startsWith(t) && /· PageProof$/.test(f.title), 'The browser tab names the page: ' + f.title);
+    ok(f.title.replace(/^\(\d[\d,]*\) /, '').startsWith(t) && /· PageProof$/.test(f.title), 'The browser tab names the page: ' + f.title);
   }
   await go('found');
   const tt = await page.evaluate(() => document.title);
-  ok(/^All copies \(\d[\d,]*\) · PageProof$/.test(tt), 'All copies tab shows the new-copies number: ' + tt);
+  ok(/^\(\d[\d,]*\) All copies · PageProof$/.test(tt), 'All copies tab shows the new-copies number: ' + tt);
 
   // ---- 7: Open odd files wording
   await go('tools');

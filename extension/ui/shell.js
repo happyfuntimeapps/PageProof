@@ -60,11 +60,47 @@ function ppRenderSide(route) {
   try {
     const subOf = [].concat(...PP_MENU.map(m => m.subs || [])).find(x => x[1] === route);
     const name = (subOf && subOf[0]) || String(PP_CRUMBS[route] || '').split(' › ').pop() || 'Home';
-    const n = sec === 'find' && PP_BADGES.newCopies ? ` (${Number(PP_BADGES.newCopies).toLocaleString()})` : '';
-    document.title = name + n + ' · PageProof';
+    // 2026-12-17 (Ben, pick 5): the copies waiting for an answer lead the name on every page, so
+    // hovering over the pinned PageProof tab shows the exact number.
+    const n = PP_BADGES.newCopies ? `(${Number(PP_BADGES.newCopies).toLocaleString()}) ` : '';
+    document.title = n + name + ' · PageProof';
   } catch (e) { /* keep the old title */ }
+  ppTabIcon(PP_BADGES.newCopies);
   if (typeof ppSideLive === 'function') ppSideLive();
   ppPlaceStatus();
+}
+
+// ---------- the number on the tab's icon (2026-12-17, Ben picks 2a, 3 blue, 4 short) ----------
+// A pinned tab shows only its icon, so the copies waiting for an answer are drawn on it: a blue
+// pill at the bottom right. Big numbers are shortened (386, 1.3k, 12k); the tab's name has the
+// exact number. Nothing waiting: the plain logo. (The toolbar icon stays without a number.)
+const ppTabShort = n => n < 1000 ? String(n) : n < 10000 ? (Math.round(n / 100) / 10 + 'k').replace('.0k', 'k') : Math.floor(n / 1000) + 'k';
+let ppTabIconWas = null, ppTabIconImg = null;
+function ppTabIcon(n) {
+  try {
+    const link = document.querySelector('link[rel="icon"]');
+    if (!link || !document.getElementById('side')) return;   // the app pages only
+    n = Math.max(0, Number(n) || 0);
+    if (n === ppTabIconWas) return;
+    ppTabIconWas = n;
+    if (!n) { link.href = 'icons/icon32.png'; return; }
+    const draw = () => {
+      if (ppTabIconWas !== n) return;
+      const c = document.createElement('canvas'); c.width = c.height = 32;
+      const x = c.getContext('2d');
+      x.drawImage(ppTabIconImg, 0, 0, 32, 32);
+      const t = ppTabShort(n);
+      x.font = (t.length > 2 ? 'bold 15px' : 'bold 18px') + ' "Segoe UI", Arial, sans-serif';
+      const w = Math.min(32, Math.max(19, x.measureText(t).width + 8)), h = 19, l = 32 - w, tp = 32 - h;
+      const pill = (px, py, pw, ph, r) => { x.beginPath(); if (x.roundRect) x.roundRect(px, py, pw, ph, r); else x.rect(px, py, pw, ph); x.fill(); };
+      x.fillStyle = '#fff'; pill(l - 1.5, tp - 1.5, w + 3, h + 3, 11);
+      x.fillStyle = '#2563EB'; pill(l, tp, w, h, 9.5);
+      x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, l + w / 2, tp + h / 2 + 1);
+      link.href = c.toDataURL('image/png');
+    };
+    if (ppTabIconImg && ppTabIconImg.complete) return draw();
+    ppTabIconImg = new Image(); ppTabIconImg.onload = draw; ppTabIconImg.src = 'icons/icon32.png';
+  } catch (e) { /* keep the plain logo */ }
 }
 
 // ---------- the status tiles (calm look) ----------
