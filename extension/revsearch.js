@@ -447,7 +447,7 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
   if (msg.type === 'rsStage') { t.stage = msg.stage; if (msg.more) t.deadline = Date.now() + TASK_TIMEOUT; }
   else if (msg.type === 'rsCaptcha') { if (!t.captcha) PP_STATS.restLog({ src: t.engine, why: 'robot', where: job.kind, ...(msg.seen || {}) }); onCaptcha(t); }
-  else if (msg.type === 'rsLimited') { saveDiag(t.engine, 'blank', msg.diag); PP_STATS.restLog({ src: t.engine, why: 'blank', where: job.kind, path: (msg.diag || {}).path, top: (msg.diag || {}).top, links: (msg.diag || {}).links, again: !!(msg.diag || {}).again }); onLimited(t); }
+  else if (msg.type === 'rsLimited') blankPage(t, msg);
   else if (msg.type === 'rsResults') onResults(t, msg);
   else if (msg.type === 'rsFail' && msg.hiccup) { t.p.runs[t.engine].hiccup = true; PP_STATS.add('eng.' + t.engine + '.hiccup'); finishTask(t, 'fail', msg.why); }
   else if (msg.type === 'rsFail') { if (msg.page) { t.pageSaved = true; saveProblemPage(t.engine, msg.page); } finishTask(t, 'fail', msg.why || 'Something went wrong on the page'); }
@@ -651,6 +651,38 @@ function askYou(t) {
 // 4.125 (Ben, 2026-12-03): a blank page is not a robot check, so the first rest is short: 20
 // minutes, then the next photo is the test. Blank again within 2 hours of the last one: an hour.
 const LIMIT_REST = 3600000, LIMIT_TEST = 20 * 60000, LIMIT_AGAIN = 2 * 3600000;
+// 2026-12-17 (Ben: "permanent fixes for these search issues"): one blank page proves nothing. It
+// has been Google limiting (12-02), but also Google's own "Image not found" page (12-17), and
+// each new page Google invents would look blank too. So ONE blank page never rests Google or
+// slows the pace: that photo is searched there again later and a copy of the page is saved to the
+// problems folder. Only a SECOND blank page in a row (no Google results in between, within 30
+// minutes) is Google limiting, as before. A photo with results in between starts the count again.
+const BLANK_PAIR = 30 * 60000;
+async function blankPage(t, msg) {
+  const d = msg.diag || {};
+  let first = true;
+  try {
+    const one = (await api.storage.local.get('fcBlankOne')).fcBlankOne || {};
+    first = !(Date.now() - (one[t.engine] || 0) < BLANK_PAIR);
+    if (first) one[t.engine] = Date.now(); else delete one[t.engine];
+    await api.storage.local.set({ fcBlankOne: one });
+  } catch (e) { /* no note: treated as the first */ }
+  if (first) {
+    saveDiag(t.engine, 'blank once (no rest)', d);
+    PP_STATS.add('eng.' + t.engine + '.blankOnce');
+    if (msg.page) { t.pageSaved = true; saveProblemPage(t.engine, msg.page); }
+    t.p.runs[t.engine].hiccup = true;
+    finishTask(t, 'fail', ENGINES[t.engine].short + ' sent one page with nothing on it, so this photo is searched there again later. Only a second one in a row counts as ' + ENGINES[t.engine].short + ' limiting searches.');
+    return;
+  }
+  saveDiag(t.engine, 'blank', d);
+  PP_STATS.restLog({ src: t.engine, why: 'blank', where: job.kind, path: d.path, top: d.top, links: d.links, again: !!d.again });
+  onLimited(t);
+}
+// A search that gave links: the next blank page is a first one again.
+function blankClear(engine) {
+  api.storage.local.get('fcBlankOne').then(st => { const one = st.fcBlankOne; if (one && one[engine]) { delete one[engine]; return api.storage.local.set({ fcBlankOne: one }); } }).catch(() => {});
+}
 async function onLimited(t) {
   PP_STATS.add('eng.' + t.engine + '.limited');
   let fresh = false, ms = LIMIT_REST;
@@ -794,6 +826,7 @@ function onResults(t, msg) {
     return;
   }
   if (msg.diag && !(msg.links || []).length) saveDiag(t.engine, msg.unreadable ? 'unreadable' : 'empty', msg.diag);
+  if ((msg.links || []).length && t.engine === 'google') blankClear(t.engine);
   // 2026-12-15: Bing turned this one photo down ("Unable to process this search"). Nothing is
   // broken and nothing is held against Bing; the photo is searched there again later.
   if (msg.refused) {
