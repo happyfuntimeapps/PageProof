@@ -581,7 +581,7 @@ function firstPerDay(k, hw, week, sp = {}, lad = null) {
   const hrs = k.hours === 'all' ? 24 : Math.max(1, k.to - k.from);
   const share = [2, 3, 4].includes(k.firstShare) ? k.firstShare : 3;
   const ladOn = k.ladder !== false && pace === 'Faster';
-  const gSec = ladOn && lad && lad.g ? FC.LADDER[lad.g.step] || 120 : FC.PACE[pace] * 60;
+  const gSec = ladOn && lad && lad.g ? (FC.gHeld(lad.g) ? FC.PACE.Steady * 60 : FC.LADDER[lad.g.step] || 120) : FC.PACE[pace] * 60;
   let fSec = ladOn && lad && lad.f ? (FC.LADDER[lad.f.step] || 120) / 2 : FC.PACE[pace] * 30;
   // 2026-12-07 (speed pick 1): Yandex and Bing's own steps on Gentle and Steady.
   if (!ladOn && k.fLadder !== false && FC.FLADDER) fSec = Math.min(fSec, FC.FLADDER[Math.min(lad && lad.f ? lad.f.step : 0, FC.FLADDER.length - 1)]);

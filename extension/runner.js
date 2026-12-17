@@ -339,7 +339,7 @@ async function step() {
   if (k.ladder !== false && pace === 'Faster' && gapMin <= FC.PACE.Faster) {
     lad = await FC.ladder(k);
     gapG = lad.gSec * 1000; gapF = (on.includes('google') ? lad.fSec / 2 : lad.fSec) * 1000;
-    why = 'speed step ' + (lad.g.step + 1) + ' of ' + (lad.top + 1) + ', 1 photo every ' + secText(lad.gSec);
+    why = lad.held ? 'Steady pace on Google for the rest of today, after its "are you a robot" check' : 'speed step ' + (lad.g.step + 1) + ' of ' + (lad.top + 1) + ', 1 photo every ' + secText(lad.gSec);
   }
   // 2026-12-07 (Ben's speed pick 1): Yandex and Bing have their own speed on every pace. Their
   // lane steps up one step after each calm hour (90 s, 60 s, 45 s, 30 s) and drops 2 steps for

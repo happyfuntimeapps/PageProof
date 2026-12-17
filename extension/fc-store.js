@@ -307,7 +307,7 @@ const FC = (() => {
   const touch = what => api.storage.local.set({ fcChanged: { what, at: Date.now() } }).catch(() => {});
 
   // ---------------------------------------------------------------- settings
-  const KEEP_DEFAULT = { on: false, pace: 'Steady', hours: 'work', from: 8, to: 18, weekdays: true, fiftyTime: '09:00', fiftyAuto: false, perDay: 50, firstShare: 3, fiftyWhich: 'next', ladder: true, ladderTop: 40, bigFrom: 100, softRest: true };
+  const KEEP_DEFAULT = { on: false, pace: 'Faster', hours: 'work', from: 8, to: 18, weekdays: true, fiftyTime: '09:00', fiftyAuto: false, perDay: 50, firstShare: 3, fiftyWhich: 'next', ladder: true, ladderTop: 40, bigFrom: 100, softRest: true };
   const PACE = { Gentle: 10, Steady: 5, Faster: 2 };      // minutes between photos
   // Speed ladder (pick): on Faster, Keep searching climbs one step after every calm hour
   // (no "are you a robot" check on that lane's sites): one photo every 2 minutes, then 90, 60,
@@ -333,6 +333,20 @@ const FC = (() => {
     c.tried = (c.tried || 0) + 1;
     if (found) { c.found = (c.found || 0) + 1; c.foundAt = Date.now(); }
     await api.storage.local.set({ fcCrop: c });
+  }
+  // 2026-12-17 (Ben): Faster is the pace PageProof starts on. After a real "are you a robot"
+  // check from Google, Google goes at the Steady pace for the rest of that day (its lane's drop is
+  // held for the day already), and the next morning it starts on Faster again by itself.
+  const gHeld = (g, now = Date.now()) => !!(g && g.drops && g.day === new Date(now).toDateString());
+  // Once, when PageProof updates to this version: a computer still on Steady moves to Faster
+  // (Gentle is left alone, and a smaller computer is still held to the pace it can take).
+  async function paceUp() {
+    const st = await api.storage.local.get(['fcKeep', 'fcPaceUp']);
+    if (st.fcPaceUp) return false;
+    const set = { fcPaceUp: Date.now() }, up = !!(st.fcKeep && st.fcKeep.pace === 'Steady');
+    if (up) set.fcKeep = { ...st.fcKeep, pace: 'Faster' };
+    await api.storage.local.set(set);
+    return up;
   }
   const ladderTop = k => LADDER.indexOf([60, 40, 30].includes(+k.ladderTop) ? +k.ladderTop : 40);
   // 2026-12-11 (Ben: "speed back up sooner after a failure that was our bug"): only a real robot
@@ -380,7 +394,8 @@ const FC = (() => {
       L[lane] = s;
     }
     if (changed) await api.storage.local.set({ fcLadder: L });
-    return { g: L.g, f: L.f, top, gSec: LADDER[L.g.step], fSec: LADDER[L.f.step] };
+    const held = gHeld(L.g, now);
+    return { g: L.g, f: L.f, top, held, gSec: held ? PACE.Steady * 60 : LADDER[L.g.step], fSec: LADDER[L.f.step] };
   }
   async function keep() { const k = { ...KEEP_DEFAULT, ...((await api.storage.local.get('fcKeep')).fcKeep || {}) }; KEEP_LAST = k; return k; }
   // Inside the hours picked on Keep searching (8 AM to 6 PM on weekdays unless changed).
@@ -4594,7 +4609,7 @@ const FC = (() => {
     }
   }
 
-  return { stolenKeys, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedNext, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedNext, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, crossDoubles, xOwnerSet, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine,

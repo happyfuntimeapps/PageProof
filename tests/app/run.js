@@ -30,6 +30,7 @@ FILES.push('checks-upbar.js'); TIMES['checks-upbar.js'] = 15;
 FILES.push('checks-hidetags.js'); TIMES['checks-hidetags.js'] = 20;
 FILES.push('checks-bugcheck5.js'); TIMES['checks-bugcheck5.js'] = 35;
 FILES.push('checks-biglists.js'); TIMES['checks-biglists.js'] = 45;
+FILES.push('checks-fasterdefault.js'); TIMES['checks-fasterdefault.js'] = 15;
 const RUN = pick();
 let bad = 0;
 for (const f of RUN) {

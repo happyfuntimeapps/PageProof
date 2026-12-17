@@ -134,8 +134,8 @@ const GLOSS = {
   'Normal': 'A typical computer: two photo checks and two search tabs at once.',
   'Strong': 'A fast computer: up to four photo checks and three search tabs at once.',
   'Gentle': '1 photo every 10 minutes. Barely noticeable.',
-  'Steady': '1 photo every 5 minutes. A good default.',
-  'Faster': '1 photo every 2 minutes. Only on a strong computer.',
+  'Steady': '1 photo every 5 minutes.',
+  'Faster': '1 photo every 2 minutes, quicker after each calm hour. What PageProof starts on. It drops to Steady for the rest of the day if Google asks "are you a robot?".',
   'Fingerprint': 'A SHA-256 code worked out from the file. Change one dot in the file and the code changes completely.',
   'Trusted timestamp': 'An outside time service signs the fingerprints, proving the files existed at that moment.'
 };
