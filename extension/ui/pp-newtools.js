@@ -236,7 +236,6 @@ const ENT_TYPES = ['Company name', 'Seller name (DBA)', 'Individual'];
 const ENT_REG = ['Active', 'Inactive', 'Not found'];
 const ENT_DMCA = ['Unknown', 'Yes', 'No', 'Not applicable'];
 const US_STATES = ['Alabama', 'Alaska', 'Arizona', 'Arkansas', 'California', 'Colorado', 'Connecticut', 'Delaware', 'District of Columbia', 'Florida', 'Georgia', 'Hawaii', 'Idaho', 'Illinois', 'Indiana', 'Iowa', 'Kansas', 'Kentucky', 'Louisiana', 'Maine', 'Maryland', 'Massachusetts', 'Michigan', 'Minnesota', 'Mississippi', 'Missouri', 'Montana', 'Nebraska', 'Nevada', 'New Hampshire', 'New Jersey', 'New Mexico', 'New York', 'North Carolina', 'North Dakota', 'Ohio', 'Oklahoma', 'Oregon', 'Pennsylvania', 'Puerto Rico', 'Rhode Island', 'South Carolina', 'South Dakota', 'Tennessee', 'Texas', 'Utah', 'Vermont', 'Virginia', 'Washington', 'West Virginia', 'Wisconsin', 'Wyoming', 'Outside the U.S.'];
-const IS_CO = /\b(LLC|L\.L\.C\.|Inc\.?|Incorporated|Ltd\.?|Limited|Corp\.?|Corporation|Co\.|LLP|PLLC|PLC|LP|L\.P\.|GmbH)$/i;
 let PP_ENTS = {};
 const entsLoad = () => FC.meta.get('entities').then(e => { PP_ENTS = e || {}; }).catch(() => {});
 entsLoad();
@@ -292,9 +291,25 @@ function ppRowTags(c) {
   if (c.scr) h += '<span class="tag grey" title="Your client\'s photo shows a TV or screen (for example a courtroom video call), and their picture is what was on that screen: probably the video itself, not your client\'s photo. Never called Same.">Photo of a screen</span>';
   if (c.via === 'library') h += '<span class="tag blue" title="Spotted while PageProof searched a different photo: its small fingerprint matched this photo and the photo check agreed (whole library check).">Found while searching another photo</span>';
   const e = !entSoc(c) && entOf(c.site);
+  if (!(e && e.status === 'Seemingly viable')) h += ppCoTag(c);
   if (e && e.status === 'Seemingly viable') h += `<span class="tag ok" title="${esc(e.entity || 'The company')} is actively registered${e.state ? ' in ' + esc(e.state) : ''}">✓ Seemingly viable</span>`;
   if (e && e.status === 'Not a viable entity') h += '<span class="tag bad" title="No actively registered company was found behind this site">Not a viable entity</span>';
   return h;
+}
+// Entity finder (2026-12-17, Ben: "make them a better priority or give a tag"): the company named behind a
+// copy. Social: the owner company from the profile or Facebook Page transparency. Website: the company
+// you settled on in Find the company, else the owner its pages name (never hosting, SEO or law firms).
+function ppCoOf(c) {
+  if (!c) return null;
+  if (entSoc(c)) { const i = typeof infoOf === 'function' ? infoOf(c) : null; return i && i.company ? { n: i.company, why: 'Named on the account' + (/facebook/.test(c.site || '') ? ' or its Facebook Page transparency' : ''), src: 'The account' } : null; }
+  const e = entOf(c.site);
+  if (e && e.status === 'Not a viable entity') return null;
+  return FC.siteCompany ? FC.siteCompany(FCD && FCD.facts ? FCD.facts.get(c.site) : null, e) : null;
+}
+function ppCoTag(c) {
+  const co = ppCoOf(c); if (!co) return '';
+  const n = co.n.length > 42 ? co.n.slice(0, 40) + '…' : co.n;
+  return `<span class="tag ok" title="${esc(co.n + ': ' + co.why + (co.src ? ' (' + co.src + ')' : '') + (co.q ? '. “' + co.q + '”' : ''))}">Company: ${esc(n)}</span>`;
 }
 const ppEntLow = c => !entSoc(c) && (entOf(c.site) || {}).status === 'Not a viable entity';
 function ppEntLegal(c) {
@@ -306,21 +321,42 @@ function ppEntLegal(c) {
 }
 
 // 5a: every name the site goes by, where it came from, brand or company.
+// 2026-12-17 (entity finder picks 1-7): each name also says what it is to the site (likely owner,
+// maybe the owner, ™ brand mark, their lawyer, service company) and shows the sentence it came from.
+// Service companies (hosting, web design / SEO, payments, ads) are greyed and sorted last.
+const IS_CO = /\b(LLC|L\.L\.C\.|Inc\.?|Incorporated|Ltd\.?|Limited|Corp\.?|Corporation|Co\.|Company|LLP|PLLC|PLC|LP|L\.P\.|LLLP|P\.C\.|P\.A\.|L\.C\.|GmbH|Holdings)$/i;
+const ENT_TAG = { owner: ['blue', 'Likely owner'], maybe: ['blue', 'Maybe the owner'], brand: ['blue', '™ brand mark'], law: ['warn', 'Their lawyer'], service: ['grey', 'Service company'], company: ['', ''] };
 function ntNames(f, base) {
   const src = n => (f.nameFrom || {})[n] || ((f.clues || []).find(c => String(c.value).includes(n)) || {}).src || (n === f.registrant ? 'Domain records' : n === f.fbCompany ? 'Facebook Page transparency' : 'The site');
-  const names = [...new Set([...(f.names || []), f.fbCompany, f.siteName].filter(Boolean))].slice(0, 12);
+  const ents = f.ents || [];
+  const entOf = n => ents.find(e => e.n === n);
+  const side = ents.filter(e => e.role === 'law' || e.role === 'service');
+  const names = [...new Set([...(f.names || []).filter(n => !side.some(e => e.n === n)), f.fbCompany, f.siteName].filter(Boolean)), ...side.map(e => e.n)].slice(0, 24);
+  const svcN = side.filter(e => e.role === 'service').length;
   const enc = encodeURIComponent;
   const rows = names.map(n => {
-    const co = IS_CO.test(n.trim());
-    return `<tr><td style="min-width:0"><b>${esc(n)}</b> <span class="tag ${co ? 'ok' : 'grey'}">${co ? 'company' : 'brand or DBA'}</span><div class="faint" style="font-size:12px">From: ${esc(n === f.siteName && !(f.names || []).includes(n) ? 'The site\'s own name' : src(n))}</div></td>
-      <td class="row" style="gap:6px;justify-content:flex-end;flex-wrap:wrap">${co ? '' : `<a class="btn ghost sm" target="_blank" rel="noreferrer" href="https://tmsearch.uspto.gov/search/search-results?query=${enc(n)}">USPTO ↗</a>`}<a class="btn ghost sm" target="_blank" rel="noreferrer" href="https://opencorporates.com/companies?q=${enc(n)}">OpenCorporates ↗</a><button class="btn sm" data-act="entuse" data-v="${esc(base)}|${esc(n)}|${co ? 'Company name' : 'Seller name (DBA)'}">Use this name</button></td></tr>`;
-  }).join('');
+    const e = entOf(n), role = e ? e.role : '';
+    if (role === 'service' && NT.hideSvc) return '';
+    const co = IS_CO.test(n.trim().replace(/[™®]/g, ''));
+    const t = ENT_TAG[role] || ['', ''];
+    const tag = role === 'brand' ? `<span class="tag blue" title="${esc(e.mark === 'dba' ? 'The site says it trades under this name' : 'Shown with a ' + (e.mark || '™') + ' mark: a brand. Search it in the USPTO to find the company that owns it.')}">${e.mark === 'dba' ? 'Trades as' : (e.mark || '™') + ' brand mark'}</span>`
+      : role === 'service' ? `<span class="tag grey" title="Works for the site (hosting, web design, SEO, payments, ads). Not the owner.">Service company</span>`
+      : t[1] ? `<span class="tag ${t[0]}">${t[1]}</span>` : '';
+    const kind = role === 'law' ? '' : `<span class="tag ${co ? 'ok' : 'grey'}">${co ? 'company' : 'brand or DBA'}</span>`;
+    const from = n === f.fbCompany && f.fbInfo ? 'Facebook Page transparency' : e ? e.src : n === f.siteName && !(f.names || []).includes(n) ? 'The site\'s own name' : src(n);
+    return `<tr class="${role === 'service' ? 'entsvc' : ''}"><td style="min-width:0"><b>${esc(n)}</b> ${tag} ${kind}<div class="faint" style="font-size:12px">From: ${esc(from)}</div>${e && e.q ? `<div class="entq">“${esc(e.q)}”</div>` : ''}</td>
+      <td class="row" style="gap:6px;justify-content:flex-end;flex-wrap:wrap">${co ? '' : `<a class="btn ghost sm" target="_blank" rel="noreferrer" href="https://tmsearch.uspto.gov/search/search-results?query=${enc(n.replace(/[™®]/g, ''))}">USPTO ↗</a>`}<a class="btn ghost sm" target="_blank" rel="noreferrer" href="https://opencorporates.com/companies?q=${enc(n.replace(/[™®]/g, ''))}">OpenCorporates ↗</a>${role === 'service' || role === 'law' ? '' : `<button class="btn sm" data-act="entuse" data-v="${esc(base)}|${esc(n)}|${co ? 'Company name' : 'Seller name (DBA)'}">Use this name</button>`}</td></tr>`;
+  }).join('') + (svcN ? `<tr><td colspan="2"><span class="faint" style="font-size:12.5px">${plural(svcN, 'service company', 'service companies')} ${NT.hideSvc ? 'hidden' : 'greyed out and sorted last'}. They work for the site, they don't own it.</span> <button class="btn ghost sm" data-act="whosvc">${NT.hideSvc ? 'Show them' : 'Hide them'}</button></td></tr>` : '');
   const fb = (f.social || []).find(u => /facebook\.com/i.test(u));
+  const fi = f.fbInfo;
+  const fbLine = fi ? (fi.ok ? `<div class="clue entfb"><b>Facebook Page transparency${fi.company ? '' : ': no owner named'}</b><span>${esc([fi.company ? 'Confirmed Page owner: ' + fi.company : '', fi.address, fi.created ? 'Page created ' + fi.created : '', fi.country ? 'People who manage it are in ' + fi.country : '', (fi.oldNames || []).length ? 'Old names: ' + fi.oldNames.join(', ') : ''].filter(Boolean).join(' · ') || 'Facebook shows no owner details for this page.')}</span><span class="faint" style="font-size:12px">From: ${esc(String(fi.url || '').replace(/^https?:\/\/(www\.)?/, '').replace(/\/+$/, ''))}/about_profile_transparency · read ${esc(fmtDate(fi.at))}</span></div>`
+    : `<div class="clue entfb"><b>Facebook Page transparency</b><span>Facebook didn't show the page (${esc(fmtDate(fi.at))}). Log in to Facebook in this browser, then press Read again.</span></div>`) : '';
   return `<section class="card pad" style="display:flex;flex-direction:column;gap:10px" id="whoNames"><div class="row"><h2 style="margin:0">Step 1 · Names it goes by</h2><span class="tag blue" style="margin-left:auto">${plural(names.length, 'name')}</span></div>
-    <p class="muted" style="margin:0;font-size:13.5px">Read for you from the footer, Terms, Privacy, About and Contact pages, the site's own data and the domain record. A brand or DBA is not a company yet: search it in OpenCorporates and the USPTO until a registered company turns up.</p>
+    <p class="muted" style="margin:0;font-size:13.5px">Read for you from the footer, Terms, Privacy, About and Contact pages, the site's own data, the domain record and their Facebook page. A brand or DBA is not a company yet: search it in OpenCorporates and the USPTO until a registered company turns up.</p>
     ${rows ? `<div style="overflow-x:auto"><table class="ntt">${rows}</table></div>` : '<p class="faint" style="margin:0">No name found on the site itself. Try the social pages and Google below.</p>'}
-    <div class="row" style="gap:8px;flex-wrap:wrap">${fb ? `<button class="btn" data-act="whofb" data-v="${esc(base)}|${esc(fb)}"${NT.fbBusy ? ' disabled' : ''}>${NT.fbBusy ? 'Reading their Facebook page…' : 'Read their Facebook Page transparency'}</button>` : ''}<input class="sinput" style="flex:1 1 220px" placeholder="Found another name? Type it and press Enter" data-act="whoaddname" data-v="${esc(base)}" aria-label="Add a name"></div>
-    ${fb ? '<span class="faint" style="font-size:12px">Opens their Facebook page in a quiet tab of your own browser (you need to be logged in to Facebook).</span>' : ''}</section>`;
+    ${fbLine}
+    <div class="row" style="gap:8px;flex-wrap:wrap">${fb ? `<button class="btn${fi ? ' ghost' : ''}" data-act="whofb" data-v="${esc(base)}|${esc(fb)}"${NT.fbBusy ? ' disabled' : ''}>${NT.fbBusy ? 'Reading their Facebook page…' : fi ? 'Read their Facebook page again' : 'Read their Facebook Page transparency now'}</button>` : ''}<input class="sinput" style="flex:1 1 220px" placeholder="Found another name? Type it and press Enter" data-act="whoaddname" data-v="${esc(base)}" aria-label="Add a name"></div>
+    ${fb && !fi ? '<span class="faint" style="font-size:12px">PageProof reads it by itself soon, in a quiet tab of your own browser (you need to be logged in to Facebook).</span>' : ''}</section>`;
 }
 // 5b: the checklist, in three steps. Old ticks keep their keys.
 async function ntResearch(w, f, base, name, q) {
@@ -394,19 +430,14 @@ Object.assign(ACTS, {
     await FC.DB.put('sites', f); render(true);
   },
   whofb: async v => {
-    const i = v.indexOf('|'), base = v.slice(0, i), url = v.slice(i + 1);
-    if (typeof PP_SOCIAL === 'undefined' || !PP_SOCIAL.readProfile) return;
-    const acct = PP_SOCIAL.fromUrl(url); if (!acct) return toast('That Facebook link could not be read.');
+    const i = v.indexOf('|'), base = v.slice(0, i);
+    const site = (state.who && state.who.site) || base;
     NT.fbBusy = true; render(true);
     try {
-      PP_SOCIAL.halt.on = false;
-      const pages = await PP_SOCIAL.readProfile(acct);
-      const pf = PP_SOCIAL.profileFacts(acct, pages);
-      const site = state.who && state.who.site;
-      const f = (site && await FC.facts(site)) || await FC.facts(base);
-      if (f && pf && pf.company) { f.fbCompany = pf.company; f.names = [...new Set([...(f.names || []), pf.company])]; (f.nameFrom = f.nameFrom || {})[pf.company] = 'Facebook Page transparency'; await FC.DB.put('sites', f); toast('Facebook says the page owner is ' + pf.company + '.'); }
-      else toast(pf && pf.ok ? 'Facebook doesn\'t name a page owner for this page.' : 'Facebook didn\'t show the page. Log in to Facebook in this browser, then try again.');
-    } catch (e) { toast('Facebook could not be read.'); }
+      const fi = await FC.readSiteFacebook((await FC.facts(site)) ? site : base, true);
+      toast(!fi ? 'That Facebook link could not be read.' : fi.company ? 'Facebook says the page owner is ' + fi.company + '.' : fi.ok ? 'Facebook doesn\'t name a page owner for this page.' : 'Facebook didn\'t show the page. Log in to Facebook in this browser, then try again.');
+    } catch (e) { toast(e && e.paced ? 'Facebook is resting for a while. Try again later.' : 'Facebook could not be read.'); }
     NT.fbBusy = false; render(true);
   },
+  whosvc: () => { NT.hideSvc = !NT.hideSvc; render(true); },
 });

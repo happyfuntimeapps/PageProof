@@ -366,13 +366,16 @@ const PP_SOCIAL = (() => {
   // The pages worth reading for an account: the profile, plus the transparency page where the
   // site has one (Facebook Page transparency, X "About this account"). Instagram's "About this
   // account" opens from the profile's menu, so the reader clicks it there.
-  function profilePages(acct) {
+  function profilePages(acct, opts) {
     if (!acct || !acct.url) return [];
     // 4.30.2 : X, Instagram and Threads put everything useful in the bio on the profile itself;
     // their "About this account" almost never adds anything, so only the profile is opened (one
     // page per account, which also keeps them from blocking you). Facebook keeps its Page
     // transparency page: it often names the owner and the country.
     const out = [{ url: acct.url, kind: 'profile' }];
+    // 2026-12-17 (entity finder pick 8): for Instagram accounts you marked Stolen, the reader also opens
+    // "About this account" from the profile's menu (country it's based in, date joined, old usernames).
+    if (opts && opts.igAbout && acct.plat === 'instagram.com') out[0].click = 'ig-about';
     if (acct.plat === 'facebook.com' && !/\/groups\//.test(acct.url)) {
       const id = /(?:^|\/)(?:id\.)?(\d{6,})$/.exec(acct.key || '');
       out.push({ url: id ? 'https://www.facebook.com/profile.php?id=' + id[1] + '&sk=about_profile_transparency' : acct.url.replace(/\/+$/, '') + '/about_profile_transparency', kind: 'transparency' });
@@ -540,9 +543,9 @@ const PP_SOCIAL = (() => {
   const halt = { on: false };
   function stopQuiet() { halt.on = true; for (const id of QUIET) api.tabs.remove(id).catch(() => {}); QUIET.clear(); }
   // Opens each page in a quiet pinned tab of your own browser, reads it, and closes it.
-  async function readProfile(acct) {
+  async function readProfile(acct, opts) {
     const out = [];
-    for (const p of profilePages(acct)) {
+    for (const p of profilePages(acct, opts)) {
       if (halt.on) break;
       let tab;
       try {

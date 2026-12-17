@@ -4264,6 +4264,84 @@ const FC = (() => {
     for (const [g, list] of Object.entries(GROUPS)) for (const d of list) if (site === d || site.endsWith('.' + d)) return { name: g, how: site === d ? 'On PageProof\'s list of big media groups' : 'A sub-site of ' + d };
     return null;
   }
+  // 2026-12-17 (Ben's entity finder picks 1-6): every company, brand mark and law firm a site's
+  // own pages name, each with the sentence it came from and what it is to the site: the owner, maybe
+  // the owner (a parent), a brand mark (™ / ®), their lawyer, or a service company (hosting, web
+  // design / SEO, payments, ads) that works for the site but doesn't own it.
+  const ENT_V = 1;
+  const CO_END = "(?:L\\.L\\.L\\.P\\.|LLLP|L\\.L\\.C\\.|LLC|PLLC|LLP|L\\.L\\.P\\.|L\\.P\\.|LP|P\\.L\\.C\\.|PLC|P\\.C\\.|P\\.A\\.|L\\.C\\.|Inc\\.?|Incorporated|Ltd\\.?|Limited|Corp\\.?|Corporation|Co\\.|Company|GmbH|Holdings|Law Group|Law Firm|& Associates|Attorneys at Law)";
+  const CO_WORD = "(?:[A-Z0-9][\\w&'’.-]*|&|and|of|the|de|du)";
+  const CO_RX = () => new RegExp("((?:[A-Z0-9][\\w'’.-]*)(?:,?\\s" + CO_WORD + "){0,6}?,?\\s" + CO_END + "(?:,?\\s(?:L\\.L\\.C\\.|LLC|Inc\\.?|P\\.A\\.|P\\.C\\.|Ltd\\.?|LLP|PLLC|L\\.P\\.))?)(?![\\w])", 'g');
+  const LAW_END = /\b(LLP|L\.L\.P\.|PLLC|P\.C\.|P\.A\.|Law Group|Law Firm|& Associates|Attorneys at Law)$|\bLaw (Offices?|Group|Firm)\b/;
+  const LAW_NEAR = /\b(attorneys?|counsel|law firm|lawyers?|legal notices?|esq\.?|abogados)\b/i;
+  const LEAD_JUNK = /^(?:(?:the|by|our|this|these|that|copyright|©|all|and|or|of|from|with|between|you|your|we|us|its|their|a|an|if|in|on|at|to|for|is|are|website|site|services?|terms|privacy|policy|agreement)\s+)+/i;
+  // Companies that show up on most sites' privacy pages: hosting, design, payments, ads, analytics, platforms.
+  const SERVICE_COS = /^(google|alphabet|youtube|meta platforms|facebook|instagram|whatsapp|twitter|x corp|tiktok|bytedance|linkedin|microsoft|apple|amazon|amazon web services|aws|automattic|wordpress|wix|wix\.com|squarespace|shopify|godaddy|go daddy|cloudflare|akamai|fastly|bluehost|newfold|endurance|hostgator|siteground|wp engine|wpengine|liquid web|pantheon|digitalocean|linode|rackspace|hostinger|namecheap|tucows|network solutions|web\.com|ionos|1&1|weebly|vercel|netlify|stripe|paypal|square|block|braintree|authorize\.net|intuit|mailchimp|the rocket science group|constant contact|klaviyo|hubspot|salesforce|adobe|oracle|zendesk|twilio|taboola|outbrain|disqus|onetrust|cookiebot|usercentrics|vimeo|criteo|the trade desk|rubicon|magnite|pubmatic|appnexus|xandr|index exchange|openx|mediavine|raptive|adthrive|cafemedia|ezoic|sovrn|quantcast|comscore|nielsen|chartbeat|parse\.ly|hotjar|segment|amplitude|mixpanel|yahoo|verizon|oath|comcast|spotify|pinterest|snap|reddit|visa|mastercard|american express|discover|bing|yandex|gravatar|jetpack|elementor|godaddy operating company)\b/i;
+  const SERVICE_NEAR = /\b(hosted|hosting|host(?:s|ing)? (?:provider|company)|powered by|designed by|design(?:ed)? and (?:developed|built)|website (?:design|by|built)|site (?:by|design)|developed by|built by|maintained by|seo|search engine optimi[sz]ation|marketing (?:agency|partner)|digital agency|processed by|payment(?:s)? (?:processor|processing|are processed)|process(?:es)? (?:your )?payments?|analytics|advertising (?:partners?|networks?)|ad (?:partners?|networks?)|third[- ]part(?:y|ies)|service providers?|vendors?|cookies? (?:set|placed) by|plug-?ins?|email (?:service|marketing)|newsletter (?:is )?(?:sent|delivered))\b/i;
+  const OWNER_NEAR = /\b(?:operated|owned|run|published|managed|provided|maintained and operated|owned and operated|brought to you)\s+by\s*$/i;
+  const PARENT_NEAR = /\b(?:a (?:division|subsidiary|property|brand|member|unit|service|product) of|part of(?: the)?|member of(?: the)?|family of|affiliate of|acquired by|parent company)\s*$/i;
+  const BRAND_RX = /([A-Z][\w&'’-]*(?:\s(?:[A-Z][\w&'’-]*|&|of|the)){0,4})\s?(?:™|®|\(TM\)|\(R\)|\(tm\))/g;
+  const TM_OF_RX = /([A-Z][\w&'’-]*(?:\s(?:[A-Z][\w&'’-]*|&|of|the)){0,4})\s?(?:™|®)?\s+(?:is|are)\s+(?:a\s+)?(?:registered\s+)?(?:trademarks?|service marks?|marks?)\s+of\s+([A-Z][^.;:()]{2,80}?)(?=[.;:()]|\s+(?:and|in)\s|$)/g;
+  const BRAND_SKIP = /^(google|google play|android|youtube|facebook|instagram|whatsapp|messenger|twitter|x|tiktok|pinterest|linkedin|snapchat|apple|app store|iphone|ipad|mac|safari|chrome|firefox|microsoft|windows|amazon|alexa|kindle|wordpress|visa|mastercard|american express|discover|paypal|venmo|stripe|shopify|adobe|acrobat|flash|java|oracle|spotify|netflix|disney|the|this|our|all|copyright)$/i;
+  function sentenceAt(text, i, len) {
+    let a = Math.max(text.lastIndexOf('. ', i), text.lastIndexOf('! ', i), text.lastIndexOf('? ', i), text.lastIndexOf('\n', i));
+    a = a < 0 || i - a > 220 ? Math.max(0, i - 160) : a + 2;
+    let b = text.slice(i + len).search(/[.!?](?:\s|$)/);
+    b = b < 0 || b > 220 ? Math.min(text.length, i + len + 160) : i + len + b + 1;
+    return clean(text.slice(a, b)).slice(0, 320);
+  }
+  const tidyCo = n => clean(n).replace(LEAD_JUNK, '').replace(/^[,;:\s"“”'’-]+|[,;:\s"“”'’-]+$/g, '');
+  // text: the page's words; label: which page; footer: only the footer was read (home page, the copy's page)
+  function entsIn(text, label) {
+    const out = [];
+    const add = (n, role, why, i, len, extra) => {
+      n = tidyCo(n);
+      if (n.length < 4 || n.length > 90 || GENERIC_NAME.test(n) || /^(LLC|Inc|Ltd|Corp|Company|Limited|Incorporated|Holdings)\.?$/i.test(n) || !/[A-Za-z]{2}/.test(n)) return;
+      const key = n.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const was = out.find(e => e.key === key);
+      const rank = { owner: 6, maybe: 5, brand: 4, company: 3, law: 2, service: 1 };
+      if (was) { if (rank[role] > rank[was.role]) Object.assign(was, { role, why, q: sentenceAt(text, i, len) }); return; }
+      out.push({ key, n, role, why, src: label, q: sentenceAt(text, i, len), ...(extra || {}) });
+    };
+    for (const m of text.matchAll(CO_RX())) {
+      const n = tidyCo(m[1]), i = m.index + m[0].indexOf(m[1]);
+      const before = text.slice(Math.max(0, i - 120), i), around = text.slice(Math.max(0, i - 160), i + n.length + 120);
+      const after = text.slice(i + m[1].length, i + m[1].length + 60);
+      const bare = n.replace(/,?\s+\S+$/, '');
+      let role = 'company', why = 'Company named';
+      if (LAW_END.test(n) && (/Law|Attorneys/.test(n) || LAW_NEAR.test(around))) { role = 'law'; why = 'A law firm'; }
+      else if (SERVICE_COS.test(bare) || SERVICE_COS.test(n)) { role = 'service'; why = 'A big service company'; }
+      else if (OWNER_NEAR.test(before)) { role = 'owner'; why = 'Runs the site'; }
+      else if (/^\s*\(\s*(?:the\s+)?["“]?(?:we|us|our|company)\b/i.test(after) || /^,?\s+(?:a|an)\s+[A-Z][a-z]+(?:\s[A-Z][a-z]+)?\s+(?:limited liability company|corporation|company|LLC)/.test(after)) { role = 'owner'; why = 'Calls itself "we"'; }
+      else if (PARENT_NEAR.test(before)) { role = 'maybe'; why = 'Maybe the owner (a parent company)'; }
+      else if (SERVICE_NEAR.test(text.slice(Math.max(0, i - 90), i + n.length + 60))) { role = 'service'; why = 'Works for the site (hosting, design, payments, ads)'; }
+      else if (LAW_NEAR.test(before.slice(-60))) { role = 'law'; why = 'A law firm'; }
+      add(n, role, why, i, m[1].length);
+    }
+    for (const m of text.matchAll(/\b(?:d\/b\/a|dba|doing business as|trading as)\s+["“]?([A-Z][\w&'’ .-]{2,50}?)["”]?(?=[,.;)]|\s+(?:and|or)\b)/g)) add(m[1], 'brand', 'Trades as', m.index, m[0].length, { mark: 'dba' });
+    for (const m of text.matchAll(TM_OF_RX)) {
+      const b = tidyCo(m[1]), o = tidyCo(m[2]);
+      if (b && !BRAND_SKIP.test(b)) add(b + (/™|®/.test(m[0]) ? '' : ''), 'brand', 'A trademark', m.index, m[0].length, { mark: /®/.test(m[0]) ? '®' : '™' });
+      if (o && !SERVICE_COS.test(o) && !BRAND_SKIP.test(b)) add(o, 'maybe', 'Owns the trademark', m.index, m[0].length);
+    }
+    for (const m of text.matchAll(BRAND_RX)) {
+      const b = tidyCo(m[1]);
+      if (!b || BRAND_SKIP.test(b) || SERVICE_COS.test(b)) continue;
+      add(b, 'brand', 'A brand mark', m.index, m[0].length, { mark: /®|\(R\)/.test(m[0]) ? '®' : '™' });
+    }
+    return out;
+  }
+  const ENT_ORDER = { owner: 0, maybe: 1, company: 2, brand: 3, law: 4, service: 5 };
+  // The company to show for a site: the one you settled on in Find the company, else the owner it names.
+  function siteCompany(f, manual) {
+    if (manual && manual.entity) return { n: manual.entity, why: 'You checked it in Find the company', src: 'Find the company' };
+    if (!f) return null;
+    if (f.fbInfo && f.fbInfo.company) return { n: f.fbInfo.company, why: 'Confirmed Page owner on their Facebook page', src: 'Facebook Page transparency' };
+    const e = (f.ents || []).filter(x => x.role === 'owner' || x.role === 'maybe' || x.role === 'company').sort((a, b) => ENT_ORDER[a.role] - ENT_ORDER[b.role])[0];
+    if (e) return { n: e.n, why: e.why, src: e.src, q: e.q };
+    if (f.registrant && /\b(LLC|Inc|Ltd|Corp|Corporation|Company|Co\.)\b/.test(f.registrant)) return { n: f.registrant, why: 'Owner of the domain', src: 'Domain records' };
+    return null;
+  }
   async function facts(site) { const f = await DB.get('sites', site); return f && !f.partial ? f : null; }
   const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
   // Read the site: home page, the copy's page, and its About / Contact / Privacy pages.
@@ -4273,7 +4351,7 @@ const FC = (() => {
     try { return await lookupNow(site, pageUrl); } finally { if (typeof PP_STATS !== 'undefined') { PP_STATS.add('job.owner.n'); PP_STATS.time('job.owner', Date.now() - t0); } }
   }
   async function lookupNow(site, pageUrl) {
-    const f = { site, at: new Date().toISOString(), names: [], emails: [], phones: [], social: [], ids: [], pages: [], clues: [] };
+    const f = { site, at: new Date().toISOString(), names: [], emails: [], phones: [], social: [], ids: [], pages: [], clues: [], ents: [], ev: ENT_V };
     const seen = new Set();
     const read = async (url, label) => {
       if (seen.has(url) || f.pages.length >= 8) return null;
@@ -4328,20 +4406,17 @@ const FC = (() => {
           if (!/\/(sharer|share|intent|dialog|plugins|tr)\b/.test(u) && !f.social.includes(u) && f.social.length < 8) f.social.push(u);
         }
       }
-      // 5a (the chosen way of finding the company): Terms, Privacy, About and Contact pages often say who
-      // runs the site: "operated by Example Media LLC", "Example Inc. (\"we\", \"us\")".
-      if (/Terms|Privacy|About|Contact/.test(label)) {
-        const addCo = (n, how) => {
-          n = clean(n).replace(/^(the|by)\s+/i, '').replace(/[,;:\s]+$/, '');
-          if (n.length < 4 || n.length > 80 || GENERIC_NAME.test(n) || f.names.includes(n)) return;
-          f.names.push(n); (f.nameFrom = f.nameFrom || {})[n] = label;
-          addClue('doc', how + ' (' + label + ')', n, label);
-        };
-        const CO = "((?:[A-Z0-9][\\w&'’-]*,?\\s){0,6}?(?:LLC|L\\.L\\.C\\.|Inc\\.?|Incorporated|Ltd\\.?|Limited|Corp\\.?|Corporation|LLP|PLLC|PLC|L\\.P\\.|LP|GmbH))(?![\\w])";
-        for (const m of text.matchAll(new RegExp("(?:operated|owned|run|published|managed|provided)\\s+by\\s+" + CO, 'g'))) addCo(m[1], 'Runs the site');
-        for (const m of text.matchAll(new RegExp(CO + "\\s*\\(\\s*[\"“]?(?:[Ww]e|[Uu]s|[Cc]ompany|[Tt]he [Cc]ompany)\\b", 'g'))) addCo(m[1], 'Calls itself "we"');
-        for (const m of text.matchAll(/\b(?:d\/b\/a|dba|doing business as|trading as)\s+["“]?([A-Z][\w&'’ .-]{2,50}?)["”]?(?=[,.;)]|\s+(?:and|or)\b)/g)) addCo(m[1], 'Trades as');
-        if (!/Runs the site|Calls itself/.test(JSON.stringify(f.clues))) { const m = new RegExp(CO).exec(text); if (m) addCo(m[1], 'Company named'); }
+      // 5a, then the entity finder (2026-12-17): Terms, Privacy, About and Contact pages are read whole;
+      // the home page and the copy's page only in their footer (an article names lots of companies).
+      {
+        const legal = /Terms|Privacy|About|Contact/.test(label);
+        const foot = legal ? null : doc.querySelector('footer, [role="contentinfo"], #footer, .footer, .site-footer');
+        const words = legal ? text : foot ? clean(foot.textContent || '') : '';
+        if (words) for (const e of entsIn(words, label + (legal ? '' : ' footer'))) {
+          const was = f.ents.find(x => x.key === e.key);
+          if (was) { if (ENT_ORDER[e.role] < ENT_ORDER[was.role]) Object.assign(was, e); continue; }
+          if (f.ents.length < 30) f.ents.push(e);
+        }
       }
       const og = doc.querySelector('meta[property="og:site_name"]');
       if (og && og.content && !f.siteName) f.siteName = clean(og.content).slice(0, 80);
@@ -4365,6 +4440,14 @@ const FC = (() => {
       const pg = await read(url, LABEL[k]);
       if (pg) { f[k] = pg.url; scrape(pg); }
     }
+    f.ents.sort((a, b) => ENT_ORDER[a.role] - ENT_ORDER[b.role]);
+    // Only names that point at the owner join Site owners (a privacy page's plain company names are often vendors).
+    for (const e of f.ents) if (e.role === 'owner' || e.role === 'maybe' || e.role === 'brand' || (e.role === 'company' && !/Privacy/.test(e.src))) {
+      if (!f.names.includes(e.n)) f.names.push(e.n);
+      (f.nameFrom = f.nameFrom || {})[e.n] = f.nameFrom[e.n] || e.src;
+      if (e.role === 'owner' || e.role === 'maybe') addClue('doc', e.why + ' (' + e.src + ')', e.n, e.src);
+    }
+    { const prev = await DB.get('sites', site); if (prev && prev.fbInfo) { f.fbInfo = prev.fbInfo; f.fbCompany = prev.fbCompany; } }
     if (f.emails.length || f.phones.length) addClue('mail', 'Contact details', [...f.emails, ...f.phones].join(' · '), 'Links on the site');
     if (f.address) addClue('doc', 'Address', f.address, 'The site\'s own data');
     if (f.social.length) addClue('owner', 'Social accounts', f.social.join(' · '), 'Links on the site');
@@ -4393,6 +4476,28 @@ const FC = (() => {
       if (g) { f.cc = g.country; f.ccHow = g.how; } else if (prev && prev.cc !== undefined) { f.cc = prev.cc; f.ccHow = prev.ccHow; } else f.cc = ''; }
     await DB.put('sites', f);
     return f;
+  }
+  // 2026-12-17 (entity finder pick 7): the site's own Facebook page, read by itself: its Page
+  // transparency names the confirmed owner, an address, where the managers are and when it was made.
+  // Opens in a quiet tab of your own browser (needs Facebook logged in), paced like other Facebook reads.
+  async function readSiteFacebook(site, force) {
+    if (typeof PP_SOCIAL === 'undefined' || !PP_SOCIAL.readProfile) return null;
+    const f = await facts(site); if (!f) return null;
+    const fb = (f.social || []).find(u => /facebook\.com\/(?!sharer|share|dialog|plugins|tr\b)/i.test(u));
+    if (!fb) return null;
+    if (!force && f.fbAt && Date.now() - Date.parse(f.fbAt) < (f.fbInfo && f.fbInfo.ok ? 90 : 7) * 864e5) return f.fbInfo || null;
+    const acct = PP_SOCIAL.fromUrl(fb); if (!acct) return null;
+    PP_SOCIAL.halt.on = false;
+    const pages = await PP_SOCIAL.readProfile(acct);
+    if (PP_SOCIAL.halt.on) return null;
+    const pf = PP_SOCIAL.profileFacts(acct, pages) || {};
+    const g = await facts(site) || f;
+    g.fbAt = new Date().toISOString();
+    g.fbInfo = { ok: !!pf.ok, url: fb, company: pf.company || '', address: pf.address || '', country: pf.country || '', created: pf.created || '', oldNames: pf.oldNames || [], at: g.fbAt };
+    if (pf.company) { g.fbCompany = pf.company; if (!(g.names || []).includes(pf.company)) g.names = [...(g.names || []), pf.company]; (g.nameFrom = g.nameFrom || {})[pf.company] = 'Facebook Page transparency'; }
+    await DB.put('sites', g);
+    if (typeof PP_STATS !== 'undefined') PP_STATS.add('job.sitefb.' + (pf.ok ? 'ok' : 'fail'));
+    return g.fbInfo;
   }
   // Put sites that share an owner together. Only real signs count: a built-in media group, the
   // same company in the footer / privacy page / domain record, the same Analytics or ad ID, or
@@ -4644,6 +4749,6 @@ const FC = (() => {
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, crossDoubles, xOwnerSet, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine,
-    isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, embedFrom, picHost, ownHosting, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, ADULT_WHY, WALL_WHY, LIST_ADULT_WHY, LIST_GAMBLE_WHY, X_SUSP_WHY, X_DEL_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,
+    isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, embedFrom, picHost, ownHosting, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, ADULT_WHY, WALL_WHY, LIST_ADULT_WHY, LIST_GAMBLE_WHY, X_SUSP_WHY, X_DEL_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners, entsIn, siteCompany, readSiteFacebook, ENT_V,
     countDrive, otherKind, backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };
 })();

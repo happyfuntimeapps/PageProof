@@ -188,7 +188,8 @@ V.who = async () => {
   }
   const f0 = await FC.facts(w.site), f = f0 || {};
   const g = FC.groupOf(w.site);
-  const name = (g && g.name) || (f.names || [])[0] || '';
+  const base0 = FC.baseOf(w.site);
+  const name = (g && g.name) || (FC.siteCompany(f0, typeof PP_ENTS !== 'undefined' ? PP_ENTS[base0] : null) || {}).n || (f.names || []).filter(n => !(f.ents || []).some(e => e.n === n && (e.role === 'service' || e.role === 'law')))[0] || '';
   const enc = encodeURIComponent;
   const base = FC.baseOf(w.site), q = name || f.siteName || base;
   // 5b (the chosen way, in the firm's order): names it goes by, then brand to company, then is it active.
