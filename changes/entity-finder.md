@@ -1,6 +1,0 @@
-type: new
-title: Finds every company behind a site, and tags copies that name one
-news: Find the company now keeps every company a site's Terms, Privacy, About and Contact pages name, with the sentence it came from, and says what each one is: likely owner, maybe the owner (a parent company), a ™ / ® brand mark, their lawyer, or a service company (hosting, web design / SEO, payments) that works for the site but doesn't own it. Service companies are greyed out and sorted last. The site's own Facebook Page transparency is now read by itself, and Instagram accounts you marked Stolen also get "About this account" read. Copies found shows a green "Company: …" tag on rows where a company is named, and a new "Company named" quick filter.
-timeline: Every company behind a site, Company tag and filter
-feature 5: **Every company behind a site.** Find the company lists every company, ™ brand mark and law firm the site's pages name, with the sentence it came from; hosting, SEO and payment companies are marked as service companies. The site's own Facebook Page transparency is read by itself.
-feature 5: **Company tag and filter.** Copies found rows show "Company: …" when a company is named behind the site or account, with a "Company named" quick filter.
