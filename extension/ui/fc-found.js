@@ -1380,17 +1380,37 @@ function fillCountriesSoon() {
 // take a row off at once. Changing a filter, the sort, the tab, or opening the page shows
 // everything fresh.
 const USER_DONE = new Set();     // copies you answered or hid on this page
-let HOLD_NEW = 0;
+let HOLD_NEW = 0, HOLD_ON = false;
+// 2026-12-18 (Ben: "the list moves around instead of staying in the order I loaded the page in"):
+// holding the copies was not enough. Site, owner and account headings sort by how many copies they
+// have, so answering copies moved a heading down; and a site's copies sat where its first copy was,
+// so answering that one made the whole site jump to its next copy. Headings and site bars now keep
+// the place they had too. ents = what is about to be drawn, key = its name, kind = 'g' or 'c'.
+function holdOrder(ents, key, kind) {
+  const z = state.fz;
+  if (!z) return ents;
+  const old = HOLD_ON && z[kind + 'pos'];
+  let out = ents;
+  if (old && old.size) {
+    let last = -1;
+    out = ents.map((e, i) => { const k = key(e); let r; if (old.has(k)) { r = old.get(k); last = r; } else r = last + 0.5; return [r, i, e]; })
+      .sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);   // a heading nobody saw before (Undo) goes where it would have been
+  }
+  const now = z[kind + 'next'] || (z[kind + 'next'] = new Map());
+  for (const e of out) { const k = key(e); if (!now.has(k)) now.set(k, now.size); }
+  return out;
+}
 function holdKey() {
   return JSON.stringify(Object.keys(state).filter(k => (/^[fs][A-Z]/.test(k) || k === 'fq') && k !== 'fCols' && (state[k] == null || typeof state[k] !== 'object')).sort().map(k => [k, state[k]])) + JSON.stringify([state.hideTags, state.htShow]);   // Hide tags (2026-12-16)
 }
 function holdRows(rows, draw) {
   const key = holdKey(), z = state.fz;
-  HOLD_NEW = 0;
+  HOLD_NEW = 0; HOLD_ON = false;
   if (!z || z.key !== key || !draw.keep) {
     state.fz = { key, ids: rows.map(c => c.id), seen: new Set(rows.map(c => c.id)) };
     return rows;
   }
+  HOLD_ON = true;
   const rank = new Map(z.ids.map((id, i) => [id, i]));
   const out = [];
   let last = -1, n = 0;
@@ -1531,6 +1551,8 @@ V.found = async () => {
       groups.push(['weak', `<b class="gname">Weak Maybes</b><span class="faint">Under ${WEAK_MAYBE}% lines up. You have removed nearly all of these before.</span>`, weak, true]);
     }
   }
+  if (state.fz) { state.fz.gnext = null; state.fz.cnext = null; }
+  { const g2 = holdOrder(groups, g => g[0], 'g'); if (g2 !== groups) groups.splice(0, groups.length, ...g2); }
   // Check-up fix 10 (2026-11-29): the Damages column hides itself when no copy in the list has a value.
   DMG_EMPTY = !groups.some(g => (g[2] || []).some(c => dmgCell(c)));
   const list = [];
@@ -1574,7 +1596,8 @@ V.found = async () => {
     const multi = foldSites ? pageStoryKeys(xs) : null;
     // Social posts fold per account (never "N more from instagram.com").
     for (const c of xs) { const b = !foldSites ? c.id : isSoc(c) ? (c.acct ? c.acct.handle + ' on ' + platOf(c).name : c.id) : (multi.get(c.id) || FC.baseOf(c.site)); if (!clusters.has(b)) clusters.set(b, []); clusters.get(b).push(c); }
-    const order = foldSites ? sisterOrder(clusters, k) : [...clusters].map(e => [e[0], e[1], null]);
+    const held = new Map(holdOrder([...clusters], e => k + '|' + e[0], 'c'));
+    const order = foldSites ? sisterOrder(held, k) : [...held].map(e => [e[0], e[1], null]);
     body += `<div class="clist" data-for="${esc(k)}">`;
     let sawSure = false, maybeSep = false;
     for (const [b, cs, run] of order) {
@@ -1611,6 +1634,7 @@ V.found = async () => {
     }
     body += '</div>';
   }
+  if (state.fz) { state.fz.gpos = state.fz.gnext; state.fz.cpos = state.fz.cnext; }
   if (HOLD_NEW) body += `<div class="holdbar" role="status"><span>${plural(HOLD_NEW, 'new copy', 'new copies')} came in</span><button class="btn sm primary" data-act="holdshow">Show ${HOLD_NEW === 1 ? 'it' : 'them'}</button></div>`;
   if (rows.length > shown) body += `<div class="more-row"><button class="btn" data-act="fmore">Show ${Math.min(250, rows.length - shown)} more (${rows.length - shown} not shown)</button></div>`;
   const active = [['fClient', state.fClient], ['fUse', state.fUse === 'Any' ? 'Any' : FC.USE[state.fUse][0]], ['fRisk', state.fRisk === 'Any' ? 'Any' : RISK[state.fRisk][0]], ['fCredit', state.fCredit === 'Any' ? 'Any' : CREDIT[state.fCredit]],
