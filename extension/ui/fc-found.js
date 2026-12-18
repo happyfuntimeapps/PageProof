@@ -254,10 +254,22 @@ function ppFixBroken(root = document) {
 document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG' && t.dataset && t.dataset.pid) setTimeout(() => ppFixPic(t), 400); }, true);
 // Your client's photo: the small copy kept with the finds, swapped for the real file from Drive.
 const OURS = new Map();
+// A plain picture address for your client's photo (no extra attributes), for CSS backgrounds such as
+// the Edge cut off strip. '' until a real picture is known; the strip is filled when the photo loads.
+const PIC_OK = /^(https?:\/\/|data:image\/(png|jpe?g|webp|avif);|blob:)/i;
+const oursUrl = p => { if (!p) return ''; const u = OURS.get(p.id) || p.thumb || (p.th && FC.pics.seen(p.id)) || ''; return PIC_OK.test(String(u)) ? u : ''; };
+// The strip copies your client's photo from the big picture above it once that picture has loaded.
+function ppFillStrips(img) {
+  const id = img && img.dataset && img.dataset.our, u = img && img.currentSrc;
+  if (!id || !u || !PIC_OK.test(u) || !img.naturalWidth) return;
+  for (const d of document.querySelectorAll(`.nx-strip[data-our="${CSS.escape(id)}"]`)) d.style.backgroundImage = `url("${u.replace(/["\\]/g, '\\$&')}")`;
+}
+document.addEventListener('load', e => { const t = e.target; if (t && t.tagName === 'IMG' && t.dataset && t.dataset.our) ppFillStrips(t); }, true);
 const oursImg = p => (p && OURS.get(p.id)) || (p && p.thumb && safeImg(p.thumb)) || (p && p.th && (seenPic(p) || lazyPic(p, 'icons/icon48.png'))) || 'icons/icon48.png';
 async function loadOurs(root = document) {
   for (const img of root.querySelectorAll('img[data-our]')) {
     const id = img.dataset.our;
+    if (img.complete) ppFillStrips(img);
     if (OURS.has(id)) { if (img.getAttribute('src') !== OURS.get(id)) img.src = OURS.get(id); continue; }
     const p = FCD && FCD.photos.get(id) || await FC.DB.get('photos', id);
     if (!p || !p.rel) continue;
@@ -1162,7 +1174,7 @@ async function drawer(list) {
   ${lookN ? `<section class="attn has" id="lookbox"><h3>${ic('warn', 15)} Look at these (${lookN})</h3>
     ${look.map(([col, i, t, s, act, b, v]) => `<div class="it"><span class="ico tag ${col}">${ic(i, 15)}</span><div><b>${esc(t)}</b>${s ? `<span class="lkwhy">${esc(s)}</span><span class="lki" tabindex="0" title="${esc(s)}" aria-label="${esc(s)}">ⓘ</span>` : ''}</div>${act ? `<button class="btn sm" data-act="${act}"${v ? ` data-v="${v}"` : ''}>${b}</button>` : ''}</div>`).join('')}
     ${fine.length ? `<div class="okline">${ic('check', 14)} ${fine.map(esc).join(' · ')}</div>` : ''}
-    ${typeof NX !== 'undefined' ? NX.cutStrip(c, p, ourSrc) : ''}</section>` : ''}
+    ${typeof NX !== 'undefined' ? NX.cutStrip(c, p, oursUrl(p), p.id) : ''}</section>` : ''}
   <div class="dtabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-act="dtab" data-v="${k}">${l}${dot[k] ? '<span class="dot" title="Something to check here"></span>' : ''}</button>`).join('')}</div>
   <div class="dpane" data-tab="sum"${show('sum')}>
     <dl class="facts">

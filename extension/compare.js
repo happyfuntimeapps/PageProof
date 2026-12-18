@@ -478,7 +478,7 @@ $('auto').onclick = async () => {
     // Lined up = the photo was found in the copy. "Bad" also covers pictures that DO line up but look like another shot (same backdrop, same place, only the logos): those still get their video.
     AUTO_OK = !!scoreInfo && (scoreInfo.verdict[0] !== 'bad' || !!(scoreInfo.logos || scoreInfo.place || scoreInfo.only || scoreInfo.wall));
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
-    if (scoreInfo.logos || scoreInfo.place || scoreInfo.only) setStatus('Lined up in ' + secs + ' s, but this is a different photo: ' + (scoreInfo.logos ? 'only the logos and lettering match.' : scoreInfo.only === 'emblem' ? 'only a seal or emblem matches.' : scoreInfo.only === 'slice' ? 'only a small part of each picture matches.' : scoreInfo.only === 'pattern' ? 'only a repeating pattern (a fence, a floor) matches.' : 'the same place, taken from another spot or at another time.') + ' Fade between them with the slider to see it.', true);
+    if (scoreInfo.logos || scoreInfo.place || scoreInfo.only) setStatus('Lined up in ' + secs + ' s, but this is a different photo: ' + (scoreInfo.logos ? 'only the logos and lettering match.' : scoreInfo.only === 'emblem' ? 'only a seal or emblem matches.' : scoreInfo.only === 'slice' ? 'only a small part of each picture matches.' : scoreInfo.only === 'pattern' ? 'only a repeating pattern (a fence, a floor) matches.' : scoreInfo.only === 'sky' ? 'another photo of the same Sun or Moon.' : 'the same place, taken from another spot or at another time.') + ' Fade between them with the slider to see it.', true);
     else if (scoreInfo.verdict[0] === 'bad') setStatus('Could not find this photo inside the copy (' + secs + ' s). If you are sure it is there, drag the copy into place and use + Bigger / − Smaller.', true);
     else setStatus('Lined up in ' + secs + ' s' + (best.how === 'details' ? ', using ' + best.inliers + ' matching details' : '') + '. The copy was ' + describeShape() + '.' + (T.cut ? ' Part of the copy is another picture or something added in a box (shown grey); that part is left out of the score.' : '') + ' Move the slider to fade between them, or try "Slide aside and back". You can still drag the copy to fine-tune it.');
   } catch (e) { setStatus('Could not line them up automatically (' + e.message + '). Drag the copy into place instead.', true); }
@@ -509,7 +509,7 @@ async function rescore() {
   const SH = off || S.lines < 0.15 ? null : PP_ALIGN.shot(P.A.bitmap, P.B.bitmap, T);
   const wall = !!(SH && SH.backdrop);
   const logos = !wall && !!(SH && SH.logos), place = !wall && !logos && !!(SH && SH.place);
-  const only = wall || logos || place || !SH ? null : SH.emblem ? 'emblem' : SH.slice ? 'slice' : SH.pattern ? 'pattern' : null;
+  const only = wall || logos || place || !SH ? null : SH.emblem ? 'emblem' : SH.slice ? 'slice' : SH.pattern ? 'pattern' : SH.skyOther ? 'sky' : null;
   const photoPct = SH && SH.photo !== null ? Math.round(SH.photo * 100) : pct;
   if (wall || logos || place || only) CH = null;
   const heavy = !wall && !logos && !place && !only && CH && enough && S.strength >= 0.75 && CH.sameShare >= 0.2 && CH.untouchedLines >= 0.6 && CH.changedShare >= 0.25;
@@ -518,6 +518,7 @@ async function rescore() {
     : logos ? ['bad', 'Different photo, only the logos match', 'What lines up is printed logos, signs or lettering. The people, the building and everything around them are different. A logo looks the same in every photo taken of it, so this is not the same photo.']
     : only === 'emblem' ? ['bad', 'Different photo, only a seal or emblem matches', 'What lines up is one small spot, like a seal on a podium or a crest on the wall. The people and everything around it are different. A seal looks the same in every photo taken of it, so this is not the same photo.']
     : only === 'slice' ? ['bad', 'Different photo, only a small part matches', 'Only a small part of each picture lines up (often a seal, a sign or a backdrop). A real copy shares most of one of the two pictures, so this is not the same photo.']
+    : only === 'sky' ? ['bad', 'Different photo of the same Sun or Moon', 'Your photo is the Sun or the Moon on a plain sky. The round shape and the sunspots or craters line up in everyone\'s photo of it, but the fine detail here does not (another moment: the Moon\'s bite or the light is elsewhere), so this is not the same photo.']
     : only === 'pattern' ? ['bad', 'Different photo, only a pattern matches', 'What lines up is a repeating pattern, like a chain-link fence, a checkered floor or tiles. The people and everything else are different, so this is not the same photo.']
     : place ? ['bad', 'Different photo of the same place', 'The scene lines up roughly, but things at different distances (columns and the wall behind them, a pole, people) shift against each other and the fine detail does not match. It was taken from another spot or at another time, so it is not the same photo.']
     : pct >= 85 && S.strength >= 0.8 ? ['good', 'Very likely the same photo', 'They match detail for detail wherever they overlap.']

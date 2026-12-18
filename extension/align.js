@@ -829,6 +829,37 @@ const PP_ALIGN = (() => {
     return { spot: d.m2 ? best.n / d.m2 : 0, outT, outM, inT, area: ((best.x1 - best.x0 + 3) * (best.y1 - best.y0 + 3)) / Math.max(1, gw * gh * d.shareA) };
   }
 
+  // 2026-12-18 (Ben): a sky photo: one round bright thing (the Sun, the Moon) alone on a plain sky.
+  // Thousands of people photograph the same Moon and the same eclipse, and their photos line up
+  // with each other (the same craters, the same sunspots). Looked at on your photo alone.
+  const skyCache = new WeakMap();
+  function skyOf(Abm) {
+    if (skyCache.has(Abm)) return skyCache.get(Abm);
+    const L = Math.max(Abm.width, Abm.height), f = Math.min(1, 160 / L), a = grayAt(Abm, f), w = a.w, h = a.h, S = 8;
+    const gw = Math.floor(w / S), gh = Math.floor(h / S), plain = [], obj = [];
+    for (let ty = 0; ty < gh; ty++) for (let tx = 0; tx < gw; tx++) {
+      let s = 0, ss = 0;
+      for (let y = ty * S; y < ty * S + S; y++) for (let x = tx * S; x < tx * S + S; x++) { const v = a.g[y * w + x]; s += v; ss += v * v; }
+      const mu = s / (S * S), sd = Math.sqrt(Math.max(0, ss / (S * S) - mu * mu));
+      (sd < 7 && mu < 200 ? plain : obj).push({ x: tx, y: ty, mu });
+    }
+    const n = gw * gh, out = { sky: false, plain: n ? plain.length / n : 0 };
+    if (n >= 24 && plain.length >= n * 0.4 && obj.length >= 4 && obj.length <= n * 0.6) {
+      const ms = plain.map(t => t.mu).sort((p, q) => p - q), med = ms[ms.length >> 1];
+      const oneTone = plain.filter(t => Math.abs(t.mu - med) <= 20).length / plain.length;
+      const objMu = obj.reduce((p, t) => p + t.mu, 0) / obj.length;
+      const x0 = Math.min(...obj.map(t => t.x)), x1 = Math.max(...obj.map(t => t.x)), y0 = Math.min(...obj.map(t => t.y)), y1 = Math.max(...obj.map(t => t.y));
+      const bw = x1 - x0 + 1, bh = y1 - y0 + 1, fill = obj.length / (bw * bh), asp = bw / bh;
+      const edges = (x0 === 0) + (y0 === 0) + (x1 === gw - 1) + (y1 === gh - 1);
+      // inside the box round the thing, almost nothing else (a lone round thing, not a skyline)
+      const stray = plain.filter(t => t.x >= x0 && t.x <= x1 && t.y >= y0 && t.y <= y1).length + obj.length > bw * bh * 1.01 ? 1 : 0;
+      Object.assign(out, { oneTone, fill, asp, edges, bright: objMu - med });
+      out.sky = !stray && oneTone >= 0.85 && objMu - med >= 30 && edges <= 1 && fill >= 0.25 && fill <= 0.93 && asp >= 0.3 && asp <= 3.3;
+    }
+    skyCache.set(Abm, out);
+    return out;
+  }
+
   // The verdict from all of them. logos: what lines up is (nearly) only printed logos, signs or
   // lettering, with the rest different (a sponsor wall, a red carpet backdrop, a shop sign).
   // emblem: only one compact spot lines up (a seal, a crest, a badge), the rest around it doesn't.
@@ -854,9 +885,14 @@ const PP_ALIGN = (() => {
     // a pattern (chain-link fence, checkered floor, tiled wall) lines up, the one-of-a-kind parts don't
     const pattern = !logos && !emblem && !slice && rp.checkedMissed >= 6 && rp.patternShare >= 0.4 && rp.uniqueLines < 0.3 && d.lines2 < 0.3;
     const place = !logos && !emblem && !slice && !pattern && m.blocks >= 20 && m.moved >= 0.5 && fit < 0.93;
+    // 2026-12-18: your photo is a sky photo (the Sun, the Moon) and the fine detail doesn't line up:
+    // another photo of the same Sun or Moon (an eclipse a few minutes later: the same sunspots, the
+    // Moon's bite somewhere else). A real copy lines up in the fine detail too.
+    const sk = skyOf(Abm), sky = !!sk.sky;
+    const skyOther = sky && !logos && !emblem && !slice && !pattern && !place && d.lines2 < 0.6;
     return {
-      logos, emblem, slice, pattern, place, backdrop, other: logos || emblem || slice || pattern || place || backdrop,
-      photo: logos ? d.lines2 * (1 - d.graphic) : emblem ? (sp.outT ? sp.outM / sp.outT : 0) : slice ? d.lines2 * Math.min(d.shareA, d.shareB) : pattern ? rp.uniqueLines : place ? d.lines2 * (1 - m.moved) : null,
+      logos, emblem, slice, pattern, place, backdrop, sky, skyOther, other: logos || emblem || slice || pattern || place || backdrop || skyOther,
+      photo: logos ? d.lines2 * (1 - d.graphic) : emblem ? (sp.outT ? sp.outM / sp.outT : 0) : slice ? d.lines2 * Math.min(d.shareA, d.shareB) : pattern ? rp.uniqueLines : place ? d.lines2 * (1 - m.moved) : skyOther ? d.lines2 : null,
       graphic: d.graphic, detailLines: d.lines2, moved: m.moved || 0, fit, blocks: m.blocks,
       shareA: d.shareA, shareB: d.shareB, spot: sp.spot, outT: sp.outT, outM: sp.outM, area: sp.area,
       rep: rp, uniqueLines: rp.uniqueLines, patternShare: rp.patternShare,
@@ -1546,5 +1582,5 @@ fn cy(y: i32) -> u32 { return u32(clamp(y, 0, i32(p.h) - 1)); }
     return B0;
   }
 
-  return { align, findCut, score, changes, spot, repeats, shot, screen, grayOf, edgeCut, whereOn, place, drawCopy, bounds, reshape, sizes, mapPoint, ready, fast: () => !!W, gpu: gpuInUse, gpuKind: i => (i ? gpuKind(i) : GPU.kind || ''), gpuWhy: () => GPU.why + (Object.keys(CAL).length ? ' [' + Object.entries(CAL).map(([k, c]) => k + ' ' + (c.off ? 'off' : 'on') + (c.tries ? ' ' + Math.round(c.g / c.tries) + '/' + Math.round(c.c / c.tries) + ' ms' : '')).join(', ') + ']' : ''), _t: { detail, moment, features, match, W: () => W, grayOf, refine, refineGPU, gpuReady, featuresGPU, matchGPU, CAL } };
+  return { align, findCut, score, changes, spot, repeats, shot, skyOf, screen, grayOf, edgeCut, whereOn, place, drawCopy, bounds, reshape, sizes, mapPoint, ready, fast: () => !!W, gpu: gpuInUse, gpuKind: i => (i ? gpuKind(i) : GPU.kind || ''), gpuWhy: () => GPU.why + (Object.keys(CAL).length ? ' [' + Object.entries(CAL).map(([k, c]) => k + ' ' + (c.off ? 'off' : 'on') + (c.tries ? ' ' + Math.round(c.g / c.tries) + '/' + Math.round(c.c / c.tries) + ' ms' : '')).join(', ') + ']' : ''), _t: { detail, moment, features, match, W: () => W, grayOf, refine, refineGPU, gpuReady, featuresGPU, matchGPU, CAL } };
 })();
