@@ -172,6 +172,44 @@ const FC_PREV = (() => {
     if (gone && typeof toast === 'function') toast(gone + (gone === 1 ? ' copy was another photo' : ' copies were other photos') + ' (only logos, a seal, a pattern or the building lined up), so ' + (gone === 1 ? 'it was' : 'they were') + ' moved to Removed. Put back is still there.');
   }
 
+  // 2026-12-18 (Ben): your clients' Sun and Moon photos. Copies found before the sky check are
+  // checked once more, but only for photos that are a sky photo (looked at on the photo alone, so
+  // no other copy is downloaded again). The Sun or Moon another moment moves to Removed (Put back
+  // works); the rest get the "Sun or Moon photo" tag and are never more than a Maybe.
+  async function skyRecheck() {
+    if (!document.body.isConnected || typeof PP_ALIGN === 'undefined' || !PP_ALIGN.skyOf) return;
+    const now = Date.now(), done = (await FC.meta.get('skyChecked')) || {};
+    const old = (await FC.allCopies()).filter(c => c.status === 'new' && !c.sky && !/by hand/.test(c.by || '') && /^https?:/i.test(c.img || '') && c.match !== 'no');
+    const byPhoto = new Map();
+    for (const c of old) if (!(c.photo in done) || (typeof done[c.photo] === 'string' && now - Date.parse(done[c.photo]) >= AGAIN)) { if (!byPhoto.has(c.photo)) byPhoto.set(c.photo, []); byPhoto.get(c.photo).push(c); }
+    let gone = 0, n = 0;
+    for (const [pid, cs] of byPhoto) {
+      if (document.hidden) await new Promise(r => { const f = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', f); r(); } }; document.addEventListener('visibilitychange', f); });
+      let sky = null;
+      // the small copy kept with the finds is enough (no Drive read); the file itself only without one
+      try {
+        const p = await FC.DB.get('photos', pid);
+        let src = p && (p.thumb || (p.th && await FC.pics.fresh(p.id)));
+        const blob = src ? await (await fetch(src)).blob() : (await photoFile(pid)).file;
+        if (blob) { const b = await bitmap640(blob); sky = !!PP_ALIGN.skyOf(b).sky; b.close && b.close(); }
+      } catch (e) { /* not readable now: tried again later */ }
+      if (sky === null) { done[pid] = new Date().toISOString(); continue; }
+      done[pid] = sky ? 2 : 1;
+      if (sky) for (const c of cs) {
+        const out = await recheckOne(c);
+        const fresh = await FC.DB.get('copies', c.id);
+        if (!fresh || fresh.status !== 'new') continue;          // answered meanwhile: leave it
+        if (out && !out.none && out.spot) { if (await FC.checkerRemove(c.id, out.photo != null ? Math.round(out.photo * 100) : undefined)) gone++; continue; }
+        fresh.sky = 1; if (fresh.match === 'same') fresh.match = 'maybe';
+        await FC.DB.put('copies', fresh); FC.touch('copies');
+        await sleep(400);
+      }
+      if (++n % 10 === 0) await FC.meta.set('skyChecked', done);
+    }
+    if (n) await FC.meta.set('skyChecked', done);
+    if (gone && typeof toast === 'function') toast(gone + (gone === 1 ? ' copy was another photo' : ' copies were other photos') + ' of the Sun or the Moon (taken at another moment), so ' + (gone === 1 ? 'it was' : 'they were') + ' moved to Removed. Put back is still there.');
+  }
+
   async function start() {
     if (running) return;
     running = true;
@@ -197,6 +235,7 @@ const FC_PREV = (() => {
       }
       if (n % 4) FC.touch('copies');
       await recheck();
+      await skyRecheck();
     } catch (e) { /* try again next time Copies found opens */ }
     finally { running = false; if (worker) { try { worker.terminate(); } catch (x) { /* gone */ } worker = null; } }
   }

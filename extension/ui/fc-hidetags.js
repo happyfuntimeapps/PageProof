@@ -22,6 +22,7 @@ const HT_TAGS = [
   ['Shared hosting', 'grey', c => !isSoc(c) && typeof PP_POP !== 'undefined' && !!PP_POP.sharedHost && !PP_POP.platform(c.site) && !!PP_POP.sharedHost(c.site)],
   ['Known bad site', 'bad', c => !!c.bad],
   ['Photo of a screen', 'grey', c => !!c.scr],
+  ['Sun or Moon photo', 'grey', c => !!c.sky],
   ['Not a viable entity', 'bad', c => typeof ppEntLow === 'function' && ppEntLow(c)],
   ['Found by credit search', 'blue', c => c.via === 'credit'],
   ['Found by the watch list', 'blue', c => c.via === 'watch'],

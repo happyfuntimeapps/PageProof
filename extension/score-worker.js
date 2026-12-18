@@ -30,7 +30,9 @@ self.onmessage = async e => {
       out.uniq = Sh.rep.unique; out.rep = Sh.rep.repeated; out.backdrop = Sh.backdrop;
       // Another photo: only logos / lettering line up, only a seal or crest, only a small slice,
       // only a pattern (fence, tiled floor), or parts shift (another shot of the same place).
-      out.logos = Sh.logos; out.place = Sh.place; out.spot = Sh.emblem || Sh.slice || Sh.pattern; out.photo = Sh.photo;
+      out.logos = Sh.logos; out.place = Sh.place; out.spot = Sh.emblem || Sh.slice || Sh.pattern || Sh.skyOther; out.photo = Sh.photo;
+      // 2026-12-18: your photo is the Sun or the Moon on a plain sky (thousands look alike)
+      if (Sh.sky) out.sky = 1;
       // 2026-12-10: your photo shows a TV / screen and the copy is what was on it (see align.js screen)
       try { if (PP_ALIGN.screen(A, m.bmp, best).screen) out.screen = 1; } catch (x) { /* no answer */ }
       // next round picks 3 and 7: what the copy cut off of your photo,

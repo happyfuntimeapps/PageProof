@@ -28,12 +28,13 @@ const PP_VERDICT = {
       spot: best && best.spot ? 1 : 0,                      // only a seal / crest, a small slice, or a pattern (fence, floor)
       cut: best && best.cut ? best.cut : undefined,         // next round pick 3: what the copy cut off of your photo
       scr: best && best.screen ? 1 : undefined,             // 2026-12-10: your photo shows a screen and the copy is what was on it
+      sky: best && best.sky ? 1 : undefined,                // 2026-12-18: your photo is the Sun or the Moon on a plain sky
       sv,
     };
   },
   // The worker's answer (score-worker.js) as a line-up result for fields().
   skew: T => Math.max(Math.abs((T.w || 1) / (T.h || 1) - 1), Math.abs(T.k || 0)),
-  fromWorker(w) { return w && !w.none ? { inliers: w.inliers, sc: w, skew: w.skew, backdrop: w.backdrop, logos: w.logos, place: w.place, spot: w.spot, photo: w.photo, cut: w.cut, screen: w.screen } : null; },
+  fromWorker(w) { return w && !w.none ? { inliers: w.inliers, sc: w, skew: w.skew, backdrop: w.backdrop, logos: w.logos, place: w.place, spot: w.spot, photo: w.photo, cut: w.cut, screen: w.screen, sky: w.sky } : null; },
   // 4.47 (pick): a Same photo with a thin margin (few matching details, under 85%, or the
   // middle only just lining up) gets a second, slower look at full size before it reaches
   // Copies found. About 1 in 4 Same answers were removed by hand, and they were mostly these.
@@ -87,6 +88,10 @@ const PP_VERDICT = {
       // screen and the copy is only what was on that screen, it is at most a Maybe: it may be the
       // video itself, and the team rarely pursues these. A real copy cut to the screen stays Maybe.
       if (l.scr) return 'maybe';
+      // (Ben, 2026-12-18): clients with countless Moon and Sun photos. Everyone's photo of the full
+      // Moon shows the same craters, so a sky photo that lines up all over is at most a Maybe too.
+      // (The Sun or Moon another moment, where the fine detail doesn't line up, is Different: align.js skyOther.)
+      if (l.sky) return 'maybe';
       return l.inl >= FEW_SAME ? 'same' : 'maybe';
     }
     // A high % on its own means nothing: two different photos can "line up" over a tiny shared patch.

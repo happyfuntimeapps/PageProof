@@ -10,6 +10,7 @@ pretend Google Drive folder, pretend copies found). No real photos, clients or w
 
 | File | What it checks |
 | --- | --- |
+| `checks-sky.js` | Sun and Moon photos (2026-12-18): a lone Sun or Moon on a plain sky is spotted, such a match is never Same (tag and Why Maybe line), another moment of the same eclipse shows only what lines up; the Edge cut off strip shows your client's photo instead of a blank box |
 | `checks-fasterdefault.js` | Faster is the starting pace (2026-12-17): a new PageProof starts on Faster, updating moves a computer on Steady to Faster once (Gentle and a later choice of Steady are left alone), after an "are you a robot" check Google goes at the Steady pace for the rest of that day and is on Faster again the next morning, a blank Google page still only slows one step |
 | `checks-picks1217.js` | Picks of 2026-12-17: the New number (menu, Websites tab, FC.countNew) leaves out copies a tag hides; no "Hiding 0 copies" line; no Compare video when the pictures can't be lined up (Compare and the Stolen questions say so); the update bar turns yellow after 3 days, not 3 updates; the Stolen questions show their keys and Y answers Yes |
 | `checks-bugcheck6.js` | Bug check 6 (2026-12-17): the 3 months to register end on the last day of a short month (November 30 to February 28, not March 2); Keep searching's goal says the right "done about" day in the evening |

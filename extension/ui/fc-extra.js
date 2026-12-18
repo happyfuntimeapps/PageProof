@@ -23,9 +23,11 @@ const NX = (() => {
   // "bottom 14%, right 6%"
   function cutWords(c) { return cutSides(c).map(k => SIDE[k] + ' ' + Math.round(c.cut[k] * 100) + '%').join(', '); }
   // The biggest strip they cut off, drawn from your client's photo with a red outline.
-  function cutStrip(c, p, src) {
+  // src is a plain picture address (never one with extra attributes after it: that left the strip blank).
+  // With no address yet, the strip waits and is filled from your client's photo above once it loads.
+  function cutStrip(c, p, src, pid) {
     const ks = cutSides(c);
-    if (!ks.length || !src || !p || !p.w || !p.h) return '';
+    if (!ks.length || !p || !p.w || !p.h || (!src && !pid)) return '';
     const k = ks[0], v = Math.max(0.04, Math.min(0.6, c.cut[k])), across = k === 't' || k === 'b';
     const pos = { t: 'top', b: 'bottom', l: 'left', r: 'right' }[k];
     // The strip keeps the photo's real shape: its box is sized from the strip's own width and height
@@ -35,7 +37,7 @@ const NX = (() => {
     const box = `align-self:flex-start;width:min(100%, ${wMax}px);aspect-ratio:${sw} / ${sh};` + (across
       ? `background-size:100% ${(100 / v).toFixed(2)}%;background-position:center ${pos}`
       : `background-size:${(100 / v).toFixed(2)}% 100%;background-position:${pos} center`);
-    return `<div class="nx-cut"><div class="nx-strip" role="img" aria-label="The ${SIDE[k]} strip of your client's photo that their copy leaves out" style="${box};background-image:url(&quot;${esc(src)}&quot;)"></div><span class="faint">The ${SIDE[k]} ${Math.round(v * 100)}% of your client's photo, which their copy leaves out. Is a name or watermark there?</span></div>`;
+    return `<div class="nx-cut"><div class="nx-strip"${pid ? ` data-our="${esc(pid)}"` : ''} role="img" aria-label="The ${SIDE[k]} strip of your client's photo that their copy leaves out" style="${box}${src ? `;background-image:url(&quot;${esc(src)}&quot;)` : ''}"></div><span class="faint">The ${SIDE[k]} ${Math.round(v * 100)}% of your client's photo, which their copy leaves out. Is a name or watermark there?</span></div>`;
   }
 
   // ---------------------------------------------------------------- 6. Uploaded
