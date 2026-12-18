@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.157.2** (17 Dec 2026).
+Last updated: version **4.157.3** (18 Dec 2026).
 
 ---
 
@@ -207,6 +207,7 @@ Last updated: version **4.157.2** (17 Dec 2026).
 - **Same photo under two clients.** Clients and photos asks whose a photo is when it sits in two clients' folders; the other copy is left out of searching. (4.151)
 - **Adult sites kept out.** Adult signs on their page (age check, adult label, adult words) give a red "Adult site" tag, a "Checking your browser" page with the photo from another site gives "Hidden page", and sites on the adult and gambling lists are hidden too; all hide with the spam blogs. (4.152)
 - **Faster by default.** Keep searching starts on Faster, drops Google to Steady for the rest of the day after an "are you a robot" check, and is back on Faster the next morning. (4.154)
+- **Sun and Moon photos.** Another moment of the same eclipse is Different; a Sun or Moon match is never more than a Maybe, with a grey tag. (4.157.3)
 
 ## 5. Review the copies found
 
@@ -795,3 +796,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.157 | 17 Dec | New copies number matches the list, no video when pictures don't line up, calmer update bar, keys on the Stolen questions |
 | 4.157.1 | 17 Dec | Fix: One odd Google page no longer rests Google (only two blank pages in a row do) |
 | 4.157.2 | 17 Dec | Fix: Rows no longer show through the top bar while scrolling |
+| 4.157.3 | 18 Dec | Fix: Sun and Moon photos, Edge cut off strip fixed |
