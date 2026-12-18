@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.157.3** (18 Dec 2026).
+Last updated: version **4.157.4** (18 Dec 2026).
 
 ---
 
@@ -296,6 +296,7 @@ Last updated: version **4.157.3** (18 Dec 2026).
 - **Hide tags.** Tick any row tag (Embed, Suspicious site, Worth a look ...) to take those copies out of Copies found and One at a time; click a tag on a row to hide it or show only it; Hide embeds quick filter; Stolen copies always show. (4.153)
 - **Every company behind a site.** Find the company lists every company, ™ brand mark and law firm the site's pages name, with the sentence it came from; hosting, SEO and payment companies are marked as service companies. The site's own Facebook Page transparency is read by itself. (4.155)
 - **Company tag and filter.** Copies found rows show "Company: …" when a company is named behind the site or account, with a "Company named" quick filter. (4.155)
+- **Steady order while reviewing.** Headings and site bars keep their place as you answer copies. (4.157.4)
 
 ## 6. Social media accounts
 
@@ -797,3 +798,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.157.1 | 17 Dec | Fix: One odd Google page no longer rests Google (only two blank pages in a row do) |
 | 4.157.2 | 17 Dec | Fix: Rows no longer show through the top bar while scrolling |
 | 4.157.3 | 18 Dec | Fix: Sun and Moon photos, Edge cut off strip fixed |
+| 4.157.4 | 18 Dec | Fix: All copies keeps its order while you review |
