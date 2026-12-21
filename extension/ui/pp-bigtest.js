@@ -245,7 +245,11 @@ async function btRowHtml(x, all) {
 
 V.bigtest = async () => {
   const tests = await PP_BIGTEST.list();
-  const hd = head('Tools', 'Big shoots test', 'Test Smart big shoots on a folder you pick. Its photos are not added to any client, Keep searching or the daily batch.');
+  const one = routeArg('lib') || routeArg('all') || routeArg('id') || (BT.open && !routeArg('test'));
+  const hd = one ? head('Tools', 'Big shoots test', 'Test Smart big shoots on a folder you pick. Its photos are not added to any client, Keep searching or the daily batch.')
+    : head('Tools', 'Search fewer photos', 'How many photos of each shoot are worth searching, worked out from searches you already did.');
+  // One client's test (Search fewer photos, ui/pp-fewer.js)
+  if (routeArg('test')) { BT.open = ''; return hd + await fwTestPage(routeArg('test')); }
   if (routeArg('lib')) {
     BT.open = '';
     const s = await bsGet();
@@ -302,8 +306,8 @@ V.bigtest = async () => {
   for (const s of [...BT.sel]) if (!tests.some(x => x.id === s)) BT.sel.delete(s);
   const rows = (await Promise.all(tests.map(x => btRowHtml(x)))).join('');
   const q = BT.mode === 'quick';
-  return hd + `<div class="rvn kpn btpage">
-    <section class="card btstart" id="btStart">${kSq(KC.blue, BTI.test, 48)}<div class="btst"><b>Start a test</b>
+  // The Big shoots test now sits folded away under Search fewer photos (Ben's pick 10, 2026-12-21).
+  return hd + await fwPage(`<section class="card btstart" id="btStart">${kSq(KC.blue, BTI.test, 48)}<div class="btst"><b>Start a test</b>
       <ol class="btul"><li>Pick a folder with one big shoot (for example a celebrity shoot from Drive). PageProof only reads it.</li><li>PageProof sorts it the Smart way and shows you the plan: how many searches and about how long.</li><li>You press Start. It searches the Smart frames first, then the other frames once.</li><li>You get a report you can print: searches saved, time and cost saved, and any copy Smart would have missed.</li></ol>
       <label class="btlab">Name for the report <input id="btName" type="text" maxlength="60" placeholder="e.g. Red carpet test A" value="${esc(BT.name)}"></label>
       <div class="btradios"><label class="btradio${q ? ' sel' : ''}"><input type="radio" name="btStartMode" value="quick" ${q ? 'checked' : ''}><span><b>Quick check</b><span class="kfaint">The Smart frames, then 1 in 5 or 1 in 10 of the other frames (you pick on the plan). Much faster; the misses are an estimate.</span></span></label>
@@ -313,9 +317,10 @@ V.bigtest = async () => {
       ${BT.err ? `<div class="kbar warn slim" id="btErr"><div><b>${esc(BT.err)}</b></div></div>` : ''}
       <button class="btn kbtn primary big" data-act="btpick">${BTI.folder}Pick the test folder</button></div></section>
     ${await bsCardHtml()}
-    ${tests.length ? `<section class="card btlist" id="btList"><div class="btlh"><div class="kh2">Tests</div><span class="sp"></span>${tests.length > 1 ? `<span class="kfaint">Tick tests for one report</span><button class="btn kbtn" data-act="btall" id="btAll" ${BT.sel.size >= 2 ? '' : 'disabled'}>${BTI.list}Combined report${BT.sel.size >= 2 ? ' (' + BT.sel.size + ')' : ''}</button>` : ''}</div>${rows}</section>` : ''}</div>`;
+    ${tests.length ? `<section class="card btlist" id="btList"><div class="btlh"><div class="kh2">Tests</div><span class="sp"></span>${tests.length > 1 ? `<span class="kfaint">Tick tests for one report</span><button class="btn kbtn" data-act="btall" id="btAll" ${BT.sel.size >= 2 ? '' : 'disabled'}>${BTI.list}Combined report${BT.sel.size >= 2 ? ' (' + BT.sel.size + ')' : ''}</button>` : ''}</div>${rows}</section>` : ''}`, !!(BT.busy || BT.err || BT.sel.size));
 };
 V.bigtest.after = () => {
+  const m = document.getElementById('fwMore'); if (m) m.addEventListener('toggle', () => { FW.more = m.open; });
   const i = document.getElementById('btName'); if (i) i.addEventListener('input', () => { BT.name = i.value; });
   document.querySelectorAll('input[name="btStartMode"]').forEach(r => r.addEventListener('change', () => { BT.mode = r.value; document.querySelectorAll('input[name="btStartMode"]').forEach(x => x.closest('.btradio').classList.toggle('sel', x.checked)); }));
   document.querySelectorAll('input[name="btMode"]').forEach(r => r.addEventListener('change', () => { document.querySelectorAll('input[name="btMode"]').forEach(x => x.closest('.btradio').classList.toggle('sel', x.checked)); }));
@@ -521,7 +526,7 @@ Object.assign(ACTS, {
   // The links change the address too (Ben, 2026-12-04: "All tests" did nothing while a test ran:
   // the page kept the test in its address, and nothing redrew).
   btopen: async v => { BT.open = v; BT.err = ''; btGo('bigtest?id=' + encodeURIComponent(v)); },
-  btlist: async () => { BT.open = ''; BT.err = ''; btGo('bigtest'); },
+  btlist: async () => { FW.more = true; BT.open = ''; BT.err = ''; btGo('bigtest'); },
   btsel: async (v, el) => { if (el && el.checked) BT.sel.add(v); else BT.sel.delete(v); render(true); },
   btall: async () => { if (BT.sel.size < 2) return; location.hash = 'bigtest?all=' + [...BT.sel].map(encodeURIComponent).join(','); },
   btdel: async v => { if (BT.busyId === v) { BT.stopAsk = true; (BT.gone = BT.gone || new Set()).add(v); } delete BT.go[v]; BT.line = BT.line.filter(x => x !== v); delete BT.hmap[v]; BT.sel.delete(v); await PP_BIGTEST.drop(v); BT.open = ''; history.replaceState(null, '', '#bigtest'); toast('Test deleted. Its photos in Drive are untouched.'); render(true); },
@@ -590,6 +595,5 @@ setInterval(() => { btLive().catch(() => {}); }, 5000);
 window.addEventListener('beforeunload', e => { if (BT.busy || BT.line.length) { e.preventDefault(); e.returnValue = ''; } });
 // Tools › All tools: a small card for the test.
 async function btToolCard() {
-  const l = await PP_BIGTEST.list().catch(() => []);
-  return `<section class="card pdt" id="btTool"><div class="kh2">Big shoots test</div><span class="kmuted">Test Smart big shoots on a folder you pick and print a report for the team.${l.length ? ` ${plural(l.length, 'test')} so far.` : ''}</span><a class="btn kbtn" href="#bigtest">${BTI.test}Open the test</a></section>`;
+  return `<section class="card pdt" id="btTool"><div class="kh2">Search fewer photos</div><span class="kmuted">See how many photos of each shoot are worth searching, client by client.</span><a class="btn kbtn" href="#bigtest">${BTI.test}Open</a></section>`;
 }

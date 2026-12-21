@@ -10,6 +10,7 @@ pretend Google Drive folder, pretend copies found). No real photos, clients or w
 
 | File | What it checks |
 | --- | --- |
+| `checks-fewer.js` | Search fewer photos (2026-12-21): the answer replayed from past searches (only sure copies count), one verdict per client, the first photos of each shoot first and the rest parked at the end of the real search line, 1 in 10 parked shoots checked, asked-for photos never parked, backup and restore, Test this client and its stopping by itself, Worth it / Not worth it |
 | `checks-steadyorder.js` | All copies keeps its order while you review (2026-12-18): answering copies in every Group by (Site, Client, Owner, none) and sort leaves every other row, heading and site bar in the order the page opened with |
 | `checks-artwork.js` | Artwork, logos, flags and signs in a photo (2026-12-21): the artwork itself is thrown out and a real cut-out is still Same, the grey tag and Why Maybe line, no Stolen suggestion on a page older than the photo, small matches on much older pages go to Set aside and Bring back sticks, older copies checked once more |
 | `checks-sky.js` | Sun and Moon photos (2026-12-18): a lone Sun or Moon on a plain sky is spotted, such a match is never Same (tag and Why Maybe line), another moment of the same eclipse shows only what lines up; the Edge cut off strip shows your client's photo instead of a blank box |

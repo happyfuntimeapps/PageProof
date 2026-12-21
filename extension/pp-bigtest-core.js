@@ -450,5 +450,5 @@ const PP_BIGTEST = (() => {
     await setFirst(id, false);
     return { t, r: await report(t) };
   }
-  return { list, get, put, drop, remember, folderOf, setFirst, isFirst, walk, readFrame, sortFrames, plan, sample, needs, shootsOf, shootFolder, peek, whyCounts, release, rateOf, prepareAndStart, stopJobs, report, headline, whatIf, progress, finishCheck, isCopy };
+  return { pace, list, get, put, drop, remember, folderOf, setFirst, isFirst, walk, readFrame, sortFrames, plan, sample, needs, shootsOf, shootFolder, peek, whyCounts, release, rateOf, prepareAndStart, stopJobs, report, headline, whatIf, progress, finishCheck, isCopy };
 })();

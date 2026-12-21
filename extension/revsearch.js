@@ -579,14 +579,14 @@ async function onCaptcha(t) {
   // Keep searching now shows Google's robot check in front of you, like Breaking News' Try anyway.
   // You answer it yourself (PageProof never does) and the search carries on. Not answered in
   // 5 minutes, or you are away: the site rests as before.
-  if (job.auto && !job.bigTest && !t.asked && await youAreHere()) {
+  if (job.auto && !job.bigTest && !job.fewer && !t.asked && await youAreHere()) {
     t.asked = true;
     PP_STATS.add('eng.' + t.engine + '.robotShown');
     askYou(t);
     setTimeout(() => { if (t.captcha && R.tasks.has(t.tabId)) { hideSearchWindow(t.tabId, false); t.captcha = false; restAfterRobot(t, true); } }, AUTO_ASK_MS);
     return;
   }
-  if (job.auto || job.bigTest) return restAfterRobot(t);
+  if (job.auto || job.bigTest || job.fewer) return restAfterRobot(t);
   askYou(t);
 }
 const AUTO_ASK_MS = 5 * 60000;

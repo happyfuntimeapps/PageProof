@@ -1976,8 +1976,10 @@ const FC = (() => {
     try { BN_SOON = new Set(Object.keys((await api.storage.local.get('bnSoon')).bnSoon || {})); } catch (e) { /* none */ }
     const clients = new Map((await DB.all('clients')).map(c => [c.name, c]));
     const photos = await DB.all('photos');
-    const out = [], fresh = new Map(), waitBurst = [], quicked = new Set(), restQ = [];
+    const out = [], fresh = new Map(), waitBurst = [], quicked = new Set(), restQ = [], parkQ = [];
     const k = await keep();
+    // Search fewer photos: the first photos of each shoot, and the photos that wait until the end.
+    const few = await fewSort(photos, clients, k).catch(e => { console.warn('PageProof search fewer photos:', e); return null; });
     // Every shoot gets a first look (big batch #1): how many photos of each shoot had a search.
     const shotIn = new Map();
     for (const p of photos) if (!p.gone && searchedOnce(p)) { const k = shootKey(p); shotIn.set(k, (shotIn.get(k) || 0) + 1); }
@@ -1992,7 +1994,8 @@ const FC = (() => {
       // 4.42 bursts: a frame that looks almost the same as one already searched (with nothing found)
       // waits until every other photo has had its first search.
       if (!searchedOnce(p) && !cantSearch(p) && p.quickAt) quicked.add(p.id);
-      if (!searchedOnce(p) && !cantSearch(p)) { if (p.burstWait) { waitBurst.push(p); continue; } if (!fresh.has(p.client)) fresh.set(p.client, []); fresh.get(p.client).push(p); }
+      if (few && few.parked.has(p.id)) { parkQ.push(p); continue; }
+      if (!searchedOnce(p) && !cantSearch(p)) { if (p.burstWait && !(few && few.early.has(p.id))) { waitBurst.push(p); continue; } if (!fresh.has(p.client)) fresh.set(p.client, []); fresh.get(p.client).push(p); }
       const pl = plan(p, c);
       // Only photos that are due. (Photos that are not due used to sit at the end of the line,
       // so once everything due was done, quiet photos, photos searched last week and TIFF/HEIC
@@ -2003,7 +2006,7 @@ const FC = (() => {
     // Inside each tier: never searched first, then newest folders, then searched longest ago.
     out.sort((a, b) => a.tier - b.tier || (!!a.last - !!b.last) || b.order - a.order || a.last.localeCompare(b.last));
     QUEUE = out; QUEUE_AT = t0; STALE = new Set();
-    FIRST = firstLine(fresh, clients, shotIn).concat(waitBurst.sort((a, b) => (b.order || 0) - (a.order || 0)).map(p => p.id));
+    FIRST = firstLine(fresh, clients, shotIn, few ? few.early : undefined).concat([waitBurst, parkQ].flatMap(l => l.sort((a, b) => (b.order || 0) - (a.order || 0)).map(p => p.id)));
     QUICKED = quicked; REST_Q = restQ;
     // Shoots looked at (big batch #1), for the Progress tab: shoots of searched clients with at
     // least one photo searched once.
@@ -2097,10 +2100,91 @@ const FC = (() => {
     }
     return first.concat(rest);
   }
-  function firstLine(fresh, clients, shotIn) {
+  // ---- Search fewer photos (2026-12-21, Ben's picks 1-10): for a client it is turned on for, the first
+  // 3, 5 or 8 photos of each shoot of 10 or more (spread over the different people or moments in it)
+  // are searched first. If one of them has a copy, the rest of the shoot is searched like before. If
+  // none has, the rest is PARKED: searched after everything else, never dropped. 1 in 10 parked shoots
+  // is searched in full anyway, to check the rule still holds (Tools › Search fewer photos).
+  // Saved as meta 'fewer': { k, on: { client: { k, at } }, worth: { copy id: 1 | 0 } }. Nothing is
+  // written on the photos: what is parked is worked out each time the line is made.
+  const FEW = { from: 10, check: 10, ks: [8, 5, 3], sure: 85 };
+  async function fewer() { const f = (await meta.get('fewer')) || {}; return { k: FEW.ks.includes(+f.k) ? +f.k : 5, on: f.on || {}, worth: f.worth || {} }; }
+  // k = 3, 5 or 8 (on), 0 (off).
+  async function setFewer(names, k) {
+    const f = await fewer();
+    for (const n of [].concat(names)) { if (FEW.ks.includes(+k)) f.on[n] = { k: +k, at: (f.on[n] && f.on[n].at) || new Date().toISOString() }; else delete f.on[n]; }
+    await meta.set('fewer', f); queueDirty(); backupSoon();
+    return f;
+  }
+  async function setFewerPart(part) { const f = { ...(await fewer()), ...part }; await meta.set('fewer', f); if (part.on) queueDirty(); backupSoon(); return f; }
+  // A copy that counts: answered Stolen or Licensed, or not removed and 85% or more lines up.
+  const sureCopy = c => c.status === 'stolen' || c.status === 'licensed' || (c.status !== 'removed' && +c.pct >= FEW.sure);
+  // Who or what a photo shows, from its file name: "06.03.26_Awards_Jane Doe_1234.jpg" and
+  // "06.03.26_Awards_Jane Doe_1235.jpg" show the same. Camera names (DSC_1234) are all one group.
+  function subjectOf(name) {
+    let s = String(name || '').replace(/\.\w+$/, '').replace(/^\s*(\d{1,2}[._-]\d{1,2}[._-]\d{2,4}|\d{8}|\d{6})[\s._-]*/, '');
+    s = s.replace(/__?[A-Z0-9]*\d{3,}.*$/, '');
+    if (s.includes('_')) s = s.replace(/_[A-Za-z]+$/, '');
+    return s.replace(/[\s._-]*\d+$/, '').replace(/^[ _.-]+|[ _.-]+$/g, '').toLowerCase().split(',')[0];
+  }
+  const fewHash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+  // The next `need` photos to search in a shoot: one of each subject before a second of any, and
+  // evenly spread through each subject's photos. had = photos of the shoot already searched.
+  // rnd (0 to 1) is only for the replay, which tries many different first photos.
+  function pickFirst(ps, need, had = [], rnd = null) {
+    const m = new Map();
+    for (const p of ps) { const k = subjectOf(p.name); if (!m.has(k)) m.set(k, { k, ps: [], had: 0, take: 0, o: rnd ? rnd() : fewHash(k) }); m.get(k).ps.push(p); }
+    for (const p of had) { const g = m.get(subjectOf(p.name)); if (g) g.had++; }
+    const gs = [...m.values()].sort((a, b) => a.o - b.o);
+    for (let i = Math.min(need, ps.length); i > 0; i--) {
+      let g = null;
+      for (const x of gs) if (x.take < x.ps.length && (!g || x.had + x.take < g.had + g.take)) g = x;
+      g.take++;
+    }
+    const out = [];
+    for (const g of gs) {
+      if (!g.take) continue;
+      const l = g.ps.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true })), at = rnd ? rnd() : 0.5;
+      for (let j = 0; j < g.take; j++) out.push(l[Math.min(l.length - 1, Math.floor((j + at) * l.length / g.take))]);
+    }
+    return out;
+  }
+  // 1 in 10 shoots, always the same ones, is searched in full to check the rule.
+  const fewCheck = key => fewHash('check|' + key) % FEW.check === 0;
+  // A photo the rule leaves alone: you asked for it, or something was already found for it.
+  const fewForced = p => !!(p.flag || p.retry || p.likelyHand || p.published || p.copies > 0 && !searchedOnce(p) || (p.hot && p.hot > (p.lastSearched || '')) || (p.woke && p.woke > (p.lastSearched || '')) || (!p.lastSearched && BN_SOON.has(String(p.name || '').toLowerCase())));
+  // Photos of a shoot that count: they can be searched and are not resting in a look-alike set.
+  const fewCounts = (p, c, k) => !(p.gone || p.doubleOf || p.stopped || p.notOurs || cantSearch(p) || resting(p, c, k));
+  // One shoot under the rule. hit = one of its searched photos has a copy.
+  //   small (under 10 photos) | hit | first (its first photos still to search) | check | parked
+  function fewShoot(ps, k, hit, key) {
+    if (ps.length < FEW.from) return { state: 'small', early: [], parked: [] };
+    if (hit) return { state: 'hit', early: [], parked: [] };
+    const had = ps.filter(searchedOnce), left = ps.filter(p => !searchedOnce(p)), free = left.filter(p => !fewForced(p));
+    if (had.length >= k) return fewCheck(key) ? { state: 'check', early: [], parked: [] } : { state: 'parked', early: [], parked: free };
+    const early = pickFirst(free, k - had.length, had), e = new Set(early);
+    return { state: 'first', early, parked: free.filter(p => !e.has(p)) };
+  }
+  // For the search line: which never-searched photos go first and which are parked.
+  async function fewSort(photos, clients, k) {
+    const f = await fewer(), early = new Set(), parked = new Set();
+    if (!Object.keys(f.on).length) return null;
+    const sure = new Set(), shoots = new Map();
+    await DB.each('copies', part => { for (const c of part) if (f.on[c.client] && sureCopy(c)) sure.add(c.photo); });
+    for (const p of photos) {
+      const c = clients.get(p.client);
+      if (!f.on[p.client] || !c || c.searching !== true || !fewCounts(p, c, k)) continue;
+      const key = p.client + '|' + shootKey(p);
+      if (!shoots.has(key)) shoots.set(key, { ps: [], hit: false });
+      const s = shoots.get(key); s.ps.push(p); if (p.stolen > 0 || sure.has(p.id)) s.hit = true;
+    }
+    for (const [key, s] of shoots) { const r = fewShoot(s.ps, f.on[s.ps[0].client].k, s.hit, key); for (const p of r.early) early.add(p.id); for (const p of r.parked) parked.add(p.id); }
+    return { early, parked };
+  }
+  function firstLine(fresh, clients, shotIn, early = new Set()) {
     const turns = names => {
       // Smart big shoots: likely frames (edited, captioned, picked...) go first inside each client.
-      const lists = names.map(n => { const l = shootFirst(fresh.get(n).sort((a, b) => (b.order || 0) - (a.order || 0)), shotIn); return l.filter(p => likelyOf(p).length).concat(l.filter(p => !likelyOf(p).length)); });
+      const lists = names.map(n => { const l = shootFirst(fresh.get(n).sort((a, b) => (b.order || 0) - (a.order || 0)), shotIn); const m = l.filter(p => likelyOf(p).length).concat(l.filter(p => !likelyOf(p).length)); return early.size ? m.filter(p => early.has(p.id)).concat(m.filter(p => !early.has(p.id))) : m; });
       const ps = [];
       for (let i = 0, any = true; any; i++) { any = false; for (const l of lists) if (i < l.length) { ps.push(l[i]); any = true; } }
       return mixLine(ps).map(p => p.id);
@@ -4725,7 +4809,7 @@ const FC = (() => {
       // New tools (picks): the company cards, credit search wordings and the watch list you set.
       entities: (await meta.get('entities')) || {}, claims: (await meta.get('claims')) || {}, xOwner: (await meta.get('xOwner')) || {}, creditCfg: (await meta.get('creditCfg')) || null,
       watch: Object.values(((await meta.get('watch')) || {}).items || {}).filter(i => i.by === 'hand' || i.off).map(i => ({ key: i.key, kind: i.kind, base: i.base || '', url: i.url || '', label: i.label || '', plat: i.plat || '', by: i.by, off: !!i.off })),
-      watchStolenList: ((await meta.get('watch')) || {}).list === true };
+      watchStolenList: ((await meta.get('watch')) || {}).list === true, fewer: (await meta.get('fewer')) || null };
   }
   async function writeSettings() {
     try { await RS_DOCS.writeText('pageproof-settings.json', JSON.stringify(await settingsSnapshot(), null, 1)); await api.storage.local.set({ ppBackupAt: new Date().toISOString() }); } catch (e) { /* folder not set up */ }
@@ -4772,6 +4856,13 @@ const FC = (() => {
     if (j.entities && typeof j.entities === 'object') { const E = {}; for (const [k, v] of Object.entries(j.entities)) if (v && typeof v === 'object') E[str(k)] = Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === 'string').map(([f, x]) => [str(f), str(x)])); await meta.set('entities', E); }
     if (j.creditCfg && typeof j.creditCfg === 'object') { const cl = {}; for (const [k, v] of Object.entries(j.creditCfg.clients || {})) if (v && typeof v === 'object') cl[str(k)] = { on: v.on !== false, words: Array.isArray(v.words) ? v.words.filter(w => typeof w === 'string').map(str).slice(0, 8) : [] }; await meta.set('creditCfg', { on: j.creditCfg.on !== false, every: Number.isInteger(j.creditCfg.every) && j.creditCfg.every >= 5 ? j.creditCfg.every : 15, clients: cl, usual: Array.isArray(j.creditCfg.usual) ? j.creditCfg.usual.filter(w => typeof w === 'string').map(str).slice(0, 8) : [] }); }
     if (Array.isArray(j.watch)) { const items = {}; for (const i of j.watch) if (i && typeof i.key === 'string' && /^[as]:/.test(i.key)) items[str(i.key)] = { key: str(i.key), kind: i.kind === 'acct' ? 'acct' : 'site', base: str(i.base), url: /^https?:\/\//.test(i.url || '') ? str(i.url) : '', label: str(i.label), plat: str(i.plat), by: i.by === 'hand' ? 'hand' : 'auto', off: !!i.off }; await meta.set('watch', { items, ...(j.watchStolenList === true ? { list: true } : {}) }); }
+    // Search fewer photos: who it is on for, and which waiting copies you called worth it.
+    if (j.fewer && typeof j.fewer === 'object') {
+      const on = {}, worth = {};
+      for (const [k, v] of Object.entries(j.fewer.on || {})) if (v && FEW.ks.includes(+v.k)) on[str(k)] = { k: +v.k, at: /^\d{4}-\d\d-\d\dT/.test(v.at || '') ? str(v.at) : new Date().toISOString() };
+      for (const [k, v] of Object.entries(j.fewer.worth || {})) if (v === 1 || v === 0) worth[k.slice(0, 2000)] = v;
+      await meta.set('fewer', { k: FEW.ks.includes(+j.fewer.k) ? +j.fewer.k : 5, on, worth }); queueDirty();
+    }
     if (Array.isArray(j.acctLinks)) await meta.set('acctLinks', j.acctLinks.filter(Array.isArray).map(g => g.filter(k => typeof k === 'string').map(str)).filter(g => g.length > 1));
     if (Array.isArray(j.forced)) await meta.set('forced', j.forced.filter(r => typeof r === 'string' && r && !r.split('/').includes('..')).map(r => r.slice(0, 1000)));
     if (Array.isArray(j.unpicked)) await meta.set('unpicked', j.unpicked.filter(r => typeof r === 'string' && r && !r.split('/').includes('..')).map(r => r.slice(0, 1000)));
@@ -4817,7 +4908,7 @@ const FC = (() => {
     }
   }
 
-  return { stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedNext, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { FEW, fewer, setFewer, setFewerPart, sureCopy, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedNext, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, crossDoubles, xOwnerSet, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine,
