@@ -60,7 +60,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await sp.click('#themeBtn'); await sp.waitForTimeout(700);
   await sp.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished.catch(() => {}))));
   const dk = await sp.evaluate(() => ({ th: document.documentElement.dataset.theme, bg: getComputedStyle(document.body).backgroundColor, card: getComputedStyle(document.querySelector('.nrows')).backgroundColor, cap: getComputedStyle(document.getElementById('cap')).backgroundColor, capInk: getComputedStyle(document.getElementById('cap')).color }));
-  ok(dk.th === 'dark' && dk.bg === 'rgb(32, 32, 32)' && dk.card === 'rgb(43, 43, 43)' && dk.capInk === 'rgb(0, 0, 0)', `the button in the bottom bar switches to dark (${dk.bg}, ${dk.card}, button ${dk.cap} with ${dk.capInk} words)`);
+  ok(dk.th === 'dark' && [dk.bg, dk.card].every(x => (x.match(/\d+/g) || []).slice(0, 3).every(n => +n < 64)) && dk.capInk === 'rgb(0, 0, 0)', `the button in the bottom bar switches to dark (${dk.bg}, ${dk.card}, button ${dk.cap} with ${dk.capInk} words)`);
   await sp.click('#themeBtn'); await sp.waitForTimeout(500);
   const [t1] = await Promise.all([ctx.waitForEvent('page'), sp.evaluate(() => { window.close = () => {}; document.querySelector('#tools .ntool[data-go="compare"]').click(); })]);
   ok(/app\.html#compare$/.test(t1.url()), 'a tool button opens that tool: ' + t1.url().split('/').pop()); await t1.close();

@@ -124,7 +124,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.evaluate(() => chrome.storage.local.set({ ppTheme: 'dark' })); await page.reload(); await page.waitForSelector('#skipList', { timeout: 60000 }); await T();
   const d = await page.evaluate(() => ({ card: getComputedStyle(document.querySelector('#skipList')).backgroundColor, ink: getComputedStyle(document.querySelector('.skr .kn1 b')).color }));
-  ok(d.card === 'rgb(43, 43, 43)' && +d.ink.match(/\d+/)[0] > 220, `Dark: grey card, light words (${d.card}, ${d.ink})`);
+  ok(/* calm grey, or the glass look's dark glass */ (d.card === 'rgb(43, 43, 43)' || (d.card.match(/\d+/g) || []).slice(0, 3).every(n => +n < 64)) && +d.ink.match(/\d+/)[0] > 220, `Dark: grey card, light words (${d.card}, ${d.ink})`);
   await page.evaluate(() => chrome.storage.local.set({ ppTheme: 'light' }));
 
   // ---- idea 11: TIFF and HEIC are read by PageProof itself, in memory only
