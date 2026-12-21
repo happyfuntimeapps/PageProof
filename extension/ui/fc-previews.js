@@ -163,8 +163,8 @@ const FC_PREV = (() => {
       const fresh = await FC.DB.get('copies', c.id);
       if (!fresh || fresh.status !== 'new') continue;          // answered meanwhile: leave it
       done[c.id] = out ? SHOT_CHECK : new Date().toISOString();
-      if (out && !out.none && (out.logos || out.place || out.backdrop || out.spot)
-        && await FC.checkerRemove(c.id, out.photo !== null && out.photo !== undefined ? Math.round(out.photo * 100) : undefined)) gone++;
+      if (out && !out.none && (out.logos || out.place || out.backdrop || out.spot || out.art)
+        && await FC.checkerRemove(c.id, out.photo !== null && out.photo !== undefined ? Math.round(out.photo * 100) : undefined, out.art)) gone++;
       if (++n % 10 === 0) await FC.meta.set('shotChecked', done);
       await sleep(400);
     }
@@ -210,6 +210,47 @@ const FC_PREV = (() => {
     if (gone && typeof toast === 'function') toast(gone + (gone === 1 ? ' copy was another photo' : ' copies were other photos') + ' of the Sun or the Moon (taken at another moment), so ' + (gone === 1 ? 'it was' : 'they were') + ' moved to Removed. Put back is still there.');
   }
 
+  // 2026-12-21 (Ben): artwork on a screen, posters, signs, logos, flags and banners in your clients'
+  // photos. Copies found before that check are checked once more, but only those that can be one: a
+  // picture with another shape than the photo (a full copy has the same shape) and no "Edge cut off"
+  // answer (that one says they show 40% or more), or one on a page older than the photo.
+  async function artRecheck() {
+    if (!document.body.isConnected) return;
+    const now = Date.now(), done = (await FC.meta.get('artChecked')) || {};
+    const old = (await FC.allCopies()).filter(c => c.status === 'new' && c.cov === undefined && !c.inset && !c.backIn && !/by hand/.test(c.by || '') && /^https?:/i.test(c.img || '') && c.match !== 'no'
+      && done[c.id] !== 1 && !(typeof done[c.id] === 'string' && now - Date.parse(done[c.id]) < AGAIN));
+    const shape = new Map(), photos = new Map();
+    let gone = 0, n = 0;
+    for (const c of old) {
+      if (document.hidden) await new Promise(r => { const f = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', f); r(); } }; document.addEventListener('visibilitychange', f); });
+      if (!shape.has(c.photo)) {
+        let s = 0;
+        try {
+          const p = await FC.DB.get('photos', c.photo); photos.set(c.photo, p);
+          const src = p && (p.thumb || (p.th && await FC.pics.fresh(p.id)));
+          if (src) { const b = await createImageBitmap(await (await fetch(src)).blob()); s = b.width / b.height; b.close && b.close(); }
+        } catch (e) { /* no small copy: the shape is not known */ }
+        shape.set(c.photo, s);
+      }
+      const s = shape.get(c.photo), older = typeof NX !== 'undefined' && !!NX.beforeCam(c, photos.get(c.photo));
+      const full = c.cut || (s && c.w && c.h && Math.abs(c.w / c.h / s - 1) < 0.03);
+      if (full && !older) { done[c.id] = 1; n++; continue; }
+      const out = await recheckOne(c), fresh = await FC.DB.get('copies', c.id);
+      done[c.id] = out ? 1 : new Date().toISOString();
+      if (++n % 10 === 0) await FC.meta.set('artChecked', done);
+      if (!fresh || fresh.status !== 'new') continue;          // answered meanwhile: leave it
+      if (out && !out.none) {
+        if (out.art && await FC.checkerRemove(c.id, out.photo != null ? Math.round(out.photo * 100) : undefined, 1)) { gone++; continue; }
+        if (typeof out.overlapA === 'number') fresh.cov = +out.overlapA.toFixed(3);
+        if (out.inset) { fresh.inset = 1; if (fresh.match === 'same') fresh.match = 'maybe'; }
+        await FC.DB.put('copies', fresh); FC.touch('copies');
+      }
+      await sleep(400);
+    }
+    if (n) await FC.meta.set('artChecked', done);
+    if (gone && typeof toast === 'function') toast(gone + (gone === 1 ? ' copy was only artwork, a sign, a logo or a flag that is in your client\'s photo, so it was' : ' copies were only artwork, a sign, a logo or a flag that is in your clients\' photos, so they were') + ' moved to Set aside. Bring back is there if you disagree.');
+  }
+
   async function start() {
     if (running) return;
     running = true;
@@ -236,6 +277,7 @@ const FC_PREV = (() => {
       if (n % 4) FC.touch('copies');
       await recheck();
       await skyRecheck();
+      await artRecheck();
     } catch (e) { /* try again next time Copies found opens */ }
     finally { running = false; if (worker) { try { worker.terminate(); } catch (x) { /* gone */ } worker = null; } }
   }
@@ -262,5 +304,5 @@ const FC_PREV = (() => {
     } finally { ask({ type: 'forget', key }); }
     return best;
   }
-  return { start, candidates, bestOf, set recheckWait(ms) { RECHECK_WAIT = ms; } };
+  return { start, artRecheck, candidates, bestOf, set recheckWait(ms) { RECHECK_WAIT = ms; } };
 })();

@@ -9,7 +9,7 @@ const PP_VERDICT = {
   fields(best, sv) {
     // Only logos line up, or another shot of the same place: the % shown is what lines up of the
     // photo itself (without the logos / the parts that shift), so these show low, not 50-77%.
-    const other = !!(best && (best.logos || best.place || best.spot) && best.photo !== null && best.photo !== undefined);
+    const other = !!(best && (best.logos || best.place || best.spot || best.art) && best.photo !== null && best.photo !== undefined);
     return {
       pct: best ? Math.max(0, Math.min(100, Math.round((other ? best.photo : best.sc.lines) * 100))) : 0,
       inl: best && best.inliers || 0,                       // matching details found in both pictures
@@ -29,12 +29,14 @@ const PP_VERDICT = {
       cut: best && best.cut ? best.cut : undefined,         // next round pick 3: what the copy cut off of your photo
       scr: best && best.screen ? 1 : undefined,             // 2026-12-10: your photo shows a screen and the copy is what was on it
       sky: best && best.sky ? 1 : undefined,                // 2026-12-18: your photo is the Sun or the Moon on a plain sky
+      art: best && best.art ? 1 : undefined,                // 2026-12-21: only artwork, a sign, a logo or a flag IN your photo lines up
+      inset: best && best.inset ? 1 : undefined,            // ...or it could be: at most a Maybe
       sv,
     };
   },
   // The worker's answer (score-worker.js) as a line-up result for fields().
   skew: T => Math.max(Math.abs((T.w || 1) / (T.h || 1) - 1), Math.abs(T.k || 0)),
-  fromWorker(w) { return w && !w.none ? { inliers: w.inliers, sc: w, skew: w.skew, backdrop: w.backdrop, logos: w.logos, place: w.place, spot: w.spot, photo: w.photo, cut: w.cut, screen: w.screen, sky: w.sky } : null; },
+  fromWorker(w) { return w && !w.none ? { inliers: w.inliers, sc: w, skew: w.skew, backdrop: w.backdrop, logos: w.logos, place: w.place, spot: w.spot, photo: w.photo, cut: w.cut, screen: w.screen, sky: w.sky, art: w.art, inset: w.inset } : null; },
   // 4.47 (pick): a Same photo with a thin margin (few matching details, under 85%, or the
   // middle only just lining up) gets a second, slower look at full size before it reaches
   // Copies found. About 1 in 4 Same answers were removed by hand, and they were mostly these.
@@ -70,6 +72,10 @@ const PP_VERDICT = {
     if (l.wall) return 'no';                     // only the repeating logos behind the people line up
     if (l.logos || l.place) return 'no';         // only logos / lettering, or another shot of the same place
     if (l.spot) return 'no';                     // only a seal or crest, a small slice of both, or a fence / tiled floor
+    // (Ben, 2026-12-21): a concert photo with an album cover on the big screen matched every site
+    // showing that cover "Same 98%". The copy is the artwork (or a sign, logo, flag, banner) itself:
+    // it doesn't sit as exactly on your photo as a real cut-out of it does (align.js inset).
+    if (l.art) return 'no';
     // 4.121 (Ben, 2026-12-03): a poster's artwork posted on its own matched the protest sign in
     // the photo (52%): it covered 9% of the photo and had to be stretched 16% and slanted 11% to
     // line up. A copy cut from your photo is only resized, so a small shared part that needs
@@ -92,6 +98,8 @@ const PP_VERDICT = {
       // Moon shows the same craters, so a sky photo that lines up all over is at most a Maybe too.
       // (The Sun or Moon another moment, where the fine detail doesn't line up, is Different: align.js skyOther.)
       if (l.sky) return 'maybe';
+      // Probably only the artwork or sign in your photo, but a real cut-out can't be ruled out.
+      if (l.inset) return 'maybe';
       return l.inl >= FEW_SAME ? 'same' : 'maybe';
     }
     // A high % on its own means nothing: two different photos can "line up" over a tiny shared patch.

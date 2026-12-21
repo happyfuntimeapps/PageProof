@@ -526,6 +526,7 @@ async function socQueue() {
   try {
     if (await cardSweep().catch(() => 0)) socRedrawSoon();     // 4.35: link preview cards out first
     if (await earlySweep().catch(() => 0)) socRedrawSoon();    // 2026-12-04: posts made before the photo was taken
+    if (await oldArtSweep().catch(() => 0)) socRedrawSoon();   // 2026-12-21: artwork on pages older than the photo
     if (await weakSocSweep().catch(() => 0)) socRedrawSoon();  // 2026-12-10: weak preview-only social Maybes
     for (;;) {
       if (route() !== 'found' && route() !== 'review') break;

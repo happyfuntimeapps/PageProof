@@ -478,7 +478,7 @@ $('auto').onclick = async () => {
     // Lined up = the photo was found in the copy. "Bad" also covers pictures that DO line up but look like another shot (same backdrop, same place, only the logos): those still get their video.
     AUTO_OK = !!scoreInfo && (scoreInfo.verdict[0] !== 'bad' || !!(scoreInfo.logos || scoreInfo.place || scoreInfo.only || scoreInfo.wall));
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
-    if (scoreInfo.logos || scoreInfo.place || scoreInfo.only) setStatus('Lined up in ' + secs + ' s, but this is a different photo: ' + (scoreInfo.logos ? 'only the logos and lettering match.' : scoreInfo.only === 'emblem' ? 'only a seal or emblem matches.' : scoreInfo.only === 'slice' ? 'only a small part of each picture matches.' : scoreInfo.only === 'pattern' ? 'only a repeating pattern (a fence, a floor) matches.' : scoreInfo.only === 'sky' ? 'another photo of the same Sun or Moon.' : 'the same place, taken from another spot or at another time.') + ' Fade between them with the slider to see it.', true);
+    if (scoreInfo.logos || scoreInfo.place || scoreInfo.only) setStatus('Lined up in ' + secs + ' s, but this is a different photo: ' + (scoreInfo.logos ? 'only the logos and lettering match.' : scoreInfo.only === 'emblem' ? 'only a seal or emblem matches.' : scoreInfo.only === 'art' ? 'only artwork, a sign, a logo or a flag in your photo matches.' : scoreInfo.only === 'slice' ? 'only a small part of each picture matches.' : scoreInfo.only === 'pattern' ? 'only a repeating pattern (a fence, a floor) matches.' : scoreInfo.only === 'sky' ? 'another photo of the same Sun or Moon.' : 'the same place, taken from another spot or at another time.') + ' Fade between them with the slider to see it.', true);
     else if (scoreInfo.verdict[0] === 'bad') setStatus('Could not find this photo inside the copy (' + secs + ' s). If you are sure it is there, drag the copy into place and use + Bigger / − Smaller.', true);
     else setStatus('Lined up in ' + secs + ' s' + (best.how === 'details' ? ', using ' + best.inliers + ' matching details' : '') + '. The copy was ' + describeShape() + '.' + (T.cut ? ' Part of the copy is another picture or something added in a box (shown grey); that part is left out of the score.' : '') + ' Move the slider to fade between them, or try "Slide aside and back". You can still drag the copy to fine-tune it.');
   } catch (e) { setStatus('Could not line them up automatically (' + e.message + '). Drag the copy into place instead.', true); }
@@ -509,8 +509,8 @@ async function rescore() {
   const SH = off || S.lines < 0.15 ? null : PP_ALIGN.shot(P.A.bitmap, P.B.bitmap, T);
   const wall = !!(SH && SH.backdrop);
   const logos = !wall && !!(SH && SH.logos), place = !wall && !logos && !!(SH && SH.place);
-  const only = wall || logos || place || !SH ? null : SH.emblem ? 'emblem' : SH.slice ? 'slice' : SH.pattern ? 'pattern' : SH.skyOther ? 'sky' : null;
-  const photoPct = SH && SH.photo !== null ? Math.round(SH.photo * 100) : pct;
+  let only = wall || logos || place || !SH ? null : SH.emblem ? 'emblem' : SH.slice ? 'slice' : SH.pattern ? 'pattern' : SH.skyOther ? 'sky' : null;
+  let photoPct = SH && SH.photo !== null ? Math.round(SH.photo * 100) : pct;
   if (wall || logos || place || only) CH = null;
   const heavy = !wall && !logos && !place && !only && CH && enough && S.strength >= 0.75 && CH.sameShare >= 0.2 && CH.untouchedLines >= 0.6 && CH.changedShare >= 0.25;
   let verdict = off ? ['bad', 'The copy is mostly off the original', 'Line them up first.']
@@ -531,6 +531,11 @@ async function rescore() {
   let scr = false;
   try { scr = !off && verdict[0] === 'good' && PP_ALIGN.screen(P.A.bitmap, P.B.bitmap, T).screen; } catch (x) { scr = false; }
   if (scr) verdict = ['mid', 'Maybe: your photo shows a screen', 'Your client\'s photo shows a TV or screen (for example a courtroom video call), and the copy is only what was on that screen. It is probably the video itself, maybe another frame, and not your client\'s photo. Fade between them and look at faces and hands: a real copy matches exactly.'];
+  // 2026-12-21: what lines up is artwork, a sign, a logo or a flag that is IN your photo (see inset() in align.js).
+  let I = null;
+  try { if (!off && !heavy && (verdict[0] === 'good' || scr)) I = PP_ALIGN.inset(P.A.bitmap, P.B.bitmap, T); } catch (x) { I = null; }
+  if (I && I.sure) { only = 'art'; photoPct = Math.round(Math.min(1, I.cov * S.lines) * 100); verdict = ['bad', 'Different: only artwork or a sign in your photo matches', 'What lines up is one thing in your client\'s photo, like an album cover on a screen, a poster, a protest sign, a logo, a flag or a banner. Their picture is that artwork itself, not your client\'s photo of it: it doesn\'t sit as exactly on the photo as a copy cut out of it would.']; }
+  else if (I && I.maybe && !scr) verdict = ['mid', 'Maybe: it could be only artwork or a sign in your photo', 'Their picture shows only one part of your client\'s photo. It either ends right where a sign, poster or screen in the photo ends, or doesn\'t sit quite as exactly as a copy cut out of it would. So it may be the artwork, sign, logo or flag itself. Fade between them and look for light, creases, people or shadows that are only in your client\'s photo: a real copy has those too.'];
   if (verdict[0] === 'bad') CH = null;
   scoreInfo = { pct: logos || place || only ? photoPct : pct, strength, verdict, overlap: S.overlap, overlapA: S.overlapA, heavy: !!heavy, wall, logos, place, only, same, unt, changed: CH ? 100 - same : 0 };
   const box = $('score');
@@ -546,7 +551,7 @@ async function rescore() {
   } else if (logos || place || only) {
     p.textContent = photoPct + '% lines up';
     const u = document.createElement('div'); u.className = 'under';
-    u.textContent = logos ? 'leaving out the logos and lettering' : place ? 'leaving out the parts that shift' : only === 'emblem' ? 'leaving out the seal or emblem' : only === 'pattern' ? 'leaving out the pattern' : 'of each whole picture';
+    u.textContent = logos ? 'leaving out the logos and lettering' : place ? 'leaving out the parts that shift' : only === 'emblem' ? 'leaving out the seal or emblem' : only === 'pattern' ? 'leaving out the pattern' : only === 'art' ? 'of your client\'s whole photo' : 'of each whole picture';
     box.append(u);
   } else { p.textContent = wall ? 'Only the backdrop lines up' : pct + '% lines up'; if (wall) p.style.fontSize = '19px'; }
   if (CH && verdict[0] === 'good') {

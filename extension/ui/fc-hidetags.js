@@ -23,6 +23,7 @@ const HT_TAGS = [
   ['Known bad site', 'bad', c => !!c.bad],
   ['Photo of a screen', 'grey', c => !!c.scr],
   ['Sun or Moon photo', 'grey', c => !!c.sky],
+  ['Artwork or sign', 'grey', c => !!c.inset],
   ['Not a viable entity', 'bad', c => typeof ppEntLow === 'function' && ppEntLow(c)],
   ['Found by credit search', 'blue', c => c.via === 'credit'],
   ['Found by the watch list', 'blue', c => c.via === 'watch'],

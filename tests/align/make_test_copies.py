@@ -198,5 +198,7 @@ from make_screens import add_cases as add_screens
 add_screens(OUT, D, manifest, make, S, T, jpeg)
 from make_sky import add_cases as add_sky
 add_sky(OUT, D, manifest, make, S, T, jpeg)
+from make_artwork import add_cases as add_artwork
+add_artwork(OUT, D, manifest, make, S, T, jpeg)
 json.dump(manifest, open(f'{OUT}/manifest.json', 'w'))
 print(len(manifest))

@@ -27,8 +27,9 @@
     linkcard: 'Only a link preview',
     weak: 'Weak Maybe, never answered',
     weaksoc: 'Weak social match',
+    oldart: 'Artwork older than the photo',
   };
-  const RM = { checker: 'notsame', pagecheck: 'notonpage', postcheck: 'notinpost', linkcard: 'linkcard', weakmaybe: 'weak', weaksocial: 'weaksoc' };
+  const RM = { checker: 'notsame', pagecheck: 'notonpage', postcheck: 'notinpost', linkcard: 'linkcard', weakmaybe: 'weak', weaksocial: 'weaksoc', oldart: 'oldart' };
   const isSocC = c => c.use === 'social';
   // Why PageProof put this copy away by itself, or null. spam: the spam blog reasons (FC.spamMarks),
   // when the copy doesn't carry them (c.spam is filled in on Copies found).
@@ -39,7 +40,8 @@
       const k = RM[c.removedBy];
       if (!k) return null;
       return one(k, {
-        notsame: c.otherShot ? 'The photo check found another shot of the same place or moment, not your client\'s photo.' : 'The photo check found too few matching details to call it the same photo.',
+        oldart: 'Their page' + (c.oldArt && c.oldArt.their ? ' (' + c.oldArt.their + ')' : '') + ' is older than your client\'s photo' + (c.oldArt && c.oldArt.cam ? ' (' + c.oldArt.cam + ')' : '') + ', and only a small part of the photo lines up. It is most likely artwork, a sign, a logo or a flag that is in the photo.',
+        notsame: c.art ? 'Only artwork, a sign, a logo or a flag in your client\'s photo lines up. Their picture is that artwork itself, not your client\'s photo of it.' : c.otherShot ? 'The photo check found another shot of the same place or moment, not your client\'s photo.' : 'The photo check found too few matching details to call it the same photo.',
         notonpage: 'Their picture is on another website, and none of the pictures on their own page is your client\'s photo.',
         notinpost: c.early && c.early.post ? 'The post went up on ' + new Date(c.early.post).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + ', before your client\'s photo was taken (' + new Date(c.early.photo).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + '), so it can\'t hold it. Google matched a picture elsewhere on that page.' : 'None of the post\'s own pictures is your client\'s photo (Google matched a comment, a link preview or a suggested post).',
         linkcard: 'The photo is only in a link preview of another site\'s article. The account didn\'t post it.',
@@ -173,7 +175,9 @@
   function sug(c) {
     if (!c || (c.status !== 'new' && c.status !== 'later') || asideOf(c)) return null;
     // Stolen only for a Same photo (never a Maybe): the same signs as Home's "strong claim".
-    if (c.match === 'same' && typeof FC_RULES !== 'undefined' && FC_RULES.isStrong(Object.assign({}, c, { status: 'new' }))) {
+    // 2026-12-21 (Ben): never when their page is older than the photo itself.
+    const older = typeof NX !== 'undefined' && typeof FCD !== 'undefined' && FCD && FCD.photos && NX.beforeCam(c, FCD.photos.get(c.photo));
+    if (!older && c.match === 'same' && typeof FC_RULES !== 'undefined' && FC_RULES.isStrong(Object.assign({}, c, { status: 'new' }))) {
       const why = ['same photo'];
       if (c.repeat > 0 || c.known) why.push('stolen before on ' + (isSocC(c) ? 'this account' : 'this site'));
       let use = c.use;
