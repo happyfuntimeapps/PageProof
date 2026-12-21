@@ -169,7 +169,7 @@ const PP_TOOLS = (() => {
     location.hash = rec.tool;
     toast('Choose ' + names + ' again here. The browser can only reopen files by itself when they were dropped in or picked on All tools, and are still in the same place.');
   }
-  return { recent, note, forget, toolFor, take, choose, openAgain, frame, watchDrops, thumbOf };
+  return { recent, note, forget, toolFor, take, give, choose, openAgain, frame, watchDrops, thumbOf };
 })();
 const ppToolFrame = PP_TOOLS.frame;
 window.PP_TOOLS = PP_TOOLS;   // the tool pages (in the frame) ask for "Opened lately" through this

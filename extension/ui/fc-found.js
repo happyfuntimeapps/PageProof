@@ -2680,7 +2680,10 @@ Object.assign(ACTS, {
   },
   pursueadd: () => { const el = document.getElementById('pursueIn'); return ACTS.pursuesite(el ? el.value : ''); },
   gowner: v => { state.ownerSel = v; location.hash = 'owners'; },
-  gowho: v => { const c = FCD.copies.find(x => x.id === v); if (c) { state.who = { site: c.site, url: c.url, copy: c.id }; location.hash = 'who'; } },
+  gowho: async v => { const c = FCD.copies.find(x => x.id === v); if (!c) return;
+    // the glass look (26): from the copy panel it peeks in beside the panel, and the list stays where it was
+    if (document.getElementById('drawer') && typeof PP_GLASS !== 'undefined' && await PP_GLASS.peekWho(v)) return;
+    state.who = { site: c.site, url: c.url, copy: c.id }; location.hash = 'who'; },
   fcsv: async () => {
     await loadFC();
     const head = ['Status', 'Client', 'Photo', 'Site', 'Page', 'Lines up %', 'Match', 'Used as', 'Site check', 'Country', 'Site popularity', 'World rank', 'Known bad site', 'First seen', 'Last seen', 'Times seen', 'Found by'];

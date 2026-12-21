@@ -321,6 +321,8 @@ async function ppStatusLine() {
   if (html !== STATUS_HTML || (html && !el.firstChild)) { STATUS_HTML = html; el.innerHTML = html; }
   PP_STATUS.html = html; PP_STATUS.bad = bad;
   el.classList.toggle('bad', bad);
+  // the glass look (22): the wallpaper's top corner glows amber when something waits, red when something stopped
+  document.documentElement.dataset.glstat = bad ? 'bad' : items.some(i => i[0] === 'warn') ? 'warn' : '';
   el.hidden = !items.length;
 }
 function ppStatusSoon() { clearTimeout(STATUS_T); STATUS_T = setTimeout(ppStatusLine, 800); }
