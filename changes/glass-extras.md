@@ -1,5 +1,0 @@
-type: new
-title: Glass that saves clicks
-news: With the glass look on, All copies has a jump rail on the right edge (one mark per client, red where strong claims are), "Who's behind this site" opens beside the copy panel instead of leaving the list, and the Stolen steps open right by the button you pressed. Drop a file anywhere in PageProof to pick a tool, filter to one client to see a "Working in" chip in that client's colour, and answered copies show a red or green edge. The list steps back while a copy is open, the hover picture card is twice as big, pages show soft rows while they open, and the wallpaper's corner glows amber or red when something needs you.
-timeline: Glass that saves clicks (jump rail, peek, drop anywhere)
-feature 8: **Glass that saves clicks.** Jump rail on All copies, Who's behind this site as a peek beside the panel, Stolen steps by the button, drop a file anywhere, "Working in" client chip, answered colour edge, bigger hover card, loading rows, a corner glow when something needs you.
