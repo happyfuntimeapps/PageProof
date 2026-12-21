@@ -35,11 +35,13 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   const core = await page.evaluate(async () => {
     const n = i => ({ id: String(i), name: `06.03.26_Awards_${['Jane Doe', 'Al Roe', 'Vi Poe', 'Ed Koe'][Math.floor(i / 25)]}_${2000 + i}.jpg` }), ps = Array.from({ length: 100 }, (_, i) => n(i));
     const five = FC.pickFirst(ps, 5), v = await PP_FEWER.scan(), R = Object.fromEntries(v.rows.map(r => [r.name, r]));
-    return { subs: new Set(five.map(p => FC.subjectOf(p.name))).size, five: new Set(five.map(p => p.id)).size, same: FC.pickFirst(ps, 5).map(p => p.id).join() === five.map(p => p.id).join(),
+    const K = n => FC.fewKey({ id: 'd:C/2026/' + n, name: n }).split('|').pop();
+    return { keys: [K('Gala_Ann_123.jpg'), K('Gala_Bo_124.jpg'), K('Fire_Bo_125.jpg'), K('20260603_Fire_1.jpg'), K('06.03.26_Fire_1.jpg'), K('DSC_1.jpg')].join(), subs: new Set(five.map(p => FC.subjectOf(p.name))).size, five: new Set(five.map(p => p.id)).size, same: FC.pickFirst(ps, 5).map(p => p.id).join() === five.map(p => p.id).join(),
       cam: FC.pickFirst(Array.from({ length: 30 }, (_, i) => ({ id: '' + i, name: 'DSC_' + (4000 + i) + '.jpg' })), 3).map(p => +p.id), good: R.Good.by[5], hidden: R.Hidden.by[5], vg: PP_FEWER.verdict(R.Good.by, 5), vh: PP_FEWER.verdict(R.Hidden.by, 5), vu: PP_FEWER.verdict(R.Untried.by, 5), small: fwVerdict(R.Small, 5), big: R.Untried.big, pass: v.pass, wait: v.wait[5].n, wl: v.wait[5].list.length };
   });
   console.log(JSON.stringify(core));
   ok(core.subs === 4 && core.five === 5 && core.same, 'The first 5 photos of a shoot show every person in it before a second photo of anyone, and are the same each time');
+  ok(core.keys === 'gala,gala,fire,20260603,06.03.26,dsc', 'A folder with no dates in its names is split into jobs by the first word (' + core.keys + ')');
   ok(core.cam[0] < 10 && core.cam[1] >= 10 && core.cam[1] < 20 && core.cam[2] >= 20, 'Camera file names: the first photos are spread over the whole shoot (' + core.cam.join() + ')');
   ok(core.good.all === 300 && core.good.pages === 120, 'Only copies answered Stolen or Licensed, or lining up 85% or more, count (' + core.good.pages + ')');
   ok(core.good.f > 0.95 && core.good.s > 0.5 && core.good.s < 0.65 && core.vg === 'good', 'Copies bunched in a few shoots: works well (' + core.good.searches + ' searches, ' + core.good.found + ' of 120 copies)');
@@ -57,13 +59,13 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     for (const p of ps) { p.searches = 1; p.lastSearched = p.firstAt = now; }
     const hit = ps.find(p => sh(p.id) === '0'); hit.copies = 1;
     await FC.DB.putMany('photos', ps); await FC.DB.put('copies', { id: hit.id + '|x', photo: hit.id, client: 'Untried', url: 'https://x.example/', key: 'x.example/', site: 'x.example', status: 'new', match: 'same', pct: 92, firstSeen: now });
-    const two = await all(), chk = [...new Set(two.map(sh))].filter(s => FC.fewCheck('Untried|' + FC.shootKey(ps.find(p => sh(p.id) === s)))), open = new Set(['0', ...chk]), nOpen = open.size * 35;
+    const two = await all(), chk = [...new Set(two.map(sh))].filter(s => FC.fewCheck('Untried|' + FC.fewKey(ps.find(p => sh(p.id) === s)))), open = new Set(['0', ...chk]), nOpen = open.size * 35;
     const head = two.slice(0, nOpen).every(id => open.has(sh(id))), tail = two.slice(nOpen).some(id => open.has(sh(id)));
     // A photo you ask for is never parked.
     const back = await FC.DB.get('photos', two[two.length - 1]); back.flag = 'hi'; await FC.DB.put('photos', back);
     const asked = (await all()).slice(0, 2).includes(back.id); delete back.flag; await FC.DB.put('photos', back);
     const v = await PP_FEWER.scan();
-    const wk = await FC.wakeShoot(two[two.length - 1]), woken = (await all()).slice(0, 35).every(id => sh(id) === sh(two[two.length - 1]));
+    const wk = await FC.fewOpen(two[two.length - 1]), woken = (await all()).slice(0, 35).every(id => sh(id) === sh(two[two.length - 1]));
     return { n: plain.length, on: on.length, shoots: Object.keys(firsts).length, five: Object.values(firsts).every(x => x === 5), two: two.length, chk: chk.length, head, tail, asked, now: v.now, wk, woken };
   });
   console.log(JSON.stringify({ ...line, now: { ...line.now, list: line.now.list.length } }));
@@ -73,7 +75,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(line.chk >= 1 && line.chk <= 9, 'About 1 in 10 parked shoots is searched in full to check (' + line.chk + ' of 40)');
   ok(line.asked, 'A photo flagged High priority is never parked');
   ok(line.now.hit === 1 && line.now.shoots + line.now.check + line.now.hit === 40 && line.now.parked === line.now.shoots * 35 - 0, 'The page counts the parked shoots and photos');
-  ok(line.wk === 40 && line.woken, 'Search this shoot in full puts the shoot at the front');
+  ok(line.wk === 35 && line.woken, 'Search this shoot in full puts the shoot at the front');
   // Backup and restore keep it
   const bk = await page.evaluate(async () => { await FC.setFewerPart({ worth: { a: 1 } }); const j = JSON.parse(JSON.stringify((await FC.settingsSnapshot()).fewer)); await FC.setFewer(['Untried'], 0); await FC.restore({ app: 'PageProof', fewer: { ...j, on: { ...j.on, Bad: { k: 99 } } } }); return FC.fewer(); });
   ok(bk.on.Untried && bk.on.Untried.k === 5 && !bk.on.Bad && bk.worth.a === 1, 'The backup file brings the choice back');

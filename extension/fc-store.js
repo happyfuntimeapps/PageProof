@@ -2127,6 +2127,22 @@ const FC = (() => {
     if (s.includes('_')) s = s.replace(/_[A-Za-z]+$/, '');
     return s.replace(/[\s._-]*\d+$/, '').replace(/^[ _.-]+|[ _.-]+$/g, '').toLowerCase().split(',')[0];
   }
+  // One shoot for this rule. A folder whose file names have no date often holds many jobs, so there the
+  // first word of the name (or a date written as 20260603) splits it too: five photos would never do
+  // for a whole year of work. When in doubt the parts get smaller, and small shoots are searched in full.
+  function fewKey(p) {
+    const k = shootKey(p); if (!k.endsWith('|')) return k;
+    const n = String(p.name || ''), d = /^\s*(\d{8}|\d{6})(?=[\s._-])/.exec(n);
+    return k + (d ? d[1] : n.replace(/\.\w+$/, '').split(/[_\d]/)[0].trim().toLowerCase());
+  }
+  // "Search this shoot in full": every photo of it goes to the front of the line, once.
+  async function fewOpen(photoId) {
+    const p = await DB.get('photos', photoId); if (!p) return 0;
+    const k = fewKey(p), at = new Date().toISOString(), ps = (await DB.prefix('photos', folderOf(p.id))).filter(o => !o.gone && o.client === p.client && !searchedOnce(o) && fewKey(o) === k);
+    for (const o of ps) o.woke = at;
+    await DB.putMany('photos', ps); queueDirty(); touch('photos');
+    return ps.length;
+  }
   const fewHash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
   // The next `need` photos to search in a shoot: one of each subject before a second of any, and
   // evenly spread through each subject's photos. had = photos of the shoot already searched.
@@ -2174,7 +2190,7 @@ const FC = (() => {
     for (const p of photos) {
       const c = clients.get(p.client);
       if (!f.on[p.client] || !c || c.searching !== true || !fewCounts(p, c, k)) continue;
-      const key = p.client + '|' + shootKey(p);
+      const key = p.client + '|' + fewKey(p);
       if (!shoots.has(key)) shoots.set(key, { ps: [], hit: false });
       const s = shoots.get(key); s.ps.push(p); if (p.stolen > 0 || sure.has(p.id)) s.hit = true;
     }
@@ -4908,7 +4924,7 @@ const FC = (() => {
     }
   }
 
-  return { FEW, fewer, setFewer, setFewerPart, sureCopy, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedNext, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedNext, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, crossDoubles, xOwnerSet, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine,

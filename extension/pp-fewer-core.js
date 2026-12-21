@@ -41,7 +41,8 @@ const PP_FEWER = (() => {
   function verdict(by, k) {
     const n = by[k];
     if (!n || n.shoots < 3 || n.pages < ENOUGH) return 'few';
-    if (n.f >= GOOD) return n.s > LITTLE ? 'little' : 'good';
+    if (n.s > LITTLE) return 'little';                         // nearly everything is searched now anyway
+    if (n.f >= GOOD) return 'good';
     const up = FC.FEW.ks.filter(x => x > k).sort((a, b) => a - b).find(x => by[x].f >= GOOD && by[x].s <= LITTLE);
     return up ? 'careful' : 'no';
   }
@@ -64,7 +65,7 @@ const PP_FEWER = (() => {
       if (p.firstAt && p.firstAt > ago) week++;
       if (!C.has(p.client)) C.set(p.client, { name: p.client, searching: c.searching === true, never: 0, photos: 0, big: 0, bigNever: 0 });
       const o = C.get(p.client), was = FC.searchedOnce(p); o.photos++; if (!was) o.never++;
-      const key = p.client + '|' + FC.shootKey(p);
+      const key = p.client + '|' + FC.fewKey(p);
       if (!shoots.has(key)) shoots.set(key, { key, client: p.client, ps: [], hit: false });
       const s = shoots.get(key);
       // Only what the sums need stays in memory (a big library has hundreds of thousands of photos).
@@ -160,7 +161,7 @@ const PP_FEWER = (() => {
   async function plan(client, rnd = Math.random) {
     const cl = await FC.DB.get('clients', client), keep = await FC.keep(), by = new Map();
     if (!cl) return null;
-    for (const p of await FC.DB.allThat('photos', p => p.client === client && FC.fewCounts(p, cl, keep))) { const k = FC.shootKey(p); if (!by.has(k)) by.set(k, []); by.get(k).push(p); }
+    for (const p of await FC.DB.allThat('photos', p => p.client === client && FC.fewCounts(p, cl, keep))) { const k = FC.fewKey(p); if (!by.has(k)) by.set(k, []); by.get(k).push(p); }
     const big = [...by].filter(([, ps]) => ps.length >= FC.FEW.from).map(([key, ps]) => ({ key, ps, left: ps.filter(p => !FC.searchedOnce(p)).length }));
     // Shoots with the most left to learn first; then one from each month before a second of any.
     const fresh = big.filter(s => s.left >= FC.FEW.from), pool = (fresh.length >= T_SHOOTS ? fresh : big.filter(s => s.left)).map(s => ({ ...s, o: rnd(), month: monthOf(s.ps[0], s.key) })).sort((a, b) => a.o - b.o);

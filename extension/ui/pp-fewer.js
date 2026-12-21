@@ -164,7 +164,7 @@ Object.assign(ACTS, {
   fwall: () => { FW.all = true; render(true); },
   fwmore: () => { FW.miss += 12; render(true); },
   fwparked: () => { FW.parked = !FW.parked; render(true); },
-  fwopen: async v => { const n = await FC.wakeShoot(v); if (FW.scan) FW.scan.now.list = FW.scan.now.list.filter(s => s.id !== v); toast(`${plural(n, 'photo')} go to the front of the line.`); render(true); },
+  fwopen: async v => { const n = await FC.fewOpen(v); if (FW.scan) FW.scan.now.list = FW.scan.now.list.filter(s => s.id !== v); toast(`${plural(n, 'photo')} go to the front of the line.`); render(true); },
   fwagain: () => { FW.asked = 0; fwScan(true); render(true); },
   fwworth: async v => { const [a, ...i] = String(v).split(':'), id = i.join(':'), f = await FC.fewer(); if (a === 'x') delete f.worth[id]; else f.worth[id] = +a; await FC.setFewerPart({ worth: f.worth }); render(true); },
   fwgo: async v => {
