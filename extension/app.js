@@ -72,6 +72,8 @@ function render(keep, auto) {
   const stop = auto ? null : ppLoading(me, !!keep);
   const p = render1(keep, me, !!auto);
   RENDER_P = p;
+  // the glass look's helpers (ui/glass-extras.js): client chip, jump rail, panel slide-in
+  p.then(() => { if (me === RENDER_N && typeof PP_GLASS !== 'undefined') PP_GLASS.after(); }, () => {});
   if (stop) p.then(stop, stop);
   return p;
 }
@@ -88,7 +90,7 @@ function ppLoading(me, keep) {
     if (keep) return;
     const name = String(PP_CRUMBS[r] || 'the page').split(' › ').pop().replace(/^All copies found$/, 'All copies');
     view.classList.remove('still');
-    view.innerHTML = head('', esc(name)) + `<div class="pploading" role="status" aria-live="polite"><span class="ppspin" aria-hidden="true"></span><b>Opening ${esc(name)}…</b><span class="pplwhy" id="ppLoadWhy">Reading your photos and copies.</span></div>`;
+    view.innerHTML = head('', esc(name)) + `<div class="pploading" role="status" aria-live="polite"><span class="ppspin" aria-hidden="true"></span><b>Opening ${esc(name)}…</b><span class="pplwhy" id="ppLoadWhy">Reading your photos and copies.</span></div>` + (document.documentElement.classList.contains('glass') ? `<div class="gl-skel" aria-hidden="true">${'<i></i>'.repeat(8)}</div>` : '');
     if (typeof ppPlaceStatus === 'function') ppPlaceStatus();
     // Still going after 4 seconds: say why, so nobody presses again.
     setTimeout(() => { const w = document.getElementById('ppLoadWhy'); if (w && me === RENDER_N) w.textContent = 'A big library takes a few seconds the first time. Next time it opens straight away.'; }, 4000);

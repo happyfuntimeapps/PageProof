@@ -21,6 +21,7 @@ html.glass{
   --gl-card:rgba(255,255,255,.62); --gl-card2:rgba(255,255,255,.38); --gl-edge:rgba(255,255,255,.78); --gl-hi:rgba(255,255,255,.95);
   --gl-sh:0 4px 20px rgba(24,44,84,.08); --gl-side:rgba(255,255,255,.42); --gl-acr:rgba(250,251,253,.86); --gl-veil:rgba(255,255,255,.55);
   --gl-solid:#FFFFFF; --gl-head:#F2F5FA; --gl-inset:rgba(30,55,100,.06); --gl-photo:#E6E8EC;
+  --gl-glow:linear-gradient(transparent,transparent); --gl-paint:var(--gl-glow),var(--gl-wall),var(--gl-base);
   /* 12: faint grey one step darker, so it still reads on the bluest corner of the wallpaper */
   --faint:#575757;
 }
@@ -41,7 +42,7 @@ html.glass[data-theme="dark"][data-gltint="teal"]{--gl-base:#141A1A;--gl-wall:ra
 html.glass[data-theme="dark"][data-gltint="rose"]{--gl-base:#1C1618;--gl-wall:radial-gradient(1500px 950px at 6% -8%,rgba(220,90,120,.22),transparent 62%),radial-gradient(1200px 850px at 102% -4%,rgba(240,150,80,.14),transparent 62%)}
 html.glass[data-theme="dark"][data-gltint="plain"]{--gl-base:#1B1C20;--gl-wall:linear-gradient(transparent,transparent)}
 
-html.glass body:not(.with-side){background:var(--gl-wall),var(--gl-base);background-attachment:fixed}
+html.glass body:not(.with-side){background:var(--gl-paint);background-attachment:fixed}
 /* the capture page's picture stays on its plain backdrop (19) */
 
 /* ---------- 2 the menu on the left floats as a pane of glass ---------- */
@@ -71,11 +72,11 @@ html.glass :is(.crow.calmhdr,.cbody>.ghead,.ghead.chead){background:var(--gl-hea
 
 /* ---------- 5 the top bar is painted with the wallpaper itself: it looks like glass but is
    solid, so nothing ever shows through it while scrolling (the Dec 17 rule) ---------- */
-html.glass :is(.top,.ahead,.cqhd,.kch,.sindex,.ss-jump,.statusline,.tn-mtb){background:var(--gl-wall),var(--gl-base);background-attachment:fixed;border-color:transparent}
+html.glass :is(.top,.ahead,.cqhd,.kch,.sindex,.ss-jump,.statusline,.tn-mtb){background:var(--gl-paint);background-attachment:fixed;border-color:transparent}
 html.glass .top #topSearch,html.glass .top .tgroup{--surface:var(--gl-card);background:var(--gl-card);border-color:var(--gl-edge);box-shadow:inset 0 1px 0 var(--gl-hi)}
 
 /* ---------- 6 the copy panel: a sheet painted from the wallpaper with a soft veil ---------- */
-html.glass .drawer,html.glass .drawer :is(.dhead,.dacts,.dtabs){background:linear-gradient(var(--gl-veil),var(--gl-veil)),var(--gl-wall),var(--gl-base);background-attachment:fixed}
+html.glass .drawer,html.glass .drawer :is(.dhead,.dacts,.dtabs){background:linear-gradient(var(--gl-veil),var(--gl-veil)),var(--gl-paint);background-attachment:fixed}
 html.glass .drawer{border-left:1px solid var(--gl-edge);box-shadow:-10px 0 40px rgba(24,44,84,.10)}
 html.glass .drawer .dpane{--surface:var(--gl-card)}
 
@@ -103,17 +104,17 @@ html.glass.framed :is(.tn-cview,.res-feed){background:transparent}
 html.glass:not(.framed) .hwrap{background:var(--gl-solid);border-radius:12px;padding:28px 56px 60px;margin:20px auto 40px;box-shadow:0 6px 28px rgba(24,44,84,.10)}
 
 html.glass:not(.framed) body:not(.with-side)>.wrap{background:var(--gl-solid);border-radius:10px;box-shadow:0 2px 10px rgba(24,44,84,.08);margin:12px;padding:8px}
-html.glass:not(.framed) body:not(.with-side)>header{background:var(--gl-wall),var(--gl-base);background-attachment:fixed;border-color:transparent}
+html.glass:not(.framed) body:not(.with-side)>header{background:var(--gl-paint);background-attachment:fixed;border-color:transparent}
 
 /* ---------- 17 warnings, the update bar and coloured tags keep their solid colour ---------- */
 html.glass :is(.upbar,.tag,.pill,.mtag,.sx-barrow,.warnbox,.badbox){backdrop-filter:none}
 
 /* ---------- 19 the capture page: only the tools column on the left is glass ---------- */
-html.glass body.with-side #side{background:linear-gradient(var(--gl-veil),var(--gl-veil)),var(--gl-wall),var(--gl-base);background-attachment:fixed;
+html.glass body.with-side #side{background:linear-gradient(var(--gl-veil),var(--gl-veil)),var(--gl-paint);background-attachment:fixed;
   border:1px solid var(--gl-edge);border-radius:12px;box-shadow:inset 0 1px 0 var(--gl-hi),var(--gl-sh)}
 
 /* ---------- 10 the toolbar pop-up ---------- */
-html.glass body.mini-body{background:var(--gl-wall),var(--gl-base)}
+html.glass body.mini-body{background:var(--gl-paint)}
 html.glass body.mini-body :is(.nrows,.ntools,.msec){--surface:var(--gl-card);border-color:var(--gl-edge);box-shadow:inset 0 1px 0 var(--gl-hi),var(--gl-sh)}
 html.glass body.mini-body .nfoot{background:rgba(255,255,255,.35);border-top-color:var(--gl-edge)}
 html.glass[data-theme="dark"] body.mini-body .nfoot{background:rgba(255,255,255,.04)}
@@ -123,3 +124,98 @@ html.glass[data-theme="dark"] body.mini-body .nfoot{background:rgba(255,255,255,
   html.glass body{background:#fff!important}
   html.glass *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}
 }
+
+/* =====================================================================================
+   Part 2: what glass adds (ui/glass-extras.js does the moving parts)
+   ===================================================================================== */
+/* 22 the corner glows amber when something waits for you, red when something stopped */
+html.glass[data-glstat="warn"]{--gl-glow:radial-gradient(1300px 520px at 86% -12%,rgba(240,160,0,.40),transparent 68%)}
+html.glass[data-glstat="bad"]{--gl-glow:radial-gradient(1300px 520px at 86% -12%,rgba(220,50,40,.36),transparent 68%)}
+/* 23 filtered to one client: the wallpaper takes the client's colour */
+html.glass[data-glclient]{--gl-glow:radial-gradient(1500px 950px at 6% -8%,color-mix(in srgb,var(--gl-ctint) 34%,transparent),transparent 62%),radial-gradient(1200px 850px at 102% -4%,color-mix(in srgb,var(--gl-ctint) 18%,transparent),transparent 62%)}
+.gl-chip{display:inline-flex;align-items:center;gap:8px;margin-left:14px;padding:4px 6px 4px 6px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-size:14px;color:var(--ink);white-space:nowrap}
+.gl-chip .cav{flex:none}
+.gl-chip .glc-x{border:0;background:none;color:var(--muted);cursor:pointer;width:24px;height:24px;border-radius:50%;font-size:12px}
+.gl-chip .glc-x:hover{background:var(--hover);color:var(--ink)}
+html.glass .gl-chip{background:var(--gl-acr);border-color:var(--gl-edge);box-shadow:inset 0 1px 0 var(--gl-hi),0 4px 16px rgba(24,44,84,.12)}
+
+/* 21 while a copy's panel is open, the other rows step back and the open one lifts */
+html.glass #view:has(> #drawer) .frow.crow:not(.on):not(:hover){opacity:.5}
+html.glass #view:has(> #drawer) .frow.crow.on{position:relative;z-index:1;box-shadow:0 10px 32px rgba(24,44,84,.20),0 2px 6px rgba(24,44,84,.08)}
+@media (prefers-reduced-motion:no-preference){html.glass .frow.crow{transition:opacity .15s}}
+
+/* 30 an answered copy wears its colour: a red edge for Stolen, green for Licensed */
+html.glass .drawer:has(> .dhead > .tag.bad){border-top:4px solid var(--bad)}
+html.glass .drawer:has(> .dhead > .tag.ok){border-top:4px solid var(--ok)}
+html.glass .drawer > .dhead > :is(.tag.bad,.tag.ok){font-size:13px;padding:3px 10px;border-radius:999px}
+
+/* 31 the hover picture card: glass, and both pictures about twice as big */
+html.glass .hovcard{width:760px;padding:16px;border-radius:14px}
+html.glass .hovcard .frame{background:var(--gl-photo)}
+html.glass .hovcard .frame img{object-fit:contain}
+
+/* 32 a page still opening shows soft rows where the real ones will land */
+.gl-skel{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+.gl-skel i{display:block;height:84px;border-radius:8px;background:var(--gl-card);border:1px solid var(--gl-edge);box-shadow:inset 0 1px 0 var(--gl-hi)}
+.gl-skel i:nth-child(n+5){opacity:.6}.gl-skel i:nth-child(n+7){opacity:.3}
+html.glass-blur .gl-skel i{background:linear-gradient(100deg,var(--gl-card) 30%,rgba(255,255,255,.85) 50%,var(--gl-card) 70%);background-size:300% 100%;animation:gl-shine 1.6s linear infinite}
+@keyframes gl-shine{from{background-position:100% 0}to{background-position:0 0}}
+
+/* 33 gentle motion: the panel slides in, menus fade in. Full level only, and never when
+   Windows animations are off (prefers-reduced-motion) or the reading guard has eased off. */
+@media (prefers-reduced-motion:no-preference){
+  html.glass-blur .drawer.gl-enter,html.glass-blur .gl-peek.gl-enter{animation:gl-slide .15s cubic-bezier(.2,.8,.2,1)}
+  html.glass-blur :is(details[open]>.ddm,.tmenu,.hovcard){animation:gl-fade .12s ease-out}
+}
+/* never starts from invisible: a menu or panel can't get stuck hidden if a frame is skipped */
+@keyframes gl-slide{from{transform:translateX(48px)}to{transform:none}}
+@keyframes gl-fade{from{opacity:.55;transform:translateY(-4px)}to{opacity:1;transform:none}}
+
+/* 28 the jump rail on All copies */
+.gl-rail{position:fixed;z-index:20;right:6px;top:calc(var(--top-h,64px) + 220px);bottom:24px;width:18px;border-radius:10px;background:var(--surface);border:1px solid var(--line)}
+html.glass .gl-rail{background:var(--gl-acr);border-color:var(--gl-edge);box-shadow:inset 0 1px 0 var(--gl-hi),0 4px 16px rgba(24,44,84,.14)}
+body:has(#drawer) .gl-rail{display:none}
+.gl-rail .glr-marks{position:absolute;inset:6px 0}
+.gl-rail .glr-thumb{position:absolute;left:1px;right:1px;border-radius:8px;background:color-mix(in srgb,var(--accent) 22%,transparent);border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);pointer-events:none}
+.gl-rail .glr-m{position:absolute;left:3px;right:3px;height:4px;margin-top:-2px;padding:0;border:0;border-radius:2px;background:var(--faint);opacity:.55;cursor:pointer}
+.gl-rail .glr-m::before{content:"";position:absolute;inset:-5px -3px}
+.gl-rail .glr-m.s{background:var(--bad);opacity:1;height:5px}
+.gl-rail .glr-m:hover{opacity:1;outline:2px solid var(--accent);outline-offset:1px}
+.gl-rail .glr-tip{position:absolute;right:26px;white-space:nowrap;padding:8px 14px;border-radius:10px;font-size:14px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--pop);color:var(--ink)}
+.gl-rail .glr-tip .glr-s{color:var(--bad)}
+.gl-rail .glr-tip .glr-k{margin-left:10px;font:600 12px ui-monospace,Consolas,monospace;border:1px solid var(--line);border-radius:4px;padding:1px 6px;color:var(--muted)}
+html.glass-blur .gl-rail .glr-tip{background:var(--gl-acr);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);border-color:var(--gl-edge)}
+
+/* 29 the Stolen steps and Stop searching open beside the button you pressed */
+dialog.pp-ask.gl-anchor{position:fixed;inset:auto;margin:0}
+dialog.pp-ask.gl-anchor::before{content:"";position:absolute;left:calc(var(--gl-ax,40px) - 8px);top:-8px;width:14px;height:14px;background:inherit;border-left:1px solid var(--line);border-top:1px solid var(--line);transform:rotate(45deg)}
+dialog.pp-ask.gl-anchor.up::before{top:auto;bottom:-8px;transform:rotate(225deg)}
+dialog.pp-ask.gl-anchor::backdrop{background:rgba(20,30,50,.10)}
+html.glass.glass-blur dialog.pp-ask{background:var(--gl-acr)!important;-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);border-color:var(--gl-edge)!important}
+html.glass.glass-blur dialog.pp-ask.gl-anchor::before{background:var(--gl-acr)}
+
+/* 24 drop a file anywhere: frosted targets for each tool */
+.gl-drop{position:fixed;inset:0;z-index:9000;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 88%,transparent)}
+html.glass .gl-drop{background:rgba(235,240,248,.55)}
+html.glass[data-theme="dark"] .gl-drop{background:rgba(20,22,28,.6)}
+html.glass-blur .gl-drop{-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%)}
+.gl-drop .gld-in{text-align:center;pointer-events:none}
+.gl-drop .gld-h{display:block;font-size:30px;font-weight:600;color:var(--strong)}
+.gl-drop .gld-s{display:block;font-size:16px;color:var(--muted);margin:6px 0 26px}
+.gl-drop .gld-ts{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+.gl-drop .gld-t{pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:8px;width:190px;padding:26px 12px;border-radius:12px;background:var(--surface);border:2px solid var(--line);color:var(--ink);transition:transform .1s,border-color .1s}
+html.glass .gl-drop .gld-t{background:rgba(255,255,255,.6);border-color:var(--gl-edge)}
+html.glass[data-theme="dark"] .gl-drop .gld-t{background:rgba(255,255,255,.06)}
+.gl-drop .gld-t b{font-size:16px}.gl-drop .gld-t>span:not(.ksq){font-size:13px;color:var(--muted)}
+.gl-drop .gld-t .ksq svg{width:28px;height:28px}
+.gl-drop .gld-t.hint{border-color:color-mix(in srgb,var(--accent) 50%,transparent)}
+.gl-drop .gld-t.over{border-color:var(--accent);transform:translateY(-3px);box-shadow:0 10px 30px rgba(24,44,84,.18)}
+
+/* 26 peek sheets: Who's behind this site slides in beside the copy panel */
+.gl-peek{position:fixed;z-index:26;top:12px;bottom:12px;right:12px;width:min(640px,calc(100vw - 560px));display:flex;flex-direction:column;border-radius:14px;background:var(--bg);border:1px solid var(--line);box-shadow:var(--pop);overflow:hidden}
+html.glass .gl-peek{background:linear-gradient(var(--gl-veil),var(--gl-veil)),var(--gl-paint);background-attachment:fixed;border-color:var(--gl-edge);box-shadow:inset 0 1px 0 var(--gl-hi),0 24px 64px rgba(24,44,84,.25)}
+.gl-peek .glp-h{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.gl-peek .glp-h>b{font-size:17px}.gl-peek .glp-h .sp{flex:1}
+.gl-peek .glp-b{overflow:auto;padding:14px 16px 20px;display:flex;flex-direction:column;gap:14px}
+.gl-peek .glp-b :is(.head,#whoForm,.rvn-ctl){display:none}
+.gl-peek .glp-b .grid.g2{grid-template-columns:1fr}
