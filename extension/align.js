@@ -969,6 +969,146 @@ const PP_ALIGN = (() => {
     return { screen: framed >= 3, sides: framed, per, cov: +cov.toFixed(3) };
   }
 
+  // ---------- 11. artwork, logos, seals, flags and banners IN your photo (Ben, 2026-12-21) ----------
+  // A concert photo with an album cover on the big screen matched every website showing that
+  // album cover ("Same 98%"). The same goes for a protest sign, a logo on a wall, a flag, a banner
+  // or a seal on a podium: the other site has the artwork itself, not your photo of it.
+  // Such a copy fills only a part of your photo, just like a real copy cut to that part. What
+  // tells them apart is how exactly it fits. A real cut-out is the same pixels: every small part
+  // sits in place to about a tenth of a pixel. Artwork seen through a camera is never quite flat,
+  // straight or even (the angle, the lens, creases, a screen's own picture), so its parts sit a
+  // quarter pixel or more out of place however well the whole is lined up.
+  // off: how far the parts sit out of place, once size, turn and slant are allowed for (pixels).
+  // r: how closely a part fits once in place. Both are middle values, so a headline added to a
+  // real copy doesn't count. sure: it is the artwork. maybe: it could be (never called Same).
+  // Tuned on about 50 answered pairs and 300 cut-outs, then tried on 25 other pairs and 380 other cut-outs.
+  const INSET_MAX = 0.6;               // a copy showing more of your photo than this is never judged here
+  const INSET_BORDERLINE = 0.36;
+  function solveShift(ps) {            // how the parts moved: dx and dy each as a + b x + c y
+    const M = Array.from({ length: 3 }, () => [0, 0, 0]), vx = [0, 0, 0], vy = [0, 0, 0];
+    for (const p of ps) {
+      const c = [1, p.u, p.v];
+      for (let i = 0; i < 3; i++) { vx[i] += c[i] * p.dx; vy[i] += c[i] * p.dy; for (let j = 0; j < 3; j++) M[i][j] += c[i] * c[j]; }
+    }
+    const x = solveN(M, vx, 3), y = x && solveN(M, vy, 3);
+    return y ? [x, y] : null;
+  }
+  // On how many of the copy's four sides does your photo have one long straight edge right there
+  // (within 3%)? A copy cut from your photo by hand hardly ever ends on such an edge on 3 sides.
+  function framedSides(Abm, b) {
+    const f = Math.min(1, 640 / Math.max(Abm.width, Abm.height)), im = grayAt(Abm, f), w = im.w, h = im.h, g = im.g;
+    const px = (x, y) => g[Math.max(0, Math.min(h - 1, Math.round(y))) * w + Math.max(0, Math.min(w - 1, Math.round(x)))];
+    const x0 = b.x0 * f, x1 = b.x1 * f, y0 = b.y0 * f, y1 = b.y1 * f, room = Math.max(3, 0.03 * Math.min(x1 - x0, y1 - y0));
+    // each side: where it starts, the way along it, the way out of the copy, how long it is
+    const sides = [[x0, y0, 1, 0, 0, -1, x1 - x0], [x0, y1, 1, 0, 0, 1, x1 - x0], [x0, y0, 0, 1, -1, 0, y1 - y0], [x1, y0, 0, 1, 1, 0, y1 - y0]];
+    let n = 0;
+    for (const [sx, sy, ax, ay, ox, oy, len] of sides) {
+      let best = 0;
+      for (let off = -room; off <= room; off++) {
+        let up = 0, down = 0;
+        for (let i = 0; i < 24; i++) {
+          const t = len * (0.08 + 0.84 * i / 23), cx = sx + ax * t + ox * off, cy = sy + ay * t + oy * off;
+          let d = 0; for (const k of [2, 3, 4]) d += px(cx - ox * k, cy - oy * k) - px(cx + ox * k, cy + oy * k);
+          if (d >= 60) up++; else if (d <= -60) down++;
+        }
+        best = Math.max(best, up / 24, down / 24);
+      }
+      if (best >= 0.6) n++;
+    }
+    return n;
+  }
+  function inset(Abm, Bbm, T) {
+    const b = bounds(T, Bbm), { bw, bh } = sizes(T, Bbm);
+    const x0 = Math.max(0, b.x0), y0 = Math.max(0, b.y0), x1 = Math.min(Abm.width, b.x1), y1 = Math.min(Abm.height, b.y1);
+    const cov = Math.max(0, x1 - x0) * Math.max(0, y1 - y0) / (Abm.width * Abm.height);
+    const inB = Math.max(0, x1 - x0) * Math.max(0, y1 - y0) / Math.max(1, (b.x1 - b.x0) * (b.y1 - b.y0));
+    const res = { sure: false, maybe: false, cov, parts: 0, off: null, r: null };
+    if (cov >= INSET_MAX || inB < 0.85) return res;
+    // The copy ends exactly where a sign, a poster or a screen ends in your photo.
+    res.framed = framedSides(Abm, b) >= 3;
+    // Only the shared part, as sharp as the less sharp of the two pictures (and at the size the limits
+    // below were tuned for: Compare hands in full-size photos).
+    const f = Math.min(1, 1200 / Math.max(Abm.width, Abm.height), Bbm.width / bw, Bbm.height / bh), W = Math.round((x1 - x0) * f), H = Math.round((y1 - y0) * f);
+    if (W < 40 || H < 40) return res;
+    if (res.framed) res.maybe = true;
+    const grab = draw => {
+      const ctx = surface(W, H); ctx.imageSmoothingQuality = 'high'; draw(ctx);
+      const d = ctx.getImageData(0, 0, W, H).data, g = new Float32Array(W * H), m = new Uint8Array(W * H);
+      for (let i = 0, j = 0; j < g.length; i += 4, j++) { g[j] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; m[j] = d[i + 3] > 250 ? 1 : 0; }
+      return { w: W, h: H, g, m };
+    };
+    // Detail only: slightly softened (less JPEG noise), with the broad light and shade taken out.
+    const fine = im => { const s = blur(im, 1), l = blur(s, 4), o = new Float32Array(W * H); for (let i = 0; i < o.length; i++) o[i] = s.g[i] - l.g[i]; return o; };
+    const a = fine(grab(ctx => ctx.drawImage(Abm, -x0 * f, -y0 * f, Abm.width * f, Abm.height * f)));
+    const B0 = grab(ctx => drawCopy(ctx, Bbm, T, f, -x0, -y0)), q = fine(B0);
+    const S = 16, R = 4, N = S * S, K = 2 * R + 1, G = new Float32Array(K * K), parts = [];
+    // A very large shared part is sampled (every 2nd or 3rd position), so this stays quick.
+    const step = 8 * Math.max(1, Math.round(Math.sqrt(W * H / 250000)));
+    for (let ty = R; ty + S + R <= H; ty += step) for (let tx = R; tx + S + R <= W; tx += step) {
+      let out = false;
+      for (let y = ty - R; y < ty + S + R && !out; y += 2) for (let x = tx - R; x < tx + S + R; x += 2) if (!B0.m[y * W + x]) { out = true; break; }
+      if (out) continue;
+      let sa = 0, saa = 0, xx = 0, yy = 0, xy = 0;
+      for (let y = ty; y < ty + S; y++) for (let x = tx; x < tx + S; x++) {
+        const i = y * W + x, v = a[i], gx = a[i + 1] - a[i - 1], gy = a[i + W] - a[i - W];
+        sa += v; saa += v * v; xx += gx * gx; yy += gy * gy; xy += gx * gy;
+      }
+      const va = saa - sa * sa / N, tr = xx + yy, dt = Math.sqrt((xx - yy) ** 2 + 4 * xy * xy);
+      if (va / N < 16 || tr - dt < 0.15 * (tr + dt)) continue;      // plain, or one straight edge: can't tell where it sits
+      let best = -2, bx = 0, by = 0;
+      for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+        let sb = 0, sbb = 0, sab = 0;
+        for (let y = ty; y < ty + S; y++) { const ra = y * W, rb = (y + dy) * W + dx; for (let x = tx; x < tx + S; x++) { const u = q[rb + x]; sb += u; sbb += u * u; sab += u * a[ra + x]; } }
+        const vb = sbb - sb * sb / N, r = vb / N > 2 ? (sab - sa * sb / N) / Math.sqrt(va * vb) : -1;
+        G[(dy + R) * K + dx + R] = r;
+        if (r > best) { best = r; bx = dx; by = dy; }
+      }
+      if (Math.abs(bx) === R || Math.abs(by) === R) { parts.push({ r: best, edge: true }); continue; }
+      const at = (dx, dy) => G[(dy + R) * K + dx + R], l = at(bx - 1, by), r = at(bx + 1, by), u = at(bx, by - 1), d = at(bx, by + 1);
+      const sub = (p, n) => { const c = p - 2 * best + n; return c < 0 ? Math.max(-0.5, Math.min(0.5, 0.5 * (p - n) / c)) : 0; };
+      const px = sub(l, r), py = sub(u, d);
+      parts.push({ u: (tx + S / 2) / W - 0.5, v: (ty + S / 2) / H - 0.5, dx: bx + px, dy: by + py, r: Math.min(1, best - 0.25 * ((l - r) * px + (u - d) * py)) });
+    }
+    res.parts = parts.length;
+    const mid = v => v.sort((p, n) => p - n)[v.length >> 1];
+    const good = parts.filter(p => !p.edge && p.r > 0.6);
+    if (good.length < 10) return res;
+    let use = good;
+    for (let it = 0; it < 4; it++) {      // the worst fifth is left out of the fit each time
+      const c = solveShift(use); if (!c) return res;
+      for (const p of good) p.e = Math.hypot(c[0][0] + c[0][1] * p.u + c[0][2] * p.v - p.dx, c[1][0] + c[1][1] * p.u + c[1][2] * p.v - p.dy);
+      use = good.slice().sort((p, n) => p.e - n.e).slice(0, Math.max(10, Math.round(good.length * 0.8)));
+    }
+    const off = res.off = mid(good.map(p => p.e)), r = res.r = mid(parts.map(p => p.r));
+    // A strongly sharpened real cut-out can sit a third of a pixel off too, but then it fits almost
+    // perfectly (r), so close to the line both have to say so.
+    if (parts.length >= 30) {
+      // A sign seen at an angle also had to be stretched or slanted to line up (see COV_SMALL in pp-verdict.js).
+      const skew = Math.max(Math.abs((T.w || 1) / (T.h || 1) - 1), Math.abs(T.k || 0));
+      res.sure = off >= 0.4 || (off >= 0.28 && r < 0.975) || (off >= 0.17 && r < 0.935) || (off >= 0.22 && skew >= 0.06);
+      // Few parts to go by (a mostly blank wall) that all fit well: only a Maybe.
+      if (res.sure && parts.length < 100 && r >= 0.955) { res.sure = false; res.maybe = true; }
+      res.maybe = res.maybe || !res.sure && cov < INSET_BORDERLINE && ((off >= 0.22 && r < 0.985) || (off >= 0.12 && r < 0.965));
+    } else res.maybe = parts.length >= 15 && cov < INSET_BORDERLINE && off >= 0.3;
+    if (res.framed && !res.sure) res.maybe = true;
+    return res;
+  }
+
+  // Everything that can say a lined-up picture is NOT your photo, in one place: the photo-check
+  // worker, its stand-in on the page, the self test and the checker test all use this.
+  function marks(Abm, Bbm, T) {
+    const Sh = shot(Abm, Bbm, T);
+    const out = { uniq: Sh.rep.unique, rep: Sh.rep.repeated, backdrop: Sh.backdrop, logos: Sh.logos, place: Sh.place, spot: Sh.emblem || Sh.slice || Sh.pattern || Sh.skyOther, photo: Sh.photo, sky: Sh.sky ? 1 : undefined };
+    try { if (screen(Abm, Bbm, T).screen) out.screen = 1; } catch (e) { /* no answer */ }
+    try {
+      const I = inset(Abm, Bbm, T);
+      // The % shown is then how much of your whole photo lines up, not of the artwork alone.
+      if (I.sure) { out.art = 1; if (!out.logos && !out.place && !out.spot) out.photo = Math.min(1, I.cov * T.sc.lines); }
+      else if (I.maybe) out.inset = 1;
+    } catch (e) { /* no answer */ }
+    return out;
+  }
+
   // next round pick 7: where your photo (A) sits on the other picture (B), as shares of B.
   function whereOn(Abm, Bbm, T) {
     const { bw, bh } = sizes(T, Bbm), a = T.r * Math.PI / 180, cx = T.x + bw / 2, cy = T.y + bh / 2;
@@ -1582,5 +1722,5 @@ fn cy(y: i32) -> u32 { return u32(clamp(y, 0, i32(p.h) - 1)); }
     return B0;
   }
 
-  return { align, findCut, score, changes, spot, repeats, shot, skyOf, screen, grayOf, edgeCut, whereOn, place, drawCopy, bounds, reshape, sizes, mapPoint, ready, fast: () => !!W, gpu: gpuInUse, gpuKind: i => (i ? gpuKind(i) : GPU.kind || ''), gpuWhy: () => GPU.why + (Object.keys(CAL).length ? ' [' + Object.entries(CAL).map(([k, c]) => k + ' ' + (c.off ? 'off' : 'on') + (c.tries ? ' ' + Math.round(c.g / c.tries) + '/' + Math.round(c.c / c.tries) + ' ms' : '')).join(', ') + ']' : ''), _t: { detail, moment, features, match, W: () => W, grayOf, refine, refineGPU, gpuReady, featuresGPU, matchGPU, CAL } };
+  return { align, findCut, score, changes, spot, repeats, shot, skyOf, screen, inset, marks, grayOf, edgeCut, whereOn, place, drawCopy, bounds, reshape, sizes, mapPoint, ready, fast: () => !!W, gpu: gpuInUse, gpuKind: i => (i ? gpuKind(i) : GPU.kind || ''), gpuWhy: () => GPU.why + (Object.keys(CAL).length ? ' [' + Object.entries(CAL).map(([k, c]) => k + ' ' + (c.off ? 'off' : 'on') + (c.tries ? ' ' + Math.round(c.g / c.tries) + '/' + Math.round(c.c / c.tries) + ' ms' : '')).join(', ') + ']' : ''), _t: { detail, moment, features, match, W: () => W, grayOf, refine, refineGPU, gpuReady, featuresGPU, matchGPU, CAL } };
 })();

@@ -3582,7 +3582,7 @@ const FC = (() => {
       // A small picture that is too big to keep is left out (cutting it short would break it).
       const th = String(l.thumb || '');
       const base = { url: other ? c.url : l.url, key: other ? c.key : l.key, pk: pageKey(other ? c.url : l.url), site: other ? c.site : l.site, title: l.title || '', thumb: th.length <= 60000 ? th : '', img: l.img || '', engines: l.engines || [], exact: !!l.exact,
-        pct: l.pct, inl: l.inl, tiles: l.tiles, str: l.str, mid: l.mid, match: l.verdict, w: l.w, h: l.h, from: l.from || '', onPage: l.onPage || '', cover: l.cover ? 1 : 0, coverImg: l.cover ? l.coverImg || '' : '', cut: l.cut || undefined, scr: l.scr ? 1 : undefined, sky: l.sky ? 1 : undefined };
+        pct: l.pct, inl: l.inl, tiles: l.tiles, str: l.str, mid: l.mid, match: l.verdict, w: l.w, h: l.h, from: l.from || '', onPage: l.onPage || '', cover: l.cover ? 1 : 0, coverImg: l.cover ? l.coverImg || '' : '', cut: l.cut || undefined, scr: l.scr ? 1 : undefined, sky: l.sky ? 1 : undefined, inset: l.inset ? 1 : undefined, cov: typeof l.cov === 'number' ? l.cov : undefined };
       if (l.orig && !other) base.orig = l.orig;                 // the address the search site gave (tracking tags and all)
       if (c) {
         if (!base.thumb && c.thumb) base.thumb = c.thumb;
@@ -3932,10 +3932,10 @@ const FC = (() => {
   // 4.31: the photo check found an unanswered copy is another photo of the same place (only
   // logos / lettering line up, or a building from a few steps away). It goes to Removed, where
   // Put back still works. Only copies still waiting for an answer, never ones added by hand.
-  async function checkerRemove(id, pct) {
+  async function checkerRemove(id, pct, art) {
     const c = await DB.get('copies', id);
     if (!c || c.status !== 'new' || /by hand/.test(c.by || '')) return false;
-    c.status = 'removed'; c.answered = new Date().toISOString(); c.removedBy = 'checker'; c.otherShot = 1;
+    c.status = 'removed'; c.answered = new Date().toISOString(); c.removedBy = 'checker'; c.otherShot = 1; if (art) c.art = 1;
     if (typeof pct === 'number') c.pct = pct;
     await DB.put('copies', c); await recount(new Set([c.photo])); backupCopiesSoon(); touch('copies');
     return true;
@@ -4001,7 +4001,7 @@ const FC = (() => {
       before.push(JSON.parse(JSON.stringify(c)));
       // How PageProof is doing: your answers, answers changed later and copies put back.
       // 4.43: weak Maybes put away by themselves are not your answers (not counted, not learned from).
-      if (typeof PP_STATS !== 'undefined' && status !== 'skip' && c.status !== status && !['weakmaybe', 'weaksocial'].includes(extra.removedBy)) {
+      if (typeof PP_STATS !== 'undefined' && status !== 'skip' && c.status !== status && !['weakmaybe', 'weaksocial', 'oldart'].includes(extra.removedBy)) {
         PP_STATS.add('ans.' + status);
         if (c.status === 'removed' && status === 'new') PP_STATS.add('ans.putBack' + (c.removedBy ? '.' + c.removedBy : ''));
         else if (c.status !== 'new' && c.status !== 'later') PP_STATS.add('ans.changed');
@@ -4012,7 +4012,7 @@ const FC = (() => {
       if (!extra.removedBy) delete c.removedBy;
       Object.assign(c, extra);
       touchedPhotos.add(c.photo);
-      if (status === 'removed' && !['weakmaybe', 'weaksocial'].includes(extra.removedBy)) {
+      if (status === 'removed' && !['weakmaybe', 'weaksocial', 'oldart'].includes(extra.removedBy)) {
         if (!names.has(c.photo)) { const p = await DB.get('photos', c.photo); names.set(c.photo, p ? p.name : ''); }
         try { if (!RS_REJECT.find(c.url, names.get(c.photo), '')) { RS_REJECT.items.push({ url: c.url, pic: names.get(c.photo) || '', why: '' }); RS_REJECT.noteKey(c.url, names.get(c.photo) || '', ''); rejects++; } } catch (e) { /* lists not loaded */ }
       }
