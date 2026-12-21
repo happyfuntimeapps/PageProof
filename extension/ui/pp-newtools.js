@@ -333,7 +333,9 @@ function ntNames(f, base) {
   const ents = f.ents || [];
   const entOf = n => ents.find(e => e.n === n);
   const side = ents.filter(e => e.role === 'law' || e.role === 'service');
-  const names = [...new Set([...(f.names || []).filter(n => !side.some(e => e.n === n)), f.fbCompany, f.siteName].filter(Boolean)), ...side.map(e => e.n)].slice(0, 24);
+  // A company the pages only mention (a supplier, a partner) is listed, but isn't taken for the site's own.
+  const said = ents.filter(e => e.role === 'company' && !(f.names || []).includes(e.n));
+  const names = [...new Set([...(f.names || []).filter(n => !side.some(e => e.n === n)), f.fbCompany, f.siteName, ...said.map(e => e.n)].filter(Boolean)), ...side.map(e => e.n)].slice(0, 24);
   const svcN = side.filter(e => e.role === 'service').length;
   const enc = encodeURIComponent;
   const rows = names.map(n => {
@@ -343,6 +345,7 @@ function ntNames(f, base) {
     const t = ENT_TAG[role] || ['', ''];
     const tag = role === 'brand' ? `<span class="tag blue" title="${esc(e.mark === 'dba' ? 'The site says it trades under this name' : 'Shown with a ' + (e.mark || '™') + ' mark: a brand. Search it in the USPTO to find the company that owns it.')}">${e.mark === 'dba' ? 'Trades as' : (e.mark || '™') + ' brand mark'}</span>`
       : role === 'service' ? `<span class="tag grey" title="Works for the site (hosting, web design, SEO, payments, ads). Not the owner.">Service company</span>`
+      : said.includes(e) ? '<span class="tag grey" title="A page on the site mentions this company. Nothing says it runs the site.">Only mentioned</span>'
       : t[1] ? `<span class="tag ${t[0]}">${t[1]}</span>` : '';
     const kind = role === 'law' ? '' : `<span class="tag ${co ? 'ok' : 'grey'}">${co ? 'company' : 'brand or DBA'}</span>`;
     const from = n === f.fbCompany && f.fbInfo ? 'Facebook Page transparency' : e ? e.src : n === f.siteName && !(f.names || []).includes(n) ? 'The site\'s own name' : src(n);

@@ -4274,7 +4274,8 @@ const FC = (() => {
   // own pages name, each with the sentence it came from and what it is to the site: the owner, maybe
   // the owner (a parent), a brand mark (™ / ®), their lawyer, or a service company (hosting, web
   // design / SEO, payments, ads) that works for the site but doesn't own it.
-  const ENT_V = 1;
+  // 2: 2026-12-21, only the words a visitor can see are read (never code), so older reads are done again.
+  const ENT_V = 2;
   const CO_END = "(?:L\\.L\\.L\\.P\\.|LLLP|L\\.L\\.C\\.|LLC|PLLC|LLP|L\\.L\\.P\\.|L\\.P\\.|LP|P\\.L\\.C\\.|PLC|P\\.C\\.|P\\.A\\.|L\\.C\\.|Inc\\.?|Incorporated|Ltd\\.?|Limited|Corp\\.?|Corporation|Co\\.|Company|GmbH|Holdings|Law Group|Law Firm|& Associates|Attorneys at Law)";
   const CO_WORD = "(?:[A-Z0-9][\\w&'’.-]*|&|and|of|the|de|du)";
   const CO_RX = () => new RegExp("((?:[A-Z0-9][\\w'’.-]*)(?:,?\\s" + CO_WORD + "){0,6}?,?\\s" + CO_END + "(?:,?\\s(?:L\\.L\\.C\\.|LLC|Inc\\.?|P\\.A\\.|P\\.C\\.|Ltd\\.?|LLP|PLLC|L\\.P\\.))?)(?![\\w])", 'g');
@@ -4296,7 +4297,43 @@ const FC = (() => {
     b = b < 0 || b > 220 ? Math.min(text.length, i + len + 160) : i + len + b + 1;
     return clean(text.slice(a, b)).slice(0, 320);
   }
-  const tidyCo = n => clean(n).replace(LEAD_JUNK, '').replace(/^[,;:\s"“”'’-]+|[,;:\s"“”'’-]+$/g, '');
+  // "2011-2014 Twitter, Inc." and "Copyright 2026 X LLC": the years are never part of the name.
+  const YEARS = "(?:19|20)\\d{2}(?:\\s*[-–—,]\\s*(?:(?:19|20)?\\d{2}|present))*";
+  const LEAD_YEARS = new RegExp('^(?:(?:copyright|©|\\(c\\))\\s*)+(?:' + YEARS + ',?\\s+)?|^(?:19|20)\\d{2}\\s*[-–—,]\\s*(?:(?:19|20)?\\d{2}|present),?\\s+', 'i');
+  const C_LINE = new RegExp('(?:©|\\(c\\)|\\bcopyright)\\s*(?:©|\\(c\\))?\\s*(?:' + YEARS + ',?)?\\s*(?:by\\s+)?$', 'i');
+  // © lines that aren't the site's own: a photo credit, a theme, a map.
+  const C_OTHER = /\b(?:photos?|images?|pictures?|video|theme|template|design|fonts?|icons?|maps?|data|courtesy)\b[^.]{0,20}$/i;
+  const CO_TAIL = /[,\s]+(?:inc|incorporated|llc|l\.l\.c|ltd|limited|corp|corporation|company|co|plc|gmbh|pbc)\.?$/i;
+  // A name that is only a big platform or the maker of shared website code ("Twitter, Inc", "jQuery
+  // Foundation"), on a site that isn't theirs.
+  const ONLY_SERVICE = new RegExp(SERVICE_COS.source.replace(/\\b$/, '$'), 'i');
+  const CODE_MAKERS = /^(?:the )?(?:jquery|jquery foundation|js foundation|openjs foundation|dojo foundation|bootstrap|bootstrap authors|font ?awesome|fonticons)(?: and other contributors)?$/i;
+  function notTheirs(n, site) {
+    const b = clean(n).replace(LEAD_YEARS, '').replace(CO_TAIL, '');
+    if (!ONLY_SERVICE.test(b) && !CODE_MAKERS.test(b)) return false;
+    return !(site && baseOf(site).split('.')[0].replace(/[^a-z0-9]/g, '') === b.toLowerCase().replace(/[^a-z0-9]/g, ''));
+  }
+  // Words that came out of a page's code, not off the page (saved by reads before 2026-12-21).
+  const CODEY = /\/\*|\*\/|[{[,]\s*\\?"[\w@-]+\\?"\s*:|\bfunction\s*\(|\blicen[sc]ed under\b|\bgetbootstrap\b|<\/?script|!important/i;
+  // A company a page only mentions isn't the site's company. It counts when it's in the footer or the
+  // Terms, or its name is like the site's own.
+  function coSure(e, f) {
+    if (e.role !== 'company') return e.role === 'owner' || e.role === 'maybe';
+    if (/footer|Terms/.test(e.src || '')) return true;
+    const flat = t => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const own = [flat(baseOf(f.site || '').split('.')[0]), flat(f.siteName)].filter(x => x.length > 3);
+    const words = clean(e.n).replace(CO_TAIL, '').replace(/^the\s+/i, '');
+    const all = flat(words), first = flat(words.split(' ')[0]);
+    return own.some(o => (all.length > 3 && (o.includes(all) || all.includes(o))) || (first.length > 4 && o.startsWith(first)));
+  }
+  // The words of a page (or its footer) as a visitor sees them: no scripts, styles or templates.
+  function wordsOf(el) {
+    if (!el) return '';
+    const c = el.cloneNode(true);
+    for (const x of c.querySelectorAll('script, style, template, svg, iframe, textarea')) x.replaceWith(' ');
+    return clean(c.textContent);
+  }
+  const tidyCo = n => clean(n).replace(LEAD_YEARS, '').replace(LEAD_JUNK, '').replace(/^[,;:\s"“”'’-]+|[,;:\s"“”'’-]+$/g, '');
   // text: the page's words; label: which page; footer: only the footer was read (home page, the copy's page)
   function entsIn(text, label) {
     const out = [];
@@ -4310,19 +4347,24 @@ const FC = (() => {
       out.push({ key, n, role, why, src: label, q: sentenceAt(text, i, len), ...(extra || {}) });
     };
     for (const m of text.matchAll(CO_RX())) {
-      const n = tidyCo(m[1]), i = m.index + m[0].indexOf(m[1]);
+      const i0 = m.index + m[0].indexOf(m[1]);
+      let n = tidyCo(m[1]);
+      if (C_LINE.test(text.slice(Math.max(0, i0 - 30), i0).replace(/\s*[-–—,]\s*$/, ' '))) n = n.replace(/^(?:19|20)\d{2},?\s+/, '');   // "© 2026 X LLC"
+      const at = m[1].indexOf(n), i = i0 + Math.max(0, at);
       const before = text.slice(Math.max(0, i - 120), i), around = text.slice(Math.max(0, i - 160), i + n.length + 120);
-      const after = text.slice(i + m[1].length, i + m[1].length + 60);
+      const after = text.slice(i0 + m[1].length, i0 + m[1].length + 60);
+      const cl = C_LINE.exec(before.replace(/\s*[-–—]\s*$/, ' '));
       const bare = n.replace(/,?\s+\S+$/, '');
       let role = 'company', why = 'Company named';
       if (LAW_END.test(n) && (/Law|Attorneys/.test(n) || LAW_NEAR.test(around))) { role = 'law'; why = 'A law firm'; }
       else if (SERVICE_COS.test(bare) || SERVICE_COS.test(n)) { role = 'service'; why = 'A big service company'; }
+      else if (cl && !C_OTHER.test(before.slice(0, cl.index))) { role = 'owner'; why = 'In the site\'s © line'; }
       else if (OWNER_NEAR.test(before)) { role = 'owner'; why = 'Runs the site'; }
       else if (/^\s*\(\s*(?:the\s+)?["“]?(?:we|us|our|company)\b/i.test(after) || /^,?\s+(?:a|an)\s+[A-Z][a-z]+(?:\s[A-Z][a-z]+)?\s+(?:limited liability company|corporation|company|LLC)/.test(after)) { role = 'owner'; why = 'Calls itself "we"'; }
       else if (PARENT_NEAR.test(before)) { role = 'maybe'; why = 'Maybe the owner (a parent company)'; }
       else if (SERVICE_NEAR.test(text.slice(Math.max(0, i - 90), i + n.length + 60))) { role = 'service'; why = 'Works for the site (hosting, design, payments, ads)'; }
       else if (LAW_NEAR.test(before.slice(-60))) { role = 'law'; why = 'A law firm'; }
-      add(n, role, why, i, m[1].length);
+      add(n, role, why, i, n.length);
     }
     for (const m of text.matchAll(/\b(?:d\/b\/a|dba|doing business as|trading as)\s+["“]?([A-Z][\w&'’ .-]{2,50}?)["”]?(?=[,.;)]|\s+(?:and|or)\b)/g)) add(m[1], 'brand', 'Trades as', m.index, m[0].length, { mark: 'dba' });
     for (const m of text.matchAll(TM_OF_RX)) {
@@ -4343,10 +4385,32 @@ const FC = (() => {
     if (manual && manual.entity) return { n: manual.entity, why: 'You checked it in Find the company', src: 'Find the company' };
     if (!f) return null;
     if (f.fbInfo && f.fbInfo.company) return { n: f.fbInfo.company, why: 'Confirmed Page owner on their Facebook page', src: 'Facebook Page transparency' };
-    const e = (f.ents || []).filter(x => x.role === 'owner' || x.role === 'maybe' || x.role === 'company').sort((a, b) => ENT_ORDER[a.role] - ENT_ORDER[b.role])[0];
+    const e = (f.ents || []).filter(x => coSure(x, f)).sort((a, b) => ENT_ORDER[a.role] - ENT_ORDER[b.role])[0];
     if (e) return { n: e.n, why: e.why, src: e.src, q: e.q };
     if (f.registrant && /\b(LLC|Inc|Ltd|Corp|Corporation|Company|Co\.)\b/.test(f.registrant)) return { n: f.registrant, why: 'Owner of the domain', src: 'Domain records' };
     return null;
+  }
+  // 2026-12-21: names saved from a page's code ("Company: 2011-2014 Twitter, Inc.", the licence note inside
+  // Bootstrap) are taken out of a saved read. Returns true when something was wrong.
+  function cleanFacts(f) {
+    if (!f || (f.ev || 0) >= ENT_V) return false;
+    const had = f.ents || [], bad = new Set(), same = n => clean(n).toLowerCase();
+    f.ents = had.filter(e => { if (!CODEY.test(e.q || '')) return true; bad.add(same(e.n)); return false; });
+    for (const e of f.ents) if (e.role === 'company' && !coSure(e, f)) bad.add(same(e.n));
+    const wrong = n => n !== f.registrant && n !== f.fbCompany && (f.nameFrom || {})[n] !== 'Added by you' && (bad.has(same(n)) || notTheirs(n, f.site));
+    const names = (f.names || []).filter(n => !wrong(n)), n0 = (f.names || []).length;
+    const c0 = (f.clues || []).length;
+    f.clues = (f.clues || []).filter(c => c.kind !== 'doc' || !wrong(clean(c.value).replace(/^“©\s*|”$/g, '')));
+    f.names = names;
+    return f.ents.length !== had.length || names.length !== n0 || f.clues.length !== c0;
+  }
+  // Once per computer: every saved site is put right straight away (they are also read again, slowly).
+  async function fixSiteNames() {
+    if (await meta.get('siteNameFix')) return 0;
+    let n = 0;
+    for (const f of await DB.all('sites')) if (cleanFacts(f)) { await DB.put('sites', f); n++; }
+    await meta.set('siteNameFix', new Date().toISOString());
+    return n;
   }
   async function facts(site) { const f = await DB.get('sites', site); return f && !f.partial ? f : null; }
   const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
@@ -4397,10 +4461,10 @@ const FC = (() => {
           walk(JSON.parse(s.textContent));
         } catch (e) { /* not valid */ }
       }
-      const text = clean((doc.body && doc.body.textContent) || '');
+      const text = wordsOf(doc.body);
       for (const m of text.matchAll(/(?:©|\(c\)|copyright)\s*(?:(?:19|20)\d{2}\s*(?:[-–]\s*(?:19|20)?\d{2,4})?\s*,?\s*)?([A-Z][A-Za-z0-9&.,' -]{2,70}?)(?=\s*(?:\.|\||All rights|$|Powered|Privacy|Terms|·|-\s))/g)) {
         const n = clean(m[1]).replace(/[.,\s-]+$/, '');
-        if (n.length > 2 && !GENERIC_NAME.test(n) && !f.names.includes(n)) { f.names.push(n); addClue('doc', 'Company name in the footer', '“© ' + n + '”', label); }
+        if (n.length > 2 && !GENERIC_NAME.test(n) && !notTheirs(n, site) && !C_OTHER.test(text.slice(Math.max(0, m.index - 40), m.index)) && !f.names.includes(n)) { f.names.push(n); addClue('doc', 'Company name in the footer', '“© ' + n + '”', label); }
       }
       for (const co of FOOTER_COMPANIES) if (text.includes(co) && !f.names.includes(co) && /(©|copyright|owned|operated|part of|a division|member of|network)/i.test(text.slice(Math.max(0, text.indexOf(co) - 200), text.indexOf(co) + 200))) { f.names.push(co); addClue('doc', 'Company named on the site', co, label); }
       for (const a of doc.querySelectorAll('a[href]')) {
@@ -4417,7 +4481,7 @@ const FC = (() => {
       {
         const legal = /Terms|Privacy|About|Contact/.test(label);
         const foot = legal ? null : doc.querySelector('footer, [role="contentinfo"], #footer, .footer, .site-footer');
-        const words = legal ? text : foot ? clean(foot.textContent || '') : '';
+        const words = legal ? text : foot ? wordsOf(foot) : '';
         if (words) for (const e of entsIn(words, label + (legal ? '' : ' footer'))) {
           const was = f.ents.find(x => x.key === e.key);
           if (was) { if (ENT_ORDER[e.role] < ENT_ORDER[was.role]) Object.assign(was, e); continue; }
@@ -4439,8 +4503,10 @@ const FC = (() => {
     for (const [k, re] of Object.entries(want)) {
       let url = '';
       if (doc) for (const a of doc.querySelectorAll('a[href]')) {
-        const t = (a.textContent || '') + ' ' + a.getAttribute('href');
-        if (re.test(t)) { try { const u = new URL(a.getAttribute('href'), hp.url); if (u.hostname.replace(/^www\./, '') === site.replace(/^www\./, '') || u.hostname.endsWith('.' + baseOf(site))) { url = u.href; break; } } catch (e) { /* bad link */ } }
+        // A short link or a plain address, never a headline ("What we know about ...") or a dated article.
+        try { const u = new URL(a.getAttribute('href'), hp.url), t = clean(a.textContent), last = u.pathname.replace(/\/+$/, '').split('/').pop();
+          if (/\/(19|20)\d{2}\//.test(u.pathname) || !((t.length <= 40 && re.test(t)) || (last.length <= 40 && re.test(last)))) continue;
+          if (u.hostname.replace(/^www\./, '') === site.replace(/^www\./, '') || u.hostname.endsWith('.' + baseOf(site))) { url = u.href; break; } } catch (e) { /* bad link */ }
       }
       if (!url) url = home + (k === 'about' ? 'about' : k === 'contact' ? 'contact' : k === 'terms' ? 'terms' : 'privacy-policy');
       const pg = await read(url, LABEL[k]);
@@ -4448,7 +4514,7 @@ const FC = (() => {
     }
     f.ents.sort((a, b) => ENT_ORDER[a.role] - ENT_ORDER[b.role]);
     // Only names that point at the owner join Site owners (a privacy page's plain company names are often vendors).
-    for (const e of f.ents) if (e.role === 'owner' || e.role === 'maybe' || e.role === 'brand' || (e.role === 'company' && !/Privacy/.test(e.src))) {
+    for (const e of f.ents) if (e.role === 'owner' || e.role === 'maybe' || e.role === 'brand' || (coSure(e, f) && !/Privacy/.test(e.src))) {
       if (!f.names.includes(e.n)) f.names.push(e.n);
       (f.nameFrom = f.nameFrom || {})[e.n] = f.nameFrom[e.n] || e.src;
       if (e.role === 'owner' || e.role === 'maybe') addClue('doc', e.why + ' (' + e.src + ')', e.n, e.src);
@@ -4755,6 +4821,6 @@ const FC = (() => {
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, crossDoubles, xOwnerSet, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine,
-    isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, embedFrom, picHost, ownHosting, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, ADULT_WHY, WALL_WHY, LIST_ADULT_WHY, LIST_GAMBLE_WHY, X_SUSP_WHY, X_DEL_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners, entsIn, siteCompany, readSiteFacebook, ENT_V,
+    isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, embedFrom, picHost, ownHosting, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, ADULT_WHY, WALL_WHY, LIST_ADULT_WHY, LIST_GAMBLE_WHY, X_SUSP_WHY, X_DEL_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners, entsIn, siteCompany, coSure, cleanFacts, fixSiteNames, readSiteFacebook, ENT_V,
     countDrive, otherKind, backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };
 })();

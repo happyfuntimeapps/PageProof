@@ -13,6 +13,11 @@ const PAGES = {
   '/terms': '<html><body><p>This website is owned and operated by Harborline Media Group LLC, a Florida limited liability company ("we", "us"). Legal notices may be sent to our counsel, Calder &amp; Finch, PLLC, Attorneys at Law. Harborline Daily™ and the wave logo are trademarks of Harborline Media Group LLC. Google Play is a trademark of Google LLC.</p></body></html>',
   '/privacy-policy': '<html><body><p>Our servers are hosted by Bluewave Hosting, Inc. in Virginia. Payments are processed by Stripe, Inc. We use Google Analytics from Google LLC.</p></body></html>',
   '/about': '<html><body><p>Harborline Daily is part of the Bayside Holdings, P.A. family of local publications.</p></body></html>',
+  '/blog/': '<html><head><style>/*! * Bootstrap v3.1.1 * Copyright 2011-2014 Twitter, Inc. * Licensed under MIT */</style></head><body><a href="/blog/2026/09/story.html">What we know about the councilman</a><script>/*! * Bootstrap v3.1.1 (http://getbootstrap.com) * Copyright 2011-2014 Twitter, Inc. * Licensed under MIT */</script><script>/*! jQuery v1.11 | (c) 2005, 2014 jQuery Foundation, Inc. */</script><footer><script>/* Copyright 2011-2014 Twitter, Inc. */</script>Five Towns</footer></body></html>',
+  '/blog/2026/09/story.html': '<html><body><p>Rocket Widgets, Inc. is in the story.</p></body></html>',
+  '/blog/contact': '<html><body><p>Write to us.</p><script>/*! * Bootstrap v3.1.1 * Copyright 2011-2014 Twitter, Inc. * Licensed under MIT */</script></body></html>',
+  '/shop/': '<html><body><a href="/shop/about">Our Company</a><footer>© 2026 Bigshop Example Inc. All Rights Reserved.</footer></body></html>',
+  '/shop/about': '<html><body><p>We are proud to work with Tiny Supplier LLC on fruit.</p><script>x=[{"path":"/The-Ugly-Co","title":"The Ugly Company","target":"_self"}]</script></body></html>',
 };
 (async () => {
   const srv = http.createServer((q, r) => { const b = PAGES[q.url.split('?')[0]]; r.writeHead(b ? 200 : 404, { 'content-type': 'text/html' }); r.end(b || 'not found'); }).listen(0);
@@ -51,7 +56,34 @@ const PAGES = {
   ok(roles['Harborline Media Group LLC'] === 'owner' && roles['Bayside Holdings, P.A.'] === 'maybe' && roles['RankRise Digital LLC'] === 'service' && roles['Calder & Finch, PLLC'] === 'law' && roles['Bluewave Hosting, Inc.'] === 'service', 'the site read keeps every name with its role: ' + JSON.stringify(roles));
   ok(!roles['Acme Rockets, Inc.'] && !roles['Apple Inc.'], 'companies in the article text itself are not read (home page: footer only)');
   ok(f.names.includes('Harborline Media Group LLC') && !f.names.includes('Bluewave Hosting, Inc.') && !f.names.includes('Calder & Finch, PLLC') && !f.names.includes('RankRise Digital LLC'), 'service companies and law firms never join the owner names (Site owners)');
-  ok(f.ev === 1 && (await page.evaluate(() => FC.siteCompany({ ents: [{ n: 'Bluewave Hosting, Inc.', role: 'service' }, { n: 'X Media LLC', role: 'owner', why: 'Runs the site' }] }).n)) === 'X Media LLC', 'the company shown for a site is the owner, never a service company');
+  ok(f.ev === 2 && (await page.evaluate(() => FC.siteCompany({ ents: [{ n: 'Bluewave Hosting, Inc.', role: 'service' }, { n: 'X Media LLC', role: 'owner', why: 'Runs the site' }] }).n)) === 'X Media LLC', 'the company shown for a site is the owner, never a service company');
+
+  // 2026-12-21 (Ben: "Company: 2011-2014 Twitter, Inc." on a site that has nothing to do with Twitter;
+  // walmart.com was "Ugly Company"): only words a visitor can see count, never code; years are not part
+  // of a name; a company a page only mentions is not the site's company.
+  const w = await page.evaluate(async b => {
+    const at = p => { globalThis.PP_LOOKUP_HOME = () => b + p; };
+    at('/blog'); const blog = await FC.lookup('fivetowns-example.com', '');
+    at('/shop'); const shop = await FC.lookup('bigshop-example.com', '');
+    const E = (t, l) => FC.entsIn(t, l || 'Home page footer').map(e => e.n + '|' + e.role);
+    const old = { site: 'old-example.com', ev: 1, names: ['Twitter, Inc', '2011-2014 Twitter, Inc.', 'Old Example News'], nameFrom: {}, clues: [{ kind: 'doc', title: 'Company name in the footer', value: '“© Twitter, Inc”', src: 'Home page' }, { kind: 'mail', title: 'Contact details', value: 'a@old-example.com' }],
+      ents: [{ key: 'a', n: '2011-2014 Twitter, Inc.', role: 'company', src: 'Contact page', q: '/*! * Bootstrap v3.1.1 (http://getbootstrap.com) * Copyright 2011-2014 Twitter, Inc. * Licensed under MIT' }] };
+    const old2 = { site: 'walmart.com', ev: 1, names: ['Ugly Company', 'Walmart Inc.'], clues: [], ents: [{ n: 'Ugly Company', role: 'company', src: 'About page', q: '{"path":"/veterans/The-Ugly-Co","exitLink":"","title":"The Ugly Company","target":"_self"' }, { n: 'Walmart Inc.', role: 'company', src: 'About page', q: '© 2026 Walmart Inc. All Rights Reserved.' }] };
+    const good = { site: 'good-example.com', ev: 1, names: ['Harbor Media LLC'], clues: [], ents: [{ n: 'Harbor Media LLC', role: 'owner', src: 'Terms of service', q: 'This site is run by Harbor Media LLC.' }] };
+    const before = JSON.stringify(good);
+    await FC.DB.put('sites', old); await FC.meta.set('siteNameFix', ''); const n = await FC.fixSiteNames(), again = await FC.fixSiteNames();
+    const o = await FC.facts('old-example.com');
+    FC.cleanFacts(old2);
+    return { blog, blogCo: FC.siteCompany(blog), shop, shopCo: FC.siteCompany(shop), n, again, o, oCo: FC.siteCompany(o), wm: (FC.siteCompany(old2) || {}).n, wmNames: old2.names, good: FC.cleanFacts(good) === false && JSON.stringify(good) === before,
+      y1: E('© 2026 Harborline LLC. All rights reserved.'), y2: E('Copyright 2011-2014 Twitter, Inc.'), y3: E('Copyright © 2019 – 2026 Harborline Media Group LLC'), y4: E('Photo © 2026 Getty Pictures, Inc. used here'), y5: E('Made by 2020 Companies LLC') };
+  }, base);
+  ok(!w.blogCo && !/Twitter|jQuery/i.test(JSON.stringify([w.blog.names, w.blog.ents, w.blog.clues])), 'a site with Bootstrap and jQuery inside is not "Twitter, Inc.": ' + JSON.stringify([w.blogCo, w.blog.names]));
+  ok(!w.blog.about && !/Rocket Widgets/.test(JSON.stringify(w.blog.ents)), 'a headline with "about" in it is not taken for the About page');
+  ok(w.shopCo && w.shopCo.n === 'Bigshop Example Inc.' && !/Ugly/.test(JSON.stringify(w.shop.ents)), 'a name inside the page\'s data is not read, the © line is: ' + JSON.stringify([w.shopCo, w.shop.ents]));
+  ok(w.shop.ents.some(e => e.n === 'Tiny Supplier LLC') && !w.shop.names.includes('Tiny Supplier LLC'), 'a company the About page only mentions is listed but never joins the owner names');
+  ok(w.n >= 1 && w.again === 0 && !w.oCo && w.o.names.join() === 'Old Example News' && w.o.clues.length === 1, 'wrong names already saved are taken off once: ' + JSON.stringify([w.n, w.o.names, w.o.clues]));
+  ok(w.wm === 'Walmart Inc.' && w.wmNames.join() === 'Walmart Inc.' && w.good, 'the right names already saved stay: ' + w.wm);
+  ok(w.y1[0] === 'Harborline LLC|owner' && w.y2.join() === 'Twitter, Inc.|service' && w.y3[0] === 'Harborline Media Group LLC|owner' && !/owner/.test(w.y4.join()) && w.y5[0] === '2020 Companies LLC|company', 'years come off the name, a photo credit is not the owner: ' + JSON.stringify([w.y1, w.y2, w.y3, w.y4, w.y5]));
 
   // Find the company page
   await page.goto(url('app.html#who?site=harborline-example.com')); await page.waitForTimeout(2500);
