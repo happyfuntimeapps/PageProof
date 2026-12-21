@@ -1550,6 +1550,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   // 2026-12-17: sticky column titles sit exactly under the top bar, whatever its height, so no
   // strip of a row peeks through between them while scrolling (--top-h was never set, 61px guess).
   { const tb = document.querySelector('.top'); if (tb && window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--top-h', Math.floor(tb.getBoundingClientRect().height) + 'px')).observe(tb); }
+  // The glass look's Auto level (theme.js): the full look with blur on a Strong computer that has
+  // memory to spare, the lighter look with no blur on the others (the three team laptops).
+  ppHardware().then(h => { const v = h.level === 'Strong' && !h.limits.trim ? 'full' : 'light'; api.storage.local.get('ppGlassAuto').then(r => { if (r.ppGlassAuto !== v) api.storage.local.set({ ppGlassAuto: v }); }); }).catch(() => {});
   // Never let a slow folder keep the page blank: draw after 3 seconds at most, and again once the lists are in.
   let listsIn = false;
   const lists = RS_LISTS.load().catch(() => {}).then(() => { listsIn = true; });

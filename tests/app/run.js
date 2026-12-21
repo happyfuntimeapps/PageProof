@@ -35,6 +35,7 @@ FILES.push('checks-biglists.js'); TIMES['checks-biglists.js'] = 45;
 FILES.push('checks-fasterdefault.js'); TIMES['checks-fasterdefault.js'] = 15;
 FILES.push('checks-speed2.js'); TIMES['checks-speed2.js'] = 40;
 FILES.push('checks-pintab.js'); TIMES['checks-pintab.js'] = 15;
+FILES.push('checks-glass.js'); TIMES['checks-glass.js'] = 25;
 const RUN = pick();
 let bad = 0;
 for (const f of RUN) {

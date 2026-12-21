@@ -9,7 +9,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // Every page with its own look loads the shared look last.
   for (const f of ['app.html', 'popup.html', 'runner.html', 'compare.html', 'convert.html', 'inspect.html', 'markup.html', 'revsearch.html', 'verify.html']) {
     const links = [...fs.readFileSync(path.join(ext, f), 'utf8').matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m => m[1]);
-    const own = links.filter(l => !/^ui\/calm(-[a-z]+)?\.css$/.test(l));   // the page layouts of the calm look (app.html) build on the shared look
+    const own = links.filter(l => !/^ui\/calm(-[a-z]+)?\.css$/.test(l) && l !== 'ui/glass.css');   // the glass look (2026-12-21) sits on top of it, switched by Settings   // the page layouts of the calm look (app.html) build on the shared look
     ok(own[own.length - 1] === 'ui/win11.css' && links.indexOf('ui/calm.css') !== 0, f + ' loads the shared calm look last');
   }
   const { ctx, url } = await start();
@@ -39,7 +39,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(r.navRadius === '4px' && r.btnRadius === '4px' && r.cardRadius === '8px', `Controls have 4 px corners and cards 8 px (${r.navRadius}, ${r.btnRadius}, ${r.cardRadius})`);
   ok(r.cog, 'Settings has the cogwheel icon');
   ok(new Set(r.icons).size === 6, 'Each menu item has its own icon colour');
-  ok(r.sideBg === 'rgba(0, 0, 0, 0)', 'The menu has no panel behind it');
+  ok(r.sideBg === 'rgba(0, 0, 0, 0)' || /^rgba\(.*, 0?\.\d+\)$/.test(r.sideBg), 'The menu has no solid panel behind it (clear, or see-through glass): ' + r.sideBg);
   // Status tiles: top right beside the title, name + one line each.
   await page.waitForTimeout(1500);
   const t = await page.evaluate(() => { const e = document.getElementById('statusLine'); return { inHead: !!e.closest('.head .headact'), first: e.parentNode.firstElementChild === e, n: e.querySelectorAll('.stile').length, names: [...e.querySelectorAll('.stile .stx > b')].map(b => b.textContent), signs: e.querySelectorAll('.stile .sico').length }; });
@@ -64,7 +64,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const tool = await ctx.newPage();
   await tool.goto(url('inspect.html')); await tool.waitForFunction(() => document.documentElement.dataset.theme === 'dark', null, { timeout: 10000 }); await tool.waitForTimeout(300);
   const tv = await tool.evaluate(() => { const g = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim(); const probe = document.createElement('i'); probe.style.color = 'var(--t-surface)'; document.body.append(probe); const c = getComputedStyle(probe).color; probe.remove(); return { surf: c, font: getComputedStyle(document.body).fontFamily, bg: g('--bg') }; });
-  ok(tv.surf === 'rgb(43, 43, 43)' && /^Lexend/.test(tv.font) && tv.bg === '#202020', 'Tool pages use the same colours and font: ' + tv.surf);
+  ok(/* calm grey or the glass look's dark glass */ (x => x === 'rgb(43, 43, 43)' || (x.match(/\d+/g) || []).slice(0, 3).every(v => +v < 64))(tv.surf) && /^Lexend/.test(tv.font) && tv.bg === '#202020', 'Tool pages use the same colours and font: ' + tv.surf);
   await page.evaluate(() => chrome.storage.local.set({ ppTheme: 'light' }));
   await ctx.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);

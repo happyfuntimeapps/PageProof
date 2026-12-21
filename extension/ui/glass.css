@@ -1,0 +1,125 @@
+/* =====================================================================================
+   The glass look (2026-12-21, Ben's picks from the glass design sheet). Loaded LAST, after
+   win11.css and the calm files, and only does anything while <html> carries the class "glass"
+   (theme.js sets it: Settings › General › Look › Glass = Auto, Full, Light or Off).
+
+   How it stays fast: almost everything sits on one still wallpaper, so "glass" here is a
+   see-through fill over that wallpaper, never a live blur. Only small menus and boxes that are
+   open for a moment (dropdowns, ⋯ menus, the Stolen questions, the picked bar, keys, hover help,
+   toasts) get a real blur, and only on the Full level (html.glass-blur).
+
+   Stays solid on purpose: copy rows and every long list (so thousands of rows scroll smoothly),
+   the top bar (Dec 17: never see-through), warnings and coloured tags, photo backdrops (neutral
+   grey, so a picture's colours are judged right). Never glass: evidence packs, PDFs, reports,
+   anything printed, the hidden search tabs, the video bar on Instagram/Facebook.
+   ===================================================================================== */
+
+/* ---------- 1 the wallpaper (five tints, painted once, never moves) ---------- */
+html.glass{
+  --gl-base:#EDF0F5;
+  --gl-wall:radial-gradient(1500px 950px at 6% -8%,rgba(0,120,212,.34),transparent 62%),radial-gradient(1200px 850px at 102% -4%,rgba(136,84,208,.28),transparent 62%),radial-gradient(1400px 900px at 58% 112%,rgba(0,170,160,.20),transparent 62%);
+  --gl-card:rgba(255,255,255,.62); --gl-card2:rgba(255,255,255,.38); --gl-edge:rgba(255,255,255,.78); --gl-hi:rgba(255,255,255,.95);
+  --gl-sh:0 4px 20px rgba(24,44,84,.08); --gl-side:rgba(255,255,255,.42); --gl-acr:rgba(250,251,253,.86); --gl-veil:rgba(255,255,255,.55);
+  --gl-solid:#FFFFFF; --gl-head:#F2F5FA; --gl-inset:rgba(30,55,100,.06); --gl-photo:#E6E8EC;
+  /* 12: faint grey one step darker, so it still reads on the bluest corner of the wallpaper */
+  --faint:#575757;
+}
+html.glass[data-gltint="violet"]{--gl-base:#F0EEF6;--gl-wall:radial-gradient(1500px 950px at 6% -8%,rgba(120,80,210,.32),transparent 62%),radial-gradient(1200px 850px at 102% -4%,rgba(200,90,180,.20),transparent 62%),radial-gradient(1400px 900px at 58% 112%,rgba(90,110,220,.18),transparent 62%)}
+html.glass[data-gltint="teal"]{--gl-base:#EAF2F1;--gl-wall:radial-gradient(1500px 950px at 6% -8%,rgba(0,150,140,.30),transparent 62%),radial-gradient(1200px 850px at 102% -4%,rgba(0,120,212,.20),transparent 62%),radial-gradient(1400px 900px at 58% 112%,rgba(80,180,120,.18),transparent 62%)}
+html.glass[data-gltint="rose"]{--gl-base:#F5EEF0;--gl-wall:radial-gradient(1500px 950px at 6% -8%,rgba(220,90,120,.26),transparent 62%),radial-gradient(1200px 850px at 102% -4%,rgba(240,150,80,.20),transparent 62%),radial-gradient(1400px 900px at 58% 112%,rgba(150,90,200,.16),transparent 62%)}
+html.glass[data-gltint="plain"]{--gl-base:#EEF0F3;--gl-wall:linear-gradient(transparent,transparent)}
+html.glass[data-theme="dark"]{
+  --gl-base:#16181D;
+  --gl-wall:radial-gradient(1500px 950px at 6% -8%,rgba(0,120,212,.30),transparent 62%),radial-gradient(1200px 850px at 102% -4%,rgba(136,84,208,.26),transparent 62%),radial-gradient(1400px 900px at 58% 112%,rgba(0,150,140,.16),transparent 62%);
+  --gl-card:rgba(44,47,56,.62); --gl-card2:rgba(255,255,255,.03); --gl-edge:rgba(255,255,255,.08); --gl-hi:rgba(255,255,255,.07);
+  --gl-sh:0 6px 24px rgba(0,0,0,.35); --gl-side:rgba(38,41,49,.48); --gl-acr:rgba(36,38,45,.80); --gl-veil:rgba(34,36,43,.6);
+  --gl-solid:#262830; --gl-head:#1F2128; --gl-inset:rgba(0,0,0,.24); --gl-photo:#2E3036;
+  --faint:#A6A6A6;
+}
+html.glass[data-theme="dark"][data-gltint="violet"]{--gl-base:#18161E;--gl-wall:radial-gradient(1500px 950px at 6% -8%,rgba(120,80,210,.30),transparent 62%),radial-gradient(1200px 850px at 102% -4%,rgba(200,90,180,.18),transparent 62%)}
+html.glass[data-theme="dark"][data-gltint="teal"]{--gl-base:#141A1A;--gl-wall:radial-gradient(1500px 950px at 6% -8%,rgba(0,150,140,.26),transparent 62%),radial-gradient(1200px 850px at 102% -4%,rgba(0,120,212,.18),transparent 62%)}
+html.glass[data-theme="dark"][data-gltint="rose"]{--gl-base:#1C1618;--gl-wall:radial-gradient(1500px 950px at 6% -8%,rgba(220,90,120,.22),transparent 62%),radial-gradient(1200px 850px at 102% -4%,rgba(240,150,80,.14),transparent 62%)}
+html.glass[data-theme="dark"][data-gltint="plain"]{--gl-base:#1B1C20;--gl-wall:linear-gradient(transparent,transparent)}
+
+html.glass body:not(.with-side){background:var(--gl-wall),var(--gl-base);background-attachment:fixed}
+/* the capture page's picture stays on its plain backdrop (19) */
+
+/* ---------- 2 the menu on the left floats as a pane of glass ---------- */
+html.glass:not(.framed) .side{background:var(--gl-side);border:1px solid var(--gl-edge);border-radius:12px;box-shadow:inset 0 1px 0 var(--gl-hi),var(--gl-sh);
+  margin:8px 0 8px 8px;height:calc(100vh - 16px);top:8px;box-sizing:border-box}
+html.glass .side a.nav.on{background:rgba(255,255,255,.7);box-shadow:0 1px 2px rgba(0,0,0,.05)}
+html.glass[data-theme="dark"] .side a.nav.on{background:rgba(255,255,255,.09)}
+
+/* ---------- 3 cards are frosted glass ----------
+   Done by giving each card a see-through --surface (and a soft inset --sunk), so a card's own
+   colour rules still win: a yellow warning card stays yellow (17). Anything that floats over the
+   page (menus, hover cards, dialogs) is handed a solid --surface back further down. */
+html.glass :is(.card,.hcard,.sx-row,.sx-fold,.sx-hero,.sx-about,.sx-start,.sx-keys,.ss-card,.ss-tile,.fdstrip,.fdpane,.otile,.wiz){
+  --surface:var(--gl-card); --sunk:var(--gl-inset);
+  border-color:var(--gl-edge); box-shadow:inset 0 1px 0 var(--gl-hi),var(--gl-sh)}
+html.glass :is(.card,.hcard,.sx-fold,.ss-card) :is(.card,.sx-row,.ss-tile){--surface:var(--gl-card2);box-shadow:none}
+html.glass .sx-fold .sx-row{border-color:transparent}
+
+/* ---------- 4 + 14 copy rows and long lists stay solid ---------- */
+html.glass :is(.frow.crow,.cllist,.olist,.fdpane,.sx-list,#whoLately,.res-list,.alist,.evlist,.sklist,.sx-row.sx-news){
+  --surface:var(--gl-solid); --sunk:#EDEDED}
+html.glass[data-theme="dark"] :is(.frow.crow,.cllist,.olist,.fdpane,.sx-list,#whoLately,.res-list,.alist,.evlist,.sklist,.sx-row.sx-news){--sunk:#323232}
+html.glass .frow.crow{border-color:transparent;box-shadow:0 1px 3px rgba(20,30,50,.07)}
+html.glass :is(.cllist,.olist,.fdpane,.sx-list,#whoLately){box-shadow:0 1px 3px rgba(20,30,50,.07);border-color:transparent}
+/* the column titles and group lines above the copies: solid, so rows never show through them */
+html.glass :is(.crow.calmhdr,.cbody>.ghead,.ghead.chead){background:var(--gl-head)}
+
+/* ---------- 5 the top bar is painted with the wallpaper itself: it looks like glass but is
+   solid, so nothing ever shows through it while scrolling (the Dec 17 rule) ---------- */
+html.glass :is(.top,.ahead,.cqhd,.kch,.sindex,.ss-jump,.statusline,.tn-mtb){background:var(--gl-wall),var(--gl-base);background-attachment:fixed;border-color:transparent}
+html.glass .top #topSearch,html.glass .top .tgroup{--surface:var(--gl-card);background:var(--gl-card);border-color:var(--gl-edge);box-shadow:inset 0 1px 0 var(--gl-hi)}
+
+/* ---------- 6 the copy panel: a sheet painted from the wallpaper with a soft veil ---------- */
+html.glass .drawer,html.glass .drawer :is(.dhead,.dacts,.dtabs){background:linear-gradient(var(--gl-veil),var(--gl-veil)),var(--gl-wall),var(--gl-base);background-attachment:fixed}
+html.glass .drawer{border-left:1px solid var(--gl-edge);box-shadow:-10px 0 40px rgba(24,44,84,.10)}
+html.glass .drawer .dpane{--surface:var(--gl-card)}
+
+/* ---------- 7 + 8 + 18 things that float: a solid surface on Light, frosted on Full ---------- */
+html.glass :is(.ddm,.tmenu,.htpop,.hovcard,.tip,.toast,.modal .box,.fdmodal .box,.fdsave,.fastask,.tourtip,.bulk.float,.clfloat,dialog,#keyhelp>*,.whytip,details.more[open]>:not(summary)){
+  --surface:var(--gl-solid); --sunk:#EDEDED}
+html.glass[data-theme="dark"] :is(.ddm,.tmenu,.htpop,.hovcard,.tip,.toast,.modal .box,.fdmodal .box,.fdsave,.fastask,.tourtip,.bulk.float,.clfloat,dialog,#keyhelp>*,.whytip,details.more[open]>:not(summary)){--sunk:#323232}
+html.glass.glass-blur :is(.ddm,.tmenu,.htpop,.hovcard,.tip,.toast,.modal .box,.fdmodal .box,.fdsave,.fastask,.tourtip,dialog,#keyhelp>*,.whytip,details.more[open]>:not(summary)){
+  background:var(--gl-acr);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);
+  border-color:var(--gl-edge);box-shadow:inset 0 1px 0 var(--gl-hi),0 16px 48px rgba(24,44,84,.18);border-radius:10px}
+html.glass.glass-blur .toast{color:var(--ink)}
+html.glass .modal,html.glass #keyhelp{background:rgba(20,30,50,.18)}
+/* 8 the "3 picked" bar is a glass capsule */
+html.glass .bulk.float{border-radius:999px;border-color:var(--gl-edge);box-shadow:inset 0 1px 0 var(--gl-hi),0 14px 40px rgba(24,44,84,.22);padding-left:22px}
+html.glass.glass-blur .bulk.float{background:var(--gl-acr);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%)}
+
+/* ---------- 13 photo backdrops keep a plain neutral grey ---------- */
+html.glass :is(.frame,.pic,.hovpic,.tn-pic,.ppic,.fthumb,.dpics .frame,.rgth,.sx-pic){--sunk:var(--gl-photo)}
+
+/* ---------- 15 tool pages inside PageProof sit on the same wallpaper, with no seam ---------- */
+html.glass.framed body,html.glass iframe.tool{background:transparent}
+html.glass.framed :is(.tn-cview,.res-feed){background:transparent}
+
+/* ---------- 16 help and the capture log read on a solid sheet ---------- */
+html.glass:not(.framed) .hwrap{background:var(--gl-solid);border-radius:12px;padding:28px 56px 60px;margin:20px auto 40px;box-shadow:0 6px 28px rgba(24,44,84,.10)}
+
+html.glass:not(.framed) body:not(.with-side)>.wrap{background:var(--gl-solid);border-radius:10px;box-shadow:0 2px 10px rgba(24,44,84,.08);margin:12px;padding:8px}
+html.glass:not(.framed) body:not(.with-side)>header{background:var(--gl-wall),var(--gl-base);background-attachment:fixed;border-color:transparent}
+
+/* ---------- 17 warnings, the update bar and coloured tags keep their solid colour ---------- */
+html.glass :is(.upbar,.tag,.pill,.mtag,.sx-barrow,.warnbox,.badbox){backdrop-filter:none}
+
+/* ---------- 19 the capture page: only the tools column on the left is glass ---------- */
+html.glass body.with-side #side{background:linear-gradient(var(--gl-veil),var(--gl-veil)),var(--gl-wall),var(--gl-base);background-attachment:fixed;
+  border:1px solid var(--gl-edge);border-radius:12px;box-shadow:inset 0 1px 0 var(--gl-hi),var(--gl-sh)}
+
+/* ---------- 10 the toolbar pop-up ---------- */
+html.glass body.mini-body{background:var(--gl-wall),var(--gl-base)}
+html.glass body.mini-body :is(.nrows,.ntools,.msec){--surface:var(--gl-card);border-color:var(--gl-edge);box-shadow:inset 0 1px 0 var(--gl-hi),var(--gl-sh)}
+html.glass body.mini-body .nfoot{background:rgba(255,255,255,.35);border-top-color:var(--gl-edge)}
+html.glass[data-theme="dark"] body.mini-body .nfoot{background:rgba(255,255,255,.04)}
+
+/* ---------- never on paper: printing drops every glass effect ---------- */
+@media print{
+  html.glass body{background:#fff!important}
+  html.glass *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}
+}
