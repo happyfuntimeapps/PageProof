@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.161.1** (21 Dec 2026).
+Last updated: version **4.161.2** (21 Dec 2026).
 
 ---
 
@@ -208,6 +208,7 @@ Last updated: version **4.161.1** (21 Dec 2026).
 - **Adult sites kept out.** Adult signs on their page (age check, adult label, adult words) give a red "Adult site" tag, a "Checking your browser" page with the photo from another site gives "Hidden page", and sites on the adult and gambling lists are hidden too; all hide with the spam blogs. (4.152)
 - **Faster by default.** Keep searching starts on Faster, drops Google to Steady for the rest of the day after an "are you a robot" check, and is back on Faster the next morning. (4.154)
 - **Sun and Moon photos.** Another moment of the same eclipse is Different; a Sun or Moon match is never more than a Maybe, with a grey tag. (4.157.3)
+- **Artwork, logos, flags and signs.** A website that only shows the artwork, logo, flag, banner or sign that is in your client's photo is Different; a doubtful one is at most a Maybe with a grey "Artwork or sign" tag. Real copies cropped to that part still count. (4.161.2)
 
 ## 5. Review the copies found
 
@@ -297,6 +298,7 @@ Last updated: version **4.161.1** (21 Dec 2026).
 - **Every company behind a site.** Find the company lists every company, ™ brand mark and law firm the site's pages name, with the sentence it came from; hosting, SEO and payment companies are marked as service companies. The site's own Facebook Page transparency is read by itself. (4.155)
 - **Company tag and filter.** Copies found rows show "Company: …" when a company is named behind the site or account, with a "Company named" quick filter. (4.155)
 - **Steady order while reviewing.** Headings and site bars keep their place as you answer copies. (4.157.4)
+- **Pages older than the photo.** Stolen is never suggested for them, and one that shows only a small part of the photo goes to Set aside ("Artwork older than the photo") with Bring back. (4.161.2)
 
 ## 6. Social media accounts
 
@@ -807,3 +809,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.160 | 21 Dec | Glass that saves clicks (jump rail, peek, drop anywhere) |
 | 4.161 | 21 Dec | Tidier boxes (one tile layout, first three in line on Home); Glass look gaps closed (peek refresh, Home on laptops, rail marks, blur rests in big searches) |
 | 4.161.1 | 21 Dec | Fix: Company tag no longer shows names hidden in a site's code |
+| 4.161.2 | 21 Dec | Fix: Artwork, logos, flags and signs in a photo no longer match |
