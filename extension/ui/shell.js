@@ -252,3 +252,7 @@ function ppSxCtl() {
 }
 new MutationObserver(() => { if (document.querySelector('.sx-ctlout')) requestAnimationFrame(ppSxCtl); }).observe(document.documentElement, { childList: true, subtree: true });
 addEventListener('resize', () => requestAnimationFrame(ppSxCtl));
+
+// While a drop-down is open, its keys belong to it: typing a letter jumps in the list and never
+// answers a copy (the open list's entries hold the cursor, not the box itself).
+addEventListener('keydown', e => { if (e.target && e.target.closest && e.target.closest('option')) e.stopPropagation(); }, true);

@@ -1,7 +1,7 @@
 /* Smart big shoots (4.125): the client's Big shoots switch, stacked look-alike sets, resting frames. */
 .bgsw{display:inline-flex;align-items:center;gap:8px;margin-left:8px;font-size:14px;color:var(--muted)}
 .bgseg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
-.bgseg button{border:0;background:none;padding:5px 12px;font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer;border-right:1px solid var(--line)}
+.bgseg button{border:0;background:none;padding:5px 12px;font:inherit;font-size:14px;color:var(--ink);cursor:pointer;border-right:1px solid var(--line)}
 .bgseg button:last-child{border-right:0}
 .bgseg button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
 .bgseg button:focus-visible,.bgcfg:focus-visible,.bgn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
@@ -18,13 +18,13 @@
 .bgbox{padding:16px 18px;display:flex;flex-direction:column;gap:12px;font-size:14px;max-width:760px}
 .bgbox .kh2{display:flex;align-items:center;gap:8px}
 .bgf{display:flex;flex-direction:column;gap:6px}
-.bgf > b{font-size:13.5px}
-.bgf input[type=text]{border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;font-size:13.5px;background:var(--surface);color:var(--ink)}
+.bgf > b{font-size:14px}
+.bgf input[type=text]{border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;font-size:14px;background:var(--surface);color:var(--ink)}
 .bgck{display:flex;gap:8px;align-items:center}
 .bgbox .row{display:flex;gap:8px;align-items:center}
 .bgbox .row .sp{flex:1}
 .bgdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok)}
-.bgwhy{border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;margin:12px 0;font-size:13.5px}
+.bgwhy{border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;margin:12px 0;font-size:14px}
 .bgwhy ul{margin:0;padding-left:18px}
 .bgwhy p{margin:0}
 .bgwhy .bgwh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -33,7 +33,7 @@
 .bgwhy > .btn{align-self:flex-start}
 .kbig{display:flex;gap:28px;flex-wrap:wrap}
 .kbig div{display:flex;flex-direction:column}
-.kbig b{font-size:24px;color:var(--strong);font-variant-numeric:tabular-nums}
+.kbig b{font-size:20px;color:var(--strong);font-variant-numeric:tabular-nums}
 .kbig span{font-size:13px;color:var(--muted)}
 .kbigbar{height:10px;border-radius:5px;background:var(--hover);overflow:hidden;display:flex}
 .kbigbar i{display:block;height:100%}
@@ -48,7 +48,7 @@
 .btback .sp { flex: 1; }
 .btstart { display: flex; gap: 18px; padding: 22px 24px; align-items: flex-start; }
 .btst { display: flex; flex-direction: column; gap: 10px; max-width: 720px; }
-.btst > b { font-size: 17px; }
+.btst > b { font-size: 16px; }
 .btul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
 .btlab { display: flex; flex-direction: column; gap: 4px; font-weight: 600; max-width: 360px; }
 .btlab input { font: inherit; font-weight: 400; padding: 7px 10px; border: 1px solid var(--line, #d6dbe3); border-radius: 6px; background: var(--card, #fff); color: inherit; }
@@ -63,9 +63,9 @@
 .btrep { padding: 22px 24px; display: flex; flex-direction: column; gap: 14px; }
 .btrh { display: flex; gap: 16px; align-items: flex-start; }
 .btrh > div:first-child { flex: 1; }
-.btrh h2 { margin: 2px 0; font-size: 22px; }
+.btrh h2 { margin: 2px 0; font-size: 20px; }
 .btra { display: flex; gap: 12px; align-items: center; }
-.btverdict { font-size: 17px; font-weight: 600; margin: 0; padding: 12px 14px; border-radius: 8px; background: rgba(0,103,192,.08); }
+.btverdict { font-size: 16px; font-weight: 600; margin: 0; padding: 12px 14px; border-radius: 8px; background: rgba(0,103,192,.08); }
 .btgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
 .btcol { display: flex; flex-direction: column; gap: 8px; }
 .btbar { display: grid; grid-template-columns: 100px 1fr 64px; gap: 10px; align-items: center; }
@@ -103,7 +103,7 @@
 .btsets { display: flex; flex-direction: column; gap: 12px; }
 .btset { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .btset > .kfaint:first-child { width: 120px; flex: none; }
-.btfr { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--muted, #5c6675); }
+.btfr { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: var(--muted, #5c6675); }
 .btfr img, .btfr i { width: 64px; height: 64px; object-fit: cover; border-radius: 5px; display: block; background: var(--line, #e3e7ee); }
 .btfr.lead img, .btfr.lead i { outline: 3px solid var(--accent, #0067C0); outline-offset: 1px; }
 .btfr.dim img { opacity: .45; }
@@ -143,7 +143,7 @@
 .btreadyp { margin: 0 0 10px; }
 .btwork { gap: 8px; align-items: center; flex-wrap: wrap; }
 .btwork select { width: auto; min-width: 7em; }
-.btgap { display: block; margin-top: 4px; color: var(--muted, #64748b); font-size: 12.5px; }
+.btgap { display: block; margin-top: 4px; color: var(--muted, #64748b); font-size: 13px; }
 /* Big shoots test: pick the shoots to test, and why Smart searches these (2026-12-04) */
 .btshoots { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 16px; }
 .btshoot { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line, #e3e7ee); border-radius: 8px; cursor: pointer; }

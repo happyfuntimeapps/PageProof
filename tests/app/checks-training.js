@@ -18,7 +18,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await page.evaluate(async () => (await chrome.storage.local.get('ppTraining')).ppTraining === true), 'The switch in Settings › Backups and team turns it on');
   await page.goto(url('app.html#tools')); await page.waitForSelector('#trTool');
   const before = await page.evaluate(async () => JSON.stringify((await FC.DB.all('copies')).map(c => c.status)));
-  await page.click('#trTool a'); await page.waitForSelector('#trCard');
+  await page.click('#trTool'); await page.waitForSelector('#trCard');
   ok(await page.evaluate(() => /Copy 1 of 20/.test(document.getElementById('trCard').textContent) && document.querySelectorAll('#trCard img').length === 2 && document.querySelectorAll('[data-act="trainans"]').length === 4), 'Copy 1 of 20: two pictures and four answers');
   // Answer Stolen to everything.
   for (let i = 0; i < 20; i++) { await page.click('[data-act="trainans"][data-v="stolen"]'); await page.waitForTimeout(60); }

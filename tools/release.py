@@ -134,7 +134,7 @@ def main():
     if notes:
         app = open(APP, encoding='utf-8').read()
         at = app.index('const NEWS = [\n') + len('const NEWS = [\n')
-        add = ''.join(f"  [{js_str(n['title'])}, {js_str(n['news'])}],\n" for n in notes)
+        add = ''.join(f"  [{js_str(n['title'])}, {js_str(n['news'])}, '{version}', '{now:%Y-%m-%d}'],\n" for n in notes)
         open(APP, 'w', encoding='utf-8').write(app[:at] + add + app[at:])
 
     # 4. updates.json for the update bar: what each version changed, and which ones are important

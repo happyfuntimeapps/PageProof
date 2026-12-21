@@ -595,5 +595,5 @@ setInterval(() => { btLive().catch(() => {}); }, 5000);
 window.addEventListener('beforeunload', e => { if (BT.busy || BT.line.length) { e.preventDefault(); e.returnValue = ''; } });
 // Tools › All tools: a small card for the test.
 async function btToolCard() {
-  return `<section class="card pdt" id="btTool"><div class="kh2">Search fewer photos</div><span class="kmuted">See how many photos of each shoot are worth searching, client by client.</span><a class="btn kbtn" href="#bigtest">${BTI.test}Open</a></section>`;
+  return `<a class="card tn-tile" id="btTool" href="#bigtest">${kSq(KC.grey, BTI.test, 48)}<span class="kn1"><b>Search fewer photos</b><span class="w">See how many photos of each shoot are worth searching, client by client.</span><span class="tk">Takes: Searches you already did</span></span>${TLI.chev}</a>`;
 }

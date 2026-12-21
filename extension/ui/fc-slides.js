@@ -82,5 +82,5 @@ function picLinkRow(c, calm) {
   const lab = L.slide && typeof PP_TIKTOK !== 'undefined' ? PP_TIKTOK.label(L.slide) : '';
   return `<dt>Picture link</dt><dd>${lab ? `<b>${esc(lab)}</b>${L.slide.w ? ` <span class="muted" style="font-size:13px">${L.slide.w} × ${L.slide.h}</span>` : ''}<br>` : ''}<a class="mono" style="font-size:12px;overflow-wrap:anywhere" href="${safeUrl(L.url)}" target="_blank" rel="noreferrer">${esc(L.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 110))}${L.url.length > 118 ? '…' : ''}</a>
     <div class="row" style="gap:6px;margin-top:4px"><button class="btn sm" data-act="copytext" data-v="${esc(L.url)}">Copy link</button><a class="btn sm" href="${safeUrl(L.url)}" target="_blank" rel="noreferrer">Open</a></div>
-    ${L.exp ? `<span class="muted" style="font-size:12.5px">TikTok signs this link, so it stops working ${esc(expText(L.exp))}. The Evidence report and Capture keep the picture file itself.</span>` : ''}</dd>`;
+    ${L.exp ? `<span class="muted" style="font-size:13px">TikTok signs this link, so it stops working ${esc(expText(L.exp))}. The Evidence report and Capture keep the picture file itself.</span>` : ''}</dd>`;
 }

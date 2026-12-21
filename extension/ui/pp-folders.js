@@ -357,7 +357,7 @@ V.folders = async () => {
   const ok = root && st !== 'none';
   // 2026-12-10 (Ben): "Google Drive can't open N folders" lives here now, not on Home.
   let un = '';
-  try { const j = typeof PP_CHECKUP !== 'undefined' && PP_CHECKUP.unreadJob ? await PP_CHECKUP.unreadJob() : null; if (j) un = `<div class="banner warn" id="fdUnread" role="status">${ic('warn', 20)}<div style="flex:1 1 260px;min-width:0"><b>${j.title}</b><div class="muted" style="font-size:13.5px;margin-top:2px">${j.sub}</div></div></div>`; } catch (e) { un = ''; }
+  try { const j = typeof PP_CHECKUP !== 'undefined' && PP_CHECKUP.unreadJob ? await PP_CHECKUP.unreadJob() : null; if (j) un = `<div class="banner warn" id="fdUnread" role="status">${ic('warn', 20)}<div style="flex:1 1 260px;min-width:0"><b>${j.title}</b><div class="muted" style="font-size:14px;margin-top:2px">${j.sub}</div></div></div>`; } catch (e) { un = ''; }
   return head('Clients', 'Client folders', '') + un + `<div class="fdp">${await fdStrip(d, st, root)}${ok ? cmd + `<div class="fdgrid">${fdTree(root)}${main}${await fdBasket()}</div>` : ''}</div>${fdSaveBar()}${s.guide ? fdGuide(d) : ''}`;
 };
 V.folders.guard = async () => ((await FC.drive()).done ? null : 'connect');

@@ -40,6 +40,7 @@
       const h = /^(#{1,4})\s+(.*)$/.exec(l);
       if (h) { const n = h[1].length, t = inline(h[2]); out.push('<h' + n + ' id="' + esc(slug(t)) + '">' + t + '</h' + n + '>'); i++; continue; }
       if (/^\s*$/.test(l)) { i++; continue; }
+      if (/^\s*(-{3,}|\*{3,})\s*$/.test(l)) { i++; continue; }   // a line between sections: the headings already draw one
       if (/^>/.test(l)) {
         const buf = [];
         while (i < lines.length && /^>/.test(lines[i])) buf.push(lines[i++].replace(/^>\s?/, ''));
@@ -86,6 +87,19 @@
     main.replaceChildren(...parsed.childNodes);
     const h1 = main.querySelector('h1');
     if (h1) document.title = 'PageProof: ' + h1.textContent;
+    // On this page: every section, always in view, with the one you are reading marked.
+    const heads = [...main.querySelectorAll('h2[id]')], toc = document.getElementById('toc');
+    if (heads.length > 2) {
+      const t = document.createElement('b'); t.textContent = 'On this page';
+      const links = heads.map(h => { const a = document.createElement('a'); a.href = '#' + h.id; a.textContent = h.textContent; return a; });
+      toc.replaceChildren(t, ...links); toc.hidden = false;
+      const mark = () => {
+        const end = innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
+        let k = heads.findLastIndex(h => h.getBoundingClientRect().top < 120); if (end) k = heads.length - 1;
+        links.forEach((a, i) => { const on = i === Math.max(0, k); if (on && !a.classList.contains('on')) toc.scrollTop = a.offsetTop - toc.clientHeight / 2; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+      };
+      addEventListener('scroll', mark, { passive: true }); mark();
+    }
     if (location.hash) { const t = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (t) t.scrollIntoView(); }
   }).catch(() => { document.getElementById('doc').textContent = 'This help page could not be opened.'; });
 })();

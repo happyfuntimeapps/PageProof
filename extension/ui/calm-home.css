@@ -4,16 +4,16 @@
    copied photos on the right. One card per section, thin lines between rows, small dots. */
 .hupd{display:flex;align-items:center;gap:14px;font-size:14px;color:var(--muted);padding:10px 18px;border:1px solid var(--line);border-radius:10px;background:var(--surface);margin-bottom:18px}
 .hupd>span{flex:1;min-width:0}.hupd b{color:var(--ink);font-weight:600}
-.hupd a{color:var(--accent);font-weight:600;font-size:13.5px;text-decoration:none;white-space:nowrap}
+.hupd a{color:var(--accent);font-weight:600;font-size:14px;text-decoration:none;white-space:nowrap}
 .hupd .hudot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
-.hupd .hux{border:0;background:none;color:var(--faint);font-size:15px;cursor:pointer;min-width:32px;min-height:32px;border-radius:6px}
+.hupd .hux{border:0;background:none;color:var(--faint);font-size:16px;cursor:pointer;min-width:32px;min-height:32px;border-radius:6px}
 .hupd .hux:hover{background:var(--hover);color:var(--ink)}
 .hnew.hv2{gap:24px}
 .hv2 .hstrip{display:flex;align-items:center;flex-wrap:wrap;min-height:64px;padding:8px 24px;background:var(--surface);border:1px solid var(--line);border-radius:10px}
 .hv2 .hsi{display:flex;align-items:center;gap:10px;padding:6px 28px;border-left:1px solid var(--line);color:var(--muted);font-size:14px;text-decoration:none;border-radius:6px}
 .hv2 .hsi:first-child{border-left:0;padding-left:0}
 .hv2 .hsi:hover .hl{color:var(--accent)}
-.hv2 .hsi .hn{font-size:22px;font-weight:600;color:var(--ink);font-family:inherit}
+.hv2 .hsi .hn{font-size:20px;font-weight:600;color:var(--ink);font-family:inherit}
 .hv2 .hsbar{width:200px;height:8px;border-radius:4px;background:var(--sunk);overflow:hidden;display:inline-block}
 .hv2 .hsbar i{display:block;height:100%;background:var(--accent);min-width:3px}
 .hv2 .hsi .hs{font-size:13px;color:var(--faint)}
@@ -34,8 +34,8 @@
 .hv2 .job.lvl-info .jdot{background:var(--accent)!important}
 .hv2 .job.lvl-ok .jdot{background:var(--ok)!important}
 .hv2 .job .jt{gap:3px}
-.hv2 .job .jt b{font-size:15px;font-weight:600}
-.hv2 .job .jt>span{font-size:13.5px;color:var(--faint)}
+.hv2 .job .jt b{font-size:16px;font-weight:600}
+.hv2 .job .jt>span{font-size:14px;color:var(--faint)}
 .hv2 .job .hchips{display:none!important}
 .hv2 .hrout .job .hchips{display:flex!important}  /* Breaking News names who to look at or check in with */
 .hv2 .job .jb{flex:none}
@@ -43,7 +43,7 @@
 .hv2 .job .jb .btn.ghost{color:var(--faint)}
 /* the red problems box */
 .hv2 .hprob{border:1px solid color-mix(in srgb,var(--bad) 60%,transparent);background:color-mix(in srgb,var(--bad) 7%,var(--surface));border-radius:10px}
-.hv2 .hprob .hph{display:flex;align-items:center;gap:10px;padding:14px 22px 4px;font-weight:600;color:var(--bad);font-size:15px}
+.hv2 .hprob .hph{display:flex;align-items:center;gap:10px;padding:14px 22px 4px;font-weight:600;color:var(--bad);font-size:16px}
 .hv2 .hprob .job{border-top-color:color-mix(in srgb,var(--bad) 25%,transparent)!important;flex-wrap:wrap}
 .hv2 .hprob .job .jdot{background:var(--bad)!important}
 /* Daily routine: an empty circle until it's done */
@@ -55,10 +55,10 @@
 /* 2026-12-21: under 1800 px the words got squeezed to one word a line beside the list, so they stack */
 @media (max-width:1800px){.hv2 .hwork{grid-template-columns:minmax(0,1fr)}.hv2 .hwr{border-left:0!important;border-top:1px solid var(--line)}}
 .hv2 .hwl{padding:24px 28px}
-.hv2 .hwt{font-size:21px;font-weight:600}
-.hv2 .hwp{color:var(--muted);font-size:14.5px;margin:8px 0 20px;max-width:70ch}
+.hv2 .hwt{font-size:20px;font-weight:600}
+.hv2 .hwp{color:var(--muted);font-size:14px;margin:8px 0 20px;max-width:70ch}
 .hv2 .hwb{display:flex;gap:10px;flex-wrap:wrap}
-.hv2 .hwb .btn{white-space:normal;max-width:100%;height:auto;min-height:36px;text-align:center}
+.hv2 .hwb .btn{white-space:normal;max-width:100%;height:auto;min-height:32px;text-align:center}
 .hv2 .hwr{border-left:1px solid var(--line);padding:20px 24px}
 .hv2 .hwey{font-size:12px;font-weight:600;color:var(--faint);text-transform:uppercase;letter-spacing:.05em}
 .hv2 .hwtbl{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}

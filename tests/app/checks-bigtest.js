@@ -398,7 +398,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(!tune.restOn && tune.restOff, 'Safety rules can be turned off (Big shoot settings)');
   // the list and the Tools card
   await page.goto(url('app.html#tools')); await page.waitForTimeout(1200);
-  ok(await page.isVisible('#btTool a[href="#bigtest"]'), 'Tools shows a Big shoots test card');
+  ok(await page.isVisible('a#btTool[href="#bigtest"]'), 'Tools shows a Big shoots test card');
   await page.evaluate(() => { BT.open = ''; location.hash = 'bigtest'; }); await page.waitForTimeout(1200);
   ok((await page.$$('#btList .btrow')).length === 1, 'The test page lists the test');
   await page.click('[data-act="btopen"]'); await page.waitForTimeout(1200);
