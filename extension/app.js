@@ -362,7 +362,7 @@ V.home = async () => {
   const work = `<div class="hsec" id="homeWork"><div class="hch"><h2>Answer new copies</h2></div><section class="hcard hwork${W.nNew ? '' : ' none'}">${W.nNew ? `<div class="hwl"><div class="hwt">Copies waiting for your answer</div>
       <p class="hwp">${W.strong ? 'Strong claims come first: the same photo on a site that was stolen from before, sells something or took the credit off.' : 'Answer them one at a time, newest clients first.'}</p>
       <div class="hwb">${W.strong ? `<a class="btn${workMain ? ' primary' : ''}" href="#found?strong=1" id="homeStrong">Start with the strong claims</a><a class="btn ghost" href="#review">Answer all in order</a>` : `<a class="btn${workMain ? ' primary' : ''}" href="#review">Start</a>`}</div></div>
-      ${cl ? `<div class="hwr"><div class="hwey">Clients with the most</div><table class="hwtbl"><thead><tr><th>Client</th><th class="num">New</th><th class="num">Strong</th></tr></thead><tbody>${cl}</tbody></table>${W.more ? `<a class="hwmore" href="#clients">+${W.more} more ${W.more === 1 ? 'client' : 'clients'}</a>` : ''}</div>` : ''}`
+      ${cl || W.next ? `<div class="hwr">${W.next || ''}${cl ? `<div class="hwey">Clients with the most</div><table class="hwtbl"><thead><tr><th>Client</th><th class="num">New</th><th class="num">Strong</th></tr></thead><tbody>${cl}</tbody></table>${W.more ? `<a class="hwmore" href="#clients">+${W.more} more ${W.more === 1 ? 'client' : 'clients'}</a>` : ''}` : ''}</div>` : ''}`
     : `<div class="hquiet" id="allDone">${ic('check', 16, 3)}<span>All answered. New copies show up in Copies found as Keep searching finds them.</span></div>`}</section></div>`;
   // Pick 8: the daily routine, with a tick once a line is done.
   const rout = routine.length ? `<div class="hsec" id="homeRoutine"><div class="hch"><h2>Daily routine</h2><span class="faint">${routine.filter(j => j.lvl !== 'ok').length ? routine.filter(j => j.lvl !== 'ok').length + ' to do' : 'All done'}</span></div><section class="hcard hrout">${routine.map(jobRow).join('')}</section></div>` : '';
@@ -388,7 +388,7 @@ function homeTiles(s) {
   if (!s) return '';
   const F = s.first || {}, pct = F.total ? Math.floor(F.done / F.total * 100) : null;
   return `<section class="hstrip" id="homeTiles" aria-label="Today in numbers">
-    <a class="hsi" href="#keep"><b class="hn num">${s.searched.toLocaleString()}</b><span class="hl">photos searched today</span></a>
+    <a class="hsi" href="#keep"><b class="hn num">${s.searched.toLocaleString()}</b><span class="hl">photos searched today</span>${s.days ? glLine(s.days.searched, 'var(--accent)', 'Photos searched') : ''}</a>
     <a class="hsi" href="#clients" id="homeFirstTile"><b class="hn num">${pct == null ? '…' : pct + '%'}</b><span class="hl">every photo searched once</span><span class="hsbar" aria-hidden="true"><i style="width:${pct || 0}%"></i></span><span class="hs">${homeFirstLine(F, s.doneBy)}</span></a>
   </section>`;
 }
@@ -410,7 +410,7 @@ function jobRow(j) {
 async function homeSum() {
   const got = await api.storage.local.get(['fcChanged', 'ppHomeSum', 'fcShownCountries', 'fcPursueSites', 'ppShowGov', 'ppShowReposts', 'ppShowPerson', 'fcSpam', 'fcHtOut']), log = await getLog();
   // Check-up fix 2: the shown countries and Show switches change which new copies count, so they are in the key.
-  const key = ['v4', JSON.stringify([got.fcShownCountries || '', got.fcPursueSites || '', !!got.ppShowGov, !!got.ppShowReposts, !!got.ppShowPerson, got.fcSpam || '', (got.fcHtOut && got.fcHtOut.at) || 0]), (got.fcChanged && got.fcChanged.at) || 0, RS_LISTS.hidden.length, log.length, log.reduce((n, e) => n + ((e.saves || []).length), 0), new Date().toDateString()].join('|');
+  const key = ['v5', JSON.stringify([got.fcShownCountries || '', got.fcPursueSites || '', !!got.ppShowGov, !!got.ppShowReposts, !!got.ppShowPerson, got.fcSpam || '', (got.fcHtOut && got.fcHtOut.at) || 0]), (got.fcChanged && got.fcChanged.at) || 0, RS_LISTS.hidden.length, log.length, log.reduce((n, e) => n + ((e.saves || []).length), 0), new Date().toDateString()].join('|');
   const old = got.ppHomeSum;
   if (old && old.key === key && Date.now() - old.at < 30 * 60000) { if (typeof PP_STATS !== 'undefined') PP_STATS.add('home.sumCached'); return old; }
   const t0 = Date.now();
@@ -425,9 +425,10 @@ async function homeSum() {
   const by = {}, per = new Map(), dayAgo = Date.now() - 86400000;
   let nNew = 0, newToday = 0, strong = 0, answered = 0;
   const todayStr = new Date().toDateString();
-  const strongBy = {};
+  const strongBy = {}, line = [];
   for (const c of vis) {
     if (c.status === 'new' && shownNew.has(c.id)) {
+      line.push(c);
       nNew++; by[c.client || 'Client unknown'] = (by[c.client || 'Client unknown'] || 0) + 1;
       if (Date.parse(c.firstSeen || '') > dayAgo) newToday++;
       if (typeof FC_RULES !== 'undefined' && FC_RULES.isStrong(c, stolenBases)) { strong++; strongBy[c.client || 'Client unknown'] = (strongBy[c.client || 'Client unknown'] || 0) + 1; }
@@ -460,11 +461,25 @@ async function homeSum() {
     .sort((a, b) => String(a.answered || a.firstSeen).localeCompare(String(b.answered || b.firstSeen)));
   const sum = { key, at: Date.now(), regWin, nNew, newToday, answered, strong, strongBy, top: Object.entries(by).sort((a, b) => b[1] - a[1]),
     most: [...per.entries()].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).slice(0, 5),
+    // The glass look (pick 40): the first three copies in line, strong claims first, then the closest matches.
+    next: line.map(c => [c.id, typeof FC_RULES !== 'undefined' && FC_RULES.isStrong(c, stolenBases) ? 1 : 0, c.pct || 0]).sort((a, b) => b[1] - a[1] || b[2] - a[2]).slice(0, 3).map(x => x[0]),
     lim: { n: lim.length, soonest: lim.length ? lim[0].end : 0 },
     caps: { n: up.length, oldest: up.length ? (up[0].answered || up[0].firstSeen) : '', sites: [...new Set(up.map(c => c.site))].slice(0, 3) } };
   await api.storage.local.set({ ppHomeSum: sum }).catch(() => {});
   if (typeof FC.perf === 'function') FC.perf('homeSummary', Date.now() - t0, copies.length);
   return sum;
+}
+// Home's "Copies waiting" card shows the first three in line, each with both pictures (pick 40).
+async function homeNext(ids) {
+  if (!ids || !ids.length || typeof theirImg !== 'function') return '';
+  try {
+    const cs = (await FC.DB.getMany('copies', ids)).filter(c => c && c.status === 'new');
+    if (!cs.length) return '';
+    const ps = await FC.DB.getMany('photos', cs.map(c => c.photo));
+    return `<div class="hnext" id="homeNext"><div class="hwey">First ${['', 'one', 'two', 'three'][cs.length]} in line</div>${cs.map((c, i) => {
+      const p = ps[i], m = c.match === 'maybe' ? 'Maybe' : 'Same', tag = c.risk === 'sus' ? '<span class="tag bad">Suspicious site</span>' : c.risk === 'watch' ? '<span class="tag warn">Worth a look</span>' : '';
+      return `<a class="hnr" href="#found?open=${encodeURIComponent(c.id)}"><span class="hnp"><img src="${oursImg(p)}" alt=""><img src="${theirImg(c)}" alt="" referrerpolicy="no-referrer"></span><b>${esc(siteShown(c.site))}</b>${tag}<span class="faint">${m}${c.pct != null && c.pct >= 0 ? ' · ' + c.pct + '%' : ''}</span><span class="faint hnc">${esc(c.clientName || c.client || '')}</span><span aria-hidden="true">›</span></a>`; }).join('')}</div>`;
+  } catch (e) { return ''; }
 }
 // The stats alerts for Home, worked out at most every 15 minutes (they read a week of stats).
 async function homeAlerts() {
@@ -585,8 +600,8 @@ async function homeFinds() {
   } catch (e) { board = ''; }
   let doneBy = '';
   try { const F = store.fcFirst; if (F && F.never) { const x = await homeSpeed(); doneBy = firstDoneBy(F.never, firstPerDay(k, hw, F.week, x.sp, x.lad)) || ''; } } catch (e) { doneBy = ''; }
-  const stats = { nNew, newToday: S.newToday, caps: caps.up.length, oldest: caps.up.length ? ppDaysSince(caps.up.oldest || (caps.up[0] && (caps.up[0].answered || caps.up[0].firstSeen))) : 0, searched: today.searched || 0, found: today.found || 0, first: store.fcFirst, answered: S.answered || 0, doneBy };
-  return { jobs, stats, most: mostHtml, board, more: '', work: { nNew, strong: S.strong || 0, top: top.slice(0, 4), more: Math.max(0, top.length - 4), strongBy: S.strongBy || {} } };
+  const stats = { days: await glSearchDays().catch(() => null), nNew, newToday: S.newToday, caps: caps.up.length, oldest: caps.up.length ? ppDaysSince(caps.up.oldest || (caps.up[0] && (caps.up[0].answered || caps.up[0].firstSeen))) : 0, searched: today.searched || 0, found: today.found || 0, first: store.fcFirst, answered: S.answered || 0, doneBy };
+  return { jobs, stats, most: mostHtml, board, more: '', work: { next: await homeNext(S.next), nNew, strong: S.strong || 0, top: top.slice(0, 4), more: Math.max(0, top.length - 4), strongBy: S.strongBy || {} } };
 }
 function capJob(up) {
   const days = up.length ? ppDaysSince(up.oldest || (up[0] && (up[0].answered || up[0].firstSeen))) : 0;
@@ -782,6 +797,8 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['Tidier boxes with the glass look', 'With the glass look on, number tiles all read the same way (small label on top, big number, change below) and the Weekly summary tiles get a small line of the last 2 weeks, with the change in green or red. Health rows fit on one line with a status word by the dot, and their full sentence (plus the small print under Search sites, Social media and Daily batch) sits behind a small (i) you can hover or tab to. The copy panel\'s fact actions are small pill buttons with lines between facts, empty boxes say one line with the button that fixes them, and Home\'s "Copies waiting" box lists the first three copies in line with both pictures.'],
+  ['Glass look: small things put right', 'Read again inside the "Who\'s behind this site" sheet now refreshes the sheet itself. On laptop screens Home\'s "Copies waiting" words no longer get squeezed into a thin column. The red marks on the jump rail count strong claims the same way Home does. A problem still glows in the corner while you work in one client. On Auto, the blur rests while a big search runs. The "PageProof searching" window and the Registrations, client, photo and Keep in touch side panels have the glass look too. The red "Google Drive isn\'t answering" bar keeps saying what happened when a second PageProof tab is open.'],
   ['Glass that saves clicks', 'With the glass look on, All copies has a jump rail on the right edge (one mark per client, red where strong claims are), "Who\'s behind this site" opens beside the copy panel instead of leaving the list, and the Stolen steps open right by the button you pressed. Drop a file anywhere in PageProof to pick a tool, filter to one client to see a "Working in" chip in that client\'s colour, and answered copies show a red or green edge. The list steps back while a copy is open, the hover picture card is twice as big, pages show soft rows while they open, and the wallpaper\'s corner glows amber or red when something needs you.'],
   ['The glass look', 'PageProof now sits on a soft coloured wallpaper with frosted glass cards, a floating glass menu and a glass copy panel, in the style of Windows 11 and Apple. Copy rows, long lists, the top bar and warnings stay solid so they read clearly and scroll smoothly. Settings › General › Look › Glass picks Auto (the default: the full look on fast computers, a lighter look with no blur on the others), Full, Light or Off, and Wallpaper tint picks Blue, Violet, Teal, Rose or Plain.'],
   ['See both photos when one is in two clients\' folders', 'The "in two clients\' folders" box on Clients and photos now shows both photos side by side, big, with each client and folder under it. Compare closely opens both full-size photos in Compare, and a new Not the same photo answer keeps each photo with its own client when they only look alike.'],

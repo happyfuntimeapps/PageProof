@@ -169,7 +169,7 @@ Object.assign(ACTS, {
 
 // ---------------------------------------------------------------- Who's behind this site
 V.who = async () => {
-  if (routeArg('site')) { state.who = { site: RS_SITE.tidy(routeArg('site')) || '', url: routeArg('url') || '' }; history.replaceState(null, '', '#who'); }
+  if (route() === 'who' && routeArg('site')) { state.who = { site: RS_SITE.tidy(routeArg('site')) || '', url: routeArg('url') || '' }; history.replaceState(null, '', '#who'); }
   const w = state.who;
   const form = `<section class="card olookup" id="whoForm"><div class="kh2">Who's behind a site?</div><div class="olin"><label class="ksearch wide">${OWI.globe}<input id="whoIn" placeholder="A site, like example.com, or a page address" value="${esc(w ? w.site : '')}" aria-label="Site"></label><button class="btn primary kbtn" data-act="whogo">${KI.search}Look it up</button></div><p class="kfoot">Reads the home page, About, Contact and Privacy pages and the domain record. Nothing is sent to the site except a normal visit, without your cookies.</p></section>`;
   const hd = head('Copies found', 'Site owners', '') + `<div class="rvn kpn crn own whotab"><div class="rvn-ctl kctl">${owTabs('lookup')}<span class="sp"></span>${w && w.site ? `<button class="btn kbtn" data-act="whoclear">${OWI.x}Look up another site</button>` : ''}</div>`;

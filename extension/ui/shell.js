@@ -198,6 +198,8 @@ function ppAddHelp(root = document) {
     }, 250);
   });
   document.addEventListener('scroll', () => { tip.hidden = true; }, true);
+  // Keyboard: a focused (i) shows its help like a hover does (the glass look's small print, 2026-12-21).
+  document.addEventListener('focusin', e => { if (e.target.matches && e.target.matches('[data-help][tabindex]')) e.target.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); });
 })();
 
 // ---------- small building blocks ----------

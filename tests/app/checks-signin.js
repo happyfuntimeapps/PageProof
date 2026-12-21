@@ -12,7 +12,10 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await ctx.addCookies([{ name: 'c_user', value: '1', domain: '.facebook.com', path: '/', secure: true, sameSite: 'None', expires: Math.floor(Date.now() / 1000) + 3600 }]);
   await page.goto(url('app.html#health')); await page.waitForTimeout(1800);
   const txt = await page.textContent('main');
-  ok(/Facebook\s*Yes, in this browser/.test(txt), 'Facebook shows as signed in');
+  // Read the row itself: the glass look (pick 38) put a small i between the name and the sentence.
+  const fb = page.locator('#sxHSign .sx-light', { has: page.locator('b', { hasText: /^Facebook$/ }) });
+  ok(await fb.count() === 1 && await fb.locator('.sx-tt > span:last-child').textContent() === 'Yes, in this browser.'
+    && await fb.locator('.sx-word').textContent() === 'Yes, in this browser' && await fb.locator('.sx-dot.ok').count() === 1, 'Facebook shows as signed in');
   ok(/Instagram\s*Not signed in\. Instagram shows a sign-in wall/.test(txt), 'Instagram shows as not signed in, with why');
   ok(/X \(Twitter\)\s*Not signed in/.test(txt), 'X shows as not signed in');
   ok(/Sign-ins[\s\S]*Bing[\s\S]*Optional/.test(txt), 'Bing is optional');

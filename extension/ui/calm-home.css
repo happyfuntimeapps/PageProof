@@ -52,11 +52,13 @@
 /* Answer new copies */
 .hv2 .hwork{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,520px)}
 .hv2 .hwork.none{display:block}
-@media (max-width:1400px){.hv2 .hwork{grid-template-columns:minmax(0,1fr)}.hv2 .hwr{border-left:0!important;border-top:1px solid var(--line)}}
+/* 2026-12-21: under 1800 px the words got squeezed to one word a line beside the list, so they stack */
+@media (max-width:1800px){.hv2 .hwork{grid-template-columns:minmax(0,1fr)}.hv2 .hwr{border-left:0!important;border-top:1px solid var(--line)}}
 .hv2 .hwl{padding:24px 28px}
 .hv2 .hwt{font-size:21px;font-weight:600}
 .hv2 .hwp{color:var(--muted);font-size:14.5px;margin:8px 0 20px;max-width:70ch}
 .hv2 .hwb{display:flex;gap:10px;flex-wrap:wrap}
+.hv2 .hwb .btn{white-space:normal;max-width:100%;height:auto;min-height:36px;text-align:center}
 .hv2 .hwr{border-left:1px solid var(--line);padding:20px 24px}
 .hv2 .hwey{font-size:12px;font-weight:600;color:var(--faint);text-transform:uppercase;letter-spacing:.05em}
 .hv2 .hwtbl{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}

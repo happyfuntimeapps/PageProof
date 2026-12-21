@@ -57,7 +57,15 @@ async function wkAll(key) {
   for (let i = 0; i < 8; i++) { const k = FC.weekKey(s); weeks.unshift({ key: k, start: new Date(k + 'T00:00:00'), w: (await FC.week(k)) || {} }); s = new Date(s.getTime() - 7 * WK_DAY); }
   const names = (await FC.DB.all('clients').catch(() => [])).map(c => c.name), none = names.filter(n => !w.clients[n]).sort((a, b) => a.localeCompare(b));
   const tiles = [['blue', 'search', w.searched, pw.searched, 'Photos searched'], ['purple', 'copies', w.found, pw.found, 'New copies found'], ['red', 'stolen', w.stolen, pw.stolen, 'Marked stolen', 'bad'], ['green', 'ok', w.licensed, pw.licensed, 'Licensed', 'ok'], ['grey', 'gone', w.removed, pw.removed, 'Removed'], ['teal', 'pack', reps.length, prevR, 'Evidence reports']];
-  return { key, w, pw, running, prevKey, nextKey, reps, weeks, none, tiles, name: wkName(key, w.start), vs: running ? 'vs all of last week' : 'vs the week before' };
+  // The glass look (pick 35): two weeks, day by day, ending with this week's last day (or today).
+  const lines = await wkLines(running ? new Date() : new Date(w.start.getTime() + 6.5 * WK_DAY), allR, lday).catch(() => []);
+  return { key, w, pw, running, prevKey, nextKey, reps, weeks, none, tiles, lines, name: wkName(key, w.start), vs: running ? 'vs all of last week' : 'vs the week before' };
+}
+async function wkLines(end, reports, lday) {
+  const keys = gl14(end), at = new Map(keys.map((k, i) => [k, i])), S = await glSearchDays(end), copies = await FC.allCopiesSoft();
+  const count = (list, day) => { const o = keys.map(() => 0); for (const x of list) { const i = at.get(lday(day(x))); if (i !== undefined) o[i]++; } return o; };
+  const by = st => count(copies.filter(c => c.status === st && c.answered && !(st === 'removed' && c.removedBy)), c => c.answered);
+  return [S.searched, S.found, by('stolen'), by('licensed'), by('removed'), count(reports, r => r.at)];
 }
 function wkSorted(clients) {
   const [f, dir] = state.wkSort || ['found', -1], list = Object.entries(clients);
@@ -78,7 +86,7 @@ V.weekly = async () => {
     <span class="sp"></span><button class="btn kbtn primary" data-act="wkpdf">${WKI.down}Save as PDF</button></div>`;
   // ---- six tiles
   const delta = (a, b) => { const d = wkPct(a, b); return d === null ? '<span class="wk-d">New this week</span>' : d === 0 ? `<span class="wk-d">Same as ${D.running ? 'last week' : 'the week before'}</span>` : `<span class="wk-d ${d > 0 ? 'up' : 'dn'}">${d > 0 ? WKI.up : WKI.dnar}${Math.abs(d)}% ${D.vs}</span>`; };
-  const tiles = `<div class="ktiles2 wk-tiles6" id="wkTiles">${D.tiles.map(([c, i, a, b, l, col]) => `<div class="card kt2 wk-t">${kSq(KC[c], WKI[i], 40)}<span><b class="num${col ? ' ' + col : ''}">${wkN(a)}</b><span class="l">${l}</span>${delta(a, b)}</span></div>`).join('')}</div>`;
+  const tiles = `<div class="ktiles2 wk-tiles6" id="wkTiles">${D.tiles.map(([c, i, a, b, l, col], ti) => `<div class="card kt2 wk-t">${kSq(KC[c], WKI[i], 40)}<span><b class="num${col ? ' ' + col : ''}">${wkN(a)}</b><span class="l">${l}</span>${delta(a, b)}${glLine(D.lines[ti], KC[c], l)}</span></div>`).join('')}</div>`;
   // ---- last 8 weeks
   const max = Math.max(1, ...D.weeks.map(x => x.w.found || 0));
   const chart = `<section class="card wk-chart" id="wkChart"><div class="kh2">Last 8 weeks <span class="kfaint">copies found each week · click a week to open it</span>
@@ -92,7 +100,7 @@ V.weekly = async () => {
   const table = `<section class="card wk-cl" id="wkClients"><div class="kh2">By client <span class="kfaint">${plural(cl.length, 'client')} searched ${D.running ? 'this week' : 'that week'}</span><a href="#found">Open Copies found ›</a></div>
     ${cl.length ? `<div class="wk-ch">${th('name', 'Client')}${th('searched', 'Photos searched', 'r')}${th('found', 'Copies found', 'r')}${th('stolen', 'Stolen', 'r')}<span></span><span></span></div>
     ${shown.map(([nm, c]) => `<a class="wk-cr" href="#found?client=${encodeURIComponent(nm)}" title="See the copies of ${esc(nm)} in Copies found"><span class="wk-name">${kAv(nm)}<b>${esc(nm)}</b></span><span class="r num">${wkN(c.searched)}</span><span class="r num"><b>${wkN(c.found)}</b></span><span class="r num${c.stolen ? ' bad' : ' kfaint'}">${c.stolen ? wkN(c.stolen) : '–'}</span><span class="wk-track"><i class="s" style="width:${(Math.min(c.found, c.stolen) / cmax * 100).toFixed(1)}%"></i><i class="f" style="width:${(Math.max(0, c.found - c.stolen) / cmax * 100).toFixed(1)}%"></i></span>${WKI.chev}</a>`).join('')}
-    ${cl.length > WK_SHOW ? `<button class="wk-more" data-act="wkall">${state.wkAll ? 'Show the top ' + WK_SHOW : 'Show all ' + cl.length + ' clients'} ${WKI.dn}</button>` : ''}` : `<p class="kmuted" id="wkNothing">Nothing was searched ${D.running ? 'this week yet' : 'that week'}.</p>`}
+    ${cl.length > WK_SHOW ? `<button class="wk-more" data-act="wkall">${state.wkAll ? 'Show the top ' + WK_SHOW : 'Show all ' + cl.length + ' clients'} ${WKI.dn}</button>` : ''}` : `<div class="kempty" id="wkNothing"><span>Nothing was searched ${D.running ? 'this week yet' : 'that week'}.</span>${D.running ? '<a class="btn kbtn" href="#keep">Open Keep searching</a>' : ''}</div>`}
     ${D.none.length && cl.length ? `<div class="wk-none" id="wkNone">${kSq(KC.amber, WKI.pause, 28)}<span class="kn1"><b>Not searched ${D.running ? 'this week' : 'that week'}: ${noneTxt}</b><span>Their photos waited behind other clients, or searching is off for them.</span></span><a href="#clients">See in Keep searching ›</a></div>` : ''}</section>`;
   // ---- every photo searched once
   const first = `<section class="card wk-first" id="wkFirst"><div class="kh2">Every photo searched once</div>
@@ -100,7 +108,7 @@ V.weekly = async () => {
     ${w.finished.map(f => `<div class="wk-fin">${kSq(KC.green, WKI.check, 28)}<span class="kn1"><b>${esc(f.name)}</b><span>All ${wkN(f.n)} photos searched at least once · ${wkDayName(f.at)}</span></span></div>`).join('')}</section>`;
   // ---- evidence reports
   const rep = `<section class="card wk-rep" id="wkReports"><div class="kh2">Evidence reports <span class="kfaint">${D.reps.length} ${D.running ? 'this week' : 'that week'}</span><a href="#library?tab=reports">See all in All evidence ›</a></div>
-    ${D.reps.length ? D.reps.slice(0, 6).map(r => `<div class="wk-rr">${kSq(KC.teal, WKI.pack, 30)}<span class="kn1"><b>${esc(r.site || '')}</b><span>${esc([r.client, r.photo].filter(Boolean).join(' · '))}</span></span>${r.caseNo ? `<span class="ktag">Case ${esc(r.caseNo)}</span>` : '<span class="ktag warn">No case number</span>'}<span class="kfaint">${wkDayName(r.at)}</span></div>`).join('') + (D.reps.length > 6 ? `<p class="kfoot">And ${D.reps.length - 6} more in All evidence.</p>` : '') : '<p class="kmuted">No evidence reports were made.</p>'}</section>`;
+    ${D.reps.length ? D.reps.slice(0, 6).map(r => `<div class="wk-rr">${kSq(KC.teal, WKI.pack, 30)}<span class="kn1"><b>${esc(r.site || '')}</b><span>${esc([r.client, r.photo].filter(Boolean).join(' · '))}</span></span>${r.caseNo ? `<span class="ktag">Case ${esc(r.caseNo)}</span>` : '<span class="ktag warn">No case number</span>'}<span class="kfaint">${wkDayName(r.at)}</span></div>`).join('') + (D.reps.length > 6 ? `<p class="kfoot">And ${D.reps.length - 6} more in All evidence.</p>` : '') : `<div class="kempty"><span>No evidence reports were made${D.running ? ' yet this week' : ''}.</span>${D.running ? '<button class="btn kbtn" data-act="wkstolen">Open Stolen copies</button>' : ''}</div>`}</section>`;
   // ---- sites that went offline or came back: only for weeks that have these counts (PageProof
   // no longer checks whether copies are still online, so newer weeks have none).
   const off = w.offline || [], back = w.back || [];
@@ -193,3 +201,5 @@ async function wkPdfPages(D, who) {
   pages.forEach((c, i) => { const g = c.getContext('2d'); g.font = F(18); g.fillStyle = '#8A8A8A'; g.textAlign = 'left'; g.fillText(made, L, H - 60); g.textAlign = 'right'; g.fillText('Page ' + (i + 1) + ' of ' + pages.length, R, H - 60); });
   return pages;
 }
+// The empty Evidence reports box: reports start from a Stolen copy.
+ACTS.wkstolen = () => { state.fFilter = 'Stolen'; location.hash = 'found'; };

@@ -248,8 +248,8 @@ async function ppKeptLine() {
   const k = await FC.kept.get(el.dataset.id).catch(() => null);
   if ($id('keptline') !== el) return;
   const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
-  el.innerHTML = k ? ` · <button class="linkbtn" data-act="keptsave" data-v="${esc(el.dataset.id)}" title="${esc('Their copy, kept on this computer ' + shortDate(k.at).toLowerCase() + ' (' + kb(k.size) + ')')}">Download kept copy</button>`
-    : ` · <button class="linkbtn" data-act="keptnow" data-v="${esc(el.dataset.id)}" title="Save their copy of the picture on this computer">Keep a copy</button>`;
+  el.innerHTML = k ? `<i class="csep"> · </i><button class="linkbtn" data-act="keptsave" data-v="${esc(el.dataset.id)}" title="${esc('Their copy, kept on this computer ' + shortDate(k.at).toLowerCase() + ' (' + kb(k.size) + ')')}">Download kept copy</button>`
+    : `<i class="csep"> · </i><button class="linkbtn" data-act="keptnow" data-v="${esc(el.dataset.id)}" title="Save their copy of the picture on this computer">Keep a copy</button>`;
 }
 Object.assign(ACTS, {
   keptnow: async v => {
