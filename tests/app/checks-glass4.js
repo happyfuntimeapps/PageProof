@@ -72,6 +72,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const a = await lv({ ppGlass: 'auto', ppGlassAuto: 'full', fcBgJobs: [] }), b = await lv({ fcBgJobs: ['x1'] }), c = await lv({ ppGlass: 'full' }), d = await lv({ ppGlass: 'auto', fcBgJobs: [] });
   ok(a && !b && c && d, 'Auto: no blur while a big search runs, back after it (' + [a, b, c, d] + ')');
 
+  // 6 the other side panels are the same glass sheet, and nothing shows through them
+  await go('regs');
+  ok(await page.evaluate(() => { const c = getComputedStyle(document.querySelector('.cpanel')); return /radial-gradient/.test(c.backgroundImage) && /^rgb\(/.test(c.backgroundColor); }), 'the Registrations panel is a glass sheet like the copy panel, and solid');
+
   // 16 the "PageProof searching" window
   await page.goto(url('searchwin.html')); await page.waitForTimeout(500);
   const sw = await page.evaluate(() => ({ g: document.documentElement.classList.contains('glass'), bg: /radial-gradient/.test(getComputedStyle(document.body).backgroundImage), card: getComputedStyle(document.querySelector('main')).backgroundColor }));

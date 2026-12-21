@@ -72,13 +72,20 @@ html.glass :is(.crow.calmhdr,.cbody>.ghead,.ghead.chead){background:var(--gl-hea
 
 /* ---------- 5 the top bar is painted with the wallpaper itself: it looks like glass but is
    solid, so nothing ever shows through it while scrolling (the Dec 17 rule) ---------- */
-html.glass :is(.top,.ahead,.cqhd,.kch,.sindex,.ss-jump,.statusline,.tn-mtb){background:var(--gl-paint);background-attachment:fixed;border-color:transparent}
+html.glass :is(.top,.ahead,.cqhd,.kch,.sindex,.statusline,.tn-mtb){background:var(--gl-paint);background-attachment:fixed;border-color:transparent}
 html.glass .top #topSearch,html.glass .top .tgroup{--surface:var(--gl-card);background:var(--gl-card);border-color:var(--gl-edge);box-shadow:inset 0 1px 0 var(--gl-hi)}
 
 /* ---------- 6 the copy panel: a sheet painted from the wallpaper with a soft veil ---------- */
 html.glass .drawer,html.glass .drawer :is(.dhead,.dacts,.dtabs){background:linear-gradient(var(--gl-veil),var(--gl-veil)),var(--gl-paint);background-attachment:fixed}
 html.glass .drawer{border-left:1px solid var(--gl-edge);box-shadow:-10px 0 40px rgba(24,44,84,.10)}
 html.glass .drawer .dpane{--surface:var(--gl-card)}
+/* the other side panels are the same sheet: client details and Registrations, Keep in touch, a photo's details */
+html.glass :is(.cpanel,.kt-panel,#hPhoto){background:linear-gradient(var(--gl-veil),var(--gl-veil)),var(--gl-paint);background-attachment:fixed;border-left:1px solid var(--gl-edge);box-shadow:-10px 0 40px rgba(24,44,84,.10)}
+html.glass .rgpanel .rgf{background:var(--gl-solid)}
+/* the "Jump to" line on Health › Stats stays put while scrolling: one plain solid colour */
+html.glass .ss-jump{background:var(--gl-head);border-radius:20px;padding:6px 14px}
+/* first-time setup: its card sits on the wallpaper, no grey block behind it */
+html.glass .desk{background:transparent}
 
 /* ---------- 7 + 8 + 18 things that float: a solid surface on Light, frosted on Full ---------- */
 html.glass :is(.ddm,.tmenu,.htpop,.hovcard,.tip,.toast,.modal .box,.fdmodal .box,.fdsave,.fastask,.tourtip,.bulk.float,.clfloat,dialog,#keyhelp>*,.whytip,details.more[open]>:not(summary)){
