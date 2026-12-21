@@ -9,6 +9,19 @@
 //   33 the copy panel slides in (glass.css; only the first time it opens, not on every copy)
 // The looks only show while the glass look is on (html.glass); the time-savers (23 chip, 24, 26,
 // 28, 29) work on every level, in plain colours when glass is Off.
+
+// 35: the last 14 days (up to a day) for the small lines on number tiles.
+// fcDays = searches and new copies a day (fc-store.js dayLog, 21 days kept).
+const glDay = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+function gl14(end = new Date()) { return Array.from({ length: 14 }, (_, i) => { const d = new Date(end); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - 13 + i); return glDay(d); }); }
+async function glSearchDays(end) {
+  const all = (await api.storage.local.get('fcDays')).fcDays || {}, first = Object.keys(all).sort()[0];
+  const per = f => gl14(end).map(k => all[k] ? all[k][f] || 0 : first && k > first ? 0 : null);
+  return { searched: per('full'), found: per('found') };
+}
+// Nothing to draw (no numbers yet) = no line, never a flat one.
+const glLine = (vals, col, label) => vals && vals.some(v => v) && vals.filter(v => v != null).length > 1 ? `<span class="gl-spark" style="--c:${col}" title="The last 2 weeks, day by day">${ssSpark(vals, '', label)}</span>` : '';
+
 const PP_GLASS = (() => {
   const root = document.documentElement;
   const glassOn = () => root.classList.contains('glass');
@@ -49,8 +62,10 @@ const PP_GLASS = (() => {
         t.innerHTML = m.dataset.tip; t.hidden = false; t.style.top = (m.offsetTop - 14) + 'px'; });
       r.addEventListener('mouseleave', () => { r.querySelector('.glr-tip').hidden = true; });
     }
-    const strongOf = ids => { let s = 0; if (typeof FCD === 'undefined' || !FCD || typeof FC_RULES === 'undefined') return 0;
-      const by = new Map(FCD.copies.map(c => [c.id, c])); for (const id of ids || []) { const c = by.get(id); if (c && FC_RULES.isStrong(c)) s++; } return s; };
+    // The same rule Home counts with: a site you marked Stolen before makes a claim strong too.
+    const known = typeof FCD !== 'undefined' && FCD && typeof FC_RULES !== 'undefined';
+    const by = new Map(known ? FCD.copies.map(c => [c.id, c]) : []), bases = new Set(known ? FCD.copies.filter(c => c.status === 'stolen').map(c => FC.baseOf(c.site)) : []);
+    const strongOf = ids => { let s = 0; for (const id of ids || []) { const c = by.get(id); if (c && FC_RULES.isStrong(c, bases)) s++; } return s; };
     const marks = heads.map(h => {
       const k = h.dataset.v || '', nm = k.replace(/^cc:/, ''), ids = typeof GROUP_IDS !== 'undefined' ? GROUP_IDS.get(k) : null;
       const n = ids ? ids.length : 0, strong = strongOf(ids), y = (h.getBoundingClientRect().top + scrollY) / H;
@@ -150,11 +165,18 @@ const PP_GLASS = (() => {
     closePeek();
     peek = document.createElement('aside'); peek.className = 'gl-peek'; peek.setAttribute('aria-label', 'Who\'s behind this site');
     peek.innerHTML = `<div class="glp-h"><b>Who's behind this site</b><span class="sp"></span><a class="btn sm" href="#who" data-act="glpeekfull">Open the full page</a><button class="btn sm icon" data-act="glpeekclose" aria-label="Close">✕</button></div><div class="glp-b">${html}</div>`;
+    peek.dataset.h = html;
     document.body.appendChild(peek);
     const d = document.getElementById('drawer');
     if (d) peek.style.right = (innerWidth - d.getBoundingClientRect().left + 12) + 'px';
     if (glassOn() && motionOK()) { peek.classList.add('gl-enter'); setTimeout(() => peek && peek.classList.remove('gl-enter'), 260); }
     return true;
+  }
+  // A button inside the sheet (Read again, a tick) redraws the page behind it, so the sheet redraws too.
+  async function freshPeek() {
+    const p = peek, box = p && p.querySelector('.glp-b'); if (!box) return;
+    const html = await V.who(); if (p !== peek || p.dataset.h === html) return;
+    p.dataset.h = html; const y = box.scrollTop; box.innerHTML = html; box.scrollTop = y;
   }
   function closePeek() { if (peek) { peek.remove(); peek = null; } }
   ACTS.glpeekclose = () => closePeek();
@@ -168,6 +190,7 @@ const PP_GLASS = (() => {
     try { rail(); } catch (e) { /* only a helper */ }
     try { drawerWatch(); } catch (e) { /* only a look */ }
     if (peek && !(state.shown === 'found' && document.getElementById('drawer'))) closePeek();
+    if (peek) freshPeek().catch(() => {});
   }
   return { after, peekWho, closePeek };
 })();

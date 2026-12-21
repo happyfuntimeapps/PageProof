@@ -32,9 +32,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(facts && facts.line === '1px', 'facts have divider lines (' + (facts && facts.line) + ')');
 
   // 35 number tiles: label on top, big number, 8-week line on the Weekly summary
+  await page.evaluate(() => { const o = {}; for (let i = 13; i >= 0; i--) { const d = new Date(Date.now() - i * 864e5); o[glDay(d)] = { full: 50 + i, found: 3 }; } return chrome.storage.local.set({ fcDays: o }); });
   await go('weekly');
-  const wk = await page.evaluate(() => { const t = document.querySelector('#wkTiles .kt2'); if (!t) return null; const l = t.querySelector('.l'), b = t.querySelector('b.num'), sp = t.querySelector('svg.gl-spark');
-    return { labelTop: l.getBoundingClientRect().top < b.getBoundingClientRect().top, big: parseFloat(getComputedStyle(b).fontSize), spark: !!sp && getComputedStyle(sp).display !== 'none', pts: sp ? sp.querySelector('polyline').getAttribute('points').split(' ').length : 0 }; });
+  const wk = await page.evaluate(() => { const t = document.querySelector('#wkTiles .kt2'); if (!t) return null; const l = t.querySelector('.l'), b = t.querySelector('b.num'), sp = t.querySelector('.gl-spark');
+    return { labelTop: l.getBoundingClientRect().top < b.getBoundingClientRect().top, big: parseFloat(getComputedStyle(b).fontSize), spark: !!sp && getComputedStyle(sp).display !== 'none', pts: sp ? sp.querySelector('path.l').getAttribute('d').split(/[ML]/).length - 1 : 0 }; });
   ok(wk && wk.labelTop && wk.big >= 28, 'number tiles show the label on top of a big number (' + JSON.stringify(wk) + ')');
   ok(wk && wk.spark && wk.pts >= 2, 'Weekly tiles have a small line of the last weeks');
 

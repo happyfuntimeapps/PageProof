@@ -269,12 +269,13 @@ V.keep = async () => {
       <p class="kfoot gl-small">PageProof never tries to get past a robot check. That site rests (30 minutes the first time, longer if it asks again the same day) and the others carry on. A robot check in Breaking News or Credit search only rests those text searches, not Google Lens.</p></div>
       <div class="kscol"><div class="kh2">Social media <span class="gl-i" tabindex="0" data-help="After &quot;too many requests&quot; a site rests 1 hour, then 2, 4, 8, up to 12. It clears by itself." aria-label="After &quot;too many requests&quot; a site rests 1 hour, then 2, 4, 8, up to 12. It clears by itself.">i</span>${socMore > 0 ? ` <span class="kfaint">+ ${socMore} more working</span>` : ''}</div>${socRows}
       <p class="kfoot gl-small">After "too many requests" a site rests 1 hour, then 2, 4, 8, up to 12. It clears by itself.</p></div></section>`;
+    const days = await glSearchDays();
     const tiles = `<div class="ktiles2" id="keepTiles">
       ${[[KC.blue, KI.search, today.searched.toLocaleString(), 'Photos searched today', today.quick ? `+${today.quick.toLocaleString()} quick looks on Yandex and Bing` : 'Full searches with Google'],
         [KC.green, KI.copies, today.found.toLocaleString(), 'New copies today', '<a href="#found">See them in All copies ›</a>'],
         [KC.purple, KI.gauge, '~' + perDay.toLocaleString(), 'Photos a day at this speed', sp.days ? `This week: ${Math.round(sp.full).toLocaleString()} a day` : 'Shown after the first day'],
         [KC.teal, KI.ring, pct + '%', 'Every photo searched once', `${F.done.toLocaleString()} of ${F.total.toLocaleString()} · <a data-act="keeptab" data-v="progress" href="#keep?tab=progress">Progress ›</a>`]]
-        .map(([c, i, b, l, x]) => { const z = s === 'off' && /^(0|~0|0%)$/.test(String(b)); return `<div class="card kt2${z ? ' kzero' : ''}">${kSq(c, i, 40)}<span><b class="num">${b}</b><span class="l">${l}</span><span class="s">${z && !/<a /.test(x) ? 'Starts counting once Keep searching is on' : x}</span></span></div>`; }).join('')}</div>`;
+        .map(([c, i, b, l, x], ti) => { const z = s === 'off' && /^(0|~0|0%)$/.test(String(b)); return `<div class="card kt2${z ? ' kzero' : ''}">${kSq(c, i, 40)}<span><b class="num">${b}</b><span class="l">${l}</span><span class="s">${z && !/<a /.test(x) ? 'Starts counting once Keep searching is on' : x}</span>${glLine([days.searched, days.found][ti], c, l)}</span></div>`; }).join('')}</div>`;
     const rec = (store.fcRecent || []).filter(r => r && r.at);
     const found = r => r.fresh > 0 ? ['acc', plural(r.fresh, 'new copy', 'new copies')] : r.links > 0 ? ['ok', 'Only copies seen before'] : ['', 'Nothing found'];
     const recent = `<section class="card krecent" id="keepRecent"><div class="kh2">Last searches <span class="kfaint">${plural(today.searched, 'photo')} today</span><a href="#searches">All searches ›</a></div>

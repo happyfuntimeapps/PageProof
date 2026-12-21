@@ -388,7 +388,7 @@ function homeTiles(s) {
   if (!s) return '';
   const F = s.first || {}, pct = F.total ? Math.floor(F.done / F.total * 100) : null;
   return `<section class="hstrip" id="homeTiles" aria-label="Today in numbers">
-    <a class="hsi" href="#keep"><b class="hn num">${s.searched.toLocaleString()}</b><span class="hl">photos searched today</span></a>
+    <a class="hsi" href="#keep"><b class="hn num">${s.searched.toLocaleString()}</b><span class="hl">photos searched today</span>${s.days ? glLine(s.days.searched, 'var(--accent)', 'Photos searched') : ''}</a>
     <a class="hsi" href="#clients" id="homeFirstTile"><b class="hn num">${pct == null ? '…' : pct + '%'}</b><span class="hl">every photo searched once</span><span class="hsbar" aria-hidden="true"><i style="width:${pct || 0}%"></i></span><span class="hs">${homeFirstLine(F, s.doneBy)}</span></a>
   </section>`;
 }
@@ -600,7 +600,7 @@ async function homeFinds() {
   } catch (e) { board = ''; }
   let doneBy = '';
   try { const F = store.fcFirst; if (F && F.never) { const x = await homeSpeed(); doneBy = firstDoneBy(F.never, firstPerDay(k, hw, F.week, x.sp, x.lad)) || ''; } } catch (e) { doneBy = ''; }
-  const stats = { nNew, newToday: S.newToday, caps: caps.up.length, oldest: caps.up.length ? ppDaysSince(caps.up.oldest || (caps.up[0] && (caps.up[0].answered || caps.up[0].firstSeen))) : 0, searched: today.searched || 0, found: today.found || 0, first: store.fcFirst, answered: S.answered || 0, doneBy };
+  const stats = { days: await glSearchDays().catch(() => null), nNew, newToday: S.newToday, caps: caps.up.length, oldest: caps.up.length ? ppDaysSince(caps.up.oldest || (caps.up[0] && (caps.up[0].answered || caps.up[0].firstSeen))) : 0, searched: today.searched || 0, found: today.found || 0, first: store.fcFirst, answered: S.answered || 0, doneBy };
   return { jobs, stats, most: mostHtml, board, more: '', work: { next: await homeNext(S.next), nNew, strong: S.strong || 0, top: top.slice(0, 4), more: Math.max(0, top.length - 4), strongBy: S.strongBy || {} } };
 }
 function capJob(up) {
