@@ -23,9 +23,11 @@ const [A, B, C] = mine.split('.').map(Number);
   ok(!b.shown && h.upAsked > 0, 'Newest version installed: no bar (and the downloads page was read)');
   ok(await page.evaluate(async () => (await PP_UPBAR.disk()) === chrome.runtime.getManifest().version), 'Reads its own folder\'s version: same as running');
 
-  // One newer version (blue).
+  // One newer version (blue). Released today: since 2026-12-17 an update older than 3 days turns
+  // the bar yellow, so a fixed date here went yellow by itself 3 days later.
+  const now = new Date(), today = now.getDate() + ' ' + 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[now.getMonth()] + ' ' + now.getFullYear();
   const V1 = up(A, B + 1, 0);
-  h.upJson = { latest: V1, versions: [{ v: V1, day: '16 Dec 2026', items: [['Better thing', 'It is better <b>now</b> & faster.']] }, { v: mine, day: '15 Dec 2026', items: [['Old thing', 'Already have it.']] }] };
+  h.upJson = { latest: V1, versions: [{ v: V1, day: today, items: [['Better thing', 'It is better <b>now</b> & faster.']] }, { v: mine, day: '15 Dec 2026', items: [['Old thing', 'Already have it.']] }] };
   await look(); b = await bar();
   ok(b.shown && b.cls.trim() === 'ppub', 'One newer version: blue bar');
   ok(b.above, 'The bar sits right above the top bar');
