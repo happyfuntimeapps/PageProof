@@ -232,8 +232,13 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     D.getDirectoryHandle = boom; D.entries = function () { return { next: boom, [Symbol.asyncIterator]() { return this; } }; };
   });
   await bad.goto(url('app.html#found')); await bad.waitForTimeout(1500);
-  await bad.evaluate(() => ACTS.driveretry()); await bad.waitForTimeout(1500);
+  await bad.evaluate(() => ACTS.driveretry());
+  // GitHub's computers are slower: wait for the bar itself (up to 10 s), not a fixed time.
+  await bad.waitForFunction(() => /What happened:/.test(document.getElementById('view').textContent), null, { timeout: 10000 }).catch(() => {});
   ok(await bad.evaluate(() => /What happened:.*NotReadableError/.test(document.getElementById('view').textContent) && !!document.querySelector('[data-act="drivepick"]')), 'Red bar shows what Drive answered and offers Pick the photos folder again');
+  // Another open tab that does reach Drive clears the shared note: this page keeps its own reason.
+  await bad.evaluate(async () => { await chrome.storage.local.set({ fcDriveWhy: null }); document.getElementById('view').textContent = ''; render(true); }); await bad.waitForTimeout(1500);
+  ok(await bad.evaluate(() => /What happened:.*NotReadableError/.test(document.getElementById('view').textContent)), 'The reason stays in the red bar when another tab clears the shared note');
   await bad.close();
   await stuck.close();
   // 4.3.5: Drive is up but listing the top folder is slow (a minute on a big shared drive): pages draw at once, no red bar
