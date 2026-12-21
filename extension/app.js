@@ -1587,6 +1587,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   FC.rumbleToSocial().then(n => { if (n) { toast(plural(n, 'Rumble copy moved', 'Rumble copies moved') + ' to the Social media tab.'); render(true); } }).catch(e => console.warn('PageProof: Rumble to social', e));
   FC.foldFramesOnce().then(n => { if (n) { toast(plural(n, 'row', 'rows') + ' joined: one post or page matched to several frames of the same shoot now shows once, with its best match.'); render(true); } }).catch(e => console.warn('PageProof: one row per post', e));
   FC.dropLibGuesses().then(n => { if (n) { toast(plural(n, 'copy', 'copies') + ' found only by a small fingerprint while searching another photo moved to Removed (no real photo check backed them). Put back is still there.'); render(true); } }).catch(e => console.warn('PageProof: fingerprint-only copies', e));
+  // Once (2026-12-21): company names that were read out of a site's code, not off its page.
+  FC.fixSiteNames().then(n => { if (n) { toast('Wrong company names taken off ' + plural(n, 'site', 'sites') + '. PageProof reads those sites again by itself.'); render(true); } }).catch(e => console.warn('PageProof: company names', e));
   FC.dropDotMatches().then(n => { if (n) { toast(plural(n, 'wrong match was', 'wrong matches were') + ' moved to Removed (the photo check had scored them too high). Put back is still there.'); render(true); } }).catch(e => console.warn('PageProof: wrong matches', e));
 });
 
