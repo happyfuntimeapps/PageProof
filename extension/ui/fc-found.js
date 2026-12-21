@@ -931,6 +931,32 @@ async function weakSocSweep() {
   }
   return n;
 }
+// 2026-12-21 (Ben, an album cover on the big screen in a concert photo): a website picture that shows
+// only a small part of your client's photo, on a page from a month or more before the photo was
+// taken, is the artwork, sign or logo itself. The post date or the month in the picture's address
+// counts (never only their server's file date). Set aside once (oldArtV), with Bring back.
+const OLDART_COV = 0.35, OLDART_DAYS = 30;
+function oldArtOf(c) {
+  if (!c || c.status !== 'new' || isSoc(c) || /by hand/.test(c.by || '') || c.backIn || c.rescued || c.oldArtV) return null;
+  if (!(c.cov < OLDART_COV) || typeof NX === 'undefined' || !FCD) return null;
+  const b = NX.beforeCam(c, FCD.photos.get(c.photo));
+  return b && !b.server && b.ms < b.cam - OLDART_DAYS * 864e5 ? { their: b.theirTxt, cam: b.camTxt } : null;
+}
+async function oldArtSweep() {
+  if (!FCD) return 0;
+  let n = 0;
+  for (const c of FCD.copies.slice()) {
+    const o = oldArtOf(c);
+    if (!o) continue;
+    const cc = await FC.DB.get('copies', c.id);
+    if (!cc || cc.status !== 'new') continue;
+    cc.oldArtV = 1; cc.oldArt = o; await FC.DB.put('copies', cc);
+    c.oldArtV = 1; c.oldArt = o;
+    await FC.answer([c.id], 'removed', { removedBy: 'oldart' });
+    c.status = 'removed'; c.removedBy = 'oldart'; FCD_STALE = true; n++;
+  }
+  return n;
+}
 const earlyDay = ms => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 const EARLY_WHY = c => c.early ? `This post went up on ${earlyDay(c.early.post)}, before your client's photo was taken (${earlyDay(c.early.photo)}, from ${c.early.from}). It can't hold the photo: Google matched a picture elsewhere on that page, often one of the account's newer posts in the "More posts" row.` : '';
 const NOT_IN_POST = c => c.early ? EARLY_WHY(c) + (c.removedBy === 'postcheck' ? ' So PageProof set it aside. Bring it back if you see the photo in the post.' : '') : `${c.postChk.browser === 'notSeen' ? `None of the post's ${c.postChk.n > 1 ? c.postChk.n + ' pictures' : 'pictures'} is your client's photo` : `The post's own ${c.postChk.video ? 'video cover' : 'picture'} is a different photo`}. Google matched a picture somewhere else on that page (a comment, a link preview, a suggested post), and only the post's own pictures count.${c.removedBy === 'postcheck' ? ' So PageProof moved it to Removed. Put it back if you see the photo in the post.' : ' Open the post and look before marking Stolen.'}`;

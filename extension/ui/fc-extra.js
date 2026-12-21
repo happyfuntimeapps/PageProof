@@ -96,7 +96,7 @@ const NX = (() => {
     if (pd && pd.ms) return { ms: pd.ms, what: 'Their post date' };
     const u = uploadOf(c);
     if (u && u.month) return { ms: u.month.end, what: 'Their upload month (' + u.month.text + ')', month: 1 };
-    if (u && u.server) return { ms: u.server.ms, what: 'Their server\'s file date' };
+    if (u && u.server) return { ms: u.server.ms, what: 'Their server\'s file date', server: 1 };
     return null;
   }
   function beforeCam(c, p) {
@@ -106,7 +106,7 @@ const NX = (() => {
     if (!t || !cam || t.ms >= cam - DAY) return null;
     const camTxt = new Date(cam).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
     const theirTxt = t.month ? t.what.replace(/^Their upload month \((.*)\)$/, '$1') : fmtDay(t.ms);
-    return { cam, camTxt, theirTxt, what: t.what, text: `${t.what} (${theirTxt}) is before your client's camera date (${camTxt}). Check that this really is your client's photo, or that the camera clock was right.` };
+    return { cam, camTxt, theirTxt, ms: t.ms, server: t.server, what: t.what, text: `${t.what} (${theirTxt}) is before your client's camera date (${camTxt}). Check that this really is your client's photo, or that the camera clock was right.` };
   }
   const CAM_BUSY = new Set();
   function camSoon(p) {
