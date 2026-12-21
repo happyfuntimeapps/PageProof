@@ -782,7 +782,7 @@ $('sVid').onclick = async () => {
         CMP_COPY = rec.cid || ''; CMP_INFO = rec.info || null;
         await setPicture('A', rec.a.blob, rec.a.name);
         await setPicture('B', rec.b.blob, rec.b.name, rec.b.src);
-        setStatus('Your picture is the original and the one found online is the copy. Lining them up...');
+        setStatus(params.get('two') === '1' ? 'The same photo in two clients\' folders? Box 1 and box 2 are the two clients\' photos. Lining them up...' : 'Your picture is the original and the one found online is the copy. Lining them up...');
         if (params.get('video') === '1') {
           // "Make the video" after pressing Stolen: line them up, then record the video by itself.
           await sleep(300);
