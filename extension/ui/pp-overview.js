@@ -66,7 +66,7 @@ V.capture = async () => {
   const hd = head('Evidence', 'Overview', '', btn);
   if (!N) {
     const waitN = typeof needsCapture === 'function' ? ((await needsCapture().catch(() => null)) || { up: [] }).up.length : 0;
-    return hd + `<div class="rvn kpn cpn">${how}<section class="card cpempty" id="ovEmpty">${kSq(KC.blue, OVI.cam, 64)}<h2>No captures yet</h2>
+    return hd + `<div class="rvn kpn cpn">${how}<section class="card ppempty cpempty" id="ovEmpty">${kSq(KC.blue, OVI.cam, 64)}<h2>No captures yet</h2>
       <p>Your captures, evidence packs and how they went will show here after your first capture.</p>
       <div class="cpsteps">${[[KC.blue, OVI.globe, 'Open the page', 'Let it finish loading'], [KC.purple, OVI.cam, 'Click the PageProof icon › Capture', ovKeyLine(OV_KEY)], [KC.green, OVI.save, 'Save the pack', 'Type the case number']].map(([c, i, b, s], k) => `<div><span class="chn">${k + 1}</span>${kSq(c, i, 36)}<span class="kn1"><b>${b}</b><span>${s}</span></span></div>`).join('')}</div>
       <p class="kfoot" id="ovStolenFoot">${ovStolenLine(waitN)}</p></section></div>`;

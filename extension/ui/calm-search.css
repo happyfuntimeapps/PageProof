@@ -144,7 +144,8 @@ body.plain #main:has(> .nnew){max-width:none;padding:22px 32px 48px 28px;gap:0}
 .ndropline{display:flex;align-items:center;gap:10px;color:var(--faint);font-size:14px;padding:12px 14px;border:1px dashed color-mix(in srgb,var(--ink) 22%,var(--line));border-radius:6px}
 .ndrop{flex:1;border:2px dashed color-mix(in srgb,var(--ink) 22%,var(--line));border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:40px}
 .ndrop h3{margin:6px 0 0;font-size:24px;font-weight:600}
-.nbigic{width:112px;height:112px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center}
+.nbigic{width:64px;height:64px;border-radius:8px;background:#0067C0;color:#fff;display:grid;place-items:center}
+.nbigic svg{width:56%;height:56%}
 .nbtns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:8px}
 .nset{padding:20px 24px}
 .nset .kh2{margin-bottom:6px}
@@ -419,7 +420,7 @@ body.plain #main:has(> .nnew){max-width:none;padding:22px 32px 48px 28px;gap:0}
 .anone b{font-size:17px;color:var(--ink)}
 .anone .nbtn{margin-top:8px}
 .aempty{display:flex;flex-direction:column;align-items:center;gap:12px;padding:56px 24px;text-align:center}
-.aempty h3{margin:8px 0 0;font-size:20px;font-weight:600}
+.aempty h3{margin:4px 0 0;font-size:20px;font-weight:600}
 .aempty .kmuted{max-width:520px}
 .aempty .nbtn{margin-top:8px;text-decoration:none}
 .arow:focus-visible,.agt:focus-visible,.atile.best:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}

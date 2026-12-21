@@ -115,6 +115,7 @@ const LI = 'https://www.linkedin.com/feed/update/urn:li:activity:730240593695780
 
   // 9: Tools › Post date finder.
   await go('tools');
+  await page.click('#pdTile'); await page.waitForSelector('#pdtUrl');   // one card like the other tools since 2026-12-21; it opens in place
   await page.fill('#pdtUrl', LI); await page.waitForTimeout(200);
   const t1 = await page.textContent('#pdtRes');
   await page.fill('#pdtUrl', 'https://www.facebook.com/reel/1093847562019384'); await page.waitForTimeout(200);

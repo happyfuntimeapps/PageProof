@@ -231,7 +231,7 @@ V.watching = async () => {
   }
 
   let body;
-  if (!list.length) body = `${listBar}<section class="card wempty" id="watchEmpty">${kSq(KC.blue, KI.eye, 64)}<h2>Nothing watched yet</h2><p>When 2 copies on one site or social account are marked Stolen, PageProof starts watching it by itself and checks its new posts once a week.</p>
+  if (!list.length) body = `${listBar}<section class="card ppempty wempty" id="watchEmpty">${kSq(KC.blue, KI.eye, 64)}<h2>Nothing watched yet</h2><p>When 2 copies on one site or social account are marked Stolen, PageProof starts watching it by itself and checks its new posts once a week.</p>
     ${waAddBox('Or add one now, like example.com or an Instagram link', 'watchIn')}</section><div class="kgrid two"><div>${waHowF()}</div><div></div></div>`;
   else if (TAB !== 'all') body = `${WA.how ? waHow() : ''}${cmd}${listC}`;
   else body = `${bar}${listBar}${top}${tiles}<div class="kgrid cg1"><div>${rot}</div><div>${share}</div></div>${cmd}${listC}<div class="kgrid now2"><div>${fold}</div><div>${waHowF()}</div></div>`;

@@ -534,9 +534,37 @@ ACTS.sxcopyver = async () => {
 // Every change, newest first. Opens by itself once after an update.
 V.whatsnew = async () => `${sxHead('What’s new in PageProof ' + esc(VERSION))}<div class="sx-page kpn sxp-news">
   <div class="sx-cmd"><span class="sx-note" style="flex:1">Shown once after each update. Your captures, settings and lists carry over.</span><button class="btn primary kbtn" data-act="newsseen">Got it</button></div>
-  <div class="sx-stack">${NEWS.map(([t, d]) => SX.row('star', t, d, '', { cls: 'sx-news' })).join('')}</div>
-  <div><button class="btn primary kbtn" data-act="newsseen">Got it</button></div></div>`;
-V.whatsnew.after = () => SX.after();
+  <div class="wn-cmd"><input type="search" id="wnFind" placeholder="Find a change, like Embed or Drive" aria-label="Find a change" autocomplete="off"><span class="kfaint" id="wnCount" aria-live="polite">${NEWS.length.toLocaleString()} changes in all</span></div>
+  <div id="wnList">${wnGroups()}</div></div>`;
+// Grouped by day, newest first; this month is open, older months open with a click.
+// An entry is [title, words, version, day]; the ones from before 4.32 have no version kept.
+function wnGroups() {
+  const months = [];
+  for (const [t, d, v = '', day = ''] of NEWS) {
+    const mk = day.slice(0, 7); let M = months.find(x => x.k === mk); if (!M) months.push(M = { k: mk, days: [], n: 0 });
+    let D = M.days.find(x => x.k === day); if (!D) M.days.push(D = { k: day, vers: new Set(), rows: [] });
+    if (v) D.vers.add(v); D.rows.push(SX.row('star', t, d, '', { cls: 'sx-news' })); M.n++;
+  }
+  months.sort((a, b) => (a.k < b.k ? 1 : -1));
+  const at = k => new Date(k + (k.length === 7 ? '-15' : '') + 'T12:00:00'), yr = k => (k.slice(0, 4) !== String(new Date().getFullYear()) ? { year: 'numeric' } : {});
+  return months.map((M, i) => `<details class="wn-m"${i ? '' : ' open'}><summary><b>${M.k ? at(M.k).toLocaleDateString([], { month: 'long', year: 'numeric' }) : 'Older changes'}</b><span class="kfaint">${plural(M.n, 'change')}</span>${SX.chevd}</summary>${M.days.map(D => {
+    const vs = [...D.vers], last = vs[vs.length - 1];
+    return `<section class="wn-d"><div class="wn-h">${D.k ? `<h2>${at(D.k).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', ...yr(D.k) })}</h2><span class="kfaint">${vs.length > 1 ? last + ' to ' + vs[0] : vs[0] || ''}</span>${D.vers.has(VERSION) ? '<span class="wn-now">You have this one</span>' : ''}` : '<h2>Before version 4.32</h2>'}</div><div class="wn-l">${D.rows.join('')}</div></section>`; }).join('')}</details>`).join('');
+}
+V.whatsnew.after = () => {
+  SX.after();
+  const f = document.getElementById('wnFind'), list = document.getElementById('wnList'); if (!f || !list) return;
+  const was = new Map([...list.querySelectorAll('details')].map(d => [d, d.open]));
+  f.oninput = () => {
+    const q = f.value.trim().toLowerCase(); let n = 0;
+    for (const m of list.querySelectorAll('.wn-m')) {
+      let mn = 0;
+      for (const d of m.querySelectorAll('.wn-d')) { let dn = 0; for (const r of d.querySelectorAll('.sx-news')) { const hit = !q || r.textContent.toLowerCase().includes(q); r.hidden = !hit; if (hit) dn++; } d.hidden = !dn; mn += dn; }
+      m.hidden = !mn; m.open = q ? mn > 0 : was.get(m); n += mn;
+    }
+    document.getElementById('wnCount').textContent = q ? (n ? plural(n, 'change') + ' found' : 'No change matches. Try another word.') : NEWS.length.toLocaleString() + ' changes in all';
+  };
+};
 
 // ---------------------------------------------------------------- Health
 // One page with three tabs: Right now (the lights), Stats (ui/fc-stats.js draws its inside) and

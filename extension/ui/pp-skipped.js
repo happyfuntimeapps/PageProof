@@ -115,7 +115,7 @@ V.skipped = async () => {
   const nSel = state.skSel.length;
   const bar = nSel ? `<div class="clfloat" id="skipBulk"><b>${nSel} picked</b><span class="clsep"></span>${clBtn(SKI.retry, 'Try again', 'skbulk', 'retry', 'accb')}${clBtn(SKI.copy, 'Copy folder paths', 'skbulk', 'paths')}${clBtn(SKI.hide, 'Take off this list', 'skbulk', 'off')}<span class="clsep"></span>${clBtn(SKI.x, 'Clear', 'skbulk', 'clear')}</div>` : '';
   const foot = `<p class="kfoot skfoot" id="skipFoot">${KI.clock}<span>Moved, empty and won't-open photos are tried again by themselves 3 months after they were skipped. Showing ${rows.length.toLocaleString()} of ${all.length.toLocaleString()}${all.length >= 5000 ? ' (the newest 5,000 are kept)' : ''}.</span></p>`;
-  const none = `<section class="card skempty" id="skipEmpty"><span class="skok">${SKI.check}</span><h2>No skipped photos</h2><p class="kmuted">Every photo PageProof has tried so far could be opened and searched.</p><div class="skel">${Object.keys(SK_KIND).map(k => skWhy(k, 0)).join('')}</div></section>`;
+  const none = `<section class="card ppempty skempty" id="skipEmpty">${kSq(KC.green, SKI.check, 64)}<h2>No skipped photos</h2><p class="kmuted">Every photo PageProof has tried so far could be opened and searched.</p><div class="skel">${Object.keys(SK_KIND).map(k => skWhy(k, 0)).join('')}</div></section>`;
   const pan = state.skPan ? all.find(x => x[0] === state.skPan) : null, panel = pan ? skPanel(pan) : '';
   document.body.classList.toggle('cpopen', !!panel);
   return head('Clients', 'Skipped photos', '') + (await driveBanner()) + `<div class="rvn kpn crn skn${panel ? ' withpanel' : ''}">${all.length ? cards + cmd + list + foot : none}</div>${bar}${panel}`;

@@ -59,7 +59,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   // Tools page: the six real tools (Opened lately is checked in checks-calm17.js)
   await page.goto(url('app.html#tools')); await page.waitForTimeout(1200);
   const tl = await page.evaluate(() => [...document.querySelectorAll('#tlTiles .tn-tile')].map(a => a.dataset.tool));
-  ok(tl.join() === 'inspect,compare,markup,files,verify', 'Tools: the five tools: ' + tl.join(', '));
+  ok(tl.join() === 'inspect,compare,markup,files,verify,,', 'Tools: the five tools, Post date finder and Big shoots test: ' + tl.join(', '));
   await ctx.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.log('ERR', e); process.exit(1); });

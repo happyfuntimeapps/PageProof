@@ -25,6 +25,7 @@ const TLI = (() => {
     zip: s('<rect x="2.5" y="1.8" width="11" height="12.4" rx="1"/><path d="M7 1.8v2h2v2H7v2h2v2H7"/>'),
     folder: s('<path d="M1.8 4.2a1 1 0 0 1 1-1h3.4l1.5 1.6h5.5a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1H2.8a1 1 0 0 1-1-1z"/>'),
     chev: s('<path d="m6 3.5 4.5 4.5L6 12.5"/>', 14),
+    date: s('<rect x="2" y="3" width="12" height="11" rx="1"/><path d="M2 6.5h12M5 1.5v3M11 1.5v3M8 8.6v2l1.5 1"/>'),
     x: s('<path d="M4 4l8 8M12 4l-8 8"/>', 14),
   };
 })();
@@ -182,9 +183,11 @@ V.tools = async () => {
   const rows = list.map(r => { const t = T[r.tool] || T.files; return `<div class="tn-rr" data-id="${esc(r.id)}">${/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(r.thumb || '') ? `<img src="${r.thumb}" alt="">` : kSq(r.tool === 'verify' ? '#0F7B0F' : '#5B6A7A', r.tool === 'verify' ? TLI.zip : TLI.file, 40)}<span class="kn1"><b title="${esc(r.names.join(' + '))}">${esc(r.names.join(' + '))}</b><span><i class="tn-dot" style="--c:${t[4]}"></i>${t[1]} · ${tlWhen(r.at)}</span></span><button class="btn kbtn" data-act="tlagain" data-v="${esc(r.id)}">Open again</button><button class="kx" data-act="tlforget" data-v="${esc(r.id)}" title="Take ${esc(r.names[0])} off this list" aria-label="Take ${esc(r.names[0])} off this list">${TLI.x}</button></div>`; }).join('');
   return `${head('', 'Tools', '', '')}<div class="rvn kpn tn tn-hub">
     <section class="card tn-drop hub" id="tlDrop">${kSq('#0067C0', TLI.up, 64)}<div class="tn-dt"><b>Drop any file here to start</b><span>PageProof opens the right tool: a photo opens Inspect, two photos open Compare, an evidence pack (.zip) opens Verify, a capture PDF opens Mark up, and anything else opens Convert.</span></div><div class="tn-db"><button class="btn kbtn primary big" data-act="tlchoose">${TLI.folder}Choose a file</button></div></section>
-    <div class="tn-hubg"><section class="tn-tiles" id="tlTiles">${PP_TOOL_LIST.map(tile).join('')}</section>
-      <div class="tn-side">${typeof trainToolCard === 'function' ? await trainToolCard() : ''}${typeof btToolCard === 'function' ? await btToolCard() : ''}${pdToolCard()}
-      <section class="card tn-recent" id="tlRecent"><div class="kh2">Opened lately <span class="kfaint">only on this computer</span></div>${rows || '<p class="kmuted" id="tlNone">Files you open in a tool show here, so you can open them again with one click.</p>'}</section></div></div></div>`;
+    <section class="tn-tiles" id="tlTiles">${PP_TOOL_LIST.map(tile).join('')}
+      <button type="button" class="card tn-tile tn-tileb${PDT.open ? ' on' : ''}" id="pdTile" data-act="pdtopen" aria-expanded="${!!PDT.open}">${kSq(KC.pink, TLI.date, 48)}<span class="kn1"><b>Post date finder</b><span class="w">See when a LinkedIn, X, TikTok or Facebook post really went up.</span><span class="tk">Takes: A post link</span></span>${TLI.chev}</button>
+      ${typeof btToolCard === 'function' ? await btToolCard() : ''}${typeof trainToolCard === 'function' ? await trainToolCard() : ''}
+      <section class="card tn-recent${state.tlAll ? ' all' : ''}" id="tlRecent"><div class="kh2">Opened lately <span class="kfaint">only on this computer</span></div>${rows || '<p class="kmuted" id="tlNone">Files you open in a tool show here, so you can open them again with one click.</p>'}${list.length > 3 && !state.tlAll ? `<button class="klink" data-act="tlall">Show all ${list.length}</button>` : ''}</section></section>
+    ${PDT.open ? pdToolCard() : ''}</div>`;
 };
 // 4.94 (pick 9): Post date finder. Paste a post link: LinkedIn, X and TikTok dates come out
 // of the post number at once; a Facebook link is opened in a quiet tab (signed in) to read it.
@@ -224,6 +227,8 @@ Object.assign(ACTS, {
   pdtcopy: async () => { if (!PDT.r || !PDT.r.ms) return; const t = PP_POSTDATE.long(PDT.r.ms, PDT.r.day) + ' (read from ' + PDT.r.how + ')'; try { await navigator.clipboard.writeText(t); toast('Date copied.'); } catch (e) { toast(t); } },
 });
 Object.assign(ACTS, {
+  pdtopen: async () => { PDT.open = !PDT.open; await render(true); if (PDT.open) { const i = document.getElementById('pdtUrl'); if (i) { i.scrollIntoView({ block: 'nearest' }); i.focus(); } } },
+  tlall: () => { state.tlAll = true; render(true); },
   tlchoose: () => PP_TOOLS.choose(),
   tlagain: v => PP_TOOLS.openAgain(v),
   tlforget: async v => { await PP_TOOLS.forget(v); render(true); },
