@@ -46,6 +46,13 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.evaluate(async () => { ppNetMemo = { at: 0, down: false }; await FC.setKeep({ on: true, hours: 'all' }); await api.storage.local.set({ fcPause: null, ppNet: { down: true, since: Date.now() - 3600000 } }); });
   let q = await page.evaluate(async () => ({ q: await FC.quietOK(), net: (await api.storage.local.get('ppNet')).ppNet }));
   ok(q.q.ok && !q.net.down, 'a left-over "internet is down" note is looked at again: quiet work carries on');
+  // Two parts of a page ask at the same moment while saving is slow: nobody gets an answer before the note is right.
+  q = await page.evaluate(async () => {
+    ppNetMemo = { at: 0, down: false }; await api.storage.local.set({ ppNet: { down: true, since: Date.now() - 3600000 } });
+    const L = api.storage.local, set = L.set; L.set = async o => { await new Promise(r => setTimeout(r, 400)); return set.call(L, o); };
+    try { const first = FC.quietOK(); await new Promise(r => setTimeout(r, 200)); const second = await FC.quietOK(), net = (await L.get('ppNet')).ppNet; await first; return { ok: second.ok, down: net.down }; } finally { L.set = set; }
+  });
+  ok(q.ok && !q.down, 'two looks at once share one answer, and the note is right before anyone gets it');
   H.netDown = true;
   q = await page.evaluate(async () => { ppNetMemo = { at: 0, down: false }; await api.storage.local.set({ ppNet: { down: true, since: Date.now() - 3600000 } }); return FC.quietOK(); });
   ok(!q.ok && q.why === 'nonet', 'quiet work still waits while the internet really is down');

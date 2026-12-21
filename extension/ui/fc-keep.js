@@ -35,6 +35,8 @@ const KI = (() => {
   };
 })();
 const KC = { blue: '#0067C0', green: '#0F7B0F', amber: '#C27C00', purple: '#8250DF', teal: '#00818A', red: '#C42B1C', grey: '#6E6E6E', pink: '#BF0077' };
+// One design for a page with nothing on it yet (2026-12-21): an icon, a title, one line, one button.
+const ppEmpty = (icon, title, line = '', act = '', o = {}) => `<section class="card ppempty${o.cls ? ' ' + o.cls : ''}"${o.id ? ` id="${o.id}"` : ''}>${kSq(o.color || KC.blue, icon, 64)}<h2>${title}</h2>${line ? `<p>${line}</p>` : ''}${act}</section>`;
 const kSq = (c, i, z = 36) => `<span class="ksq" style="--c:${c};width:${z}px;height:${z}px">${i}</span>`;
 const kRing2 = (f, z, w = 8, txt = '', label = '') => {
   f = Math.max(0, Math.min(1, f || 0));

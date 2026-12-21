@@ -132,12 +132,12 @@ function stolenAsk(c) {
       const S = ST_STEPS[step], have = h[step];
       const miss = [1, 2, 3].filter(k => !h[k]).length;
       const ph = typeof FCD !== 'undefined' && FCD && FCD.photos ? FCD.photos.get(c.photo) : null;
-      const notOurs = ph && ph.notOurs ? `<span class="xdwarn" style="font-size:13.5px">Careful: you said this photo is ${esc(ph.notOurs)}'s (it is in both clients' folders).</span>` : '';
+      const notOurs = ph && ph.notOurs ? `<span class="xdwarn" style="font-size:14px">Careful: you said this photo is ${esc(ph.notOurs)}'s (it is in both clients' folders).</span>` : '';
       d.innerHTML = `<form method="dialog" style="display:flex;flex-direction:column;gap:12px;width:min(480px,86vw)">
         <span class="muted" style="font-size:13px">Step ${step} of 3 · before it moves to Stolen</span>
-        <b style="font-size:18px">${S.q}</b>${step === 1 ? notOurs : ''}
-        <span class="muted" style="font-size:13.5px;overflow-wrap:anywhere">${S.line ? S.line : who}</span>
-        ${have ? `<span><span class="sx-tag ok">✓ ${S.seen} ${esc(when(have))}</span></span>` : ''}${note ? `<span style="font-size:13.5px">${note}</span>` : ''}
+        <b style="font-size:20px">${S.q}</b>${step === 1 ? notOurs : ''}
+        <span class="muted" style="font-size:14px;overflow-wrap:anywhere">${S.line ? S.line : who}</span>
+        ${have ? `<span><span class="sx-tag ok">✓ ${S.seen} ${esc(when(have))}</span></span>` : ''}${note ? `<span style="font-size:14px">${note}</span>` : ''}
         <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px">
           <button value="cancel" type="submit" class="btn">Cancel${stKey('Esc')}</button>
           ${step > 1 ? '<button type="button" class="btn" id="stBack">Back</button>' : ''}
@@ -283,9 +283,9 @@ function stAllHtml(A, who) {
   const busy = Object.values(A.st).includes('run'), bad = Object.values(A.st).includes('bad');
   return `<form method="dialog" style="display:flex;flex-direction:column;gap:12px;width:min(500px,86vw)">
     <span class="muted" style="font-size:13px">Before it moves to Stolen · ${who}</span>
-    <b style="font-size:18px">${bad ? 'One of them could not be made' : 'Making all 3 for you'}</b>
+    <b style="font-size:20px">${bad ? 'One of them could not be made' : 'Making all 3 for you'}</b>
     <div class="stall" style="display:flex;flex-direction:column;gap:9px;border:1px solid var(--line);border-radius:10px;padding:12px 14px">${[1, 2, 3].map(row).join('')}</div>
-    <span class="muted" style="font-size:13.5px">${bad ? 'Why: ' + esc(A.why) + '. The copy stays where it was. Do the rest by hand, or cancel.' : 'Leave this open, about 1 to 2 minutes. The page and Compare open in their own tabs and close by themselves; please don\'t switch tabs while the page is captured. It moves to Stolen by itself when all 3 are saved.'}</span>
+    <span class="muted" style="font-size:14px">${bad ? 'Why: ' + esc(A.why) + '. The copy stays where it was. Do the rest by hand, or cancel.' : 'Leave this open, about 1 to 2 minutes. The page and Compare open in their own tabs and close by themselves; please don\'t switch tabs while the page is captured. It moves to Stolen by itself when all 3 are saved.'}</span>
     <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px">${busy ? `<button type="button" class="btn" id="stStop"${A.stop ? ' disabled' : ''}>${A.stop ? 'Stopping after this one…' : 'Stop after this one'}</button>` : bad ? '<button type="button" class="btn" id="stCancel">Cancel</button><button type="button" class="btn primary" id="stHand">Do the rest by hand</button>' : ''}</div></form>`;
 }
 // The Compare page notes the video it saved for this copy (fcCmpVideos); wait for a new one.
@@ -307,7 +307,7 @@ function stAskName() {
     const d = document.createElement('dialog');
     d.className = 'pp-ask stname';
     d.style.cssText = 'border:1px solid var(--line);border-radius:16px;padding:22px;background:var(--surface);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)';
-    d.innerHTML = '<form method="dialog" style="display:flex;flex-direction:column;gap:12px;min-width:min(420px,86vw)"><b style="font-size:18px">Your name</b><label style="display:flex;flex-direction:column;gap:6px;font-size:14px">Goes in the evidence pack as "Collected by".<input name="n" autocomplete="name" style="font:inherit;font-size:16px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink)"></label><div style="display:flex;gap:8px;justify-content:flex-end"><button value="cancel" type="submit" class="btn">Cancel</button><button value="ok" type="submit" class="btn primary">Go on</button></div></form>';
+    d.innerHTML = '<form method="dialog" style="display:flex;flex-direction:column;gap:12px;min-width:min(420px,86vw)"><b style="font-size:20px">Your name</b><label style="display:flex;flex-direction:column;gap:6px;font-size:14px">Goes in the evidence pack as "Collected by".<input name="n" autocomplete="name" style="font:inherit;font-size:16px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink)"></label><div style="display:flex;gap:8px;justify-content:flex-end"><button value="cancel" type="submit" class="btn">Cancel</button><button value="ok" type="submit" class="btn primary">Go on</button></div></form>';
     document.body.appendChild(d);
     const i = d.querySelector('input');
     d.addEventListener('keydown', e => e.stopPropagation());

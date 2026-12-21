@@ -166,6 +166,7 @@ function ppGentleLimits(cores, L, level) {
 // down" and carries on by itself when it is back. Nothing about you or your photos is sent.
 const PP_NET_HOSTS = ['https://www.gstatic.com/generate_204', 'https://cp.cloudflare.com/generate_204', 'https://www.bing.com/favicon.ico'];
 let ppNetMemo = { at: 0, down: false };
+let ppNetLook = null;   // a look going on now: others asking meanwhile wait for the same answer
 async function ppNetTry(u) {
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), 8000);
@@ -176,9 +177,13 @@ async function ppNetTry(u) {
 // fresh = look now (after a site gave no answer); otherwise a look within the last 30 s is reused.
 async function ppNetDown(fresh) {
   if (!fresh && Date.now() - ppNetMemo.at < 30000) return ppNetMemo.down;
+  if (!fresh && ppNetLook) return ppNetLook;
+  const look = ppNetLookNow(); ppNetLook = look;
+  try { return await look; } finally { if (ppNetLook === look) ppNetLook = null; }
+}
+async function ppNetLookNow() {
   let down = !!(globalThis.navigator && navigator.onLine === false);
   if (!down) { down = true; for (const u of PP_NET_HOSTS) if (await ppNetTry(u)) { down = false; break; } }
-  ppNetMemo = { at: Date.now(), down };
   // Kept for Home, Health and the support details: since when it is down, and the last time it was.
   const api = globalThis.browser || globalThis.chrome;
   try {
@@ -188,5 +193,6 @@ async function ppNetDown(fresh) {
       if (down && typeof PP_STATS !== 'undefined') PP_STATS.add('net.down');
     }
   } catch (e) { /* no storage here */ }
+  ppNetMemo = { at: Date.now(), down };   // after the note, so nobody hears "back" while the note still says "down"
   return down;
 }

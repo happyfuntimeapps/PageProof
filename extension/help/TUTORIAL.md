@@ -6,7 +6,7 @@ This guide shows how to use PageProof day to day, once it's installed in your br
 
 ## Before you start (once)
 
-1. **Pin the icon.** Click the puzzle-piece icon at the top right of Chrome, then the pin next to **PageProof**. The PageProof icon (a blue page with a green check) now sits in your toolbar.
+1. **Pin the icon.** Click the puzzle-piece icon at the top right of Chrome, then the pin next to **PageProof**. The PageProof icon (a blue shield) now sits in your toolbar.
 
 ---
 
@@ -14,7 +14,7 @@ This guide shows how to use PageProof day to day, once it's installed in your br
 
 1. **Open the page** with the infringing content in a normal tab.
 2. **Get it ready.** Close pop-ups and cookie banners, and open anything you need to show, like a menu or the right carousel slide. PageProof captures what's on screen, plus anything below it.
-3. **Click the PageProof icon**, then the green **📸 Capture this page**. (Or press **Alt+Shift+P** to capture straight away, without the menu.)
+3. **Click the PageProof icon**, then **📸 Capture this page**. (Or press **Alt+Shift+P** to capture straight away, without the menu.)
 4. **Hands off.** PageProof jumps to the top and scrolls down by itself. The icon shows a counter (1, 2, 3...) while it works. Don't scroll, click, or switch tabs until it finishes.
    - Need to stop? **Click the icon again** and choose **Stop and keep what's captured**.
 5. A new tab opens: the **capture page**.
@@ -34,7 +34,7 @@ The capture page has a panel on the left and the captured page on the right. Fro
 | **Website, address, time and Capture ID** | Check it is the page you meant. Click the address to copy it. |
 | **Proof checklist** | Four lines that turn green as each part of the proof is ready: **Whole page captured**, **pictures saved**, **Fingerprints made**, **trusted timestamps**. Yellow or red means that part is missing something (for example a timestamp service that didn't answer). The pack still saves. |
 | **1 Case details** | Fill these in (next step). You can type while the checklist is still working. |
-| **2 Save** | The big green **Save evidence pack**, then **Copy**, **Markup**, **PDF** and **HTML**. |
+| **2 Save** | The big **Save evidence pack** button, then **Copy**, **Markup**, **PDF** and **HTML**. |
 | **Who hosts this site** | The hosting company and the domain registrar, from public records. If the site uses Cloudflare, it says so (Cloudflare hides the real host). |
 | **Capture details and fingerprints** | Click to expand and see the full record that goes into the pack. |
 
@@ -57,7 +57,7 @@ The blue line above the captured page tells you about anything special: sections
 
 ## 4. Save the evidence pack
 
-Click the green **⬇ Save evidence pack** button.
+Click the **⬇ Save evidence pack** button.
 
 The file is named:
 
@@ -152,7 +152,7 @@ To draw on it first:
    - **Pick area**: drag a box around just the part you want to send. Only that part is copied or downloaded. Click **Use whole page** to go back.
 3. Pick a colour (the round dots) and a size (Thin, Medium, Thick). Made a mistake? Click **Undo** (or press Ctrl+Z).
 4. When you're happy:
-   - Click the green **📋 Copy image** (or press Ctrl+C), then paste (Ctrl+V) straight into Gmail, Outlook, Word, Slack, and so on.
+   - Click **📋 Copy image** (or press Ctrl+C), then paste (Ctrl+V) straight into Gmail, Outlook, Word, Slack, and so on.
    - Or click **⬇ Save as PNG** or **⬇ Save as PDF** to save a file you can attach.
 
 Good to know: every marked-up copy has a yellow **"Marked-up copy"** label at the bottom with the web address, capture time and Capture ID, so nobody mistakes it for the original. You can untick **Add "Marked-up copy" label** if you need a clean picture. The marked-up copy is a separate file: it is never put in the evidence pack and doesn't change any fingerprints. Always keep the original evidence pack as your proof.
@@ -219,7 +219,7 @@ Click the PageProof icon, then **🔄 Convert files**. Everything happens on you
 
 1. Click **➕ Add files** (or drag files onto the page, or paste with Ctrl+V). You can add one file or many, of different kinds.
 2. PageProof works out what the files are and shows only what makes sense under **What do you want to do?**
-3. Pick a job, set the options in the left bar, and press the big green button.
+3. Pick a job, set the options in the left bar, and press the big button.
 
 What each job does:
 
@@ -250,7 +250,7 @@ Right-click on a website and point at **PageProof**. On a photo you get the phot
 - **Find copies of it ▸ Google Lens / Yandex / Bing / All three:** opens a tab (or three) that searches the web for other copies of the photo (the biggest version PageProof found).
 - **Save biggest copy…:** PageProof looks for every size of the same photo on the page, keeps the biggest, and opens the **Save As** window so you can pick the folder and file name. Non-JPG pictures are turned into JPG (see-through parts become white). A JPG is saved untouched.
 - **Open biggest copy in a tab:** just the photo, at the biggest size, in a tab next to the page.
-- **Capture this page / Capture the linked page:** the same full capture as the green button.
+- **Capture this page / Capture the linked page:** the same full capture as the main button.
 
 **Instagram, Facebook and similar sites.** These sites lay an invisible sheet over their photos. PageProof looks underneath the spot you right-clicked and finds the real photo anyway.
 
@@ -262,7 +262,7 @@ Click the PageProof icon and choose **Reverse image search**.
 
 1. Press **Add pictures** (or drag pictures, or a whole folder, onto the page, or paste pictures or picture links with Ctrl+V). Up to 50 at once.
 2. On the left, tick the sites to search on: **Google Lens**, **Yandex** and **Bing**. Pick a **Speed** (Normal is best for most days).
-3. Press the green **Search** button. In the same browser window:
+3. Press the **Search** button. In the same browser window:
    - PageProof switches to the results page (Copies found › All searches). You can look at other PageProof pages while it runs and come back.
    - The Google, Yandex and Bing search tabs open as small pinned tabs at the left of the tab bar, so they don't fill it. These are the same pages you would get searching by hand. Each search tab closes by itself once PageProof has read it, which keeps the computer fast. The **Google tab / Yandex tab / Bing tab** buttons on a picture's results open it again. If a search fails, its tab stays so you can look at it, but Chrome puts it to sleep so it uses almost no memory until you click it.
    - Leave the PageProof tab open until the progress bar on the left finishes. About 2 to 3 minutes for 30 pictures.

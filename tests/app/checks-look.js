@@ -31,7 +31,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await go('tools');
   const tools = await page.evaluate(() => [...document.querySelectorAll('a.tn-tile')].map(a => a.getAttribute('href')));
   const dead = await page.evaluate(hs => hs.filter(h => !V[h.slice(1)] && !PP_ROUTES[h.slice(1)]), tools);
-  ok(tools.length === 5 && !dead.length, 'Tools page lists every tool and each one opens (' + tools.length + ')' + (dead.length ? ' missing: ' + dead : ''));
+  ok(tools.length === 6 && !dead.length, 'Tools page lists every tool and each one opens (' + tools.length + ')' + (dead.length ? ' missing: ' + dead : ''));
   await shot('tools');
   await go('home'); await shot('home');
   ok(await page.evaluate(() => document.querySelectorAll('#mostCopied .toprow').length > 0), 'Home shows the most copied photos');

@@ -40,7 +40,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/copies? from other countries (is|are) hidden/.test(top.ctry) && /Show them/.test(top.ctry), 'A line says how many copies other countries hide: ' + top.ctry.trim());
   ok(top.qf.every(t => !/ 0$/.test(t)) && !top.qf.some(t => /Copied onto their site/.test(t)), 'No quick filter at 0 and no "Copied onto their site" (' + top.qf.join(' | ') + ')');
   // 10: Roomy / Compact inside Columns, not on the toolbar.
-  ok(await page.locator('.toolbar > .denseseg').count() === 0 && await page.locator('[data-dd="cols"] .denseseg button').count() === 2, 'Roomy / Compact sit inside the Columns menu');
+  ok(await page.locator('.toolbar > .denseseg').count() === 0 && await page.locator('[data-dd="cols"] .denseseg button').count() === 3, 'Large / Roomy / Compact sit inside the Columns menu');
   await page.locator('[data-dd="cols"] summary').click(); await page.locator('[data-dd="cols"] [data-act="fdense"][data-v="1"]').click(); await page.waitForTimeout(800);
   ok(await page.locator('.cbody.dense').count() === 1, 'Compact from the Columns menu works');
   await page.locator('[data-dd="cols"] summary').click(); await page.locator('[data-dd="cols"] [data-act="fdense"][data-v="0"]').click(); await page.waitForTimeout(800);

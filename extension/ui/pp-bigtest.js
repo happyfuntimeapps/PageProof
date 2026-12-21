@@ -591,5 +591,5 @@ window.addEventListener('beforeunload', e => { if (BT.busy || BT.line.length) { 
 // Tools › All tools: a small card for the test.
 async function btToolCard() {
   const l = await PP_BIGTEST.list().catch(() => []);
-  return `<section class="card pdt" id="btTool"><div class="kh2">Big shoots test</div><span class="kmuted">Test Smart big shoots on a folder you pick and print a report for the team.${l.length ? ` ${plural(l.length, 'test')} so far.` : ''}</span><a class="btn kbtn" href="#bigtest">${BTI.test}Open the test</a></section>`;
+  return `<a class="card tn-tile" id="btTool" href="#bigtest">${kSq(KC.grey, BTI.test, 48)}<span class="kn1"><b>Big shoots test</b><span class="w">Test Smart big shoots on a folder and print a report for the team.${l.length ? ` ${plural(l.length, 'test')} so far.` : ''}</span><span class="tk">Takes: A folder of photos</span></span>${TLI.chev}</a>`;
 }

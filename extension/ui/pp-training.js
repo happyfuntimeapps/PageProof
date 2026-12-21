@@ -61,7 +61,7 @@ function trainPics() {
 V.training = async () => {
   const on = !!(await api.storage.local.get('ppTraining')).ppTraining;
   const hd = head('Tools', 'Training round', '', '');
-  if (!on) return `${hd}<div class="rvn kpn"><section class="card pad" id="trOff"><b>The training round is off.</b><p class="kmuted">Turn it on in <a href="#backups">Settings › Backups and team</a>.</p></section></div>`;
+  if (!on) return `${hd}<div class="rvn kpn">${ppEmpty(ic('ideas', 32), 'The training round is off', 'Twenty made-up copies to practise answering, with the reason for each one. Turn it on in Settings › Backups and team.', '<a class="btn kbtn primary" href="#backups">Open Backups and team</a>', { id: 'trOff' })}</div>`;
   const P = trainPics(), n = TRAIN_SET.length;
   if (TR.done) {
     const right = TR.ans.filter((a, i) => a === TRAIN_SET[i][3]).length;
@@ -87,5 +87,5 @@ async function trainToolCard() {
   const st = await api.storage.local.get(['ppTraining', 'ppTrainLast']).catch(() => ({}));
   if (!st.ppTraining) return '';
   const L = st.ppTrainLast;
-  return `<section class="card pdt" id="trTool"><div class="kh2">Training round <span class="kfaint">20 made-up copies</span></div><span class="kmuted">Answer them, then see where you differ from the trainer and why. Nothing real changes.${L ? ` Last time: ${L.right} of ${L.of}.` : ''}</span><a class="btn primary kbtn" href="#training" style="align-self:flex-start;margin-top:8px">Start the training round</a></section>`;
+  return `<a class="card tn-tile" id="trTool" href="#training">${kSq(KC.amber, ic('ideas', 26), 48)}<span class="kn1"><b>Training round</b><span class="w">Answer 20 made-up copies, then see where you differ from the trainer and why. Nothing real changes.${L ? ` Last time: ${L.right} of ${L.of}.` : ''}</span><span class="tk">Takes: Nothing</span></span>${TLI.chev}</a>`;
 }

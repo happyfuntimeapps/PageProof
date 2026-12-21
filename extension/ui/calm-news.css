@@ -6,10 +6,10 @@
 .bndate select{border:0;background:transparent;font:inherit;font-weight:600;color:var(--ink);padding:4px}
 .bngrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,390px);gap:16px;align-items:start}
 .bnp[data-tab="stats"] .bngrid{grid-template-columns:minmax(0,1fr) minmax(280px,380px);margin-top:16px}
-.bnempty{padding:28px;text-align:center}.bnempty h2{margin:0 0 6px;font-size:18px}.bnempty .btn{margin-top:10px}
+.bnempty{padding:28px;text-align:center}.bnempty h2{margin:0 0 6px;font-size:20px}.bnempty .btn{margin-top:10px}
 /* the live card */
 .bnrun{display:flex;align-items:center;gap:18px;padding:18px 20px}
-.bnrun h2{margin:4px 0;font-size:17px;font-weight:600}
+.bnrun h2{margin:4px 0;font-size:16px;font-weight:600}
 .bnrun .bnrm{flex:1;min-width:0}
 .bnsteps{display:flex;gap:8px 24px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
 .bnsteps b{color:var(--ink);font-weight:600}.bnsteps .ok{color:var(--ok)}
@@ -48,7 +48,7 @@
 .bntag.none{background:var(--sunk);color:var(--muted)}
 .bntag.done{background:var(--accent-soft);color:var(--accent)}
 button.bntag{cursor:pointer}
-.bnvia,.bnsugtag{display:inline-block;font-size:11px;color:var(--accent);border:1px solid var(--accent-soft);border-radius:4px;padding:0 6px;margin-left:4px}
+.bnvia,.bnsugtag{display:inline-block;font-size:12px;color:var(--accent);border:1px solid var(--accent-soft);border-radius:4px;padding:0 6px;margin-left:4px}
 .bnsugtag{color:var(--warn);border-color:var(--warn-soft);margin-left:10px}
 .bnleft{padding:10px 16px 14px;font-size:13px}
 .bnleft summary{cursor:pointer;color:var(--muted)}
@@ -58,11 +58,11 @@ button.bntag{cursor:pointer}
 .bnside .ksr{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
 .bnside .ksr:last-child{border-bottom:0}
 .bnside .kn1{flex:1;min-width:0}
-.bnside .kn1 span{display:block;font-size:12.5px;color:var(--muted)}
+.bnside .kn1 span{display:block;font-size:13px;color:var(--muted)}
 .bndays{display:flex;gap:6px}
 .bnday{flex:1;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 2px;text-align:center;font:inherit;font-size:12px;color:var(--muted);cursor:pointer;min-width:0}
-.bnday b{display:block;font-size:15px;color:var(--ink);margin:1px 0}
-.bnday i{font-style:normal;font-size:11px}
+.bnday b{display:block;font-size:16px;color:var(--ink);margin:1px 0}
+.bnday i{font-style:normal;font-size:12px}
 .bnday.ok{background:var(--ok-soft);border-color:transparent}.bnday.ok i{color:var(--ok);font-weight:600}
 .bnday.miss{background:var(--warn-soft);border-color:transparent}.bnday.miss i{color:var(--warn);font-weight:600}
 .bnday.now{outline:2px solid var(--accent);outline-offset:-1px}
@@ -75,8 +75,8 @@ button.bntag{cursor:pointer}
 .bnpanel.bnclp{width:min(620px,100vw)}
 .bnpanh{display:flex;align-items:flex-start;gap:12px;padding:18px 24px 14px;border-bottom:1px solid var(--line)}
 .bnpanh .kn1{flex:1;min-width:0}
-.bnpanh .kn1 b{display:block;font-size:17px;line-height:1.3}
-.bnpanh .kn1 a,.bnpanh .kn1 span{display:block;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bnpanh .kn1 b{display:block;font-size:16px;line-height:1.3}
+.bnpanh .kn1 a,.bnpanh .kn1 span{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bnpanb{overflow:auto;padding:16px 24px 20px;display:flex;flex-direction:column;gap:12px;flex:1}
 .bnfacts{display:flex;gap:8px;flex-wrap:wrap}
 .bnfact{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-size:13px}
@@ -98,7 +98,7 @@ button.bntag{cursor:pointer}
 .bnhint>div{flex:1}
 .bnhint.warn{background:var(--warn-soft)}.bnhint.info{background:var(--accent-soft)}
 .bnopts{padding:10px 24px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px;font-size:13px}
-.bnopts label,.bnrow{display:flex;gap:8px;align-items:center;font-size:13.5px;margin-top:6px;flex-wrap:wrap}
+.bnopts label,.bnrow{display:flex;gap:8px;align-items:center;font-size:14px;margin-top:6px;flex-wrap:wrap}
 .bnopts input[type=checkbox],.bnrow input[type=checkbox]{width:17px;height:17px;accent-color:var(--accent)}
 .bnrow input[type=time]{border:1px solid var(--line);border-radius:5px;padding:4px 8px;background:var(--bg);color:var(--ink);font:inherit}
 .bnpanf{border-top:1px solid var(--line);padding:12px 24px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -108,11 +108,11 @@ button.bntag{cursor:pointer}
 .bncard{border:1px solid var(--line);border-radius:10px;padding:14px 16px}
 .bncard .kh2{display:flex;align-items:center;gap:8px}
 .bncard .kmuted{margin:2px 0 8px;font-size:13px}
-.bnchip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-size:12.5px;margin:2px 4px 2px 0;background:var(--surface);white-space:nowrap}
+.bnchip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-size:13px;margin:2px 4px 2px 0;background:var(--surface);white-space:nowrap}
 .bnchip.ed{padding-right:2px}
 .bnchip .kx{width:22px;height:22px;min-height:0;padding:0;display:inline-grid;place-items:center}
 .bnaddrow{display:flex;gap:8px;margin-top:10px}
-.bnaddrow input{flex:1;min-width:0;border:1px solid var(--line);border-radius:6px;padding:6px 10px;background:var(--bg);color:var(--ink);font:inherit;font-size:13.5px}
+.bnaddrow input{flex:1;min-width:0;border:1px solid var(--line);border-radius:6px;padding:6px 10px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px}
 .bnadd{flex:1;max-width:560px}
 .bnfilebtn{cursor:pointer}
 /* Portal rows */
@@ -122,7 +122,7 @@ button.bntag{cursor:pointer}
 .bncp svg{flex:none;color:var(--faint)}
 .bncp:hover{border-color:var(--line);background:var(--sunk)}
 .bnrows .bnu .bncp{color:var(--accent)}
-.bnsub{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-size:12.5px;margin-top:4px;padding-left:8px;border-left:2px solid var(--line)}
+.bnsub{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-size:13px;margin-top:4px;padding-left:8px;border-left:2px solid var(--line)}
 .bnsub .mono{font-size:12px}
 .bnent{cursor:pointer}
 /* Past days / stats */
@@ -138,7 +138,7 @@ button.bntag{cursor:pointer}
 .bntabpick:hover{background:var(--sunk)}.bntabpick.mine{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .bnlearn{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .bnlearn div{background:var(--sunk);border-radius:8px;padding:12px}
-.bnlearn b{display:block;font-size:22px;font-weight:600}
+.bnlearn b{display:block;font-size:20px;font-weight:600}
 .bnlearn span{font-size:12px;color:var(--muted)}
 body.cpopen .bnp.withbn{margin-right:0}
 @media (max-width:1200px){.bngrid,.bnp[data-tab="stats"] .bngrid{grid-template-columns:1fr}}
@@ -147,7 +147,7 @@ body.cpopen .bnp.withbn{margin-right:0}
 .bnquiet{margin:0 0 16px;padding:16px 18px;border-left:4px solid var(--warn,#C27C00)}
 .bnquiet>.kh2{display:flex;gap:12px;align-items:center;margin-bottom:8px}
 .bnquiet>.kh2>div{display:flex;flex-direction:column;gap:2px}
-.bnquiet>.kh2 b{font-size:15px}
+.bnquiet>.kh2 b{font-size:16px}
 .bnq{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .bnq .bnqt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:13px}
 .bnq .bnqt b{font-size:14px}
@@ -163,8 +163,8 @@ body.cpopen .bnp.withbn{margin-right:0}
 .bnrdates{display:flex;flex-wrap:wrap;gap:10px}
 .bnrdates input[type=date]{border:0;background:transparent;font:inherit;font-weight:600;color:var(--ink);padding:4px}
 .bnrcal{display:flex;flex-wrap:wrap;gap:6px}
-.bnrd{display:flex;flex-direction:column;align-items:center;min-width:40px;padding:5px 4px;border-radius:8px;font-size:11px;color:var(--muted);background:var(--sunk);border:1px solid transparent}
-.bnrd b{font-size:15px;color:var(--ink)}
+.bnrd{display:flex;flex-direction:column;align-items:center;min-width:40px;padding:5px 4px;border-radius:8px;font-size:12px;color:var(--muted);background:var(--sunk);border:1px solid transparent}
+.bnrd b{font-size:16px;color:var(--ink)}
 .bnrd.todo{background:var(--accent-soft,var(--sunk));border-color:var(--accent)}.bnrd.todo b{color:var(--accent)}
 .bnrd.ok{background:var(--ok-soft,var(--sunk))}.bnrd.ok b{color:var(--ok,#1E8E3E)}
 .bnrd.off{opacity:.55}

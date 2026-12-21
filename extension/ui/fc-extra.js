@@ -82,8 +82,8 @@ const NX = (() => {
     const u = uploadOf(c);
     if (!u) return '';
     const parts = [];
-    if (u.month) parts.push(`<b>${esc(u.month.text)}</b> <span class="muted" style="font-size:12.5px">from the month folder in their picture's address</span>`);
-    if (u.server) parts.push(`<b>${esc(u.server.text)}</b> <span class="muted" style="font-size:12.5px">the date their server gives for the file (it can be later than the real upload when a site saves its pictures again)</span>`);
+    if (u.month) parts.push(`<b>${esc(u.month.text)}</b> <span class="muted" style="font-size:13px">from the month folder in their picture's address</span>`);
+    if (u.server) parts.push(`<b>${esc(u.server.text)}</b> <span class="muted" style="font-size:13px">the date their server gives for the file (it can be later than the real upload when a site saves its pictures again)</span>`);
     return `<dt>Uploaded</dt><dd>${parts.join('<br>')}</dd>`;
   }
 
@@ -124,7 +124,7 @@ const NX = (() => {
       d.className = 'pp-ask camgate';
       d.style.cssText = 'border:1px solid var(--line);border-radius:16px;padding:22px;background:var(--surface);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)';
       d.innerHTML = `<form method="dialog" style="display:flex;flex-direction:column;gap:12px;width:min(480px,86vw)">
-        <b style="font-size:18px">Are you sure?</b>
+        <b style="font-size:20px">Are you sure?</b>
         <span style="font-size:14px">${esc(b.text)}</span>
         <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button value="cancel" type="submit" class="btn primary">Cancel</button><button value="yes" type="submit" class="btn stolen">Mark Stolen anyway</button></div></form>`;
       document.body.appendChild(d);
@@ -160,7 +160,7 @@ const NX = (() => {
     bar.id = 'siteMore';
     bar.className = 'banner info fastask nx-more';
     bar.setAttribute('role', 'status');
-    bar.innerHTML = `<div style="flex:1 1 240px"><b>${n} more new ${n === 1 ? 'copy' : 'copies'} ${soc ? 'from' : 'on'} ${esc(where)}</b><div style="font-size:13.5px">${c.clientName ? 'For ' + esc(c.clientName) + '. ' : ''}Judge ${n === 1 ? 'it' : 'each one'} yourself: nothing else was changed.</div></div><button class="btn primary" data-act="morelook">Look at ${n === 1 ? 'it' : 'them'}</button><button class="btn ghost" data-act="moreno" aria-label="Close">✕</button>`;
+    bar.innerHTML = `<div style="flex:1 1 240px"><b>${n} more new ${n === 1 ? 'copy' : 'copies'} ${soc ? 'from' : 'on'} ${esc(where)}</b><div style="font-size:14px">${c.clientName ? 'For ' + esc(c.clientName) + '. ' : ''}Judge ${n === 1 ? 'it' : 'each one'} yourself: nothing else was changed.</div></div><button class="btn primary" data-act="morelook">Look at ${n === 1 ? 'it' : 'them'}</button><button class="btn ghost" data-act="moreno" aria-label="Close">✕</button>`;
     bar.dataset.ids = JSON.stringify(more.map(x => x.id));
     bar.dataset.status = status;
     bar.dataset.q = soc ? c.acct.handle : FC.baseOf(c.site);
