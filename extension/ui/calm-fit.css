@@ -134,3 +134,7 @@
 .hnext .hnr>b{flex:1 1 auto;min-width:90px}
 .hnext .hnr>:not(b){flex:none}
 .hnext .hnr>.hnc{flex:0 9 auto;min-width:0}
+/* Settings on a laptop: choices drop under the words instead of squeezing them, and the title keeps the find box beside it */
+#sxTint,#sxGlass,#textsize{flex-wrap:wrap;row-gap:8px}
+:is(#sxTint,#sxGlass,#textsize)>.sx-tt{flex:1 1 170px}
+@media (min-width:1200px) and (max-width:1600px){.head.sx-head{flex-wrap:nowrap}.sx-head>.l{flex:none}.sx-head>.headact{flex:1 1 auto;min-width:0;flex-wrap:nowrap}.sx-head .headact>:has(>input[type=search]),.sx-head .headact>:has(>input){flex:0 1 240px;min-width:120px}}
