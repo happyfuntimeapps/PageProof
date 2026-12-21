@@ -20,7 +20,7 @@ html.glass{
   --gl-wall:radial-gradient(1500px 950px at 6% -8%,rgba(0,120,212,.34),transparent 62%),radial-gradient(1200px 850px at 102% -4%,rgba(136,84,208,.28),transparent 62%),radial-gradient(1400px 900px at 58% 112%,rgba(0,170,160,.20),transparent 62%);
   --gl-card:rgba(255,255,255,.62); --gl-card2:rgba(255,255,255,.38); --gl-edge:rgba(255,255,255,.78); --gl-hi:rgba(255,255,255,.95);
   --gl-sh:0 4px 20px rgba(24,44,84,.08); --gl-side:rgba(255,255,255,.42); --gl-acr:rgba(250,251,253,.86); --gl-veil:rgba(255,255,255,.55);
-  --gl-solid:#FFFFFF; --gl-head:#F2F5FA; --gl-inset:rgba(30,55,100,.06); --gl-photo:#E6E8EC;
+  --gl-solid:#FFFFFF; --gl-head:#F2F5FA; --gl-inset:rgba(30,55,100,.06); --gl-photo:#E6E8EC; --gl-shine:rgba(255,255,255,.85);
   --gl-glow:linear-gradient(transparent,transparent); --gl-paint:var(--gl-glow),var(--gl-wall),var(--gl-base);
   /* 12: faint grey one step darker, so it still reads on the bluest corner of the wallpaper */
   --faint:#575757;
@@ -34,7 +34,7 @@ html.glass[data-theme="dark"]{
   --gl-wall:radial-gradient(1500px 950px at 6% -8%,rgba(0,120,212,.30),transparent 62%),radial-gradient(1200px 850px at 102% -4%,rgba(136,84,208,.26),transparent 62%),radial-gradient(1400px 900px at 58% 112%,rgba(0,150,140,.16),transparent 62%);
   --gl-card:rgba(44,47,56,.62); --gl-card2:rgba(255,255,255,.03); --gl-edge:rgba(255,255,255,.08); --gl-hi:rgba(255,255,255,.07);
   --gl-sh:0 6px 24px rgba(0,0,0,.35); --gl-side:rgba(38,41,49,.48); --gl-acr:rgba(36,38,45,.80); --gl-veil:rgba(34,36,43,.6);
-  --gl-solid:#262830; --gl-head:#1F2128; --gl-inset:rgba(0,0,0,.24); --gl-photo:#2E3036;
+  --gl-solid:#262830; --gl-head:#1F2128; --gl-inset:rgba(0,0,0,.24); --gl-photo:#2E3036; --gl-shine:rgba(255,255,255,.10);
   --faint:#A6A6A6;
 }
 html.glass[data-theme="dark"][data-gltint="violet"]{--gl-base:#18161E;--gl-wall:radial-gradient(1500px 950px at 6% -8%,rgba(120,80,210,.30),transparent 62%),radial-gradient(1200px 850px at 102% -4%,rgba(200,90,180,.18),transparent 62%)}
@@ -72,13 +72,20 @@ html.glass :is(.crow.calmhdr,.cbody>.ghead,.ghead.chead){background:var(--gl-hea
 
 /* ---------- 5 the top bar is painted with the wallpaper itself: it looks like glass but is
    solid, so nothing ever shows through it while scrolling (the Dec 17 rule) ---------- */
-html.glass :is(.top,.ahead,.cqhd,.kch,.sindex,.ss-jump,.statusline,.tn-mtb){background:var(--gl-paint);background-attachment:fixed;border-color:transparent}
+html.glass :is(.top,.ahead,.cqhd,.kch,.sindex,.statusline,.tn-mtb){background:var(--gl-paint);background-attachment:fixed;border-color:transparent}
 html.glass .top #topSearch,html.glass .top .tgroup{--surface:var(--gl-card);background:var(--gl-card);border-color:var(--gl-edge);box-shadow:inset 0 1px 0 var(--gl-hi)}
 
 /* ---------- 6 the copy panel: a sheet painted from the wallpaper with a soft veil ---------- */
 html.glass .drawer,html.glass .drawer :is(.dhead,.dacts,.dtabs){background:linear-gradient(var(--gl-veil),var(--gl-veil)),var(--gl-paint);background-attachment:fixed}
 html.glass .drawer{border-left:1px solid var(--gl-edge);box-shadow:-10px 0 40px rgba(24,44,84,.10)}
 html.glass .drawer .dpane{--surface:var(--gl-card)}
+/* the other side panels are the same sheet: client details and Registrations, Keep in touch, a photo's details */
+html.glass :is(.cpanel,.kt-panel,#hPhoto){background:linear-gradient(var(--gl-veil),var(--gl-veil)),var(--gl-paint);background-attachment:fixed;border-left:1px solid var(--gl-edge);box-shadow:-10px 0 40px rgba(24,44,84,.10)}
+html.glass .rgpanel .rgf{background:var(--gl-solid)}
+/* the "Jump to" line on Health › Stats stays put while scrolling: one plain solid colour */
+html.glass .ss-jump{background:var(--gl-head);border-radius:20px;padding:6px 14px}
+/* first-time setup: its card sits on the wallpaper, no grey block behind it */
+html.glass .desk{background:transparent}
 
 /* ---------- 7 + 8 + 18 things that float: a solid surface on Light, frosted on Full ---------- */
 html.glass :is(.ddm,.tmenu,.htpop,.hovcard,.tip,.toast,.modal .box,.fdmodal .box,.fdsave,.fastask,.tourtip,.bulk.float,.clfloat,dialog,#keyhelp>*,.whytip,details.more[open]>:not(summary)){
@@ -91,6 +98,7 @@ html.glass.glass-blur .toast{color:var(--ink)}
 html.glass .modal,html.glass #keyhelp{background:rgba(20,30,50,.18)}
 /* 8 the "3 picked" bar is a glass capsule */
 html.glass .bulk.float{border-radius:999px;border-color:var(--gl-edge);box-shadow:inset 0 1px 0 var(--gl-hi),0 14px 40px rgba(24,44,84,.22);padding-left:22px}
+html.glass .bulk.float .bb{border-radius:999px}
 html.glass.glass-blur .bulk.float{background:var(--gl-acr);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%)}
 
 /* ---------- 13 photo backdrops keep a plain neutral grey ---------- */
@@ -131,8 +139,10 @@ html.glass[data-theme="dark"] body.mini-body .nfoot{background:rgba(255,255,255,
 /* 22 the corner glows amber when something waits for you, red when something stopped */
 html.glass[data-glstat="warn"]{--gl-glow:radial-gradient(1300px 520px at 86% -12%,rgba(240,160,0,.40),transparent 68%)}
 html.glass[data-glstat="bad"]{--gl-glow:radial-gradient(1300px 520px at 86% -12%,rgba(220,50,40,.36),transparent 68%)}
-/* 23 filtered to one client: the wallpaper takes the client's colour */
-html.glass[data-glclient]{--gl-glow:radial-gradient(1500px 950px at 6% -8%,color-mix(in srgb,var(--gl-ctint) 34%,transparent),transparent 62%),radial-gradient(1200px 850px at 102% -4%,color-mix(in srgb,var(--gl-ctint) 18%,transparent),transparent 62%)}
+/* 23 filtered to one client: the wallpaper takes the client's colour (a warning still glows on top) */
+html.glass[data-glclient]{--gl-stat:linear-gradient(transparent,transparent);--gl-glow:var(--gl-stat),radial-gradient(1500px 950px at 6% -8%,color-mix(in srgb,var(--gl-ctint) 34%,transparent),transparent 62%),radial-gradient(1200px 850px at 102% -4%,color-mix(in srgb,var(--gl-ctint) 18%,transparent),transparent 62%)}
+html.glass[data-glclient][data-glstat="warn"]{--gl-stat:radial-gradient(1300px 520px at 86% -12%,rgba(240,160,0,.40),transparent 68%)}
+html.glass[data-glclient][data-glstat="bad"]{--gl-stat:radial-gradient(1300px 520px at 86% -12%,rgba(220,50,40,.36),transparent 68%)}
 .gl-chip{display:inline-flex;align-items:center;gap:8px;margin-left:14px;padding:4px 6px 4px 6px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-size:14px;color:var(--ink);white-space:nowrap}
 .gl-chip .cav{flex:none}
 .gl-chip .glc-x{border:0;background:none;color:var(--muted);cursor:pointer;width:24px;height:24px;border-radius:50%;font-size:12px}
@@ -158,7 +168,8 @@ html.glass .hovcard .frame img{object-fit:contain}
 .gl-skel{display:flex;flex-direction:column;gap:10px;margin-top:18px}
 .gl-skel i{display:block;height:84px;border-radius:8px;background:var(--gl-card);border:1px solid var(--gl-edge);box-shadow:inset 0 1px 0 var(--gl-hi)}
 .gl-skel i:nth-child(n+5){opacity:.6}.gl-skel i:nth-child(n+7){opacity:.3}
-html.glass-blur .gl-skel i{background:linear-gradient(100deg,var(--gl-card) 30%,rgba(255,255,255,.85) 50%,var(--gl-card) 70%);background-size:300% 100%;animation:gl-shine 1.6s linear infinite}
+html.glass-blur .gl-skel i{background:linear-gradient(100deg,var(--gl-card) 30%,var(--gl-shine) 50%,var(--gl-card) 70%);background-size:300% 100%}
+@media (prefers-reduced-motion:no-preference){html.glass-blur .gl-skel i{animation:gl-shine 1.6s linear infinite}}
 @keyframes gl-shine{from{background-position:100% 0}to{background-position:0 0}}
 
 /* 33 gentle motion: the panel slides in, menus fade in. Full level only, and never when
@@ -219,3 +230,63 @@ html.glass .gl-peek{background:linear-gradient(var(--gl-veil),var(--gl-veil)),va
 .gl-peek .glp-b{overflow:auto;padding:14px 16px 20px;display:flex;flex-direction:column;gap:14px}
 .gl-peek .glp-b :is(.head,#whoForm,.rvn-ctl){display:none}
 .gl-peek .glp-b .grid.g2{grid-template-columns:1fr}
+
+/* ===== Part 3: content inside boxes (picks 35-40) ===== */
+.csep{font-style:normal}
+/* Things only the glass look shows */
+.sx-word,.sx-i,.gl-i,.gl-spark{display:none}
+/* 35: one number-tile layout: small label on top, big number, change below */
+html.glass .kt2>span:not(.ksq){display:flex;flex-direction:column}
+html.glass .kt2 .l{order:-1;font-size:13px;color:var(--muted);font-weight:500}
+html.glass .kt2 b.num{font-size:30px;line-height:1.1}
+html.glass .kt2 .s,html.glass .kt2 .wk-d{font-size:12.5px}
+html.glass .kt2.wk-t>span:not(.ksq){flex:1}
+html.glass .gl-spark{display:block;height:30px;margin-top:6px}
+html.glass .gl-spark .ss-spark{display:block;width:100%;height:30px;margin:0}
+/* Home's strip and the owner tiles read the same way: what it is on top, then the number */
+html.glass .hv2 .hsi{display:grid;grid-template-columns:auto auto auto;justify-content:start;align-items:center;gap:2px 14px}
+html.glass .hv2 .hsi .hl{grid-column:1/-1;grid-row:1;font-size:13px}
+html.glass .hv2 .hsi .hn{font-size:28px;line-height:1.1}
+html.glass .hv2 .hsi .gl-spark{width:130px;margin:0}
+html.glass .otile>span:not(.ksq)>span{order:-1;font-size:13px}
+/* 36: empty boxes = one line + the fixing button; zero tiles fade */
+.kempty{display:flex;align-items:center;gap:14px;padding:14px 4px}
+.kempty>div{display:flex;flex-direction:column;flex:1;min-width:0}
+.kempty>div span{color:var(--muted);font-size:13.5px}
+html.glass .kt2.kzero{opacity:.55}
+/* 37: copy panel facts: actions as small pills, divider lines between facts */
+html.glass .drawer .calm-sub .csep{display:none}
+html.glass .drawer .calm-sub{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px}
+html.glass .drawer .calm-sub>br{display:none}
+html.glass .drawer .calm-sub .keptline{display:contents}
+html.glass .drawer .calm-sub :is(a,button):not(.picaddr){margin:0!important;border:1px solid var(--line);border-radius:999px;padding:2px 10px;background:var(--gl-solid);font-size:12.5px;line-height:1.6;text-decoration:none}
+html.glass .drawer .calm-sub :is(a,button):not(.picaddr):hover{border-color:var(--accent)}
+html.glass .drawer .calm-sub .cdim{color:var(--muted)}
+html.glass .drawer dl.facts>dt{border-top:1px solid var(--line);padding-top:8px}
+html.glass .drawer dl.facts>dd{border-top:1px solid var(--line);padding-top:8px}
+html.glass .drawer dl.facts>dt:first-of-type,html.glass .drawer dl.facts>dt:first-of-type+dd{border-top:0;padding-top:0}
+/* 38: Health rows one line, status word by the dot, the sentence behind (i) */
+html.glass .sx-light .sx-tt>span:not(.sx-i){display:none}
+html.glass .sx-light{min-height:48px}
+html.glass .sx-word{display:inline;font-size:13px;font-weight:600;margin-right:8px;color:var(--muted)}
+html.glass .sx-light.ok .sx-word{color:var(--ok)}
+html.glass .sx-light.warn .sx-word{color:var(--warn)}
+html.glass .sx-light.bad .sx-word{color:var(--bad)}
+/* 38 + 39: the little (i) that holds the long sentence */
+html.glass :is(.sx-i,.gl-i){display:inline-grid;place-items:center;width:17px;height:17px;margin-left:7px;border-radius:50%;border:1px solid var(--line);font:600 11px/1 var(--f-body,inherit);font-style:normal;color:var(--muted);cursor:help;vertical-align:1px;background:var(--gl-solid)}
+html.glass :is(.sx-i,.gl-i):is(:hover,:focus-visible){color:var(--accent);border-color:var(--accent);outline:none}
+/* 39: small print paragraphs move behind the (i) */
+html.glass .gl-small{display:none}
+/* 40: Home "Copies waiting" lists the first three in line */
+.hnext{display:flex;flex-direction:column;gap:6px;margin:0 0 18px}
+.hnr{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto auto;align-items:center;gap:12px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);text-decoration:none}
+.hnr:hover{border-color:var(--accent)}
+.hnr>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.hnp{display:flex;gap:4px}
+.hnp img{width:44px;height:44px;object-fit:cover;border-radius:6px;background:var(--sunk)}
+.hnr .hnc{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.glass .hnr{background:var(--gl-solid)}
+@media print{.gl-spark,.sx-word,.sx-i,.gl-i{display:none!important}.gl-small{display:block!important}
+  /* a printed report keeps the tile layout it had before glass */
+  html.glass .kt2 .l{order:0;font-size:15px;color:inherit}}
+html.glass .sx-light .sx-tt{flex-direction:row;align-items:center}

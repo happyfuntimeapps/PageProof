@@ -13,7 +13,14 @@
   h1 { margin: 0 0 8px; font-size: 22px; display: flex; gap: 12px; align-items: center; }
   p { margin: 8px 0; color: var(--muted); }
   button { margin-top: 14px; border: 0; border-radius: 10px; padding: 10px 18px; font: inherit; font-weight: 600; background: var(--accent); color: #fff; cursor: pointer; }
+  /* the glass look (2026-12-21, idea 16): one glass card on the wallpaper; plain when Glass is Off */
+  html.glass body { background: var(--gl-paint); background-attachment: fixed; }
+  html.glass main { background: var(--gl-card); border: 1px solid var(--gl-edge); box-shadow: inset 0 1px 0 var(--gl-hi), var(--gl-sh); }
+  html.glass { --ink: #1B1B1B; --muted: #50566F; --accent: #005FB8; }
+  html.glass[data-theme="dark"] { --ink: #fff; --muted: #C5C9DA; --accent: #0070B8; }
 </style>
+<link rel="stylesheet" href="ui/glass.css">
+<script src="theme.js"></script>
 </head>
 <body>
 <main>

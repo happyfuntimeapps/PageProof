@@ -19,8 +19,9 @@
   // and Off when Windows asks for less see-through (Transparency effects off, High contrast).
   // A page that keeps stuttering drops its blur for two minutes (the reading guard below).
   const glass = { choice: 'auto', auto: 'light', tint: 'blue' };
+  let bigSearch = false;   // a big search is in line or running (fcBgJobs): Auto stays on Light until it ends
   const lessSeeThrough = () => { try { return matchMedia('(prefers-reduced-transparency: reduce)').matches || matchMedia('(forced-colors: active)').matches || matchMedia('(prefers-contrast: more)').matches; } catch (e) { return false; } };
-  const glassLevel = () => glass.choice === 'auto' ? (lessSeeThrough() ? 'off' : glass.auto === 'full' ? 'full' : 'light') : glass.choice;
+  const glassLevel = () => glass.choice === 'auto' ? (lessSeeThrough() ? 'off' : glass.auto === 'full' && !bigSearch ? 'full' : 'light') : glass.choice;
   const setGlass = () => {
     const lv = glassLevel();
     root.classList.toggle('glass', lv !== 'off');
@@ -32,10 +33,12 @@
   setGlass();
   const keepGlass = () => { try { localStorage.setItem('pp-glass', JSON.stringify(glass)); } catch (e) { /* blocked */ } };
   try {
-    api.storage.local.get(['ppGlass', 'ppGlassAuto', 'ppGlassTint']).then(r => {
+    api.storage.local.get(['ppGlass', 'ppGlassAuto', 'ppGlassTint', 'fcBgJobs']).then(r => {
+      bigSearch = (r.fcBgJobs || []).length > 0;
       glass.choice = r.ppGlass || 'auto'; glass.auto = r.ppGlassAuto || 'light'; glass.tint = r.ppGlassTint || 'blue'; setGlass(); keepGlass();
     });
     api.storage.onChanged.addListener(ch => {
+      if (ch.fcBgJobs) { const b = (ch.fcBgJobs.newValue || []).length > 0; if (b !== bigSearch) { bigSearch = b; setGlass(); } }
       if (!ch.ppGlass && !ch.ppGlassAuto && !ch.ppGlassTint) return;
       if (ch.ppGlass) glass.choice = ch.ppGlass.newValue || 'auto';
       if (ch.ppGlassAuto) glass.auto = ch.ppGlassAuto.newValue || 'light';

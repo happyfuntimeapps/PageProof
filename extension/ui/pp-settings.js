@@ -552,6 +552,15 @@ ACTS.sxhtab = v => { location.hash = v === 'stats' ? 'stats' : v === 'space' ? '
 const SX_LIGHT_ICON = [[/^Google Drive/, 'drive'], [/^Computer clock/, 'clock'], [/^Backup to Google Drive/, 'cloud'], [/^Backup in Documents/, 'folder'], [/^Team lists/, 'team'], [/^Preview pictures/, 'photo'], [/^PageProof version/, 'shield'],
   [/^Keep searching/, 'repeat'], [/^Last photo searched/, 'search'], [/^Skipped photos/, 'skip'], [/^Stats/, 'chart'], [/^(Google Lens|Yandex|Bing)/, 'search'], [/^Signed in/, 'sign'], [/^Runs by itself/, 'clock']];
 const SX_SAY = { ok: 'Working', warn: 'Needs a look', bad: 'Stopped', grey: 'Not in use' };
+// The glass look (2026-12-21, pick 38): each Health row says its state in a word or two next to its
+// dot; the full sentence moves behind the small i (hover or focus shows it).
+function sxWord(c, text) {
+  const t = String(text || '');
+  if (/Not run yet/i.test(t)) return 'Not run yet';
+  if (/^Not signed in/i.test(t)) return c === 'grey' ? 'Not signed in · optional' : 'Not signed in';
+  const first = t.split(/[.:]\s|\s·\s|\(/)[0].replace(/[.:]$/, '').trim();
+  return first && first.length <= 26 ? first : SX_SAY[c] || '';
+}
 V.health = async () => {
   const { ic, group, fold, tag } = SX;
   if (routeArg('tab') === 'space') return sxHealthFrame('space', '', sxSpace(), 'sxp-space');
@@ -561,7 +570,7 @@ V.health = async () => {
   const isSched = t => /^Runs by itself: /.test(t), isSign = t => /^Signed in: /.test(t), isSite = t => /^(Google Lens|Yandex|Bing)/.test(t), isSearch = t => /^(Keep searching|Last photo searched|Skipped photos|Stats)$/.test(t);
   // 2026-12-02 (Ben): a problem is explained once, in the box on top; the lists below say it in a few words.
   const short = (c, text) => (c === 'bad' || c === 'warn') && bad.length + warn.length ? String(text).split(/\. /)[0].replace(/\.$/, '') + ' · see the box above' : text;
-  const L = ([c, title, text0, btn, text = short(c, text0)]) => `<div class="sx-row sx-light ${c}"><span class="sx-ic">${ic((SX_LIGHT_ICON.find(x => x[0].test(title)) || [0, 'info'])[1])}</span><span class="sx-tt"><b>${esc(title.replace(/^(Signed in|Runs by itself): /, ''))}</b><span>${esc(text)}</span></span><span class="sx-ctl">${btn || ''}<span class="sx-dot ${c}" role="img" aria-label="${SX_SAY[c]}"></span></span></div>`;
+  const L = ([c, title, text0, btn, text = short(c, text0)]) => `<div class="sx-row sx-light ${c}"><span class="sx-ic">${ic((SX_LIGHT_ICON.find(x => x[0].test(title)) || [0, 'info'])[1])}</span><span class="sx-tt"><b>${esc(title.replace(/^(Signed in|Runs by itself): /, ''))}</b><span class="sx-i" tabindex="0" data-help="${esc(text0)}" aria-label="${esc(text0)}">i</span><span>${esc(text)}</span></span><span class="sx-ctl">${btn || ''}<span class="sx-word">${esc(sxWord(c, text0))}</span><span class="sx-dot ${c}" role="img" aria-label="${SX_SAY[c]}"></span></span></div>`;
   const rows = test => lights.filter(l => test(l[1])).map(L).join('');
   // The bar on top: what needs you first, with its button.
   const need = [...bad, ...warn], first = need.find(l => l[3]) || need[0];
