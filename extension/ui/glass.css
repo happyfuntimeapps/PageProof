@@ -219,3 +219,54 @@ html.glass .gl-peek{background:linear-gradient(var(--gl-veil),var(--gl-veil)),va
 .gl-peek .glp-b{overflow:auto;padding:14px 16px 20px;display:flex;flex-direction:column;gap:14px}
 .gl-peek .glp-b :is(.head,#whoForm,.rvn-ctl){display:none}
 .gl-peek .glp-b .grid.g2{grid-template-columns:1fr}
+
+/* ===== Part 3: content inside boxes (picks 35-40) ===== */
+.csep{font-style:normal}
+/* Things only the glass look shows */
+.sx-word,.sx-i,.gl-i,.gl-spark{display:none}
+/* 35: one number-tile layout: small label on top, big number, change below */
+html.glass .kt2>span:not(.ksq){display:flex;flex-direction:column}
+html.glass .kt2 .l{order:-1;font-size:13px;color:var(--muted);font-weight:500}
+html.glass .kt2 b.num{font-size:30px;line-height:1.1}
+html.glass .kt2 .s,html.glass .kt2 .wk-d{font-size:12.5px}
+html.glass .kt2 .wk-d{color:var(--muted)}
+html.glass .kt2.wk-t>span:not(.ksq){flex:1}
+html.glass .gl-spark{display:block;width:100%;height:24px;margin-top:6px;overflow:visible}
+html.glass .gl-spark polyline{fill:none;stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round;opacity:.8}
+/* 36: empty boxes = one line + the fixing button; zero tiles fade */
+.kempty{display:flex;align-items:center;gap:14px;padding:14px 4px}
+.kempty>div{display:flex;flex-direction:column;flex:1;min-width:0}
+.kempty>div span{color:var(--muted);font-size:13.5px}
+html.glass .kt2.kzero{opacity:.55}
+/* 37: copy panel facts: actions as small pills, divider lines between facts */
+html.glass .drawer .calm-sub .csep{display:none}
+html.glass .drawer .calm-sub{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px}
+html.glass .drawer .calm-sub :is(a,button):not(.picaddr){border:1px solid var(--gl-edge);border-radius:999px;padding:2px 10px;background:var(--gl-solid);font-size:12.5px;line-height:1.6;text-decoration:none}
+html.glass .drawer .calm-sub :is(a,button):not(.picaddr):hover{border-color:var(--accent)}
+html.glass .drawer .calm-sub .cdim{color:var(--muted)}
+html.glass .drawer dl.facts>dt{border-top:1px solid var(--line);padding-top:8px}
+html.glass .drawer dl.facts>dd{border-top:1px solid var(--line);padding-top:8px}
+html.glass .drawer dl.facts>dt:first-of-type,html.glass .drawer dl.facts>dt:first-of-type+dd{border-top:0;padding-top:0}
+/* 38: Health rows one line, status word by the dot, the sentence behind (i) */
+html.glass .sx-light .sx-tt>span:not(.sx-i){display:none}
+html.glass .sx-light{min-height:48px}
+html.glass .sx-word{display:inline;font-size:13px;font-weight:600;margin-right:8px;color:var(--muted)}
+html.glass .sx-light.ok .sx-word{color:var(--ok)}
+html.glass .sx-light.warn .sx-word{color:var(--warn)}
+html.glass .sx-light.bad .sx-word{color:var(--bad)}
+/* 38 + 39: the little (i) that holds the long sentence */
+html.glass :is(.sx-i,.gl-i){display:inline-grid;place-items:center;width:17px;height:17px;margin-left:7px;border-radius:50%;border:1px solid var(--line);font:600 11px/1 var(--f-body,inherit);font-style:normal;color:var(--muted);cursor:help;vertical-align:1px;background:var(--gl-solid)}
+html.glass :is(.sx-i,.gl-i):is(:hover,:focus-visible){color:var(--accent);border-color:var(--accent);outline:none}
+/* 39: small print paragraphs move behind the (i) */
+html.glass .gl-small{display:none}
+/* 40: Home "Copies waiting" lists the first three in line */
+.hnext{display:flex;flex-direction:column;gap:6px;margin:0 0 18px}
+.hnr{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto auto;align-items:center;gap:12px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);text-decoration:none}
+.hnr:hover{border-color:var(--accent)}
+.hnr>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.hnp{display:flex;gap:4px}
+.hnp img{width:44px;height:44px;object-fit:cover;border-radius:6px;background:var(--sunk)}
+.hnr .hnc{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.glass .hnr{background:var(--gl-solid)}
+@media print{.gl-spark,.sx-word,.sx-i,.gl-i{display:none!important}.gl-small{display:block!important}}
+html.glass .sx-light .sx-tt{flex-direction:row;align-items:center}

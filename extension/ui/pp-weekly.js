@@ -78,7 +78,7 @@ V.weekly = async () => {
     <span class="sp"></span><button class="btn kbtn primary" data-act="wkpdf">${WKI.down}Save as PDF</button></div>`;
   // ---- six tiles
   const delta = (a, b) => { const d = wkPct(a, b); return d === null ? '<span class="wk-d">New this week</span>' : d === 0 ? `<span class="wk-d">Same as ${D.running ? 'last week' : 'the week before'}</span>` : `<span class="wk-d ${d > 0 ? 'up' : 'dn'}">${d > 0 ? WKI.up : WKI.dnar}${Math.abs(d)}% ${D.vs}</span>`; };
-  const tiles = `<div class="ktiles2 wk-tiles6" id="wkTiles">${D.tiles.map(([c, i, a, b, l, col]) => `<div class="card kt2 wk-t">${kSq(KC[c], WKI[i], 40)}<span><b class="num${col ? ' ' + col : ''}">${wkN(a)}</b><span class="l">${l}</span>${delta(a, b)}</span></div>`).join('')}</div>`;
+  const tiles = `<div class="ktiles2 wk-tiles6" id="wkTiles">${D.tiles.map(([c, i, a, b, l, col], ti) => `<div class="card kt2 wk-t">${kSq(KC[c], WKI[i], 40)}<span><b class="num${col ? ' ' + col : ''}">${wkN(a)}</b><span class="l">${l}</span>${delta(a, b)}${wkSpark(D.weeks, ['searched', 'found', 'stolen', 'licensed', 'removed'][ti])}</span></div>`).join('')}</div>`;
   // ---- last 8 weeks
   const max = Math.max(1, ...D.weeks.map(x => x.w.found || 0));
   const chart = `<section class="card wk-chart" id="wkChart"><div class="kh2">Last 8 weeks <span class="kfaint">copies found each week · click a week to open it</span>
@@ -192,4 +192,12 @@ async function wkPdfPages(D, who) {
   const made = 'Saved ' + new Date().toLocaleString([], { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
   pages.forEach((c, i) => { const g = c.getContext('2d'); g.font = F(18); g.fillStyle = '#8A8A8A'; g.textAlign = 'left'; g.fillText(made, L, H - 60); g.textAlign = 'right'; g.fillText('Page ' + (i + 1) + ' of ' + pages.length, R, H - 60); });
   return pages;
+}
+
+// The glass look (pick 35): a small 8-week line under each number tile, shown only with glass on.
+function wkSpark(weeks, k) {
+  if (!k || !weeks || weeks.length < 2) return '';
+  const v = weeks.map(x => (x.w && x.w[k]) || 0), max = Math.max(1, ...v), n = v.length - 1;
+  const pts = v.map((y, i) => `${(i * 100 / n).toFixed(1)},${(22 - y * 20 / max).toFixed(1)}`).join(' ');
+  return `<svg class="gl-spark" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}"/></svg>`;
 }

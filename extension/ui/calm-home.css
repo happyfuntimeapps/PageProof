@@ -57,6 +57,7 @@
 .hv2 .hwt{font-size:21px;font-weight:600}
 .hv2 .hwp{color:var(--muted);font-size:14.5px;margin:8px 0 20px;max-width:70ch}
 .hv2 .hwb{display:flex;gap:10px;flex-wrap:wrap}
+.hv2 .hwb .btn{white-space:normal;max-width:100%;height:auto;min-height:36px;text-align:center}
 .hv2 .hwr{border-left:1px solid var(--line);padding:20px 24px}
 .hv2 .hwey{font-size:12px;font-weight:600;color:var(--faint);text-transform:uppercase;letter-spacing:.05em}
 .hv2 .hwtbl{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
