@@ -41,6 +41,7 @@ FILES.push('checks-glass3.js'); TIMES['checks-glass3.js'] = 30;
 FILES.push('checks-glass4.js'); TIMES['checks-glass4.js'] = 40;
 FILES.push('checks-lookfeel.js'); TIMES['checks-lookfeel.js'] = 45;
 FILES.push('checks-lookfeel2.js'); TIMES['checks-lookfeel2.js'] = 40;
+FILES.push('checks-lookfeel3.js'); TIMES['checks-lookfeel3.js'] = 30;
 const RUN = pick();
 let bad = 0;
 for (const f of RUN) {

@@ -174,7 +174,7 @@ async function readFC() {
   return { unhid, copies, photos, clients: new Map(clients.map(c => [c.name, c])), countries, pursue, facts, owners: ownerList, ownerOf, ...soc };
 }
 const siteHidden = c => FC.hiddenCopy(c, RS_LISTS.hidden) || (PEND_ARR.length > 0 && FC.hiddenCopy(c, PEND_ARR));
-const repeatTag = c => c.repeat && c.status === 'new' ? `<span class="tag bad" style="font-size:11.5px" title="You already marked ${c.repeat} ${c.repeat === 1 ? 'copy' : 'copies'} on ${esc(c.repeatWho)} as Stolen">${c.repeat} stolen before</span>` : '';
+const repeatTag = c => c.repeat && c.status === 'new' ? `<span class="tag bad" style="font-size:12px" title="You already marked ${c.repeat} ${c.repeat === 1 ? 'copy' : 'copies'} on ${esc(c.repeatWho)} as Stolen">${c.repeat} stolen before</span>` : '';
 // Claim strength (big batch #9): 1 to 5 dots and the reasons in words. One point each for:
 // registered in time (statutory damages), a US site, a popular site (top 100,000), credit removed,
 // selling something with it, and the company checked (seemingly viable). At most 5.
@@ -198,7 +198,7 @@ function claimOf(c) {
 const claimLine = c => !c.claim || !c.claim.why.length || c.status === 'removed' || c.status === 'licensed' ? '' : `<div class="l4 cstr" title="${esc('Claim strength: ' + c.claim.n + ' of 5. ' + [...c.claim.why, ...c.claim.miss.map(m => '(' + m + ')')].join(' · '))}"><span class="cdots" aria-hidden="true">${'<i class="on"></i>'.repeat(c.claim.n)}${'<i></i>'.repeat(5 - c.claim.n)}</span><b>${c.claim.word} claim</b><span class="faint">${esc(c.claim.why.join(' · '))}</span></div>`;   // 2026-12-02 (Ben): only what is known; the rest is in the tooltip
 const actScore = c => (c.status === 'new' || c.status === 'stolen' ? 40 : 0) + (c.repeat && c.status === 'new' ? 30 : 0) + (c.status !== 'removed' ? 20 : 0) + (c.use === 'shop' ? 20 : 0) + (c.credit === 'removed' ? 12 : 0) + (c.risk.level === 'sus' ? -6 : 0) + (c.claim ? c.claim.n * 8 : 0) + (c.pct || 0) / 10;
 const tagFor = c => `<span class="tag ${STATUS[c.status][1]}">${STATUS[c.status][0]}</span>`;
-const lineBar = p => p == null || p < 0 ? '<span class="faint" style="font-size:12.5px">—</span>' : `<div class="row" style="gap:8px;flex-wrap:nowrap"><span class="num" style="width:34px;text-align:right;font-weight:600">${p}%</span><span class="bar" style="width:46px;flex-shrink:0"><i style="width:${p}%;background:${p >= 80 ? 'var(--bad)' : p >= 60 ? 'var(--warn)' : 'var(--faint)'}"></i></span></div>`;
+const lineBar = p => p == null || p < 0 ? '<span class="faint" style="font-size:13px">—</span>' : `<div class="row" style="gap:8px;flex-wrap:nowrap"><span class="num" style="width:34px;text-align:right;font-weight:600">${p}%</span><span class="bar" style="width:46px;flex-shrink:0"><i style="width:${p}%;background:${p >= 80 ? 'var(--bad)' : p >= 60 ? 'var(--warn)' : 'var(--faint)'}"></i></span></div>`;
 function flagsFor(c) {
   const f = [];
   if (c.risk.level === 'sus') f.push(['sus', 'bad', 'Suspicious site: ' + c.risk.why.join(', ')]);
@@ -399,10 +399,10 @@ function regBox(p, reg) {
   if (!p || !p.rel) return '<div class="regbox none"><span class="muted" style="font-size:13px">This photo was searched from your computer, not from Google Drive, so there are no Drive folders to look in.</span></div>';
   if (!reg) return `<div class="regbox none"><b>No registration number found</b><span class="muted" style="font-size:13px">PageProof looked in the folder names and for an Excel file named like 1-… or VA… in this folder and the folders above it.</span>
     <div class="ask-row"><input id="regIn" class="chip" style="min-height:34px;padding:0 10px;font-size:14px;flex:1 1 180px" placeholder="VA 1-234-567 or 1-12345678901, reg 11.3.20" aria-label="Registration or application number"><button class="btn sm" data-act="addreg" data-v="${esc(p.folder)}">Add the number</button></div>
-    <span class="faint" style="font-size:12.5px">Typed once, it sticks for the whole folder.</span></div>`;
-  return `<div class="regbox">${reg.va ? `<div class="row" style="gap:8px"><span class="tag ok" data-gloss="Registered">Registered</span><b class="mono" style="font-size:15px">${esc(reg.va)}</b><button class="btn ghost cpy" data-act="copytext" data-v="${esc(reg.va)}">Copy</button></div>` : ''}
+    <span class="faint" style="font-size:13px">Typed once, it sticks for the whole folder.</span></div>`;
+  return `<div class="regbox">${reg.va ? `<div class="row" style="gap:8px"><span class="tag ok" data-gloss="Registered">Registered</span><b class="mono" style="font-size:16px">${esc(reg.va)}</b><button class="btn ghost cpy" data-act="copytext" data-v="${esc(reg.va)}">Copy</button></div>` : ''}
     ${reg.app ? `<div class="row" style="gap:8px"><span class="tag ${reg.va ? 'grey' : 'warn'}" data-gloss="Application">${reg.va ? 'Application' : 'Applied, not registered yet'}</span><b class="mono" style="font-size:${reg.va ? 13.5 : 15}px">${esc(reg.app)}</b><button class="btn ghost cpy" data-act="copytext" data-v="${esc(reg.app)}">Copy</button></div>` : ''}
-    <span class="faint" style="font-size:12.5px">Found in: ${esc(reg.from || '')}</span>${regDateRow(p, reg)}</div>`;
+    <span class="faint" style="font-size:13px">Found in: ${esc(reg.from || '')}</span>${regDateRow(p, reg)}</div>`;
 }
 // 2026-12-03 (Ben): the registration date, where it came from, a likely date to confirm, and a box
 // to type it in or fix it by hand. Saved for the folder that holds the number, so every photo of
@@ -414,8 +414,8 @@ function regDateRow(p, reg) {
   const box = (ph, label) => `<div class="ask-row"><input id="regDateIn" class="chip" style="min-height:34px;padding:0 10px;font-size:14px;flex:1 1 140px" placeholder="${ph}" aria-label="Registration date"><button class="btn sm" data-act="regdate" data-v="${esc(fold)}">${label}</button>${typed ? `<button class="btn ghost sm" data-act="regdateclear" data-v="${esc(reg.dateFolder || fold)}">Remove what I typed</button>` : ''}</div>`;
   if (reg.date) return `<div class="regdate" style="border-top:1px solid var(--line);margin-top:4px;padding-top:8px;display:flex;flex-direction:column;gap:6px">
       <div class="row" style="gap:8px"><span class="muted" style="font-size:13px">Registration date</span><b>${esc(day(reg.date))}</b></div>
-      <span class="faint" style="font-size:12.5px">${typed ? 'Typed in by you' : reg.dateFrom === reg.from ? 'Read from the same folder name' : 'Read from: ' + esc(String(reg.dateFrom || '').replace(/^Folder name: /, 'folder name '))}</span>
-      <details class="regfix"><summary class="faint" style="font-size:12.5px;cursor:pointer">Wrong date? Fix it</summary>${box('2.3.15', 'Save the date')}<span class="faint" style="font-size:12.5px">What you type wins over the folder name, for every photo of this registration.</span></details></div>`;
+      <span class="faint" style="font-size:13px">${typed ? 'Typed in by you' : reg.dateFrom === reg.from ? 'Read from the same folder name' : 'Read from: ' + esc(String(reg.dateFrom || '').replace(/^Folder name: /, 'folder name '))}</span>
+      <details class="regfix"><summary class="faint" style="font-size:13px;cursor:pointer">Wrong date? Fix it</summary>${box('2.3.15', 'Save the date')}<span class="faint" style="font-size:13px">What you type wins over the folder name, for every photo of this registration.</span></details></div>`;
   return `<div class="regdate" style="border-top:1px solid var(--line);margin-top:4px;padding-top:8px;display:flex;flex-direction:column;gap:6px">
     ${reg.maybe ? `<div><b>Registration date: maybe ${esc(day(reg.maybe))}?</b><br><span class="muted" style="font-size:13px">It is the one other date in the folder name besides the photos' dates. Nothing says it is the registration date, so it only counts once you confirm it.</span></div>
       <div class="row" style="gap:8px"><button class="btn sm" data-act="regmaybe" data-v="${esc(reg.maybeFolder || fold)}" data-d="${esc(reg.maybe)}">Yes, use ${esc(day(reg.maybe))}</button></div>`
@@ -427,7 +427,7 @@ function pathBox(path) {
   if (!path) return '';
   const parts = PP_OS.split(path);
   return `<div class="dpath"><div class="mono">${parts.map((x, i) => i === parts.length - 1 ? `<b>${esc(x)}</b>` : `<span>${esc(x)}</span>`).join('<i>›</i>')}</div>
-    <div class="row" style="gap:6px"><button class="btn sm" data-act="copytext" data-v="${esc(path)}">Copy path</button><span class="faint" style="font-size:12.5px">${PP_OS.mac ? 'In Finder, choose Go › Go to Folder… (Shift+⌘G) and paste it to open the folder.' : 'Paste it into File Explorer\'s address bar to open the folder.'}</span></div></div>`;
+    <div class="row" style="gap:6px"><button class="btn sm" data-act="copytext" data-v="${esc(path)}">Copy path</button><span class="faint" style="font-size:13px">${PP_OS.mac ? 'In Finder, choose Go › Go to Folder… (Shift+⌘G) and paste it to open the folder.' : 'Paste it into File Explorer\'s address bar to open the folder.'}</span></div></div>`;
 }
 function hideChoices(c) {
   if (isSoc(c)) return socHideChoices(c);
@@ -588,7 +588,7 @@ async function xSweep(copies) {
 }
 const X_GONE_WORD = c => c.xGone ? (c.xGone.k === 'suspended' ? 'Account suspended' : 'Post deleted') : '';
 const X_GONE_TEXT = c => !c.xGone ? '' : (c.xGone.k === 'suspended' ? 'X now says this post is from a suspended account' : 'X says this post was deleted') + ' (checked ' + new Date(c.xGone.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + '). ' + (c.status === 'stolen' ? 'The post can\'t be seen any more, so make sure you already have a capture of it.' : c.status === 'new' ? 'It is hidden from New and listed in Set aside. Nothing was answered for you.' : 'The post can\'t be seen any more.');
-const xGoneTag = c => c.xGone ? `<span class="tag ${c.status === 'stolen' ? 'bad' : 'grey'}" style="font-size:11.5px" title="${esc(X_GONE_TEXT(c))}">${X_GONE_WORD(c)}</span>` : '';
+const xGoneTag = c => c.xGone ? `<span class="tag ${c.status === 'stolen' ? 'bad' : 'grey'}" style="font-size:12px" title="${esc(X_GONE_TEXT(c))}">${X_GONE_WORD(c)}</span>` : '';
 // 4.35: first the post's main picture (or video cover) from its public page; if that isn't the
 // photo, the post is opened in your signed-in browser (a quiet pinned tab) and EVERY picture of it
 // is checked, so a photo that is the 3rd picture of an album is not missed. Comments, link
@@ -954,12 +954,12 @@ function checksParts(c, reg, kind, hits, pub, capturedAt) {
   return {
     purpose, dmg, legal, ready,
     rules: `<section class="dsec" id="rulesbox"><div class="dsh">Firm rules</div>
-    <div class="row" style="gap:8px;font-size:13.5px"><span>Kind of site</span>${kindSelect(c, kind)}${kind ? '' : '<span class="faint" style="font-size:12.5px">asked once per site</span>'}</div>
+    <div class="row" style="gap:8px;font-size:14px"><span>Kind of site</span>${kindSelect(c, kind)}${kind ? '' : '<span class="faint" style="font-size:13px">asked once per site</span>'}</div>
     ${hits.length ? hits.map(ruleRow).join('') : `<span class="faint" style="font-size:13px">${kind ? 'No firm rule stops this copy.' : 'Pick the kind of site to see the firm\'s rules for it.'}</span>`}
   </section>`,
     page: `<section class="dsec"><div class="dsh">What their page says</div>
-    ${busy ? '<div class="pfwait"><span class="muted" style="font-size:13.5px">Reading their page (without your cookies)…</span></div>'
-      : !pf.ok ? `<div class="row" style="gap:8px;font-size:13.5px"><span class="muted">Could not read their page: ${esc(pf.why || '')}</span><button class="btn ghost sm" data-act="readpage">Try again</button></div>`
+    ${busy ? '<div class="pfwait"><span class="muted" style="font-size:14px">Reading their page (without your cookies)…</span></div>'
+      : !pf.ok ? `<div class="row" style="gap:8px;font-size:14px"><span class="muted">Could not read their page: ${esc(pf.why || '')}</span><button class="btn ghost sm" data-act="readpage">Try again</button></div>`
       : `<dl class="facts" style="margin:0">
         <dt>Credit line</dt><dd>${pf.credit ? `<q>${esc(pf.credit)}</q>${pf.agency ? ` <span class="tag blue">${esc(pf.agency)}</span>` : ''}` : `<span class="muted">${pf.imgFound ? 'No credit line next to the photo' : 'The photo was not found in their page\'s code, so no credit line was read'}</span>`}</dd>
         <dt>On purpose?</dt><dd>${purpose.length ? purpose.map(t => `<div>${esc(t)}</div>`).join('') : '<span class="muted">No selling or ads found</span>'}</dd>
@@ -969,15 +969,15 @@ function checksParts(c, reg, kind, hits, pub, capturedAt) {
     // No publish date (an odd file name): no damages section at all (2026-11-23).
     damages: dmg ? `<section class="dsec"><div class="dsh">Dates and damages</div>
     <dl class="facts" style="margin:0">
-      <dt>Published</dt><dd><b>${PP_CHECKS.fmt(pub.date)}</b><br><span class="muted" style="font-size:12.5px">From ${esc(pub.from)}</span></dd>
+      <dt>Published</dt><dd><b>${PP_CHECKS.fmt(pub.date)}</b><br><span class="muted" style="font-size:13px">From ${esc(pub.from)}</span></dd>
       <dt>3 months</dt><dd>${PP_CHECKS.fmt(dmg.end)}</dd>
-      ${their && their.ms ? `<dt>Their post</dt><dd><b>${esc(PP_CHECKS.fmt(new Date(their.ms)))}</b><br><span class="muted" style="font-size:12.5px">${esc(PP_POSTDATE.said(their).replace(/^./, x => x.toUpperCase()))}</span></dd>` : ''}
+      ${their && their.ms ? `<dt>Their post</dt><dd><b>${esc(PP_CHECKS.fmt(new Date(their.ms)))}</b><br><span class="muted" style="font-size:13px">${esc(PP_POSTDATE.said(their).replace(/^./, x => x.toUpperCase()))}</span></dd>` : ''}
     </dl>
     <div class="regbox ${dmg.lvl === 'ok' ? '' : 'none'}" style="${dmg.lvl === 'bad' ? 'border-left-color:var(--bad);background:var(--bad-soft)' : ''}"><span><span class="tag ${tagFor2[dmg.lvl]}">${esc(dmg.title)}</span></span><span class="muted" style="font-size:13px">${esc(dmg.text)}</span></div>
   </section>` : '',
     legalBox: legal ? `<section class="dsec" id="legalbox"><div class="dsh">Ready for legal? <span class="tag ${ready === legal.length ? 'ok' : 'warn'}" style="margin-left:6px;letter-spacing:0;text-transform:none">${ready} of ${legal.length} ready</span></div>
     ${legal.map(([ok, label, act]) => `<div class="lrow ${ok === true ? 'y' : ok === false ? 'n' : 'q'}"><span class="lbox" aria-hidden="true">${ok === true ? '✓' : ok === false ? '!' : '?'}</span><span style="flex:1;min-width:0">${esc(label)}</span>${act ? `<button class="btn ghost sm" data-act="legalfix" data-v="${act}">${fix[act]}</button>` : ''}</div>`).join('')}
-    <span class="faint" style="font-size:12.5px">The Evidence report can still be made at any time.</span></section>` : '',
+    <span class="faint" style="font-size:13px">The Evidence report can still be made at any time.</span></section>` : '',
   };
 }
 // What the list's Damages column says: the same answer as the panel, short.
@@ -1026,8 +1026,8 @@ function signals(c) {
 // Every copy that shows a Stolen before tag: the exact page is on your list, or the site (another of
 // its pages, or the same owner) was marked Stolen or is on your list. The quick filter shows all of them.
 const stolenBefore = c => !!c.known || (c.repeat > 0 && c.status === 'new' && !isSoc(c));
-const knownTag = c => c.known ? '<span class="tag bad" style="font-size:11.5px" title="This exact page is on your list of links stolen before (Settings › Site lists › Stolen before links)">Stolen before</span>' : '';
-const spamTag = c => !c.spam || c.xGone ? '' : c.spam[0] === FC.ADULT_WHY ? `<span class="tag bad" style="font-size:11.5px" title="${esc('Their page has ' + c.spam.slice(1).join(', '))}">Adult site</span>` : c.spam[0] === FC.LIST_ADULT_WHY || c.spam[0] === FC.LIST_GAMBLE_WHY ? '' : c.spam[0] === FC.WALL_WHY ? `<span class="tag grey" style="font-size:11.5px" title="Their page only shows a &quot;Checking your browser&quot; screen, and the photo comes from another site">Hidden page</span>` : c.spam[0] === FC.PAGE_GONE_WHY ? `<span class="tag grey" style="font-size:11.5px" title="Their page answers &quot;Page not found&quot;: the photo is not there (any more)">Page gone</span>` : c.spam[0] === FC.GONE_WHY ? `<span class="tag grey" style="font-size:11.5px" title="This website no longer exists: its address leads nowhere">Site gone</span>` : `<span class="tag grey" style="font-size:11.5px" title="${esc('Looks like a spam blog: ' + c.spam.join(', '))}">Spam blog</span>`;
+const knownTag = c => c.known ? '<span class="tag bad" style="font-size:12px" title="This exact page is on your list of links stolen before (Settings › Site lists › Stolen before links)">Stolen before</span>' : '';
+const spamTag = c => !c.spam || c.xGone ? '' : c.spam[0] === FC.ADULT_WHY ? `<span class="tag bad" style="font-size:12px" title="${esc('Their page has ' + c.spam.slice(1).join(', '))}">Adult site</span>` : c.spam[0] === FC.LIST_ADULT_WHY || c.spam[0] === FC.LIST_GAMBLE_WHY ? '' : c.spam[0] === FC.WALL_WHY ? `<span class="tag grey" style="font-size:12px" title="Their page only shows a &quot;Checking your browser&quot; screen, and the photo comes from another site">Hidden page</span>` : c.spam[0] === FC.PAGE_GONE_WHY ? `<span class="tag grey" style="font-size:12px" title="Their page answers &quot;Page not found&quot;: the photo is not there (any more)">Page gone</span>` : c.spam[0] === FC.GONE_WHY ? `<span class="tag grey" style="font-size:12px" title="This website no longer exists: its address leads nowhere">Site gone</span>` : `<span class="tag grey" style="font-size:12px" title="${esc('Looks like a spam blog: ' + c.spam.join(', '))}">Spam blog</span>`;
 // All copies review pick 6: on a row whose Match chip already says Maybe, the separate
 // "Maybe the same" tag is left out.
 const chipSaysMaybe = c => !!(state.fCols && state.fCols.pct) && c.match === 'maybe' && !coverWait(c);
@@ -1047,9 +1047,9 @@ async function ruleGate(c) {
     const d = document.createElement('dialog');
     d.className = 'pp-ask rulegate';
     d.innerHTML = `<form method="dialog" style="display:flex;flex-direction:column;gap:12px;width:min(480px,86vw)">
-      <b style="font-size:18px">Before you mark it Stolen</b>
-      <span class="muted" style="font-size:13.5px;overflow-wrap:anywhere">${siteShown(c.site)}</span>
-      <label style="display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600">What kind of site is this? ${kindSelect(c, saved, 'gateKind')}<span class="faint" style="font-weight:400;font-size:12.5px">Saved for every copy on ${esc(FC.baseOf(c.site))}.</span></label>
+      <b style="font-size:20px">Before you mark it Stolen</b>
+      <span class="muted" style="font-size:14px;overflow-wrap:anywhere">${siteShown(c.site)}</span>
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600">What kind of site is this? ${kindSelect(c, saved, 'gateKind')}<span class="faint" style="font-weight:400;font-size:13px">Saved for every copy on ${esc(FC.baseOf(c.site))}.</span></label>
       <div id="gateRules" style="display:flex;flex-direction:column;gap:6px"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button value="cancel" type="submit" class="btn">Cancel</button><button value="removed" type="submit" class="btn" id="gateRemove">Remove instead</button><button value="stolen" type="submit" class="btn stolen" id="gateStolen">Mark Stolen</button></div></form>`;
     d.style.cssText = 'border:1px solid var(--line);border-radius:16px;padding:22px;background:var(--surface);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)';
@@ -1165,7 +1165,7 @@ async function drawer(list) {
   return `<aside class="drawer calm" aria-label="Copy details" id="drawer" data-for="${esc(c.id)}"${state.drawerW ? ` style="--dw:${state.drawerW}px"` : ''}><i class="dgrip" id="dgrip" title="Drag to make the panel wider or narrower" aria-hidden="true"></i>
   <div class="dhead"><b class="dtitle">${esc(soc ? platOf(c).name : c.site)}</b>${tagFor(c)}<span style="flex:1"></span><button class="btn sm icon" data-act="closedrawer" aria-label="Close">✕</button></div>
   <div class="dscroll" id="dscroll">
-  <div class="dsite${soc ? '' : ' web'}">${soc ? `<div class="row" style="gap:10px;flex-wrap:nowrap">${platBadge(c, 30)}<div style="min-width:0"><h2 style="overflow-wrap:anywhere">${c.acct ? acctHtml(c.acct) : '<span style="color:var(--warn)">Account not found yet</span>'}</h2><div class="muted" style="font-size:12.5px">${esc(postWord(c))}${c.acct ? ` · <a href="${safeUrl(c.acct.url)}" target="_blank" rel="noreferrer">Open account ${ic('ext', 12)}</a>` : ` · <a href="#" data-act="dtab" data-v="acct">Set account</a>`}</div></div></div>` : ''}<a class="curl" href="${safeUrl(c.url)}" target="_blank" rel="noreferrer" data-act="openlink"><span>${esc(String(c.url || '').replace(/^https?:\/\/(www\.)?/, ''))}</span>${ic('ext', 13)}</a></div>
+  <div class="dsite${soc ? '' : ' web'}">${soc ? `<div class="row" style="gap:10px;flex-wrap:nowrap">${platBadge(c, 30)}<div style="min-width:0"><h2 style="overflow-wrap:anywhere">${c.acct ? acctHtml(c.acct) : '<span style="color:var(--warn)">Account not found yet</span>'}</h2><div class="muted" style="font-size:13px">${esc(postWord(c))}${c.acct ? ` · <a href="${safeUrl(c.acct.url)}" target="_blank" rel="noreferrer">Open account ${ic('ext', 12)}</a>` : ` · <a href="#" data-act="dtab" data-v="acct">Set account</a>`}</div></div></div>` : ''}<a class="curl" href="${safeUrl(c.url)}" target="_blank" rel="noreferrer" data-act="openlink"><span>${esc(String(c.url || '').replace(/^https?:\/\/(www\.)?/, ''))}</span>${ic('ext', 13)}</a></div>
   <div class="dview">${viewer}</div>
   ${view === 'side' ? `<div class="calm-caps"><span><b>Your client's</b>${p && p.w ? ` · ${p.w} × ${p.h}` : ''}</span><span><b>Theirs</b>${c.w ? ` · ${c.w} × ${c.h}` : ''}</span></div>` : ''}
   <div class="dvbar"><div class="seg sm" role="radiogroup" aria-label="Picture view">${[['side', 'Side by side'], ['slide', 'Slider'], ['page', soc ? 'The post' : 'Their page']].map(([k, l]) => `<button role="radio" aria-checked="${view === k}" class="${view === k ? 'on' : ''}" data-act="dview" data-v="${k}">${l}</button>`).join('')}</div><button class="btn ghost sm" data-act="compare">${ic('layers', 15)} Compare closely</button></div>
@@ -1184,7 +1184,7 @@ async function drawer(list) {
       <dt>Seen</dt><dd>${shortDate(c.firstSeen)}${c.lastSeen && c.lastSeen !== c.firstSeen ? ' → ' + shortDate(c.lastSeen) : ''}, ${c.times > 1 ? c.times + ' times' : 'once'}${c.by ? `<br><span class="muted" style="font-size:13px">First found by ${esc(byName(c.by))}${c.engines && c.engines.length ? ' on ' + c.engines.map(e => ({ google: 'Google Lens', yandex: 'Yandex', bing: 'Bing' }[e] || esc(e))).join(', ') : ''}</span>` : ''}</dd>
       ${typeof NX !== 'undefined' ? NX.uploadRow(c) : ''}
       <dt>Their picture</dt><dd>${/^https?:/i.test(c.img || '') ? `<a class="picaddr" href="${safeUrl(c.img)}" target="_blank" rel="noreferrer" title="${esc(c.img)}">${esc(shortPic(c.img))}</a><span class="calm-sub"><button class="linkbtn" data-act="copytext" data-v="${esc(c.img)}">Copy</button><i class="csep"> · </i><a href="${safeUrl(c.img)}" target="_blank" rel="noreferrer">Open</a>${keptBoxHtml(c)}${c.credit ? '' : '<i class="csep"> · </i><button class="linkbtn" data-act="checkcredit">Check hidden data</button>'}</span>` : `The search site's small preview <span class="muted" style="font-size:13px">(PageProof did not get the picture from their page itself)</span>${!isSoc(c) && c.onPage === 'unknown' ? '<br><span class="muted" style="font-size:13px">Their page could not be read, so this stays a Maybe until you look.</span>' : ''}`}${isSoc(c) ? `<br><span class="muted" style="font-size:13px">${POST_BUSY.has(c.id) || !c.postChk ? 'Checking the post\'s own picture…' : c.postChk.state === 'seen' ? `The post's own picture matches (${c.postChk.pct}% lines up).` : c.postChk.state === 'notSeen' ? `<b style="color:var(--bad)">${c.postChk.browser === 'notSeen' ? 'None of the post\'s pictures is this photo.' : `The post's own ${c.postChk.video ? 'video cover' : 'picture'} is a different photo.`}</b>` : c.postChk.state === 'unsure' ? 'The post\'s picture looks close but not clearly the same. Compare closely.' : 'The post\'s own pictures could not be read (sign in to Facebook or Instagram in this browser so PageProof can look).'}${c.postChk && c.postChk.pic ? ` <a href="${safeUrl(c.postChk.pic)}" target="_blank" rel="noreferrer">See it</a>` : ''}${c.postChk ? ` · <a href="#" data-act="postagain">Check again</a>` : ''}</span>` : ''}</dd>
-      ${doubles.length > 1 ? `<dt>Double</dt><dd><div style="border:1px solid var(--accent);background:var(--accent-soft);border-radius:10px;padding:8px 10px;font-size:13.5px"><b>You have ${doubles.length} versions of this photo</b>${doubles.map(d => `<br>${esc(d.name)}${d.w ? ' (' + d.w + ' × ' + d.h + ')' : ''}${d.id === p.id ? ' · <b>this one</b>' : ''}`).join('')}<br><b style="color:var(--copy)">Note them all in the claim.</b></div></dd>` : ''}
+      ${doubles.length > 1 ? `<dt>Double</dt><dd><div style="border:1px solid var(--accent);background:var(--accent-soft);border-radius:10px;padding:8px 10px;font-size:14px"><b>You have ${doubles.length} versions of this photo</b>${doubles.map(d => `<br>${esc(d.name)}${d.w ? ' (' + d.w + ' × ' + d.h + ')' : ''}${d.id === p.id ? ' · <b>this one</b>' : ''}`).join('')}<br><b style="color:var(--copy)">Note them all in the claim.</b></div></dd>` : ''}
       ${soc ? '' : `      ${c.title ? `<dt>Title</dt><dd>${esc(c.title)}</dd>` : ''}
       ${c.alts && c.alts.length ? `<dt>Same page at</dt><dd class="mono altlist" style="font-size:12px;overflow-wrap:anywhere">${c.alts.map(u => `<a href="${safeUrl(u)}" target="_blank" rel="noreferrer">${esc(u)}</a>`).join('<br>')}<div class="faint" style="font-family:inherit;font-size:12px">Other addresses for this one page (phone version, share links). One answer covers them all.</div></dd>` : ''}
       ${c.orig && c.orig !== c.url ? `<dt>Link as found</dt><dd class="mono" style="font-size:12px;overflow-wrap:anywhere"><a href="${safeUrl(c.orig)}" target="_blank" rel="noreferrer">${esc(c.orig)}</a><div class="faint" style="font-family:inherit;font-size:12px">The address exactly as the search site gave it. PageProof took the tracking tags off the end (like ?utm_source=…); it is the same page.</div></dd>` : ''}
@@ -1219,17 +1219,17 @@ async function drawer(list) {
     </dl>
     <details class="hidebox" id="okbox"><summary><b>Is this site allowed to use the photo?</b> <span class="muted" style="font-size:13px">Approve it</span></summary>
       <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
-      ${c.clientName ? `<button class="lookup" style="text-align:left;cursor:pointer" data-act="approvesite" data-v="client"><span style="color:var(--ok);display:inline-flex">${ic('check', 20)}</span><span><b>Approved for ${esc(c.clientName)} only</b><br><span class="muted" style="font-size:12.5px">${esc(FC.baseOf(c.site))} may use this client's photos. Other clients' photos there still show as new.</span></span></button>` : ''}
-      <button class="lookup" style="text-align:left;cursor:pointer" data-act="approvesite" data-v="all"><span style="color:var(--ok);display:inline-flex">${ic('check', 20)}</span><span><b>Approved for every client</b><br><span class="muted" style="font-size:12.5px">${esc(FC.baseOf(c.site))} may use any client's photos (a partner, a wire service, your own site).</span></span></button>
-      <span class="faint" style="font-size:12.5px">Copies on an approved site are marked Licensed by themselves, now and in every later search. Change it in Settings › Site lists.</span></div></details>
+      ${c.clientName ? `<button class="lookup" style="text-align:left;cursor:pointer" data-act="approvesite" data-v="client"><span style="color:var(--ok);display:inline-flex">${ic('check', 20)}</span><span><b>Approved for ${esc(c.clientName)} only</b><br><span class="muted" style="font-size:13px">${esc(FC.baseOf(c.site))} may use this client's photos. Other clients' photos there still show as new.</span></span></button>` : ''}
+      <button class="lookup" style="text-align:left;cursor:pointer" data-act="approvesite" data-v="all"><span style="color:var(--ok);display:inline-flex">${ic('check', 20)}</span><span><b>Approved for every client</b><br><span class="muted" style="font-size:13px">${esc(FC.baseOf(c.site))} may use any client's photos (a partner, a wire service, your own site).</span></span></button>
+      <span class="faint" style="font-size:13px">Copies on an approved site are marked Licensed by themselves, now and in every later search. Change it in Settings › Site lists.</span></div></details>
     <details class="hidebox" id="hidebox"><summary><b>Don't want results from this site?</b> <span class="muted" style="font-size:13px">Hide it</span></summary>
-      <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">${hideChoices(c).map(([v, l, d]) => `<button class="lookup" style="text-align:left;cursor:pointer" data-act="hidesite" data-v="${esc(v)}"><span style="color:var(--bad);display:inline-flex">${ic('ban', 20)}</span><span><b>${esc(l)}</b><br><span class="muted" style="font-size:12.5px">${esc(d)}</span></span></button>`).join('')}
-      <span class="faint" style="font-size:12.5px">Hidden sites never show again in any search. Bring them back from Settings › Site lists.</span></div></details>
+      <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">${hideChoices(c).map(([v, l, d]) => `<button class="lookup" style="text-align:left;cursor:pointer" data-act="hidesite" data-v="${esc(v)}"><span style="color:var(--bad);display:inline-flex">${ic('ban', 20)}</span><span><b>${esc(l)}</b><br><span class="muted" style="font-size:13px">${esc(d)}</span></span></button>`).join('')}
+      <span class="faint" style="font-size:13px">Hidden sites never show again in any search. Bring them back from Settings › Site lists.</span></div></details>
   </div>`}
   </div>
   <div class="dacts dfoot">
   ${c.status === 'removed' ? `<div class="banner info" style="padding:10px 12px"><span style="flex:1;font-size:14px"><b>Removed</b><br><span class="muted">Hidden from your results. It won't come back for this photo.</span></span><button class="btn" data-act="putback">Put back</button></div>` : `
-    ${c.status === 'later' ? `<div class="row" style="gap:8px;font-size:13.5px"><span>${tagFor(c)} Answer it when you're ready.</span><button class="btn ghost sm" style="margin-left:auto" data-act="rowans" data-v="new|${esc(c.id)}">Back to New</button></div>` : ''}
+    ${c.status === 'later' ? `<div class="row" style="gap:8px;font-size:14px"><span>${tagFor(c)} Answer it when you're ready.</span><button class="btn ghost sm" style="margin-left:auto" data-act="rowans" data-v="new|${esc(c.id)}">Back to New</button></div>` : ''}
     ${['stolen', 'licensed'].includes(c.status) ? (c.status === 'stolen' && typeof clFoot === 'function' ? clFoot(c) : '') : `<div class="dans ansstrip" title="Choose one and the next copy opens here">
       ${''/* All copies review pick 11: each answer shows its key */}
       <button class="btn stolen${ppSugB(c, 'stolen')}" data-act="dverdict" data-v="stolen" title="Stolen (key Y)"><b>Stolen</b><kbd class="akey" aria-hidden="true">Y</kbd></button>
@@ -2094,7 +2094,7 @@ function fastCheck(ids, status) {
   const ask = document.getElementById('fastAsk') || Object.assign(document.createElement('div'), { id: 'fastAsk' });
   ask.className = 'banner info fastask';
   ask.setAttribute('role', 'status');
-  ask.innerHTML = `<div style="flex:1 1 240px"><b>That was quick: ${burst.length} answers in 20 seconds</b><div style="font-size:13.5px">Want a quick look at them before moving on?</div></div><button class="btn primary" data-act="fastlook">Look at the last ${burst.length}</button><button class="btn ghost" data-act="fastok">They're fine</button>`;
+  ask.innerHTML = `<div style="flex:1 1 240px"><b>That was quick: ${burst.length} answers in 20 seconds</b><div style="font-size:14px">Want a quick look at them before moving on?</div></div><button class="btn primary" data-act="fastlook">Look at the last ${burst.length}</button><button class="btn ghost" data-act="fastok">They're fine</button>`;
   ask.dataset.ids = JSON.stringify(burst.map(x => x.id));
   document.body.appendChild(ask);
 }
@@ -2107,7 +2107,7 @@ Object.assign(ACTS, {
     d.className = 'pp-ask fastlook';
     d.style.cssText = 'border:1px solid var(--line);border-radius:16px;padding:22px;background:var(--surface);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35);width:min(640px,92vw)';
     const rows = all.filter(Boolean).map(c => `<div class="row" style="gap:10px;flex-wrap:nowrap;border-top:1px solid var(--line);padding:8px 0"><span class="tag ${STATUS[c.status] ? STATUS[c.status][1] : 'grey'}" style="flex-shrink:0">${STATUS[c.status] ? STATUS[c.status][0] : esc(c.status)}</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(c.url)}"><b>${esc(c.site)}</b> <span class="muted">${esc(c.url.replace(/^https?:\/\/(www\.)?/, ''))}</span></span><button class="btn sm" type="button" data-fopen="${esc(c.id)}">Change</button></div>`).join('');
-    d.innerHTML = `<form method="dialog" style="display:flex;flex-direction:column;gap:6px"><b style="font-size:18px">Your last ${ids.length} answers</b><span class="muted" style="font-size:13.5px">Newest last. Press Change to open one and give it a different answer.</span><div style="max-height:60vh;overflow:auto">${rows}</div><div class="row" style="justify-content:flex-end"><button class="btn primary" value="ok">They're all right</button></div></form>`;
+    d.innerHTML = `<form method="dialog" style="display:flex;flex-direction:column;gap:6px"><b style="font-size:20px">Your last ${ids.length} answers</b><span class="muted" style="font-size:14px">Newest last. Press Change to open one and give it a different answer.</span><div style="max-height:60vh;overflow:auto">${rows}</div><div class="row" style="justify-content:flex-end"><button class="btn primary" value="ok">They're all right</button></div></form>`;
     document.body.appendChild(d);
     d.addEventListener('keydown', e => e.stopPropagation());
     d.addEventListener('click', e => { const b = e.target.closest('[data-fopen]'); if (!b) return; const id = b.dataset.fopen; d.close(); state.fFilter = 'All'; state.open = id; if (route() !== 'found') location.hash = '#found'; render(true); });
@@ -2169,7 +2169,7 @@ function askStop(names, pic, cnt = {}) {
     d.className = 'pp-ask stopask';
     d.style.cssText = 'border:1px solid var(--line);border-radius:16px;padding:22px;background:var(--surface);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35);width:min(500px,92vw)';
     d.innerHTML = `<form method="dialog" style="display:flex;flex-direction:column;gap:12px">
-      <b style="font-size:18px">${one ? 'Stop searching this photo?' : 'Stop searching ' + n + ' photos?'}</b>
+      <b style="font-size:20px">${one ? 'Stop searching this photo?' : 'Stop searching ' + n + ' photos?'}</b>
       <div class="row" style="gap:12px;flex-wrap:nowrap;align-items:center">${pic ? `<img src="${pic}" alt="" style="width:84px;height:56px;object-fit:cover;border-radius:8px;flex-shrink:0">` : ''}<span style="min-width:0;overflow-wrap:anywhere;font-weight:600">${esc(one ? names[0] : names.slice(0, 3).join(', ') + (n > 3 ? ' and ' + (n - 3) + ' more' : ''))}</span></div>
       <ul style="margin:0;padding-left:20px;font-size:14px;line-height:1.5">
         <li>PageProof will <b>no longer look for new copies</b> of ${one ? 'this photo' : 'these photos'} (Keep searching and the daily batch skip ${one ? 'it' : 'them'}).</li>
@@ -3028,10 +3028,10 @@ document.addEventListener('keydown', e => {
 // Shown on Find copies pages when Google Drive can't be reached or needs a click.
 async function driveBanner() {
   const st = await FC.driveStateSoft();
-  if (st === 'prompt') return `<div class="banner warn" role="alert">${ic('help', 22)}<div style="flex:1 1 260px;min-width:0"><b>One click needed: let PageProof read your photos again</b><div style="font-size:13.5px">Your browser asks once after it restarts. Searching waits until you press Allow. If the browser offers "Allow on every visit", pick that and it stops asking.</div></div><button class="btn primary" data-act="driveallow">Allow</button></div>`;
+  if (st === 'prompt') return `<div class="banner warn" role="alert">${ic('help', 22)}<div style="flex:1 1 260px;min-width:0"><b>One click needed: let PageProof read your photos again</b><div style="font-size:14px">Your browser asks once after it restarts. Searching waits until you press Allow. If the browser offers "Allow on every visit", pick that and it stops asking.</div></div><button class="btn primary" data-act="driveallow">Allow</button></div>`;
   if (st === 'offline') {
     const here = FC.driveWhyHere(), w = here ? { why: here } : (await api.storage.local.get('fcDriveWhy')).fcDriveWhy;
-    return `<div class="banner bad" role="alert">${ic('help', 22)}<div style="flex:1 1 260px;min-width:0"><b>Google Drive isn't answering. Searching is paused.</b><div style="font-size:13.5px;color:var(--ink)">Drive for desktop is signed out, not running, or stuck. If it stays like this, quit Google Drive from the icon near the clock and open it again, or pick the photos folder again. Nothing is lost: searching picks up where it left off.</div>${w && w.why ? `<div class="mono" style="font-size:12.5px;margin-top:6px;color:var(--muted)">What happened: ${esc(w.why)}</div>` : ''}</div><button class="btn primary" data-act="driveretry">Try again</button><button class="btn" data-act="drivepick">Pick the photos folder again</button></div>`;
+    return `<div class="banner bad" role="alert">${ic('help', 22)}<div style="flex:1 1 260px;min-width:0"><b>Google Drive isn't answering. Searching is paused.</b><div style="font-size:14px;color:var(--ink)">Drive for desktop is signed out, not running, or stuck. If it stays like this, quit Google Drive from the icon near the clock and open it again, or pick the photos folder again. Nothing is lost: searching picks up where it left off.</div>${w && w.why ? `<div class="mono" style="font-size:13px;margin-top:6px;color:var(--muted)">What happened: ${esc(w.why)}</div>` : ''}</div><button class="btn primary" data-act="driveretry">Try again</button><button class="btn" data-act="drivepick">Pick the photos folder again</button></div>`;
   }
   return '';
 }

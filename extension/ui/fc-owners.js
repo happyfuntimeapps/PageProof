@@ -201,10 +201,10 @@ V.who = async () => {
   return `${hd}${form}
   <section class="card pad" style="display:flex;flex-direction:column;gap:14px">
     <div class="row"><h2 style="overflow-wrap:anywhere">${esc(w.site)}</h2>${name ? `<span class="tag ok">Probably ${esc(name)}</span>` : '<span class="tag grey">No owner named</span>'}<button class="btn ghost sm" style="margin-left:auto" data-act="whoread"${state.whoBusy ? ' disabled data-why="PageProof is already reading a site. Wait a moment."' : ''}>${state.whoBusy ? 'Reading…' : 'Read again'}</button></div>
-    <span class="faint" style="font-size:12.5px">Read ${fmtDate(f.at)} from ${plural((f.pages || []).length, 'page')}. Only what was actually found is shown.</span>
+    <span class="faint" style="font-size:13px">Read ${fmtDate(f.at)} from ${plural((f.pages || []).length, 'page')}. Only what was actually found is shown.</span>
     ${g ? `<div class="banner info" style="padding:10px 12px"><span><b>${esc(g.name)}</b>: ${esc(g.how)}</span></div>` : ''}
     <div class="grid g2">${(f.clues || []).map(c => `<div class="clue"><b>${esc(c.title)}</b><span style="overflow-wrap:anywhere">${esc(c.value)}</span><span class="faint" style="font-size:12px">From: ${esc(c.src || '')}</span></div>`).join('') || '<p class="muted">The site doesn\'t name its owner anywhere PageProof looked.</p>'}</div>
-    ${(f.ids || []).length ? `<div><div class="dsh">Tracking and ad IDs</div><p class="muted" style="margin:4px 0 0;font-size:13.5px">Sites with the same ID are usually run by the same people. <span class="mono">${(f.ids || []).map(esc).join(' · ')}</span></p></div>` : ''}
+    ${(f.ids || []).length ? `<div><div class="dsh">Tracking and ad IDs</div><p class="muted" style="margin:4px 0 0;font-size:14px">Sites with the same ID are usually run by the same people. <span class="mono">${(f.ids || []).map(esc).join(' · ')}</span></p></div>` : ''}
   </section>
   ${ntNames(f, base)}
   ${await ntEntityCard(base, f)}

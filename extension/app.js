@@ -478,7 +478,7 @@ async function homeNext(ids) {
     const ps = await FC.DB.getMany('photos', cs.map(c => c.photo));
     return `<div class="hnext" id="homeNext"><div class="hwey">First ${['', 'one', 'two', 'three'][cs.length]} in line</div>${cs.map((c, i) => {
       const p = ps[i], m = c.match === 'maybe' ? 'Maybe' : 'Same', tag = c.risk === 'sus' ? '<span class="tag bad">Suspicious site</span>' : c.risk === 'watch' ? '<span class="tag warn">Worth a look</span>' : '';
-      return `<a class="hnr" href="#found?open=${encodeURIComponent(c.id)}"><span class="hnp"><img src="${oursImg(p)}" alt=""><img src="${theirImg(c)}" alt="" referrerpolicy="no-referrer"></span><b>${esc(siteShown(c.site))}</b>${tag}<span class="faint">${m}${c.pct != null && c.pct >= 0 ? ' · ' + c.pct + '%' : ''}</span><span class="faint hnc">${esc(c.clientName || c.client || '')}</span><span aria-hidden="true">›</span></a>`; }).join('')}</div>`;
+      return `<a class="hnr" href="#found?open=${encodeURIComponent(c.id)}"><span class="hnp"><img src="${oursImg(p)}" alt=""><img src="${theirImg(c)}" alt="" referrerpolicy="no-referrer"></span><b title="${esc(siteShown(c.site))}">${esc(siteShown(c.site))}</b>${tag}<span class="faint">${m}${c.pct != null && c.pct >= 0 ? ' · ' + c.pct + '%' : ''}</span><span class="faint hnc" title="${esc(c.clientName || c.client || '')}">${esc(c.clientName || c.client || '')}</span><span aria-hidden="true">›</span></a>`; }).join('')}</div>`;
   } catch (e) { return ''; }
 }
 // The stats alerts for Home, worked out at most every 15 minutes (they read a week of stats).
@@ -581,7 +581,7 @@ async function homeFinds() {
     const mx = most[0][1];
     mostHtml = `<section class="card" id="mostCopied" aria-label="Most copied photos">
       ${most.map(([id, n], i) => { const p = ps[i] || { id, name: 'Photo' }; const src = p.thumb ? esc(p.thumb) : p.th ? (FC.pics.seen(p.id) || `data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-th="${esc(p.id)}`) : 'icons/icon48.png';
-        return `<button class="toprow${state.homePhoto === id ? ' hsel' : ''}" data-act="homephoto" data-v="${esc(id)}" aria-label="${esc(p.name || 'Photo')}, on ${n} pages"><img src="${src}" alt=""><span style="min-width:0"><b>${esc(p.name || 'Photo')}</b><span class="faint" style="font-size:12.5px">${esc(p.client || 'Client unknown')}</span></span><span class="bar"><i style="width:${n / mx * 100}%"></i></span><b class="num" style="text-align:right">${n}</b><span class="hchev" aria-hidden="true">›</span></button>`; }).join('')}
+        return `<button class="toprow${state.homePhoto === id ? ' hsel' : ''}" data-act="homephoto" data-v="${esc(id)}" aria-label="${esc(p.name || 'Photo')}, on ${n} pages"><img src="${src}" alt=""><span style="min-width:0"><b>${esc(p.name || 'Photo')}</b><span class="faint" style="font-size:13px">${esc(p.client || 'Client unknown')}</span></span><span class="bar"><i style="width:${n / mx * 100}%"></i></span><b class="num" style="text-align:right">${n}</b><span class="hchev" aria-hidden="true">›</span></button>`; }).join('')}
     </section>`;
   }
   // The clients board: every client being searched, most new copies first, with how much of
@@ -1226,13 +1226,13 @@ V.reconnect = async () => {
   const rc = state.rc || {};
   const row = (title, what, st, btns) => {
     const look = st === 'ok' ? ['ok', 'Connected'] : st === 'checking' ? ['grey', 'Checking…'] : st === 'none' ? ['grey', 'Not set up'] : st === 'offline' ? ['bad', 'Not answering'] : ['bad', 'Needs you'];
-    return `<div class="row" style="gap:14px;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--line)"><div style="flex:1 1 260px;min-width:0"><b>${title}</b><div class="muted" style="font-size:13.5px">${what}</div></div><span class="tag ${look[0]}">${look[1]}</span>${st === 'ok' || st === 'checking' ? '' : btns}</div>`;
+    return `<div class="row" style="gap:14px;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--line)"><div style="flex:1 1 260px;min-width:0"><b>${title}</b><div class="muted" style="font-size:14px">${what}</div></div><span class="tag ${look[0]}">${look[1]}</span>${st === 'ok' || st === 'checking' ? '' : btns}</div>`;
   };
   const d = rc.drive || 'checking', o = rc.docs || 'checking';
   // 4.95: "not answering" is almost always Drive for desktop still starting (or stuck), not a lost
   // folder. So Try again comes first (and runs by itself every 20 seconds); picking the folder
   // again is only the second choice.
-  const driveRow = row('Your photos on Google Drive', d === 'prompt' ? 'Your browser wants one click before PageProof may read the photos again.' : d === 'offline' ? 'Google Drive isn\'t answering yet. It\'s usually Drive for desktop still starting: PageProof tries again every 20 seconds. Only if it keeps failing, pick the same top folder as before (for example H:\\Shared drives). Your ticked folders and photos stay.' + (rc.why ? '<br><span class="mono" style="font-size:12.5px">' + esc(rc.why) + '</span>' : '') : 'PageProof only ever reads this folder.',
+  const driveRow = row('Your photos on Google Drive', d === 'prompt' ? 'Your browser wants one click before PageProof may read the photos again.' : d === 'offline' ? 'Google Drive isn\'t answering yet. It\'s usually Drive for desktop still starting: PageProof tries again every 20 seconds. Only if it keeps failing, pick the same top folder as before (for example H:\\Shared drives). Your ticked folders and photos stay.' + (rc.why ? '<br><span class="mono" style="font-size:13px">' + esc(rc.why) + '</span>' : '') : 'PageProof only ever reads this folder.',
     d, d === 'prompt' ? '<button class="btn primary" data-act="driveallow">Allow</button>' : d === 'offline' ? '<button class="btn primary" data-act="driveretry">Try again</button><button class="btn" data-act="drivepick">Pick the folder again</button>' : '<button class="btn primary" data-act="drivepick">Pick the folder again</button>');
   const docsRow = row('Documents › PageProof', o === 'prompt' ? 'Your browser wants one click before PageProof may save its lists and backup there.' : o === 'none' ? 'Where PageProof keeps its lists and a backup of your settings. Pick (or make) a PageProof folder in Documents.' : 'Lists of hidden and approved sites, and a backup of your settings.',
     o, o === 'prompt' ? '<button class="btn primary" data-act="docsallow">Allow</button>' : '<button class="btn primary" data-act="docschoose">Pick folder</button>');
@@ -1253,10 +1253,10 @@ function rcEveryVisit(rc) {
   const kept = rc.kept ? 'Your browser remembered it by itself after the last ' + (rc.kept.after === 'update' ? 'update' : 'restart') + ' (' + new Date(rc.kept.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) + '), so “Allow on every visit” is on.' : '';
   const btn = (t, on) => `<span style="display:inline-block;padding:7px 14px;border-radius:18px;font-size:13px;${on ? 'background:#0B57D0;color:#fff;outline:3px solid #F59E0B;outline-offset:3px;font-weight:600' : 'border:1px solid #C4C7C5;color:#0B57D0;background:#fff'}">${t}</span>`;
   return `<section class="card pad" style="margin-top:16px"><h3 style="margin:0 0 6px">Stop the asking: pick “Allow on every visit”</h3>
-    <p class="muted" style="font-size:13.5px;margin:0 0 12px">When you press Allow, your browser shows a small box at the top of the page. It looks something like this. Pick the middle choice, <b>Allow on every visit</b>, and it stops asking after updates and restarts. (“Allow this time” only lasts until every PageProof tab closes.)</p>
+    <p class="muted" style="font-size:14px;margin:0 0 12px">When you press Allow, your browser shows a small box at the top of the page. It looks something like this. Pick the middle choice, <b>Allow on every visit</b>, and it stops asking after updates and restarts. (“Allow this time” only lasts until every PageProof tab closes.)</p>
     <div aria-hidden="true" style="max-width:420px;border-radius:12px;background:#fff;color:#1F1F1F;box-shadow:0 2px 10px rgba(0,0,0,.25);padding:16px 18px;font-family:'Segoe UI',system-ui,sans-serif">
       <div style="font-size:14px;margin-bottom:6px"><b>PageProof</b> wants to view files</div>
-      <div style="font-size:12.5px;color:#444;margin-bottom:14px">📁 Shared drives</div>
+      <div style="font-size:13px;color:#444;margin-bottom:14px">📁 Shared drives</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">${btn('Allow this time')}${btn('Allow on every visit', 1)}${btn('Don\'t allow')}</div>
     </div>
     <p class="muted" style="font-size:13px;margin:12px 0 0">${kept || ((n ? 'Your browser asked ' + n + ' time' + (n === 1 ? '' : 's') + ' in the last 7 days. ' : '') + 'If the box has no “Allow on every visit”, your browser stopped offering it after the box was closed without a choice a few times. Ask for help to reset it.')}</p></section>`;
@@ -1291,11 +1291,11 @@ V.reconnect.after = async () => {
 //   .next   runs before moving on (false = stay)   .nextLabel   the main button's words
 //   .photos one of the photo steps ("Skip photos for now" jumps to the last step)
 const SETUP = [
-  async () => `<h2 style="font-size:24px">Welcome to PageProof</h2>
+  async () => `<h2 style="font-size:20px">Welcome to PageProof</h2>
     <p class="muted" style="margin:0">A few quick steps. You can change everything later in Settings.</p>
     <label class="field" for="suName">Your name<input id="suName" placeholder="For example, Alex" value="${esc(await getName())}"></label>
     <p class="faint" style="margin:0;font-size:13px">It goes on every evidence pack and report as "Collected by".</p>`,
-  async () => { const s = await RS_DOCS.state(); return `<h2 style="font-size:24px">Where should PageProof keep its lists?</h2>
+  async () => { const s = await RS_DOCS.state(); return `<h2 style="font-size:20px">Where should PageProof keep its lists?</h2>
     <p class="muted" style="margin:0">Your hidden sites, copies found and settings are kept as small text files in Documents › PageProof, so they survive updates and reinstalls.</p>
     ${s === 'granted' ? `<span class="tag ok" style="align-self:flex-start">${ic('check', 13, 3)} Folder ready</span>${(state.backup = await FC.readBackup()) ? `<div class="banner info" style="padding:10px 12px"><span style="flex:1;font-size:14px"><b>Found your PageProof settings from ${fmtDate(state.backup.saved)}</b><br><span class="muted">Your name, clients, flags, countries shown and copies found. Bring them back?</span></span><button class="btn primary" data-act="surestore">Bring them back</button></div>` : ''}` : s === 'prompt' ? `<button class="btn primary" style="align-self:flex-start" data-act="docsallow">Allow PageProof to use it</button>` : `<button class="btn primary" style="align-self:flex-start" data-act="docschoose">Pick Documents</button><span class="faint" style="font-size:13px">In the window that opens, click Documents, then Select Folder. If Chrome says it can't use Documents, make a new folder called PageProof inside it and pick that.</span>`}`; },
   // 4.101.x (Ben): Google Drive for desktop comes right after Documents, before any step that
@@ -1305,12 +1305,12 @@ const SETUP = [
   // Drive (or My Drive / Shared drives) passes; anything else says "Install Google Drive first".
   Object.assign(async () => {
     const ok = await suDriveSeen();
-    return `<h2 style="font-size:24px">Install Google Drive for desktop</h2>
+    return `<h2 style="font-size:20px">Install Google Drive for desktop</h2>
     <p class="muted" style="margin:0">Do this first. The next steps pick folders in Google Drive (your backup and your clients' photos), and those folders only show up on this computer once Drive for desktop is installed and signed in.</p>
     ${(await csBody(0, () => '')).replace(/<h2>1\. Install Google Drive for desktop<\/h2>\s*<p[^]*?<\/p>/, '<b>1. Install it</b>').replace(/<div class="banner info"[^]*?<\/div>/, '')}
     ${(await csBody(1, () => '')).replace(/<h2>2\. Set Drive to stream files<\/h2>/, '<b style="margin-top:6px">2. Set it to stream files</b>')}
     <div class="ppchk" id="suDrive"><div class="row"><b>3. Check that Drive is installed</b>${ok ? `<span class="tag ok" style="margin-left:auto">${ic('check', 13, 3)} Google Drive found${ok.label ? ' (' + esc(ok.label) + ')' : ''}</span>` : ''}</div>
-      ${ok ? '<span class="muted" style="font-size:13.5px">All set. Click Next.</span>' : `<span class="muted" style="font-size:13.5px">Press the button. In the window that opens, click <b>Google Drive</b> on the left (${PP_OS.mac ? 'under <b>Locations</b>' : 'it has a drive letter, usually <b>G:</b> or <b>H:</b>'}), then <b>${PP_OS.select}</b>. PageProof only looks at the folder names, nothing is read or changed. If the browser asks, press <b>View files</b> (or Allow).</span>
+      ${ok ? '<span class="muted" style="font-size:14px">All set. Click Next.</span>' : `<span class="muted" style="font-size:14px">Press the button. In the window that opens, click <b>Google Drive</b> on the left (${PP_OS.mac ? 'under <b>Locations</b>' : 'it has a drive letter, usually <b>G:</b> or <b>H:</b>'}), then <b>${PP_OS.select}</b>. PageProof only looks at the folder names, nothing is read or changed. If the browser asks, press <b>View files</b> (or Allow).</span>
       <div class="row" style="gap:8px"><button class="btn primary" data-act="sudrive">${ic('files', 16)} Check that Drive is installed</button></div>`}
       ${state.suDriveErr ? `<div class="banner bad" role="alert" style="padding:10px 12px;margin:0;font-size:14px"><span>${state.suDriveErr}</span></div>` : ''}</div>`;
   }, { wide: true, drive: true, extra: '<button class="btn ghost" data-act="setup" data-v="skipdrive" title="Backups and your clients\' photos need Google Drive. You can connect them later from Home.">Skip Google Drive for now</button>', next: async () => {
@@ -1322,9 +1322,9 @@ const SETUP = [
     const h = await ppHardware(), L = h.limits, me = h.level;
     const card = lv => { const x = ppHwLimits(lv, 8, 16), y = lv === me ? L : x;
       return `<div class="hwlv${lv === me ? ' me' : ''}"><div class="row" style="gap:6px"><b style="font-size:16px">${lv}</b>${lv === me ? '<span class="tag ok">This computer</span>' : ''}</div>
-        <span class="faint" style="font-size:12.5px">${lv === 'Light' ? 'Under 4 cores or under 4 GB' : lv === 'Normal' ? '4+ cores and 4+ GB' : '8+ cores and 8+ GB'}</span>
+        <span class="faint" style="font-size:13px">${lv === 'Light' ? 'Under 4 cores or under 4 GB' : lv === 'Normal' ? '4+ cores and 4+ GB' : '8+ cores and 8+ GB'}</span>
         <dl><dt>Photo checks</dt><dd>${y.checks}</dd><dt>Search tabs</dt><dd>${y.tabs}</dd><dt>Fastest pace</dt><dd>${y.pace}</dd><dt>Daily batch</dt><dd>${y.fifty.replace('about ', '~')}</dd></dl></div>`; };
-    return `<h2 style="font-size:24px">What this computer can do</h2>
+    return `<h2 style="font-size:20px">What this computer can do</h2>
     <p class="muted" style="margin:0">PageProof checked this computer so searching never slows down your other work. Nothing to do here.</p>
     <div class="ofacts"><div class="ofact"><span>Processor</span><b>${h.cores} cores</b></div><div class="ofact"><span>Memory</span><b>${h.memGB} GB</b></div>${h.freeGB !== null ? `<div class="ofact"><span>Free right now</span><b>${h.freeGB} GB</b></div>` : `<div class="ofact"><span>System</span><b>${esc(h.system)}</b></div>`}<div class="ofact"><span>Level</span><b style="color:var(--accent)">${me}${h.choice !== 'auto' ? ' (picked by hand)' : ''}</b></div></div>
     <b style="margin-top:4px">What that means</b>
@@ -1333,26 +1333,26 @@ const SETUP = [
       <div><b>${L.tabs}</b><span>search ${L.tabs > 1 ? 'tabs' : 'tab'} at once</span></div>
       <div><b>${L.pace}</b><span>fastest search pace</span></div>
       <div><b>${L.fifty.replace('about ', '~')}</b><span>for the daily batch</span></div></div>
-    <span class="muted" style="font-size:13.5px">PageProof uses ${L.ram} of memory while searching. One processor core is always left free for you.</span>
+    <span class="muted" style="font-size:14px">PageProof uses ${L.ram} of memory while searching. One processor core is always left free for you.</span>
     <b style="margin-top:4px">How it compares</b>
     <div class="hwlvs">${['Light', 'Normal', 'Strong'].map(card).join('')}</div>
     <div class="banner info" style="padding:10px 12px;font-size:14px"><span><b>It slows down by itself</b> when the memory is almost full or a laptop battery is under 30%. <b>It never</b> searches Google, Yandex or Bing faster than is safe, on any computer, so you don't get robot checks.</span></div>
     <label class="field" style="max-width:360px">Change the level by hand (most people leave this)<select data-act="suhw">${[['auto', `Let PageProof decide (${h.auto})`], ['Light', 'Light: older or busy computer'], ['Normal', 'Normal'], ['Strong', 'Strong: fast computer']].map(([k, l]) => `<option value="${k}" ${h.choice === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
   }, { wide: true }),
-  Object.assign(async () => `<h2 style="font-size:24px">How your photo folders should look</h2>
+  Object.assign(async () => `<h2 style="font-size:20px">How your photo folders should look</h2>
     <p class="muted" style="margin:0">PageProof works out each client, the year and the registration number from the folder names in the shared Google Drive. Set them up like this and it all works by itself. Other layouts still work; this is just the easiest.</p>
     ${ppFolderGuide()}`, { wide: true, photos: true, nextLabel: 'Got it' }),
-  Object.assign(async () => (await csBody(2, () => '')).replace(/<h2>3\. Pick your clients<\/h2>/, '<h2 style="font-size:24px">Pick your clients</h2>'),
+  Object.assign(async () => (await csBody(2, () => '')).replace(/<h2>3\. Pick your clients<\/h2>/, '<h2 style="font-size:20px">Pick your clients</h2>'),
     { wide: true, photos: true, pick: true, next: async () => {
       if (!(state.csPick || new Set()).size && !(await FC.extraHandles()).length) { toast('Tick at least one client folder, or press Skip photos for now.'); return false; }
       return ACTS.cssave('quiet');
     } }),
-  Object.assign(async () => (await csBody(3, () => '')).replace(/<h2>4\. Check your folders and start<\/h2>/, '<h2 style="font-size:24px">Checking your folders</h2>'),
+  Object.assign(async () => (await csBody(3, () => '')).replace(/<h2>4\. Check your folders and start<\/h2>/, '<h2 style="font-size:20px">Checking your folders</h2>'),
     { wide: true, photos: true, check: true, nextLabel: 'Start searching', next: async () => {
       if (!(state.csClients || []).some(c => c.searching)) { toast('No clients ticked. Go back, or press Skip photos for now.'); return false; }
       await ACTS.csstart('setup'); return true;
     } }),
-  async () => `<div style="text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center"><span class="tag ok" style="font-size:14px;padding:4px 12px">✓ You're set</span><h2 style="font-size:24px">Two things to keep it handy</h2></div>
+  async () => `<div style="text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center"><span class="tag ok" style="font-size:14px;padding:4px 12px">✓ You're set</span><h2 style="font-size:20px">Two things to keep it handy</h2></div>
     <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">
       <div class="card pad" style="display:flex;flex-direction:column;gap:6px"><b>1. Pin the icon</b><span class="muted" style="font-size:14px">Click the jigsaw piece next to the address bar, then the pin beside PageProof.</span></div>
       <div class="card pad" style="display:flex;flex-direction:column;gap:6px"><b>2. Capture in one key press</b><span class="muted" style="font-size:14px">Alt+Shift+P captures the page you're on straight away.</span></div>

@@ -211,7 +211,7 @@ html.glass .gl-drop{background:rgba(235,240,248,.55)}
 html.glass[data-theme="dark"] .gl-drop{background:rgba(20,22,28,.6)}
 html.glass-blur .gl-drop{-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%)}
 .gl-drop .gld-in{text-align:center;pointer-events:none}
-.gl-drop .gld-h{display:block;font-size:30px;font-weight:600;color:var(--strong)}
+.gl-drop .gld-h{display:block;font-size:28px;font-weight:600;color:var(--strong)}
 .gl-drop .gld-s{display:block;font-size:16px;color:var(--muted);margin:6px 0 26px}
 .gl-drop .gld-ts{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
 .gl-drop .gld-t{pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:8px;width:190px;padding:26px 12px;border-radius:12px;background:var(--surface);border:2px solid var(--line);color:var(--ink);transition:transform .1s,border-color .1s}
@@ -226,7 +226,7 @@ html.glass[data-theme="dark"] .gl-drop .gld-t{background:rgba(255,255,255,.06)}
 .gl-peek{position:fixed;z-index:26;top:12px;bottom:12px;right:12px;width:min(640px,calc(100vw - 560px));display:flex;flex-direction:column;border-radius:14px;background:var(--bg);border:1px solid var(--line);box-shadow:var(--pop);overflow:hidden}
 html.glass .gl-peek{background:linear-gradient(var(--gl-veil),var(--gl-veil)),var(--gl-paint);background-attachment:fixed;border-color:var(--gl-edge);box-shadow:inset 0 1px 0 var(--gl-hi),0 24px 64px rgba(24,44,84,.25)}
 .gl-peek .glp-h{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--line)}
-.gl-peek .glp-h>b{font-size:17px}.gl-peek .glp-h .sp{flex:1}
+.gl-peek .glp-h>b{font-size:16px}.gl-peek .glp-h .sp{flex:1}
 .gl-peek .glp-b{overflow:auto;padding:14px 16px 20px;display:flex;flex-direction:column;gap:14px}
 .gl-peek .glp-b :is(.head,#whoForm,.rvn-ctl){display:none}
 .gl-peek .glp-b .grid.g2{grid-template-columns:1fr}
@@ -238,8 +238,8 @@ html.glass .gl-peek{background:linear-gradient(var(--gl-veil),var(--gl-veil)),va
 /* 35: one number-tile layout: small label on top, big number, change below */
 html.glass .kt2>span:not(.ksq){display:flex;flex-direction:column}
 html.glass .kt2 .l{order:-1;font-size:13px;color:var(--muted);font-weight:500}
-html.glass .kt2 b.num{font-size:30px;line-height:1.1}
-html.glass .kt2 .s,html.glass .kt2 .wk-d{font-size:12.5px}
+html.glass .kt2 b.num{font-size:28px;line-height:1.1}
+html.glass .kt2 .s,html.glass .kt2 .wk-d{font-size:13px}
 html.glass .kt2.wk-t>span:not(.ksq){flex:1}
 html.glass .gl-spark{display:block;height:30px;margin-top:6px}
 html.glass .gl-spark .ss-spark{display:block;width:100%;height:30px;margin:0}
@@ -252,14 +252,14 @@ html.glass .otile>span:not(.ksq)>span{order:-1;font-size:13px}
 /* 36: empty boxes = one line + the fixing button; zero tiles fade */
 .kempty{display:flex;align-items:center;gap:14px;padding:14px 4px}
 .kempty>div{display:flex;flex-direction:column;flex:1;min-width:0}
-.kempty>div span{color:var(--muted);font-size:13.5px}
+.kempty>div span{color:var(--muted);font-size:14px}
 html.glass .kt2.kzero{opacity:.55}
 /* 37: copy panel facts: actions as small pills, divider lines between facts */
 html.glass .drawer .calm-sub .csep{display:none}
 html.glass .drawer .calm-sub{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px}
 html.glass .drawer .calm-sub>br{display:none}
 html.glass .drawer .calm-sub .keptline{display:contents}
-html.glass .drawer .calm-sub :is(a,button):not(.picaddr){margin:0!important;border:1px solid var(--line);border-radius:999px;padding:2px 10px;background:var(--gl-solid);font-size:12.5px;line-height:1.6;text-decoration:none}
+html.glass .drawer .calm-sub :is(a,button):not(.picaddr){margin:0!important;border:1px solid var(--line);border-radius:999px;padding:2px 10px;background:var(--gl-solid);font-size:13px;line-height:1.6;text-decoration:none}
 html.glass .drawer .calm-sub :is(a,button):not(.picaddr):hover{border-color:var(--accent)}
 html.glass .drawer .calm-sub .cdim{color:var(--muted)}
 html.glass .drawer dl.facts>dt{border-top:1px solid var(--line);padding-top:8px}
@@ -273,7 +273,7 @@ html.glass .sx-light.ok .sx-word{color:var(--ok)}
 html.glass .sx-light.warn .sx-word{color:var(--warn)}
 html.glass .sx-light.bad .sx-word{color:var(--bad)}
 /* 38 + 39: the little (i) that holds the long sentence */
-html.glass :is(.sx-i,.gl-i){display:inline-grid;place-items:center;width:17px;height:17px;margin-left:7px;border-radius:50%;border:1px solid var(--line);font:600 11px/1 var(--f-body,inherit);font-style:normal;color:var(--muted);cursor:help;vertical-align:1px;background:var(--gl-solid)}
+html.glass :is(.sx-i,.gl-i){display:inline-grid;place-items:center;width:17px;height:17px;margin-left:7px;border-radius:50%;border:1px solid var(--line);font:600 12px/1 var(--f-body,inherit);font-style:normal;color:var(--muted);cursor:help;vertical-align:1px;background:var(--gl-solid)}
 html.glass :is(.sx-i,.gl-i):is(:hover,:focus-visible){color:var(--accent);border-color:var(--accent);outline:none}
 /* 39: small print paragraphs move behind the (i) */
 html.glass .gl-small{display:none}

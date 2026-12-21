@@ -1,7 +1,7 @@
 /* The toolbar menu (popup), calm look. Colours and the font come from ui/win11.css. */
 .mini-body { margin: 0; padding: 14px 14px 0; background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.45; }
 .mini-body.popup { width: 340px; }
-.mhead { display: flex; align-items: center; gap: 8px; font-size: 15px; margin-bottom: 12px; }
+.mhead { display: flex; align-items: center; gap: 8px; font-size: 16px; margin-bottom: 12px; }
 .mhead b { font-weight: 600; }
 #mini { display: flex; flex-direction: column; gap: 10px; }
 .mini-body a { color: var(--accent); }
@@ -12,17 +12,17 @@
 .mcap:hover, .mcap:focus-visible { filter: brightness(1.08); outline: none; }
 .mcap:focus-visible { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
 .mcap b { display: block; font-size: 16px; font-weight: 600; }
-.mcap small { display: block; font-size: 13.5px; opacity: .92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mcap small { display: block; font-size: 14px; opacity: .92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mcap .mct { flex: 1; min-width: 0; }
 .mcap .cico { display: grid; place-items: center; width: 22px; flex: none; font-size: 20px; }
-.mcap .kc { font-size: 11.5px; padding: 2px 6px; border-radius: 4px; background: color-mix(in srgb, var(--accent-ink) 16%, transparent); white-space: nowrap; flex: none; }
+.mcap .kc { font-size: 12px; padding: 2px 6px; border-radius: 4px; background: color-mix(in srgb, var(--accent-ink) 16%, transparent); white-space: nowrap; flex: none; }
 .mcap.stop { background: var(--bad); color: var(--on-bad, #fff); }
 .mcap:disabled { background: var(--surface); color: var(--faint); border: 1px dashed var(--line); cursor: default; filter: none; }
 .mcap:disabled b { color: var(--muted); }
 /* Quick PDF: a small see-through button inside the blue card, on its right. */
 .mcapw { position: relative; }
 .mcapw.hasq .mcap { padding-right: 96px; }
-.mquick { position: absolute; top: 50%; right: 10px; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 74px; height: 54px; padding: 0; border: 1px solid color-mix(in srgb, var(--accent-ink) 28%, transparent); border-radius: 6px; background: color-mix(in srgb, var(--accent-ink) 12%, transparent); color: var(--accent-ink); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+.mquick { position: absolute; top: 50%; right: 10px; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 74px; height: 54px; padding: 0; border: 1px solid color-mix(in srgb, var(--accent-ink) 28%, transparent); border-radius: 6px; background: color-mix(in srgb, var(--accent-ink) 12%, transparent); color: var(--accent-ink); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .mquick:hover, .mquick:focus-visible { background: color-mix(in srgb, var(--accent-ink) 22%, transparent); outline: none; }
 .mquick:focus-visible { box-shadow: 0 0 0 2px var(--accent-ink); }
 
@@ -32,7 +32,7 @@
 .nrow + .nrow { border-top: 1px solid var(--line); }
 .nrow:hover, .nrow:focus-visible { background: color-mix(in srgb, var(--ink) 5%, transparent); outline: none; }
 .nrow .nl1 { flex: 1; }
-.nrow b { font-weight: 600; font-size: 15px; font-variant-numeric: tabular-nums; }
+.nrow b { font-weight: 600; font-size: 16px; font-variant-numeric: tabular-nums; }
 .nrow b.zero { font-weight: 400; color: var(--faint); }
 .nrow .chev { color: var(--faint); font-size: 16px; margin-left: 2px; }
 .nrow .ico { width: 18px; height: 18px; display: grid; place-items: center; flex: none; }
@@ -44,7 +44,7 @@
 .ntool:hover, .ntool:focus-visible { background: color-mix(in srgb, var(--ink) 5%, transparent); outline: none; }
 .ntool .ti { width: 32px; height: 32px; display: grid; place-items: center; }
 .ntool:nth-child(1) .ti { color: #2D8CF0; } .ntool:nth-child(2) .ti { color: #16A394; } .ntool:nth-child(3) .ti { color: #E8743B; } .ntool:nth-child(4) .ti { color: #8B5CF6; } .ntool:nth-child(5) .ti { color: #D9822B; }
-.ntool .tl { font-size: 11.5px; line-height: 1.2; white-space: nowrap; }
+.ntool .tl { font-size: 12px; line-height: 1.2; white-space: nowrap; }
 
 /* Keep searching: one row, the switch on the right. */
 .msec { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }

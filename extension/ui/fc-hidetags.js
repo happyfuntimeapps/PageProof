@@ -64,7 +64,7 @@ const tagOnly = c => !state.fOnlyTag || htTags(c).includes(state.fOnlyTag);
 // passMain without the tag hiding: for the counts in the menu and the line.
 function htBase(xs) { const was = state.htShow; state.htShow = true; try { return xs.filter(c => passStatus(c) && passMain(c)); } finally { state.htShow = was; } }
 function htCounts(base) { const m = new Map(); for (const c of base) for (const n of htTags(c)) m.set(n, (m.get(n) || 0) + 1); return m; }
-const htChip = n => `<span class="tag ${HT_COL[n] || 'grey'}" style="font-size:11.5px">${esc(n)}</span>`;
+const htChip = n => `<span class="tag ${HT_COL[n] || 'grey'}" style="font-size:12px">${esc(n)}</span>`;
 
 // Pick 1 + 7: the Hide tags button beside Filters, a tick for each tag found on this tab.
 function htButton(base) {

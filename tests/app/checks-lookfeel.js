@@ -32,8 +32,9 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   }
   // 4 a short page doesn't scroll, and the files page has no second scroll bar
   await open('tools', 2533, 1272, '.tn-tile'); ok(await over() <= 0, 'Tools: no scroll bar when everything fits');
-  await open('files', 2533, 1272, 'iframe.tool'); await page.waitForTimeout(900);
-  ok(await over() <= 0 && await page.evaluate(() => { const f = document.querySelector('iframe.tool'); return f.contentDocument.documentElement.scrollHeight <= f.clientHeight; }), 'Open or convert files: no scroll bars when everything fits');
+  await open('files', 2533, 1272, 'iframe.tool'); await page.waitForFunction(() => { const f = document.querySelector('iframe.tool'), d = f && f.contentDocument; return d && d.readyState === 'complete' && d.documentElement.scrollHeight <= f.clientHeight; }, null, { timeout: 10000 }).catch(() => {});
+  const ff = await page.evaluate(() => { const f = document.querySelector('iframe.tool'); return [f.contentDocument.documentElement.scrollHeight, f.clientHeight]; }), fo = await over();
+  ok(fo <= 0 && ff[0] <= ff[1], 'Open or convert files: no scroll bars when everything fits' + (fo > 0 || ff[0] > ff[1] ? ' ' + [fo, ...ff] : ''));
   // 5 icons you can see
   await open('keep', 2533, 1272, '.btn.primary');
   ok(await page.evaluate(() => { const s = [...document.querySelectorAll('.btn.primary svg')]; return s.length > 0 && s.every(x => getComputedStyle(x).color !== getComputedStyle(x.closest('.btn')).backgroundColor); }), 'No blue icon on a blue button');
