@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.161.2** (21 Dec 2026).
+Last updated: version **4.162.0** (21 Dec 2026).
 
 ---
 
@@ -299,6 +299,7 @@ Last updated: version **4.161.2** (21 Dec 2026).
 - **Company tag and filter.** Copies found rows show "Company: …" when a company is named behind the site or account, with a "Company named" quick filter. (4.155)
 - **Steady order while reviewing.** Headings and site bars keep their place as you answer copies. (4.157.4)
 - **Pages older than the photo.** Stolen is never suggested for them, and one that shows only a small part of the photo goes to Set aside ("Artwork older than the photo") with Bring back. (4.161.2)
+- **Large rows.** All copies › Columns › Row size › Large shows photos almost twice as wide, plus the article's title. (4.162)
 
 ## 6. Social media accounts
 
@@ -366,6 +367,9 @@ Last updated: version **4.161.2** (21 Dec 2026).
 - **The glass look.** A soft wallpaper with frosted glass cards, menu, copy panel and pop-up; rows, lists, the top bar and warnings stay solid. Settings › General › Look › Glass: Auto, Full, Light or Off, plus five wallpaper tints. Auto turns itself to Light on slower computers and Off when Windows asks for less see-through. (4.159)
 - **Glass that saves clicks.** Jump rail on All copies, Who's behind this site as a peek beside the panel, Stolen steps by the button, drop a file anywhere, "Working in" client chip, answered colour edge, bigger hover card, loading rows, a corner glow when something needs you. (4.160)
 - **Tidier boxes.** One number-tile layout with a 2-week line, Health rows in one line with an (i), small print behind an (i), copy panel fact pills, one-line empty boxes, and the first three copies in line on Home. (4.161)
+- **One look for sizes and lists.** Six text sizes, the same button heights and the same drop-down menu on every page. (4.162)
+- **Fits a laptop.** Home, One at a time and the menu rearrange themselves on a smaller screen, so nothing is squeezed or off the bottom. (4.162)
+- **What's new by day.** Every change under its day and version, with a box to find one. (4.162)
 
 ## 9. Safety nets
 
@@ -810,3 +814,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.161 | 21 Dec | Tidier boxes (one tile layout, first three in line on Home); Glass look gaps closed (peek refresh, Home on laptops, rail marks, blur rests in big searches) |
 | 4.161.1 | 21 Dec | Fix: Company tag no longer shows names hidden in a site's code |
 | 4.161.2 | 21 Dec | Fix: Artwork, logos, flags and signs in a photo no longer match |
+| 4.162 | 21 Dec | One set of text and button sizes, titles that stay put, matching drop-down lists; Laptop screens, menu, scroll bars, button icons and green for Same photo; What's new by day, tutorial sections, one empty-page design, even Tools cards, Large rows; One shared "is the internet back?" check |
