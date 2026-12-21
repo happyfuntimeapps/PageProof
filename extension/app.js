@@ -780,6 +780,7 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['See both photos when one is in two clients\' folders', 'The "in two clients\' folders" box on Clients and photos now shows both photos side by side, big, with each client and folder under it. Compare closely opens both full-size photos in Compare, and a new Not the same photo answer keeps each photo with its own client when they only look alike.'],
   ['All copies keeps the order you opened it in', 'While you answer copies, site, owner and account headings no longer move down as their copies are answered, and a site\'s other copies no longer jump when you answer its first one. Changing a filter, the sort or the tab still gives a fresh order.'],
   ['Sun and Moon photos no longer match everyone\'s', 'Another photo of the same Sun or Moon (an eclipse a few minutes later, the same sunspots) is now called Different. A Sun or Moon photo that lines up all over is never more than a Maybe and gets a grey "Sun or Moon photo" tag, since everyone\'s Moon shows the same craters. Copies already found are checked once more. The "Edge cut off" strip in a copy\'s details shows your client\'s photo again instead of a blank box.'],
   ['Rows no longer show through the top bar', 'While scrolling Copies found, rows no longer peek through behind the search bar and the column titles. The top bar is solid again and the column titles sit right under it.'],

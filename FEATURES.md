@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.157.4** (18 Dec 2026).
+Last updated: version **4.158.0** (21 Dec 2026).
 
 ---
 
@@ -799,3 +799,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.157.2 | 17 Dec | Fix: Rows no longer show through the top bar while scrolling |
 | 4.157.3 | 18 Dec | Fix: Sun and Moon photos, Edge cut off strip fixed |
 | 4.157.4 | 18 Dec | Fix: All copies keeps its order while you review |
+| 4.158 | 21 Dec | Two-client photo box shows both photos + Not the same photo |
