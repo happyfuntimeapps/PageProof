@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.161.0** (21 Dec 2026).
+Last updated: version **4.161.1** (21 Dec 2026).
 
 ---
 
@@ -806,3 +806,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.159 | 21 Dec | The glass look (Auto/Full/Light/Off, wallpaper tints) |
 | 4.160 | 21 Dec | Glass that saves clicks (jump rail, peek, drop anywhere) |
 | 4.161 | 21 Dec | Tidier boxes (one tile layout, first three in line on Home); Glass look gaps closed (peek refresh, Home on laptops, rail marks, blur rests in big searches) |
+| 4.161.1 | 21 Dec | Fix: Company tag no longer shows names hidden in a site's code |
