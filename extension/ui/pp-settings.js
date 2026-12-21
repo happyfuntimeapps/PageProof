@@ -26,6 +26,8 @@ const SX = (() => {
     person: '<circle cx="8" cy="5.3" r="2.8"/><path d="M2.6 14.2c.6-3 2.7-4.4 5.4-4.4s4.8 1.4 5.4 4.4"/>',
     text: '<path d="M2 4V2.6h8V4M6 2.6v10.8M4.3 13.4h3.4M9.5 8V7h5v1M12 7v6.4M11 13.4h2"/>',
     moon: '<path d="M13.2 10.2A5.6 5.6 0 0 1 5.8 2.8a5.6 5.6 0 1 0 7.4 7.4z"/>',
+    glass: '<rect x="2" y="2" width="9" height="9" rx="1.6"/><rect x="5" y="5" width="9" height="9" rx="1.6"/><path d="M6.6 7.4 8.4 5.6M6.6 10 11 5.6"/>',
+    tint: '<circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 0 0 12z" fill="currentColor" stroke="none" opacity=".35"/>',
     popup: '<rect x="1.8" y="2.5" width="12.4" height="11" rx="1"/><rect x="5" y="5.5" width="6" height="5" rx=".6"/><path d="m9.4 6.6-1 1"/>',
     pin: '<path d="M10.2 1.8 14.2 5.8l-1.9.6-2.6 2.6.2 2.6-1.2 1.2-2.4-2.4-3.5 3.5M5.3 8.9 3 6.6l1.2-1.2 2.6.2 2.6-2.6z"/>',
     key: '<rect x="1.5" y="4" width="13" height="8" rx="1"/><path d="M4 6.5h.5M6.3 6.5h.5M8.6 6.5h.5M11 6.5h.5M4.5 9.5h7"/>',
@@ -93,7 +95,7 @@ const SX = (() => {
   // ---------- Find a setting ----------
   // [what you see, extra words to match, page, row to jump to]
   const INDEX = [
-    ['Your name', 'collected by', 'settings', 'sxName'], ['Text size', 'bigger zoom large', 'settings', 'textsize'], ['Colours: light or dark', 'theme dark mode', 'settings', 'themeSet'],
+    ['Your name', 'collected by', 'settings', 'sxName'], ['Text size', 'bigger zoom large', 'settings', 'textsize'], ['Colours: light or dark', 'theme dark mode', 'settings', 'themeSet'], ['Glass look', 'transparent see-through blur mica acrylic look', 'settings', 'sxGlass'], ['Wallpaper tint', 'background colour glass', 'settings', 'sxTint'],
     ['Close pop-ups before the first screen', 'cookie notice capture', 'settings', 'popSet'], ['Pin PageProof to the toolbar', 'icon jigsaw', 'settings', 'sxPin'],
     ['Video controls on Instagram and Facebook', 'video seek pause play frame reels bar', 'settings', 'sxVid'], ['Stop videos at the end', 'loop repeat video', 'settings', 'sxVidEnd'],
     ['Videos wait for you', 'autoplay video play by itself', 'settings', 'sxVidWait'], ['Keyboard keys for videos', 'space arrows comma video', 'settings', 'sxVidKeys'],
@@ -185,6 +187,19 @@ const SX = (() => {
   document.addEventListener('change', e => { const s = e.target.closest && e.target.closest('.sx-ctl .switch, .sx-ctlout .switch'); if (s && s.previousElementSibling && s.previousElementSibling.classList.contains('wswl')) s.previousElementSibling.textContent = e.target.checked ? 'On' : 'Off'; });
 }
 const sxHead = title => head('Settings', title, '', SX.find()).replace('class="head"', 'class="head rvhead sx-head"');
+// The glass look (2026-12-21; ui/glass.css, theme.js). Auto = Full on a Strong computer, Light on the others,
+// Off when Windows asks for less see-through. Every open PageProof page changes at once.
+const GLASS_TINTS = [['blue', 'Blue'], ['violet', 'Violet'], ['teal', 'Teal'], ['rose', 'Rose'], ['plain', 'Plain']];
+function glassSub(gl) {
+  if (gl.choice === 'off') return 'Off: the plain look, nothing see-through';
+  if (gl.choice === 'light') return 'Light: the glass look with no blur, easiest on any computer';
+  if (gl.choice === 'full') return 'Full: see-through cards, and menus with a soft blur';
+  const now = document.documentElement.dataset.glass;
+  return now === 'off' ? 'Auto: off right now, because Windows asks for less see-through (Transparency effects)'
+    : 'Auto: ' + (gl.auto === 'full' ? 'Full on this computer (soft blur on menus)' : 'Light on this computer (no blur, to stay quick)');
+}
+ACTS.glassset = async v => { if (!['auto', 'full', 'light', 'off'].includes(v)) return; await api.storage.local.set({ ppGlass: v }); setTimeout(() => render(true), 60); };
+ACTS.tintset = async v => { if (!GLASS_TINTS.some(t => t[0] === v)) return; await api.storage.local.set({ ppGlassTint: v }); render(true); };
 ACTS.sxgo = v => {
   const x = SX.INDEX[+v]; if (!x) return;
   state.sxFlash = x[3];
@@ -200,11 +215,15 @@ V.settings = async () => {
   const arch = (await api.storage.local.get('ppArchive')).ppArchive === true;
   const vid = { on: true, end: true, wait: true, keys: true, ...((await api.storage.local.get('ppVideo')).ppVideo || {}) };
   const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+  const g = await api.storage.local.get(['ppGlass', 'ppGlassAuto', 'ppGlassTint']);
+  const gl = { choice: g.ppGlass || 'auto', auto: g.ppGlassAuto || 'light', tint: g.ppGlassTint || 'blue' };
   return `${sxHead('General')}<div class="sx-page kpn sxp-general"><div class="sx-cols">
     <div class="sx-col">
       ${group('You', row('person', 'Your name', 'Printed as “Collected by” on every pack and report', `<input id="sName" class="sx-in" value="${esc(name)}" placeholder="For example, Alex" aria-label="Your name">`, { id: 'sxName' }))}
       ${group('Look', row('text', 'Text size', 'Ctrl and + or − also works', seg('Text size', 'textsize', TEXT_SIZES.map(([k, l, z]) => [k, l, Math.round(14 * z * 10) / 10]), zoomKey), { id: 'textsize' }) +
-        row('moon', 'Colours', 'The moon button at the top does the same', seg('Colours', 'themeset', [['light', 'Light'], ['dark', 'Dark']], theme), { id: 'themeSet' }))}
+        row('moon', 'Colours', 'The moon button at the top does the same', seg('Colours', 'themeset', [['light', 'Light'], ['dark', 'Dark']], theme), { id: 'themeSet' }) +
+        row('glass', 'Glass', glassSub(gl), seg('Glass', 'glassset', [['auto', 'Auto'], ['full', 'Full'], ['light', 'Light'], ['off', 'Off']], gl.choice), { id: 'sxGlass' }) +
+        (gl.choice === 'off' ? '' : row('tint', 'Wallpaper tint', 'The colour behind the glass', seg('Wallpaper tint', 'tintset', GLASS_TINTS, gl.tint), { id: 'sxTint' })))}
       ${group('Capturing', fold('popSet', 'popup', 'Close pop-ups before the first screen', 'Cookie notices, newsletter and “open in the app” boxes',
         '<p>PageProof presses the site\'s own close button, and the capture log says what it closed. Log-in walls are left alone.</p>', true, sw('id="sPopups"', pops, 'Close pop-ups')) +
         fold('sxArch', 'globe', 'Internet Archive copy of Stolen pages', 'Off unless you turn it on',
