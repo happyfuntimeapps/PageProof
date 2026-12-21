@@ -261,7 +261,7 @@ function ppMaybeWhy(c) {
   if (c.cover) return 'The post\'s cover is another picture. Your photo may be inside the post.';
   if (c.scr) return 'Your client\'s photo shows a TV or screen, and their picture is what was on that screen. It is probably the video itself (another frame), not your client\'s photo.';
   if (c.sky) return 'Your client\'s photo is the Sun or the Moon on a plain sky. Everyone\'s photo of it shows the same craters or sunspots, so check the edges, the light and the date.';
-  if (c.inset) return 'Their picture shows only a small part of your client\'s photo and doesn\'t sit quite as exactly as a real cut-out would. It may be the artwork, sign, logo or flag itself, not your client\'s photo of it.';
+  if (c.inset) return 'Their picture shows only one part of your client\'s photo, and could be a sign, poster, screen or flag in it. It may be the artwork, sign, logo or flag itself, not your client\'s photo of it.';
   if (/look-alike frame/.test(c.by || '')) return 'Found in the search of a look-alike frame: maybe the next frame of the shoot.';
   if (c.from === 'preview' && entSoc(c)) {
     const pc = c.postChk;
