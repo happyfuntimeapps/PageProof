@@ -112,7 +112,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.evaluate(() => chrome.storage.local.set({ ppTheme: 'dark' })); await page.reload(); await page.waitForSelector('#wkTiles', { timeout: 60000 }); await T();
   const dk = await page.evaluate(() => ({ card: getComputedStyle(document.querySelector('#wkChart')).backgroundColor, ink: getComputedStyle(document.querySelector('#wkChart .kh2')).color }));
-  ok(dk.card === 'rgb(43, 43, 43)' && +dk.ink.match(/\d+/)[0] > 220, `Dark: grey cards, light words (${dk.card}, ${dk.ink})`);
+  ok(/* calm grey or the glass look's dark glass */ (x => x === 'rgb(43, 43, 43)' || (x.match(/\d+/g) || []).slice(0, 3).every(v => +v < 64))(dk.card) && +dk.ink.match(/\d+/)[0] > 220, `Dark: grey cards, light words (${dk.card}, ${dk.ink})`);
   await ctx.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);
 })();

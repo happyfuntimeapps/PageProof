@@ -64,7 +64,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const tool = await ctx.newPage();
   await tool.goto(url('inspect.html')); await tool.waitForFunction(() => document.documentElement.dataset.theme === 'dark', null, { timeout: 10000 }); await tool.waitForTimeout(300);
   const tv = await tool.evaluate(() => { const g = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim(); const probe = document.createElement('i'); probe.style.color = 'var(--t-surface)'; document.body.append(probe); const c = getComputedStyle(probe).color; probe.remove(); return { surf: c, font: getComputedStyle(document.body).fontFamily, bg: g('--bg') }; });
-  ok(tv.surf === 'rgb(43, 43, 43)' && /^Lexend/.test(tv.font) && tv.bg === '#202020', 'Tool pages use the same colours and font: ' + tv.surf);
+  ok(/* calm grey or the glass look's dark glass */ (x => x === 'rgb(43, 43, 43)' || (x.match(/\d+/g) || []).slice(0, 3).every(v => +v < 64))(tv.surf) && /^Lexend/.test(tv.font) && tv.bg === '#202020', 'Tool pages use the same colours and font: ' + tv.surf);
   await page.evaluate(() => chrome.storage.local.set({ ppTheme: 'light' }));
   await ctx.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);
