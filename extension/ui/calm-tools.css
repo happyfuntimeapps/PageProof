@@ -280,6 +280,7 @@ body.icalm>#iRoot,body.ccalm>#cRoot,body.mcalm>#mRoot{padding:22px 32px 48px 28p
 
 /* ---------- Convert files and Open odd files ---------- */
 body.fcalm{grid-template-columns:minmax(0,1fr) 400px;grid-template-areas:"head head" "main side";gap:20px;padding:22px 32px 48px 28px;max-width:none;background:var(--bg);color:var(--ink)}
+body.fcalm,body.fcalm #content{min-height:0}   /* never taller than what is on it: no second scroll bar */
 body.fcalm>#tpHead{display:none!important}
 body.fcalm>#fTop{grid-area:head;gap:6px}
 body.fcalm #side nav.links{display:none}

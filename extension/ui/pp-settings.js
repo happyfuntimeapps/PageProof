@@ -62,6 +62,7 @@ const SX = (() => {
     file: '<path d="M4 1.8h5.5L12.5 5v9.2H4z"/><path d="M9.5 1.8V5h3M8 7.5v4.5M6 10l2 2 2-2"/>',
     bin: '<path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4"/>', plus: '<path d="M8 3v10M3 8h10"/>',
     check: '<path d="m3 8.5 3.2 3L13 4.5"/>', info: '<circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v4M8 4.9v.2"/>',
+    globe: '<circle cx="8" cy="8" r="6.2"/><path d="M1.8 8h12.4M8 1.8a9.5 9.5 0 0 1 0 12.4M8 1.8a9.5 9.5 0 0 0 0 12.4"/>',
     chev: '<path d="m6 3.5 4.5 4.5L6 12.5"/>', chevd: '<path d="M3.5 6 8 10.5 12.5 6"/>',
     warn: '<path d="M8 2 14.5 13.5h-13z"/><path d="M8 6.5v3.2M8 11.6v.2"/>',
   };

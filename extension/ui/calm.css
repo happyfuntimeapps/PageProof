@@ -281,9 +281,9 @@
 .mbox .mn span{color:var(--muted);font-size:15px}
 .mbox .mbar{flex:1;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 .mbox .mbar.none{background:none}
-.mbox .mbar i{display:block;height:100%;background:var(--bad);border-radius:3px}
+.mbox .mbar i{display:block;height:100%;background:var(--ok);border-radius:3px}
 .mbox.maybe .mbar i{background:var(--warn)}
-.mbox .mpill{font-size:13.5px;font-weight:600;padding:3px 10px;border-radius:4px;background:var(--bad-soft);color:var(--bad);white-space:nowrap}
+.mbox .mpill{font-size:13.5px;font-weight:600;padding:3px 10px;border-radius:4px;background:var(--ok-soft);color:var(--ok);white-space:nowrap}
 .mbox.maybe .mpill{background:var(--warn-soft);color:var(--warn)}
 .cchips{display:flex;flex-wrap:wrap;gap:8px}
 .cchip{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:0 12px 0 4px;border-radius:16px;background:var(--sunk);font-size:14px;color:var(--ink);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -351,6 +351,7 @@
 .konoff{display:flex;align-items:center;gap:10px;margin-bottom:6px;padding-right:6px}
 .kctl .kbtn{margin-bottom:6px}
 .kbtn svg{width:16px;height:16px;color:var(--accent)}
+.btn.primary.kbtn svg,.btn.primary svg{color:inherit}   /* never blue on the blue button */
 .wswl{font-size:14.5px;color:var(--ink);min-width:24px}
 .kseg{margin-bottom:0!important}
 .kctl .kseg{margin-bottom:6px!important}
@@ -2326,7 +2327,7 @@ dialog.cqbox{border:1px solid var(--line);border-radius:16px;padding:0;backgroun
 .evbinder{flex-shrink:0}
 /* Check-up fix 6 (2026-11-29): New search, All searches and the tool pages have the same page
    title and status tiles as every other page, above the frame that holds the page itself. */
-body.framed #view{height:calc(100vh - 61px);display:flex;flex-direction:column}
+body.framed #view{height:calc(100vh - var(--top-h,61px));display:flex;flex-direction:column}
 body.framed #view > .head{flex:none;padding:24px max(16px,env(safe-area-inset-right,0px)) 0 var(--frame-left,28px);margin:0}
 body.framed #view > iframe.tool{flex:1 1 auto;height:auto;min-height:0;background:transparent;padding:0}
 

@@ -1,0 +1,58 @@
+/* Look and feel picks (2026-12-21): PageProof fits a laptop screen as well as a big monitor. */
+
+/* 3 the menu: every name on one line, and on a short screen the rows sit closer so all of it shows */
+.side .nav .t b,.subs a{white-space:nowrap}
+.subs{margin-left:20px}
+.subs a{padding:0 6px 0 10px}
+@media (min-width:901px) and (max-height:860px){
+  .side{padding:10px 10px 6px}
+  .side .brand{padding-top:2px;padding-bottom:4px;margin-bottom:0}
+  .side .nav{min-height:34px;padding-top:3px;padding-bottom:3px}
+  .side .subs{margin-top:0;margin-bottom:0;padding-top:0;padding-bottom:0}
+  .side .subs a{min-height:26px;font-size:13.5px}
+  .side .subs .subh{margin-top:5px;margin-bottom:0;padding-top:5px;padding-bottom:1px}
+  .side .subs .subh:first-child{margin-top:0;padding-top:2px}
+  .side .grow{min-height:0}
+}
+
+/* the page ends just under the two cards, so it doesn't scroll for nothing */
+.content:has(> .rvn > .rvn-body){padding-bottom:16px}
+
+/* 2 One at a time on a laptop: both photos and every answer button on the screen at once */
+@media (min-width:1251px) and (max-width:1700px){
+  .rvn-body{grid-template-columns:minmax(0,1fr) 440px}
+  .rvn-side .sin{padding:18px}
+  .rvn-pics .ptag em{display:none}
+  .rvn-ctl{gap:0 14px}
+  .rvn-ctl.rvtop .utabs{gap:18px}
+  .rvn-ctl.rvtop .utabs button,.rvn-ctl.rvtop .wseg button{font-size:14px;white-space:nowrap}
+  .rvn-ctl.rvtop .wseg button{padding-left:9px;padding-right:9px}
+  .rvn-ctl.rvtop .rvn-prog{min-width:0}
+  .rvn-ctl.rvtop .rvn-prog .bar{display:none}
+  .rvn-ans button{font-size:14.5px;gap:6px;padding:0 6px}
+  .rvn-ans button svg{display:none}
+  .rvn-ans .kb{position:static;font-size:11px;border:1px solid currentColor;border-radius:3px;padding:0 5px;line-height:16px}
+  .rvn-cmd{gap:8px}
+  .rvn-cmd .btn{padding:0 10px;font-size:13px;min-height:36px;gap:6px}
+  .rvn-cmd .btn.icn{width:36px}
+}
+@media (min-width:1251px) and (max-height:900px){
+  .rvn-body{height:max(430px,calc(100vh - 246px))}
+  .rvn-main{padding:16px;gap:12px}
+  .rvn-main:has(.sugg){gap:18px}
+  .rvn-ans button{height:46px}
+  .rvn-side{min-height:0}
+}
+@media (min-width:1251px) and (max-width:1500px){
+  .rvn-body{grid-template-columns:minmax(0,1fr) 380px;gap:14px}
+  .rvn-cmd .btn>svg:first-child{display:none}
+  .rvn-cmd .btn.icn>svg:first-child{display:block}
+  .rvn-cmd{gap:6px}
+  .rvn-ans{gap:6px}
+  .rvn-ans button{font-size:13.5px}
+  .rvn-ctl.rvtop{gap:0 10px}
+  .rvn-ctl.rvtop .utabs{gap:14px}
+  .rvn-ctl.rvtop .utabs button,.rvn-ctl.rvtop .wseg button{font-size:13px}
+  .rvn-ctl.rvtop .wseg button{padding-left:7px;padding-right:7px}
+}
+@media (min-width:1251px) and (max-width:1390px){.rvn-ctl.rvtop .rvn-prog>span:first-child{display:none}}
