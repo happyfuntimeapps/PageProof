@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.158.0** (21 Dec 2026).
+Last updated: version **4.159.0** (21 Dec 2026).
 
 ---
 
@@ -361,6 +361,7 @@ Last updated: version **4.158.0** (21 Dec 2026).
 - **Health lists every problem.** Each one on its own line with its own button; the Settings menu shows how many. (4.105)
 - **Update bar.** A bar at the top says when a new version is out and to double-click Update-PageProof.cmd (Show me how, What's new, Later until tomorrow; yellow when 3+ behind, red for important fixes). Finish update restarts PageProof once the new files are in. Reads only the version number from the downloads page. (4.149)
 - **Small improvements (17 Dec).** The New number counts what the list shows; no "Hiding 0 copies" line; no Compare video when the pictures can't be lined up; the update bar turns yellow after 3 days; the Stolen questions show their keys. (4.157)
+- **The glass look.** A soft wallpaper with frosted glass cards, menu, copy panel and pop-up; rows, lists, the top bar and warnings stay solid. Settings › General › Look › Glass: Auto, Full, Light or Off, plus five wallpaper tints. Auto turns itself to Light on slower computers and Off when Windows asks for less see-through. (4.159)
 
 ## 9. Safety nets
 
@@ -800,3 +801,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.157.3 | 18 Dec | Fix: Sun and Moon photos, Edge cut off strip fixed |
 | 4.157.4 | 18 Dec | Fix: All copies keeps its order while you review |
 | 4.158 | 21 Dec | Two-client photo box shows both photos + Not the same photo |
+| 4.159 | 21 Dec | The glass look (Auto/Full/Light/Off, wallpaper tints) |
