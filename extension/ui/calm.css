@@ -2544,10 +2544,16 @@ body.ppbusy::before{content:"";position:fixed;left:0;top:0;height:3px;width:30%;
 /* 2026-12-16 the same photo in two clients' folders (Clients and photos) */
 .xdbox{display:flex;flex-direction:column;gap:10px;padding:16px 18px;margin:0 0 16px;border-color:rgba(183,135,31,.55)}
 .xdh{display:flex;gap:12px;align-items:center}
-.xdr{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
-.xdr .kn1{flex:1;min-width:260px}
-.xdpic{width:84px;height:56px;object-fit:cover;border-radius:4px;flex:none;background:var(--line)}
-.xdbtns{display:flex;gap:8px;flex-wrap:wrap}
+.xdr{display:flex;flex-direction:column;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.xdpair{display:flex;gap:12px;align-items:stretch;flex-wrap:wrap}
+.xdfig{flex:1 1 280px;margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.xdpic{width:100%;height:240px;object-fit:contain;border-radius:6px;background:rgba(0,0,0,.35);display:block}
+.xdfig figcaption{display:flex;flex-direction:column;gap:2px;font-size:13px;min-width:0}
+.xdfig figcaption span{color:var(--muted,#8a8a8a);overflow-wrap:anywhere}
+.xdvs{align-self:center;font-weight:700;color:var(--muted,#8a8a8a);font-size:18px}
+.xdq{font-weight:600;margin-right:4px}
+.xdbtns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.xdbtns .sp{flex:1}
 .xdwarn{color:#c42b1c;font-size:13px}
 [data-theme="dark"] .xdwarn,.dark .xdwarn{color:#ff99a4}
 .xdmore{align-self:flex-start}

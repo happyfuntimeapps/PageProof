@@ -86,6 +86,8 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   const key = [pair.a, pair.b].sort().join('|');
   const [first] = key.split('|');
   const owner = first === pair.a ? pair.ca : pair.cb, other = first === pair.a ? pair.b : pair.a;
+  const look = await page.evaluate(k => { const r = document.querySelector(`#xdBox .xdr[data-key="${k}"]`); return r ? { pics: r.querySelectorAll('img.xdpic').length, diff: !!r.querySelector('[data-act="xdpick"][data-v$="|diff"]'), cmp: !!r.querySelector('[data-act="xdcmp"]') } : null; }, key);
+  ok(look && look.pics === 2 && look.diff && look.cmp, 'both photos are shown side by side, with Not the same photo and Compare closely (' + JSON.stringify(look) + ')');
   await page.click(`#xdBox [data-act="xdpick"][data-v="${key}|a"]`); await page.waitForTimeout(1500);
   const r5 = await page.evaluate(async o => { const p = await FC.DB.get('photos', o); const cl = await FC.DB.get('clients', p.client); return { not: p.notOurs, plan: FC.plan(p, cl) }; }, other);
   ok(r5.not === owner && r5.plan.notOurs && !r5.plan.due, 'the other folder\'s copy is marked as ' + owner + '\'s and left out of searching');
@@ -93,6 +95,13 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(await page.evaluate(async () => !!((await FC.meta.get('xOwner')) || {})), 'the answer is kept');
   const bk = await page.evaluate(async () => { const r = await FC.settingsSnapshot(); return r && r.xOwner; }).catch(() => undefined);
   if (bk !== undefined) ok(bk && Object.values(bk).includes('a'), 'the answer goes in the settings backup');
+  // Not the same photo (2026-12-21): neither copy is left out of searching, and the box goes away.
+  await page.evaluate(k => FC.xOwnerSet(k, ''), key);
+  await page.goto(url('app.html#clients')); await page.waitForTimeout(2500);
+  await page.click(`#xdBox [data-act="xdpick"][data-v="${key}|diff"]`); await page.waitForTimeout(1500);
+  const r6 = await page.evaluate(async ([a, b]) => { const [pa, pb] = [await FC.DB.get('photos', a), await FC.DB.get('photos', b)]; return { na: pa.notOurs || '', nb: pb.notOurs || '', own: ((await FC.meta.get('xOwner')) || {}) }; }, [pair.a, pair.b]);
+  ok(!r6.na && !r6.nb && r6.own[key] === 'diff', 'Not the same photo keeps both searched and is remembered (' + JSON.stringify(r6).slice(0, 160) + ')');
+  ok(!(await page.locator('#xdBox').count()), 'answered Not the same: the box goes away');
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
   await ctx.close(); process.exit(fails ? 1 : 0);
 })();

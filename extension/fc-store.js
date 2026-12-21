@@ -1872,7 +1872,8 @@ const FC = (() => {
     }
     return out;
   }
-  // Your answer for one pair: 'a' or 'b' (whose photo it is, by the pair's order) or 'both' (shared).
+  // Your answer for one pair: 'a' or 'b' (whose photo it is, by the pair's order), 'both' (shared)
+  // or 'diff' (not the same photo, they only look alike: nothing is left out of searching).
   // The photo that is not theirs gets notOurs = the owner's name: Keep searching leaves it out
   // (its owner's copy is searched), and its copies say so. Nothing in Google Drive is changed.
   async function xOwnerSet(key, pick) {
@@ -4698,7 +4699,7 @@ const FC = (() => {
     // 4.63: claim steps (sent to legal, closed, checked, skipped) per copy.
     if (j.claims && typeof j.claims === 'object') { const C = {}; for (const [k, v] of Object.entries(j.claims)) if (v && typeof v === 'object') C[str(k)] = Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === 'string').map(([f, x]) => [str(f), str(x)])); await meta.set('claims', C); }
     // 2026-12-16: whose photo it is, for photos filed under two clients (re-applied by crossDoubles).
-    if (j.xOwner && typeof j.xOwner === 'object') await meta.set('xOwner', Object.fromEntries(Object.entries(j.xOwner).filter(([k, v]) => /\|/.test(k) && ['a', 'b', 'both'].includes(v)).map(([k, v]) => [String(k).slice(0, 400), v])));
+    if (j.xOwner && typeof j.xOwner === 'object') await meta.set('xOwner', Object.fromEntries(Object.entries(j.xOwner).filter(([k, v]) => /\|/.test(k) && ['a', 'b', 'both', 'diff'].includes(v)).map(([k, v]) => [String(k).slice(0, 400), v])));
     if (j.entities && typeof j.entities === 'object') { const E = {}; for (const [k, v] of Object.entries(j.entities)) if (v && typeof v === 'object') E[str(k)] = Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === 'string').map(([f, x]) => [str(f), str(x)])); await meta.set('entities', E); }
     if (j.creditCfg && typeof j.creditCfg === 'object') { const cl = {}; for (const [k, v] of Object.entries(j.creditCfg.clients || {})) if (v && typeof v === 'object') cl[str(k)] = { on: v.on !== false, words: Array.isArray(v.words) ? v.words.filter(w => typeof w === 'string').map(str).slice(0, 8) : [] }; await meta.set('creditCfg', { on: j.creditCfg.on !== false, every: Number.isInteger(j.creditCfg.every) && j.creditCfg.every >= 5 ? j.creditCfg.every : 15, clients: cl, usual: Array.isArray(j.creditCfg.usual) ? j.creditCfg.usual.filter(w => typeof w === 'string').map(str).slice(0, 8) : [] }); }
     if (Array.isArray(j.watch)) { const items = {}; for (const i of j.watch) if (i && typeof i.key === 'string' && /^[as]:/.test(i.key)) items[str(i.key)] = { key: str(i.key), kind: i.kind === 'acct' ? 'acct' : 'site', base: str(i.base), url: /^https?:\/\//.test(i.url || '') ? str(i.url) : '', label: str(i.label), plat: str(i.plat), by: i.by === 'hand' ? 'hand' : 'auto', off: !!i.off }; await meta.set('watch', { items, ...(j.watchStolenList === true ? { list: true } : {}) }); }
