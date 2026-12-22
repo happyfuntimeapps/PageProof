@@ -797,6 +797,7 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['What is around a logo now counts', 'A band\'s logo on the stage screen no longer makes every page showing that logo a match. When a logo is all that lines up and the people, instruments or room around it in your client\'s photo are missing, it is a different picture. This also works when the logo runs past the edge of the photo. Your unanswered copies are checked once more by themselves.', '4.164.1', '2026-12-22'],
   ['Credit search slows down when it finds nothing', 'After 4 weeks without a copy, Credit search runs once a month instead of once a week, and says so. The first copy it finds puts it back. You can also keep it weekly.', '4.164.0', '2026-12-22'],
   ['Pick your hours by finish date', 'Keep searching › Progress shows how long until every photo is searched once with work hours, with evenings and weekends too, or all day and night. Press Use this to switch.', '4.164.0', '2026-12-22'],
   ['Photos without a small preview are checked too', 'The Whole library check now also reads photos with no small preview inside. It does this only after 5 minutes without mouse or keys, at most 500 a day, and only reads them.', '4.164.0', '2026-12-22'],

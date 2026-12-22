@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.164.0** (22 Dec 2026).
+Last updated: version **4.164.1** (22 Dec 2026).
 
 ---
 
@@ -218,6 +218,7 @@ Last updated: version **4.164.0** (22 Dec 2026).
 - **What pausing costs.** One line under the 7-day chart: hours searched, hours paused, and about how many Google searches that held back. (4.164)
 - **Pause until I step away.** Searching starts 5 minutes after your last click or key and pauses again when you are back. (4.164)
 - **Years that find copies.** A chart of the photo years that find copies, and 2 of every 3 first searches go to them. (4.164)
+- **What is around a logo counts.** When only a logo or lettering lines up and the scene around it in your client's photo is missing, the match is Different (or at most a Maybe when it could be a real crop of just the logo). (4.164.1)
 
 ## 5. Review the copies found
 
@@ -829,3 +830,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.163 | 21 Dec | Search fewer photos: first photos of each shoot first, the rest last |
 | 4.163.1 | 22 Dec | Fix: Google's "no matches" answer no longer pauses Google Lens |
 | 4.164 | 22 Dec | Credit search goes monthly when it finds nothing; Hours by finish date; Whole library check reads photos without a preview; What pausing costs, on Progress; Pause until I step away; First searches go to the years that find copies |
+| 4.164.1 | 22 Dec | Fix: What is around a logo counts, so a band's logo alone is not a match |
