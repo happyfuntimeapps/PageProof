@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.163.0** (21 Dec 2026).
+Last updated: version **4.163.1** (22 Dec 2026).
 
 ---
 
@@ -485,6 +485,7 @@ Last updated: version **4.163.0** (21 Dec 2026).
 - **No stutter while searching.** Open pages keep their copies list when a search found nothing, and the photo library is read in small parts. (4.154.2)
 - **A pinned PageProof tab for everyone.** Added at browser start, after updates and when the setup ends, never twice. Its icon shows the copies waiting for an answer (blue, shortened); the tab name has the exact number. (4.156)
 - **One odd page is not a limit.** A single blank or "Image not found" Google page never rests Google or slows the pace; the photo is searched again later. Two blank pages in a row still rest it. (4.157.1)
+- **"No matches" is not a blank page.** When Google Lens says it has no matches for a photo, Google keeps going and that photo is asked once more later. Only 4 different photos in a row with that answer rest Google Lens. (4.163.1)
 
 ---
 
@@ -820,3 +821,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.162 | 21 Dec | One set of text and button sizes, titles that stay put, matching drop-down lists; Laptop screens, menu, scroll bars, button icons and green for Same photo; What's new by day, tutorial sections, one empty-page design, even Tools cards, Large rows; One shared "is the internet back?" check |
 | 4.162.1 | 21 Dec | Fix: Photos Bing keeps refusing no longer take every other turn; X picture links, posts with only words and gone LinkedIn pages are read right |
 | 4.163 | 21 Dec | Search fewer photos: first photos of each shoot first, the rest last |
+| 4.163.1 | 22 Dec | Fix: Google's "no matches" answer no longer pauses Google Lens |

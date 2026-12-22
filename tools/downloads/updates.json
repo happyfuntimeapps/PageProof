@@ -1,6 +1,16 @@
 {
- "latest": "4.163.0",
+ "latest": "4.163.1",
  "versions": [
+  {
+   "v": "4.163.1",
+   "day": "22 Dec 2026",
+   "items": [
+    [
+     "Google Lens no longer pauses when it simply has no matches",
+     "Google sometimes answers \"No matches for your search\" for one photo. PageProof took that for a blank page and rested Google Lens. Now Google carries on, and that photo is asked once more a few hours later before it counts as \"nothing found\". Google only rests if it says this for 4 different photos in a row."
+    ]
+   ]
+  },
   {
    "v": "4.163.0",
    "day": "21 Dec 2026",
