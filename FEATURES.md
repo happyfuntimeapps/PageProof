@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.162.1** (21 Dec 2026).
+Last updated: version **4.163.0** (21 Dec 2026).
 
 ---
 
@@ -209,6 +209,9 @@ Last updated: version **4.162.1** (21 Dec 2026).
 - **Faster by default.** Keep searching starts on Faster, drops Google to Steady for the rest of the day after an "are you a robot" check, and is back on Faster the next morning. (4.154)
 - **Sun and Moon photos.** Another moment of the same eclipse is Different; a Sun or Moon match is never more than a Maybe, with a grey tag. (4.157.3)
 - **Artwork, logos, flags and signs.** A website that only shows the artwork, logo, flag, banner or sign that is in your client's photo is Different; a doubtful one is at most a Maybe with a grey "Artwork or sign" tag. Real copies cropped to that part still count. (4.161.2)
+- **Search fewer photos.** Tools › Search fewer photos works out, from past searches, how many copies you would still find if only the first 3, 5 or 8 photos of each shoot were searched first, client by client. (4.163)
+- **First photos first.** Turned on for a client, a shoot of 10 or more photos gets its first photos searched (spread over the people in it). A copy opens the whole shoot; the rest is searched last. 1 in 10 is searched in full to check. (4.163)
+- **Test this client.** PageProof picks 5 shoots and up to 30 photos from each, searches them, shows the answer while it runs and stops by itself when it is clear. (4.163)
 
 ## 5. Review the copies found
 
@@ -816,3 +819,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.161.2 | 21 Dec | Fix: Artwork, logos, flags and signs in a photo no longer match |
 | 4.162 | 21 Dec | One set of text and button sizes, titles that stay put, matching drop-down lists; Laptop screens, menu, scroll bars, button icons and green for Same photo; What's new by day, tutorial sections, one empty-page design, even Tools cards, Large rows; One shared "is the internet back?" check |
 | 4.162.1 | 21 Dec | Fix: Photos Bing keeps refusing no longer take every other turn; X picture links, posts with only words and gone LinkedIn pages are read right |
+| 4.163 | 21 Dec | Search fewer photos: first photos of each shoot first, the rest last |

@@ -1,6 +1,16 @@
 {
- "latest": "4.162.1",
+ "latest": "4.163.0",
  "versions": [
+  {
+   "v": "4.163.0",
+   "day": "21 Dec 2026",
+   "items": [
+    [
+     "Search fewer photos",
+     "Tools › Search fewer photos (the new name of Big shoots test) shows in one sentence how many photos of each shoot are worth searching, worked out from searches already done, with a plain answer for every client. Turn it on for a client and the first 5 photos of each shoot are searched first: a copy opens the whole shoot, and the photos left over are searched last, never dropped. 1 in 10 of those shoots is still searched in full to check it stays right. Test this client gives an answer for a new client in about 2 hours."
+    ]
+   ]
+  },
   {
    "v": "4.162.1",
    "day": "21 Dec 2026",
