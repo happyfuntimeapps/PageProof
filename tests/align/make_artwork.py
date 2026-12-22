@@ -5,6 +5,8 @@ Ben (2026-12-21): a concert photo with an album cover on the big screen matched 
 showing that album cover ("Same 98%"). The same goes for logos, banners and flags.
 
 art-*: the artwork, logo, flag, banner or sign itself. Must be thrown out (align.js inset: sure).
+art-band*: a band's name on the stage screen, straight on and as exact as a real cut-out, running past
+the top of the photo (Ben, 2026-12-22). Only the missing stage and musicians round it can tell.
 art__*-crop: REAL copies of the photo cut to just that part. Must never be thrown out."""
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -91,3 +93,22 @@ def add_cases(OUT, D, manifest, make, S, T, jpeg):
             size = (round((x1 - x0 + 2 * pad) * z), round((y1 - y0 + 2 * pad) * z))
             img, G = make(A, S(z) @ T(-(x0 - pad), -(y0 - pad)), size)
             jpeg(img, q).save(f'{OUT}/art__{name}-{tag}-crop.png'); manifest.append({'orig': f'art{name}.png', 'copy': f'art__{name}-{tag}-crop.png', 'G': G[:2].tolist()})
+
+    # a band's logo on the stage screen: perfectly flat, 4% wider, cut off by the top of the photo
+    logo = Image.new('RGB', (1280, 720), (6, 8, 10)); d = ImageDraw.Draw(logo)
+    d.text((330, 230), 'RIVER', fill=(245, 245, 245), font=_font(125)); d.text((330, 370), 'LANTERNS', fill=(245, 245, 245), font=_font(125))
+    d.text((230, 560), 'The Music of the Old Mill Road', fill=(200, 200, 200), font=_font(38))
+    d.polygon([(810, 90), (900, 60), (960, 200), (870, 330), (800, 250)], fill=(235, 235, 235)); d.line((700, 80, 1080, 70), fill=(220, 220, 220), width=7)
+    A = Image.new('RGB', (1200, 800), (3, 3, 5))
+    A.paste(logo.resize((780, 422), Image.LANCZOS), (190, -70))
+    band = load('astronaut.png').resize((330, 330), Image.LANCZOS); cat = load('chelsea.png').resize((330, 220), Image.LANCZOS); bike = load('motorcycle_left.png').resize((420, 280), Image.LANCZOS)
+    A.paste(band, (440, 440)); A.paste(cat, (60, 520)); A.paste(bike, (780, 480))
+    A = jpeg(A, 90); A.save(f'{OUT}/artband.png')
+    ticket = Image.new('RGB', (1500, 900), (120, 150, 145)); ImageDraw.Draw(ticket).rectangle((40, 40, 1460, 860), outline=(225, 185, 40), width=16)
+    ImageDraw.Draw(ticket).text((420, 60), 'GENERAL ADMISSION', fill=(225, 185, 40), font=_font(50)); ticket.paste(logo, (110, 125))
+    for tag, im in (('band', logo), ('band-small', logo.resize((480, 270), Image.LANCZOS)), ('band-ticket', ticket)):
+        jpeg(im, 85).save(f'{OUT}/art-{tag}.png'); manifest.append({'orig': 'artband.png', 'copy': f'art-{tag}.png', 'G': None})
+    # real copies with the logo AND the stage under it (over half of the photo, and just under)
+    for tag, box in (('wide', (150, 0, 1050, 780)), ('half', (330, 60, 960, 780))):
+        img, G = make(A, S(0.9) @ T(-box[0], -box[1]), (round((box[2] - box[0]) * 0.9), round((box[3] - box[1]) * 0.9)))
+        jpeg(img, 82).save(f'{OUT}/art__band-{tag}-crop.png'); manifest.append({'orig': 'artband.png', 'copy': f'art__band-{tag}-crop.png', 'G': G[:2].tolist()})
