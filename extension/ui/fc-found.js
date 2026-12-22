@@ -672,8 +672,26 @@ async function readPostPicsInTab() {
 // Facebook), so "no picture" is the right answer for it.
 function postCardOnlyInTab() {
   const root = document.querySelector('[role="dialog"] [role="article"], [role="main"] [role="article"], article');
+  // 2026-12-21: LinkedIn's new page has no article boxes: a shared article's picture says so in its address.
+  if (!root && /(^|\.)linkedin\.com$/.test(location.hostname)) return !!document.querySelector('main img[src*="/articleshare-"], main .update-components-article, main .feed-shared-article');
   return !!root && !!root.querySelector('[data-testid="card.wrapper"], [data-testid="card.layoutLarge.media"], [data-testid="card.layoutSmall.media"], .feed-shared-article, .update-components-article, a[href*="l.facebook.com"]');
 }
+// Runs in an X post's tab: the post is drawn and holds no picture of its own. 'text' = words only,
+// 'quote' = the only picture sits in the post it quotes, '' = it has media, or X hides some.
+function postNoPicInTab() {
+  if (!/(^|\.)(x|twitter)\.com$/.test(location.hostname)) return '';
+  // X's picture viewer lies over the post, and its pictures are not in the post's box: no verdict.
+  if (/\/(photo|video)\/\d/.test(location.pathname) || document.querySelector('[role="dialog"] img[src*="/media/"], [aria-modal="true"] img[src*="/media/"], [role="dialog"] video')) return '';
+  const id = (/\/status\/(\d+)/.exec(location.pathname) || [])[1];
+  const root = [...document.querySelectorAll('article')].find(a => id && [...a.querySelectorAll('a[href]')].some(l => l.href.includes('/status/' + id)));
+  if (!root || !root.querySelector('[data-testid="tweetText"]')) return '';
+  if (/content warning|sensitive|age-restricted|adult content|has been disabled|withheld|copyright|media (?:could not|couldn[’']t|failed)/i.test(root.innerText || '')) return '';
+  if (root.querySelector('[data-testid="nestedQuotePreviewMedia"]') && !root.querySelector('[data-testid="tweetPhoto"], [data-testid="videoPlayer"], [data-testid^="card."]')) return 'quote';
+  return root.querySelector('[data-testid="tweetPhoto"], [data-testid="videoPlayer"], [data-testid="videoComponent"], [data-testid^="card."], video, img[src*="/media/"], [data-testid^="nestedQuote"]') ? '' : 'text';
+}
+// An X link to one picture of a post (…/status/123/photo/1) opens X's picture viewer, where the
+// pictures sit outside the post. The post's own address shows them in it.
+const postAddr = u => String(u || '').replace(/^(https?:\/\/(?:[a-z]+\.)?(?:x|twitter)\.com\/[^/?#]+\/status\/\d+)\/(?:photo|video)\/\d+.*$/i, '$1');
 // ---------------------------------------------------------------- hidden post dates (4.94)
 // Reads every date the open post holds for itself (postdate.js readHere) and keeps them on the copy.
 async function datesFromTab(c, tabId, video) {
@@ -705,7 +723,7 @@ async function findPostDate(c) {
   PP_SOCIAL.halt.on = false;
   let tab, ok = false;
   try {
-    tab = await PP_SOCIAL.openQuiet(c.url);
+    tab = await PP_SOCIAL.openQuiet(postAddr(c.url));
     await new Promise(r => setTimeout(r, 3000));
     if (PP_SOCIAL.halt.on) return { held: true };
     const a = await datesFromTab(c, tab.id);
@@ -732,19 +750,23 @@ async function postInBrowser(c, ours) {
   PP_SOCIAL.halt.on = false;
   let tab;
   try {
-    tab = await PP_SOCIAL.openQuiet(c.url);
+    tab = await PP_SOCIAL.openQuiet(postAddr(c.url));
     if (PP_SOCIAL.halt.on) return { held: true };
     await new Promise(r => setTimeout(r, 3000));      // the sites draw the post after loading
-    const [res] = await api.scripting.executeScript({ target: { tabId: tab.id }, func: readPostPicsInTab });
+    let [res] = await api.scripting.executeScript({ target: { tabId: tab.id }, func: readPostPicsInTab });
     // 4.94 : the post is open anyway, so its hidden date is read too (Facebook sends it with the post).
     await datesFromTab(c, tab.id).catch(() => {});
-    const urls = (res && res.result) || [];
+    let urls = (res && res.result) || [];
+    // 2026-12-21: a slow page gets one more look before it counts as "no picture".
+    if (!urls.length) { await new Promise(r => setTimeout(r, 3000)); if (PP_SOCIAL.halt.on) return { held: true }; [res] = await api.scripting.executeScript({ target: { tabId: tab.id }, func: readPostPicsInTab }); urls = (res && res.result) || []; }
     // 2026-12-10 (picks 1, 14): a post that opened but showed no picture is counted per site (and kept for Claude).
     // 2026-12-15 (Ben's problem pages): an X post that only shares a link shows the article's
     // preview card and no picture of its own. That post did read fine, so it is not counted blank.
-    let cardOnly = false;
+    let cardOnly = false, noPic = '';
+    if (!urls.length) { try { const [nr] = await api.scripting.executeScript({ target: { tabId: tab.id }, func: postNoPicInTab }); noPic = (nr && nr.result) || ''; } catch (e) { /* tab gone */ } }
     if (!urls.length) { try { const [cr] = await api.scripting.executeScript({ target: { tabId: tab.id }, func: postCardOnlyInTab }); cardOnly = !!(cr && cr.result); } catch (e) { /* tab gone */ } }
-    if (typeof PP_SELF !== 'undefined' && !PP_SOCIAL.halt.on) PP_SELF.reader('post', c.url, !urls.length && !cardOnly, !urls.length && !cardOnly ? await PP_SELF.pageOf(tab.id, 'post', c.url) : '');
+    if (typeof PP_SELF !== 'undefined' && !PP_SOCIAL.halt.on) PP_SELF.reader('post', c.url, !urls.length && !cardOnly && !noPic, !urls.length && !cardOnly && !noPic ? await PP_SELF.pageOf(tab.id, 'post', c.url) : '');
+    if (noPic === 'text') return { state: 'notSeen', n: 0 };   // the post is only words
     if (!urls.length) return null;                     // signed out, or the post is gone
     let n = 0, unsure = false;
     if (PP_SOCIAL.halt.on) return { held: true };       // paused while the post was open
@@ -959,7 +981,7 @@ async function oldArtSweep() {
 }
 const earlyDay = ms => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 const EARLY_WHY = c => c.early ? `This post went up on ${earlyDay(c.early.post)}, before your client's photo was taken (${earlyDay(c.early.photo)}, from ${c.early.from}). It can't hold the photo: Google matched a picture elsewhere on that page, often one of the account's newer posts in the "More posts" row.` : '';
-const NOT_IN_POST = c => c.early ? EARLY_WHY(c) + (c.removedBy === 'postcheck' ? ' So PageProof set it aside. Bring it back if you see the photo in the post.' : '') : `${c.postChk.browser === 'notSeen' ? `None of the post's ${c.postChk.n > 1 ? c.postChk.n + ' pictures' : 'pictures'} is your client's photo` : `The post's own ${c.postChk.video ? 'video cover' : 'picture'} is a different photo`}. Google matched a picture somewhere else on that page (a comment, a link preview, a suggested post), and only the post's own pictures count.${c.removedBy === 'postcheck' ? ' So PageProof moved it to Removed. Put it back if you see the photo in the post.' : ' Open the post and look before marking Stolen.'}`;
+const NOT_IN_POST = c => c.early ? EARLY_WHY(c) + (c.removedBy === 'postcheck' ? ' So PageProof set it aside. Bring it back if you see the photo in the post.' : '') : `${c.postChk.browser === 'notSeen' && c.postChk.n === 0 ? 'The post has only words, no picture' : c.postChk.browser === 'notSeen' ? `None of the post's ${c.postChk.n > 1 ? c.postChk.n + ' pictures' : 'pictures'} is your client's photo` : `The post's own ${c.postChk.video ? 'video cover' : 'picture'} is a different photo`}. Google matched a picture somewhere else on that page (a comment, a link preview, a suggested post), and only the post's own pictures count.${c.removedBy === 'postcheck' ? ' So PageProof moved it to Removed. Put it back if you see the photo in the post.' : ' Open the post and look before marking Stolen.'}`;
 const ruleRow = h => `<div class="rrow ${h.lvl}"><span class="tag ${PP_CHECKS.LVL[h.lvl][1]}">${PP_CHECKS.LVL[h.lvl][0]}</span><span>${esc(h.text)}</span></div>`;
 function kindSelect(c, kind, id) {
   const guess = kind ? '' : PP_CHECKS.guessKind(c, c.pf, FCD && FCD.facts.get(c.site));

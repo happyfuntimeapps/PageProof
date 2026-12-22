@@ -2862,9 +2862,40 @@ const FC = (() => {
   // search: { photoId: { e: ['google'], at } } in storage fcOwed (newest 5,000). Keep searching
   // gives owed photos every other turn on that site once the rest is over (runner.js).
   let oweChain = Promise.resolve();
+  // 2026-12-21 (the stats of Dec 16 and 17): Bing refuses some photos every time. A catch-up search
+  // on Bing alone that was refused was never counted, so the same photos stood first in line again
+  // every hour and took every other turn (149 of Bing's 155 refusals in one day). Now each site a
+  // photo owes keeps its tries: after a refusal it waits 2 hours, then a day, then a week, and
+  // after the 4th the site is let go. The photo's next normal search asks that site again.
+  const OWE_WAIT = [2 * 3600000, 24 * 3600000, 7 * 24 * 3600000];
+  function oweTry(v, e, now) {
+    const n = ((v.n || {})[e] || 0) + 1;
+    v.n = { ...v.n, [e]: n };
+    if (n > OWE_WAIT.length) return false;             // let go
+    v.w = { ...v.w, [e]: now + OWE_WAIT[n - 1] };
+    return true;
+  }
+  // A catch-up search that got nothing at all: tried = the sites that refused it or never answered.
+  function oweFail(id, tried) {
+    const run = async () => {
+      const ix = (await api.storage.local.get('fcOwed')).fcOwed || {}, v = ix[id];
+      if (!v) return;
+      const now = Date.now(), left = (v.e || []).filter(e => !tried.includes(e) || oweTry(v, e, now));
+      const gone = left.length < (v.e || []).length;
+      if (left.length) v.e = left; else delete ix[id];
+      if (gone) {
+        if (typeof PP_STATS !== 'undefined') PP_STATS.add('keep.catch.letGo');
+        const p = await DB.get('photos', id).catch(() => null);
+        if (p) { if (left.length) p.owe = left; else delete p.owe; await DB.put('photos', p); }
+      }
+      await api.storage.local.set({ fcOwed: ix });
+    };
+    return (oweChain = oweChain.then(run, run).catch(e => console.warn('PageProof catch-up list:', e)));
+  }
   // 2026-12-15: `more` = sites that had a one-off hiccup with this photo (Bing turned it down, a
   // server error page): owed too, so the photo gets its search there on a later turn.
-  function oweUpdate(p, done, quick, more) {
+  // `tried` = the ones of those that did answer and refused: they wait before the next try.
+  function oweUpdate(p, done, quick, more, tried) {
     const run = async () => {
       const st = await api.storage.local.get(['rsSettings', 'fcRest', 'fcOwed']);
       const on = { google: true, yandex: true, bing: true, ...(((st.rsSettings || {}).engines) || {}) };
@@ -2874,7 +2905,10 @@ const FC = (() => {
       for (const e of more || []) if (on[e] && !done.includes(e)) owe.add(e);
       for (const e of OWE_ENGINES) if (on[e] && !done.includes(e) && !(quick && e === 'google') && ((rest[e] || 0) > now || broken[e])) owe.add(e);
       const ix = st.fcOwed || {}, had = ix[p.id];
-      if (owe.size) { p.owe = [...owe]; ix[p.id] = { e: p.owe, at: (had && had.at) || now }; } else { delete p.owe; delete ix[p.id]; }
+      const v = { at: (had && had.at) || now, n: { ...((had && had.n) || {}) }, w: { ...((had && had.w) || {}) } };
+      for (const e of tried || []) if (owe.has(e) && !oweTry(v, e, now)) owe.delete(e);
+      for (const k of ['n', 'w']) { for (const e of Object.keys(v[k])) if (!owe.has(e)) delete v[k][e]; if (!Object.keys(v[k]).length) delete v[k]; }
+      if (owe.size) { p.owe = [...owe]; ix[p.id] = { ...v, e: p.owe }; } else { delete p.owe; delete ix[p.id]; }
       if (!had && !owe.size) return;
       const ids = Object.keys(ix);
       if (ids.length > 5000) for (const id of ids.sort((a, b) => ix[a].at - ix[b].at).slice(0, ids.length - 5000)) delete ix[id];
@@ -2895,7 +2929,8 @@ const FC = (() => {
     // Bug check 4 (2026-12-07): "Skip for now" photos and clients whose searching was turned off
     // were still searched here (the normal line leaves them out). They wait now; nothing is lost.
     const later = new Set(await laterIds().catch(() => []));
-    const ids = Object.keys(ix).filter(id => !skip.has(id) && !later.has(id) && (ix[id].e || []).some(e => engines.includes(e))).sort((a, b) => ix[a].at - ix[b].at);
+    const now = Date.now(), ready = id => (ix[id].e || []).filter(e => engines.includes(e) && !(((ix[id].w || {})[e] || 0) > now));
+    const ids = Object.keys(ix).filter(id => !skip.has(id) && !later.has(id) && ready(id).length).sort((a, b) => ix[a].at - ix[b].at);
     let gone = false;
     const on = new Map();
     for (const id of ids.slice(0, 40)) {
@@ -2904,7 +2939,7 @@ const FC = (() => {
       if (!on.has(p.client)) on.set(p.client, ((await DB.get('clients', p.client).catch(() => null)) || {}).searching === true);
       if (!on.get(p.client)) continue;
       if (gone) await api.storage.local.set({ fcOwed: ix });
-      return { p, engines: ix[id].e.filter(e => engines.includes(e)) };
+      return { p, engines: ready(id) };
     }
     if (gone) await api.storage.local.set({ fcOwed: ix });
     return null;
@@ -3638,7 +3673,7 @@ const FC = (() => {
       // 4.42 bursts: this frame found copies, so the frames that waited behind it go now.
       if (fresh > 0) await wakeBurst(p).catch(() => {});
     }
-    if (opts.engines && !opts.shared) await oweUpdate(p, opts.engines, quick, opts.owe);
+    if (opts.engines && !opts.shared) await oweUpdate(p, opts.engines, quick, opts.owe, opts.oweTried);
     if (opts.crop) { p.cropAt = now; if (typeof PP_STATS !== 'undefined' && opts.crop.found) PP_STATS.add('keep.crop.found'); cropNote(!!opts.crop.found).catch(() => {}); }
     // Smart big shoots: found on a site where this client sells (their paper, agency, own site):
     // the frame is Published, searched every 7 days and never rests.
@@ -4817,7 +4852,7 @@ const FC = (() => {
     }
   }
 
-  return { stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedNext, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, crossDoubles, xOwnerSet, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine,
