@@ -445,13 +445,35 @@ const FC = (() => {
   }
   async function pauseFor(choice) {
     const until = pauseEnd(choice, await keep());
-    await api.storage.local.set({ fcPause: Date.now(), fcPauseUntil: until });
-    if (typeof PP_STATS !== 'undefined') PP_STATS.add('keep.pauseFor.' + (choice === 'tomorrow' ? 'tomorrow' : +choice > 0 ? choice + 'm' : 'resume'));
+    await api.storage.local.set({ fcPause: Date.now(), fcPauseUntil: until, fcPauseAway: choice === 'away' });
+    if (typeof PP_STATS !== 'undefined') PP_STATS.add('keep.pauseFor.' + (['tomorrow', 'away'].includes(choice) ? choice : +choice > 0 ? choice + 'm' : 'resume'));
     return until;
+  }
+  // "Until I step away" (improvement pick 1, 2026-12-22): searching starts 5 minutes after the last
+  // mouse move or key (or at once when the computer is locked) and pauses again when you are back.
+  // fcPauseAway stays on until Resume is pressed or another pause is picked; fcPause itself says
+  // whether it is paused right now, so everything that already waits for a pause waits here too.
+  const AWAY_SEC = 300, BACK_SEC = 60;
+  const canAway = () => !!(api.idle && api.idle.queryState);
+  async function useState(sec) { try { return canAway() ? await api.idle.queryState(sec) : null; } catch (e) { return null; } }
+  async function awayCheck(paused) {
+    if (paused) {
+      const s = await useState(AWAY_SEC);
+      if (!s || s === 'active') return false;
+      await api.storage.local.remove(['fcPause', 'fcPauseUntil']);
+      if (typeof PP_STATS !== 'undefined') PP_STATS.add('keep.away.start');
+      return true;
+    }
+    if ((await useState(BACK_SEC)) !== 'active') return false;
+    // Resume pressed this very moment: not paused again.
+    if (!(await api.storage.local.get('fcPauseAway')).fcPauseAway) return false;
+    await api.storage.local.set({ fcPause: Date.now(), fcPauseUntil: 0 });
+    if (typeof PP_STATS !== 'undefined') PP_STATS.add('keep.away.back');
+    return false;
   }
   async function resume() {
     // The search window hears the change and carries on (the background checks it every minute).
-    await api.storage.local.remove(['fcPause', 'fcPauseUntil']);
+    await api.storage.local.remove(['fcPause', 'fcPauseUntil', 'fcPauseAway']);
   }
   // Adds more time to a timed pause (from now when it already ran out).
   async function pauseMore(min) {
@@ -462,7 +484,8 @@ const FC = (() => {
     return until;
   }
   async function pauseCheck() {
-    const s = await api.storage.local.get(['fcPause', 'fcPauseUntil']);
+    const s = await api.storage.local.get(['fcPause', 'fcPauseUntil', 'fcPauseAway']);
+    if (s.fcPauseAway) return awayCheck(!!s.fcPause);
     if (s.fcPause && s.fcPauseUntil && Date.now() >= s.fcPauseUntil) {
       await api.storage.local.remove(['fcPause', 'fcPauseUntil']);
       if (typeof PP_STATS !== 'undefined') PP_STATS.add('keep.pauseFor.ended');
@@ -479,6 +502,8 @@ const FC = (() => {
     if (d.toDateString() === tm.toDateString()) return 'until tomorrow ' + t;
     return 'until ' + d.toLocaleDateString([], { weekday: 'long' }) + ' ' + t;
   }
+  // The same words from what is stored (st: fcPauseUntil and fcPauseAway).
+  const pauseSay = st => st && st.fcPauseAway ? 'until you step away for 5 minutes' : pauseWords(st && st.fcPauseUntil);
   // Skip (Keep searching › Now, 2026-12-02): "not now" for the photo being searched. Its search
   // stops, the line moves on to the next photo, and this photo is left out of the line for an
   // hour (fcSkipLater: id -> until). It is still due, so it comes back after that. Not the same as
@@ -496,7 +521,7 @@ const FC = (() => {
     if (typeof PP_STATS !== 'undefined') PP_STATS.add('keep.skipNow');
     return g[id];
   }
-  const PAUSE_CHOICES = [['15', '15 minutes'], ['60', '1 hour'], ['tomorrow', 'Until tomorrow morning'], ['0', 'Until I press Resume']];
+  const PAUSE_CHOICES = [...(canAway() ? [['away', 'Until I step away']] : []), ['15', '15 minutes'], ['60', '1 hour'], ['tomorrow', 'Until tomorrow morning'], ['0', 'Until I press Resume']];
 
   // 4.30.2 : may PageProof do quiet work by itself (read account details, open pinned tabs)?
   // Only while Keep searching is on, not paused, and inside its hours.
@@ -1728,7 +1753,7 @@ const FC = (() => {
     } });
     list.sort((a, b) => b.o - a.o);
     LIB_TODO = { at: Date.now(), list: list.map(x => x.id) };
-    await meta.set('libLooks', { have, none, total, left: list.length, at: Date.now() });
+    await meta.set('libLooks', { full: ((await meta.get('libLooks')) || {}).full || 0, have, none, total, left: list.length, at: Date.now() });
     return LIB_TODO;
   }
   // Fingerprint up to n photos. Stops early when Drive is slow (a read over 8 seconds), so it
@@ -1763,6 +1788,52 @@ const FC = (() => {
     if (none) stat('lib.noPreview', none);
     if (slow) stat('lib.slowDrive');
     return { done, none, slow, left: todo.list.length };
+  }
+  // Photos with no small preview inside (improvement pick 10, 2026-12-22): about half of Ben's. They
+  // are opened in full, one at a time and only read, while nobody uses the computer (runner.js
+  // libFullTick), newest first and only for clients that are searched. At most LIB_FULL_DAY a day,
+  // because Google Drive downloads each of them whole.
+  const LIB_FULL_DAY = 500;
+  let FULL_TODO = null;
+  const fullToday = async () => { const s = (await api.storage.local.get('fcLibFull')).fcLibFull || {}; return s.day === new Date().toDateString() ? s.n || 0 : 0; };
+  async function libFullTodo() {
+    if (FULL_TODO && FULL_TODO.list.length && Date.now() - FULL_TODO.at < 6 * 3600000) return FULL_TODO;
+    const on = new Set((await DB.all('clients')).filter(c => c.searching === true).map(c => c.name)), list = [];
+    await DB.each('photos', part => { for (const p of part) if (p.lookTry === 'nothumb' && !p.look && !p.gone && !p.doubleOf && !p.stopped && !p.notOurs && on.has(p.client) && !cantSearch(p)) list.push({ id: p.id, o: p.order || 0 }); });
+    list.sort((a, b) => b.o - a.o);
+    FULL_TODO = { at: Date.now(), list: list.map(x => x.id) };
+    return FULL_TODO;
+  }
+  // Reads up to n of them. ok() is asked before each one (still away, not paused).
+  async function libFullStep(n = 5, ok = async () => true) {
+    let today = await fullToday(), done = 0, slow = false;
+    if (today >= LIB_FULL_DAY) return { done, full: true, left: null };
+    const todo = await libFullTodo();
+    while (n-- > 0 && todo.list.length && today < LIB_FULL_DAY && await ok()) {
+      const id = todo.list.shift(), t0 = Date.now();
+      let p = await DB.get('photos', id);
+      if (!p || p.gone || p.look || p.lookTry !== 'nothumb') continue;
+      let look = '';
+      try { look = await driveLate((async () => lookHash(await fileFor1(p)))(), 60000, 'reading a photo'); }
+      catch (e) {
+        if (e && (e.name === 'TimeoutError' || (await driveState(true).catch(() => 'offline')) !== 'granted')) { slow = true; todo.list.push(id); break; }   // the next one first, so one stuck file can't hold up the rest
+      }
+      // Read again just before saving: a search may have finished this photo meanwhile.
+      p = await DB.get('photos', id);
+      if (!p) continue;
+      if (look && !p.look) { p.look = look; p.lookV = LOOK_V; p.lookFrom = 'full'; delete p.lookTry; done++; }
+      else if (!look) p.lookTry = 'nofull';
+      await DB.put('photos', p);
+      await api.storage.local.set({ fcLibFull: { day: new Date().toDateString(), n: ++today } });
+      if (Date.now() - t0 > 20000) { slow = true; break; }
+    }
+    if (done) {
+      const m = (await meta.get('libLooks')) || {};
+      await meta.set('libLooks', { ...m, have: (m.have || 0) + done, none: Math.max(0, (m.none || 0) - done), full: (m.full || 0) + done, at: Date.now() });
+      stat('lib.full', done); LIB_LIST = null;
+    }
+    if (slow) stat('lib.slowDrive');
+    return { done, slow, left: todo.list.length, full: today >= LIB_FULL_DAY };
   }
   // Every look in the library as two 32-bit numbers (fast to compare), with its shoot.
   let LIB_LIST = null;
@@ -2006,7 +2077,7 @@ const FC = (() => {
     // Inside each tier: never searched first, then newest folders, then searched longest ago.
     out.sort((a, b) => a.tier - b.tier || (!!a.last - !!b.last) || b.order - a.order || a.last.localeCompare(b.last));
     QUEUE = out; QUEUE_AT = t0; STALE = new Set();
-    FIRST = firstLine(fresh, clients, shotIn, few ? few.early : undefined).concat([waitBurst, parkQ].flatMap(l => l.sort((a, b) => (b.order || 0) - (a.order || 0)).map(p => p.id)));
+    FIRST = firstLine(fresh, clients, shotIn, few ? few.early : undefined, await goodYears(k).catch(() => null)).concat([waitBurst, parkQ].flatMap(l => l.sort((a, b) => (b.order || 0) - (a.order || 0)).map(p => p.id)));
     QUICKED = quicked; REST_Q = restQ;
     // Shoots looked at (big batch #1), for the Progress tab: shoots of searched clients with at
     // least one photo searched once.
@@ -2197,17 +2268,60 @@ const FC = (() => {
     for (const [key, s] of shoots) { const r = fewShoot(s.ps, f.on[s.ps[0].client].k, s.hit, key); for (const p of r.early) early.add(p.id); for (const p of r.parked) parked.add(p.id); }
     return { early, parked };
   }
-  function firstLine(fresh, clients, shotIn, early = new Set()) {
+  function firstLine(fresh, clients, shotIn, early = new Set(), good = null) {
     const turns = names => {
       // Smart big shoots: likely frames (edited, captioned, picked...) go first inside each client.
       const lists = names.map(n => { const l = shootFirst(fresh.get(n).sort((a, b) => (b.order || 0) - (a.order || 0)), shotIn); const m = l.filter(p => likelyOf(p).length).concat(l.filter(p => !likelyOf(p).length)); return early.size ? m.filter(p => early.has(p.id)).concat(m.filter(p => !early.has(p.id))) : m; });
       const ps = [];
       for (let i = 0, any = true; any; i++) { any = false; for (const l of lists) if (i < l.length) { ps.push(l[i]); any = true; } }
-      return mixLine(ps).map(p => p.id);
+      return (good && good.size ? mixGood(ps, good) : mixLine(ps)).map(p => p.id);
     };
     const names = [...fresh.keys()].sort();
     const pri = names.filter(n => clients.get(n) && clients.get(n).priority);
     return turns(pri).concat(turns(names.filter(n => !pri.includes(n))));
+  }
+  // Years that find copies (improvement pick 9, 2026-12-22). For each photo year: how many of its
+  // photos had any search (a quick look counts, because quick looks take the photos in line, hit
+  // or not) and how many of those have a real copy (Stolen, Licensed, or Same photo at 85% or more
+  // that nobody removed). The good years are those within a quarter of the best one. A year with
+  // under 50 photos looked at counts as good too, so it gets its chance.
+  const YEAR_MIN = 50, YEAR_ALL = 300;
+  const realCopy = c => c.status === 'stolen' || c.status === 'licensed' || (['new', 'later'].includes(c.status) && c.match === 'same' && c.pct >= 85);
+  function yearRates(years) {
+    const rows = Object.entries(years || {}).map(([y, [n, hit, never]]) => ({ y: +y, n, hit, never: never || 0, rate: n >= YEAR_MIN ? hit / n * 100 : null })).sort((a, b) => b.y - a.y);
+    const known = rows.filter(r => r.rate != null && r.y), best = Math.max(0, ...known.map(r => r.rate));
+    const enough = known.length >= 2 && best > 0 && rows.reduce((a, r) => a + r.n, 0) >= YEAR_ALL;
+    for (const r of rows) r.good = enough && !!r.y && (r.rate == null || r.rate >= best * 0.75);
+    return { rows, enough };
+  }
+  async function goodYears(k) {
+    if ((k || await keep()).yearMix === 'newest') return null;
+    const s = (await api.storage.local.get('fcYears')).fcYears;
+    const r = yearRates(s && s.years);
+    return r.enough ? new Set(r.rows.filter(x => x.good).map(x => x.y)) : null;
+  }
+  // The first-search line for those years: 1 newest photo, then 2 from the good years (a random
+  // client and year each time, that year's photos in their usual order). Never-searched photos of
+  // the other years follow after them.
+  function mixGood(list, good, rnd = Math.random, upto = 6000) {
+    const buckets = new Map(), used = new Set(), out = [];
+    for (const p of list) { const y = yearOfP(p); if (!good.has(y)) continue; const b = p.client + '|' + y; if (!buckets.has(b)) buckets.set(b, { l: [], i: 0 }); buckets.get(b).l.push(p); }
+    const live = [...buckets.values()];
+    let ni = 0;
+    const nextNew = () => { while (ni < list.length && used.has(list[ni].id)) ni++; return list[ni]; };
+    const most = Math.min(upto, list.length);
+    while (out.length < most) {
+      let p = null;
+      while (out.length % 3 && !p && live.length) {
+        const at = Math.floor(rnd() * live.length), b = live[at];
+        while (b.i < b.l.length && used.has(b.l[b.i].id)) b.i++;
+        if (b.i < b.l.length) p = b.l[b.i++]; else { live[at] = live[live.length - 1]; live.pop(); }
+      }
+      p = p || nextNew();
+      if (!p) break;
+      used.add(p.id); out.push(p);
+    }
+    return out.concat(list.filter(p => !used.has(p.id)));
   }
   // The next n photos to search (skipping ids in "skip": already running or just done).
   // Every share-th search (1 in 3 unless changed) is a photo never searched before, until there
@@ -2341,6 +2455,8 @@ const FC = (() => {
     // Every photo searched at least once (4.10): per client [searched once, can be searched, can't].
     const first = { done: 0, total: 0, stopped: 0, cant: 0, pool: 0, broken: 0, week: 0, quick: 0, clients: {} };
     const weekAgo = new Date(Date.now() - 7 * DAY).toISOString();
+    // Photo years (pick 9): [looked at, of those with a real copy, never searched].
+    const years = {}, hitIds = new Set((await allCopies().catch(() => [])).filter(realCopy).map(c => c.photo));
     await DB.each('photos', part => { for (const p of part) {
       if (p.gone) continue;
       if (p.doubleOf) { doubles++; continue; }
@@ -2353,7 +2469,10 @@ const FC = (() => {
       // [searched once (with Google), can be searched, can't, quick look or more (any site)]
       const fc = first.clients[p.client] = first.clients[p.client] || [0, 0, 0, 0];
       if (cantSearch(p)) { first.cant++; fc[2]++; if (isPool(p.name)) first.pool++; else first.broken++; }
-      else { first.total++; fc[1]++; if (searchedOnce(p)) { first.done++; fc[0]++; } if (searchedOnce(p) || p.quickAt) { first.quick++; fc[3]++; } }
+      else { first.total++; fc[1]++; if (searchedOnce(p)) { first.done++; fc[0]++; } if (searchedOnce(p) || p.quickAt) { first.quick++; fc[3]++; }
+        const yr = years[yearOfP(p)] = years[yearOfP(p)] || [0, 0, 0];
+        if (searchedOnce(p) || p.quickAt) { yr[0]++; if (hitIds.has(p.id)) yr[1]++; }
+        if (!searchedOnce(p)) yr[2]++; }
       if (p.firstAt && p.firstAt > weekAgo) first.week++;
       const since = ageDays(p.lastSearched), age = monthsOld(p);
       const k = p.flag === 'hi' || (c && c.priority) ? 'top' : age <= 3 ? 'recent' : age <= 12 ? 'year' : 'older';
@@ -2364,6 +2483,7 @@ const FC = (() => {
     first.never = first.total - first.done;
     first.pri = [...clients.values()].filter(c => c.priority).map(c => c.name);
     await firstFinished(first.clients).catch(() => {});
+    api.storage.local.set({ fcYears: { at: Date.now(), years } }).catch(() => {});
     COVER = COVER_LAST = { at: Date.now(), v: { groups: g, total, quiet, doubles, first } };
     api.storage.local.set({ fcCoverLast: COVER_LAST }).catch(() => {});
     // A small copy for Home, so Home never has to read every photo.
@@ -4919,7 +5039,7 @@ const FC = (() => {
     // 2026-12-16: whose photo it is, for photos filed under two clients (re-applied by crossDoubles).
     if (j.xOwner && typeof j.xOwner === 'object') await meta.set('xOwner', Object.fromEntries(Object.entries(j.xOwner).filter(([k, v]) => /\|/.test(k) && ['a', 'b', 'both', 'diff'].includes(v)).map(([k, v]) => [String(k).slice(0, 400), v])));
     if (j.entities && typeof j.entities === 'object') { const E = {}; for (const [k, v] of Object.entries(j.entities)) if (v && typeof v === 'object') E[str(k)] = Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === 'string').map(([f, x]) => [str(f), str(x)])); await meta.set('entities', E); }
-    if (j.creditCfg && typeof j.creditCfg === 'object') { const cl = {}; for (const [k, v] of Object.entries(j.creditCfg.clients || {})) if (v && typeof v === 'object') cl[str(k)] = { on: v.on !== false, words: Array.isArray(v.words) ? v.words.filter(w => typeof w === 'string').map(str).slice(0, 8) : [] }; await meta.set('creditCfg', { on: j.creditCfg.on !== false, every: Number.isInteger(j.creditCfg.every) && j.creditCfg.every >= 5 ? j.creditCfg.every : 15, clients: cl, usual: Array.isArray(j.creditCfg.usual) ? j.creditCfg.usual.filter(w => typeof w === 'string').map(str).slice(0, 8) : [] }); }
+    if (j.creditCfg && typeof j.creditCfg === 'object') { const cl = {}; for (const [k, v] of Object.entries(j.creditCfg.clients || {})) if (v && typeof v === 'object') cl[str(k)] = { on: v.on !== false, words: Array.isArray(v.words) ? v.words.filter(w => typeof w === 'string').map(str).slice(0, 8) : [] }; await meta.set('creditCfg', { on: j.creditCfg.on !== false, every: Number.isInteger(j.creditCfg.every) && j.creditCfg.every >= 5 ? j.creditCfg.every : 15, clients: cl, weekly: j.creditCfg.weekly === true, usual: Array.isArray(j.creditCfg.usual) ? j.creditCfg.usual.filter(w => typeof w === 'string').map(str).slice(0, 8) : [] }); }
     if (Array.isArray(j.watch)) { const items = {}; for (const i of j.watch) if (i && typeof i.key === 'string' && /^[as]:/.test(i.key)) items[str(i.key)] = { key: str(i.key), kind: i.kind === 'acct' ? 'acct' : 'site', base: str(i.base), url: /^https?:\/\//.test(i.url || '') ? str(i.url) : '', label: str(i.label), plat: str(i.plat), by: i.by === 'hand' ? 'hand' : 'auto', off: !!i.off }; await meta.set('watch', { items, ...(j.watchStolenList === true ? { list: true } : {}) }); }
     // Search fewer photos: who it is on for, and which waiting copies you called worth it.
     if (j.fewer && typeof j.fewer === 'object') {
@@ -4973,10 +5093,10 @@ const FC = (() => {
     }
   }
 
-  return { FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, crossDoubles, xOwnerSet, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
-    photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine,
+    photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine, mixGood, yearRates, goodYears, pauseSay, useState, AWAY_SEC,
     isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, embedFrom, picHost, ownHosting, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, ADULT_WHY, WALL_WHY, LIST_ADULT_WHY, LIST_GAMBLE_WHY, X_SUSP_WHY, X_DEL_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners, entsIn, siteCompany, coSure, cleanFacts, fixSiteNames, readSiteFacebook, ENT_V,
     countDrive, otherKind, backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };
 })();

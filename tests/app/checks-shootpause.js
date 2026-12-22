@@ -41,7 +41,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await seed(page);
   await page.evaluate(() => FC.setKeep({ on: true }));
   await page.goto(url('app.html#keep')); await page.waitForSelector('.kpausew');
-  ok(await page.evaluate(() => document.querySelectorAll('.kpausew [data-act="keeppausefor"]').length === 4 && /Pause searching for/.test(document.querySelector('.kpausew .ddm').textContent)), 'Pause opens a menu of 4 choices');
+  ok(await page.evaluate(() => document.querySelectorAll('.kpausew [data-act="keeppausefor"]').length === 5 && /Pause searching for/.test(document.querySelector('.kpausew .ddm').textContent)), 'Pause opens a menu of 5 choices');
   await page.evaluate(() => { document.querySelector('.kpausew').open = true; document.querySelector('.kpausew [data-v="60"]').click(); });
   await page.waitForSelector('#keepPausedBar');
   let s = await page.evaluate(async () => ({ st: await chrome.storage.local.get(['fcPause', 'fcPauseUntil']), bar: document.getElementById('keepPausedBar').textContent }));
@@ -61,7 +61,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---- 3: the pop-up offers how long
   await page.goto(url('popup.html')); await page.waitForTimeout(1500);
-  const pop = await page.evaluate(async () => { const b = document.getElementById('pause'); if (!b) return 'no pause link'; b.click(); await new Promise(r => setTimeout(r, 300)); const c = [...document.querySelectorAll('[data-pfor]')]; if (c.length !== 4) return 'choices ' + c.length; c[0].click(); await new Promise(r => setTimeout(r, 600)); const st = await chrome.storage.local.get(['fcPause', 'fcPauseUntil']); return st.fcPause && st.fcPauseUntil - Date.now() > 14 * 60000 ? 'ok' : 'not paused'; });
+  const pop = await page.evaluate(async () => { const b = document.getElementById('pause'); if (!b) return 'no pause link'; b.click(); await new Promise(r => setTimeout(r, 300)); const c = [...document.querySelectorAll('[data-pfor]')]; if (c.length !== 5 || c[0].dataset.pfor !== 'away') return 'choices ' + c.length; c[1].click(); await new Promise(r => setTimeout(r, 600)); const st = await chrome.storage.local.get(['fcPause', 'fcPauseUntil']); return st.fcPause && st.fcPauseUntil - Date.now() > 14 * 60000 ? 'ok' : 'not paused'; });
   ok(pop === 'ok', 'Pop-up: Pause offers how long, 15 minutes pauses for 15 minutes (' + pop + ')');
   await ctx.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');

@@ -25,7 +25,7 @@ async function draw() {
   const tab = await activeTab();
   let busy = false;
   try { busy = !!(await api.runtime.sendMessage({ type: 'status' }) || {}).busy; } catch (e) { /* not busy */ }
-  const [k, store, drive] = [await FC.keep(), await api.storage.local.get(['fcStatus', 'fcPause', 'fcToday']), await FC.drive()];
+  const [k, store, drive] = [await FC.keep(), await api.storage.local.get(['fcStatus', 'fcPause', 'fcPauseUntil', 'fcPauseAway', 'fcToday']), await FC.drive()];
   let here = null;
   try { if (canUse(tab) && /^https?:/.test(tab.url)) here = await FC.siteFinds(RS_SITE.of(tab.url)); } catch (e) { /* nothing found yet */ }
   const { nNew, nStolen } = await FC.popNums().catch(() => ({ nNew: 0, nStolen: 0 }));
@@ -48,7 +48,7 @@ async function draw() {
   const driveOkNow = !!(extra.fcDriveOk && Date.now() - extra.fcDriveOk < 2 * 60000);
   const needAllow = drive.done && !driveOkNow && (extra.fcNeedsAllow || (alive && st.state === 'allow'));
   const title = tab && tab.title && canUse(tab) ? tab.title : '';
-  const live = !k.on ? 'Off. Switch it on to search your photos all day.' : store.fcPause ? 'Paused ' + FC.pauseWords(store.fcPauseUntil) + '.' : alive && driveOkNow && st.state === 'allow' ? 'Google Drive is connected again. Carrying on…' : alive && st.text ? st.text : label;
+  const live = !k.on ? 'Off. Switch it on to search your photos all day.' : store.fcPause ? 'Paused ' + FC.pauseSay(store) + '.' : alive && driveOkNow && st.state === 'allow' ? 'Google Drive is connected again. Carrying on…' : alive && st.text ? st.text : label;
   let keys = '';
   try { const c = (await api.commands.getAll()).find(x => x.name === 'capture-page'); keys = (c && c.shortcut) || ''; } catch (e) { /* none set */ }
   const row = (go, cls, icon, name, n) => `<button class="nrow" data-go="${go}"><span class="ico ${cls}">${ic(icon, 18)}</span><span class="nl1">${name}</span><b class="num${n ? '' : ' zero'}">${n.toLocaleString()}</b><span class="chev" aria-hidden="true">›</span></button>`;
@@ -75,7 +75,7 @@ async function draw() {
   const ko = $('keepon');
   if (ko) ko.onchange = async () => {
     await FC.setKeep({ on: ko.checked });
-    if (ko.checked) { await api.storage.local.remove(['fcPause', 'fcPauseUntil']); api.runtime.sendMessage({ type: 'fcKeepWake' }).catch(() => {}); }
+    if (ko.checked) { await api.storage.local.remove(['fcPause', 'fcPauseUntil', 'fcPauseAway']); api.runtime.sendMessage({ type: 'fcKeepWake' }).catch(() => {}); }
     else api.runtime.sendMessage({ type: 'fcKeepStop' }).catch(() => {});
     draw();
   };
@@ -96,7 +96,7 @@ async function draw() {
     if (p) { await FC.resume(); return draw(); }
     const pb = $('pause'), box = document.createElement('span');
     box.className = 'k2 pfor';
-    box.innerHTML = '<span>Pause for</span>' + FC.PAUSE_CHOICES.map(([v]) => `<button class="lk" data-pfor="${v}">${{ 15: '15 min', 60: '1 hour', tomorrow: 'till tomorrow', 0: 'till Resume' }[v]}</button>`).join('');
+    box.innerHTML = '<span>Pause for</span>' + FC.PAUSE_CHOICES.map(([v]) => `<button class="lk" data-pfor="${v}">${{ away: 'till I step away', 15: '15 min', 60: '1 hour', tomorrow: 'till tomorrow', 0: 'till Resume' }[v]}</button>`).join('');
     pb.closest('.k2').replaceWith(box);
     for (const b of box.querySelectorAll('[data-pfor]')) b.onclick = async () => { await FC.pauseFor(b.dataset.pfor); draw(); };
   });

@@ -129,6 +129,70 @@ function libText(m, k) {
   if (!m.total) return base + ' Starting soon.';
   return base + ` ${n(m.have)} of ${n(m.total)} photos have one` + (m.left ? `, ${n(m.left)} to go.` : '.') + (m.none ? ` ${n(m.none)} have no preview inside and get one when searched.` : '');
 }
+// Photos with no small preview inside (improvement pick 10, 2026-12-22).
+function libFullText(m, k, day) {
+  const n = v => (v || 0).toLocaleString(), done = m.full || 0, left = m.none || 0;
+  if (k.libFull === false) return `Off: ${left ? n(left) + ' photos have' : 'photos with'} no preview inside${left ? ' and' : ''} are left out until they are searched.`;
+  const today = day && day.day === new Date().toDateString() ? day.n || 0 : 0;
+  return `Reads those in full, newest first, only after 5 minutes without mouse or keys and at most ${FC.LIB_FULL_DAY} a day (Google Drive downloads each one). Only read, never changed.`
+    + (done + left ? ` ${n(done)} of ${n(done + left)} done${today ? ', ' + n(today) + ' today' : ''}.` : '');
+}
+// The searching of the last 7 days: hours searched, hours paused by you, Google searches.
+async function kWeekHours() {
+  try {
+    const D = await PP_STATS.all(), cut = PP_STATS.dayKey(new Date(Date.now() - 6 * 864e5));
+    const by = {};
+    for (const [d, v] of Object.entries(D.days || {})) if (d >= cut) for (const m of Object.values(v.k || {})) for (const [s, n] of Object.entries(m)) by[s] = (by[s] || 0) + n;
+    const w = await FC.speed();
+    return { work: ['running', 'waiting', 'fifty', 'idle'].reduce((a, s) => a + (by[s] || 0), 0) / 60, paused: (by.paused || 0) / 60, full: w.full * w.days, first: w.first * w.days };
+  } catch (e) { return { work: 0, paused: 0, full: 0, first: 0 }; }
+}
+const kHrs = h => h >= 10 ? Math.round(h) + ' h' : Math.round(h * 10) / 10 + ' h';
+// What pausing costs (improvement pick 2): one line under the week chart. Information only.
+async function kPauseCost(store) {
+  const w = await kWeekHours();
+  if (w.paused < 0.5 || w.work < 0.5) return '';
+  const held = Math.round(w.full / w.work * w.paused);
+  return `<div class="kpcost" id="keepPauseCost"><b>Searched ${kHrs(w.work)} · Paused by you ${kHrs(w.paused)}</b><span class="kpbar" role="img" aria-label="Searched ${kHrs(w.work)}, paused by you ${kHrs(w.paused)}"><i style="width:${w.work / (w.work + w.paused) * 100}%"></i></span>
+    <span>${held >= 5 ? `The pauses held back about ${(held >= 100 ? Math.round(held / 10) * 10 : held).toLocaleString()} Google searches this week.` : 'The pauses held back only a few searches this week.'}</span>${store.fcPauseAway || !FC.PAUSE_CHOICES.some(([v]) => v === 'away') ? '' : '<button class="btn" data-act="keeppausefor" data-v="away">Pause only while I work</button>'}</div>`;
+}
+// How long until every photo is searched once, for three sets of hours (improvement pick 3).
+async function kHoursPick(k, F, rate, share) {
+  if (!F.never || !k.on) return '';
+  const w = await kWeekHours(), now = Math.max(1, k.hours === 'all' ? 24 : k.to - k.from);
+  // First searches for each hour of searching: what this week really did, or the pace when there is too little of it.
+  const real = w.work >= 3 && w.first >= 10, per = real ? w.first / w.work : rate.googlePerDay / now / share;
+  if (!(per > 0)) return '';
+  const from = k.hours === 'work' && k.from < 12 ? k.from : 8, eve = k.hours === 'work' && !k.weekdays && k.to >= 21;
+  const work = k.hours === 'work' && !eve ? { from: k.from, to: k.to, weekdays: !!k.weekdays } : { from: 8, to: 18, weekdays: true };
+  const hr = h => h === 0 || h === 24 ? 'midnight' : h === 12 ? 'noon' : (h % 12) + (h < 12 ? ' AM' : ' PM');
+  const long = (h, wd) => {
+    let days = F.never / (per * h); if (wd) days *= 7 / 5;
+    return days < 1.5 ? 'About a day' : days < 21 ? 'About ' + Math.round(days) + ' days' : days < 70 ? 'About ' + Math.round(days / 7) + ' weeks' : days < 730 ? 'About ' + Math.round(days / 30.4) + ' months' : days < 3650 ? 'About ' + Math.round(days / 365) + ' years' : 'Over 10 years';
+  };
+  const O = [
+    { on: k.hours === 'work' && !eve, b: 'Work hours', t: `${work.weekdays ? 'Weekdays' : 'Every day'}, ${hr(work.from)} to ${hr(work.to)}`, d: long(Math.max(1, work.to - work.from), work.weekdays), v: `work|${work.from}|${work.to}|${work.weekdays ? 1 : 0}` },
+    { on: eve, b: 'Evenings and weekends too', t: `Every day, ${hr(eve ? k.from : from)} to ${hr(eve ? k.to : 23)}`, d: long(eve ? k.to - k.from : 23 - from, false), v: `work|${from}|23|0` },
+    { on: k.hours === 'all', b: 'All day and night', t: 'Only while this computer is on and awake', d: long(24, false), v: 'all' },
+  ];
+  return `<div class="khpick" id="keepHours"><div class="khp-h"><b>How long until every photo is searched once</b><span class="kfaint">${real ? 'An estimate from your own speed this week, with no pauses' : 'An estimate from the pace you picked, with no pauses'}</span></div>
+    <div class="khp-g">${O.map(o => `<div class="khp${o.on ? ' on' : ''}"><span>${o.b}${o.on ? ' (now)' : ''}</span><b class="num">${o.d}</b><span>${o.t}</span>${o.on ? '' : `<button class="btn" data-act="keephours" data-v="${o.v}" aria-label="Use these hours: ${o.b}">Use this</button>`}</div>`).join('')}</div></div>`;
+}
+// Which photo years find copies (improvement pick 9), and which years get most first searches.
+function kYears(k, YR) {
+  if (!YR.rows.some(r => r.rate != null && r.y)) return '';
+  // The newest 5 years one by one, everything before them together.
+  const known = YR.rows.filter(r => r.y && r.n), top = known.slice(0, 5), rest = known.slice(5);
+  const rows = top.map(r => ({ l: String(r.y), n: r.n, hit: r.hit }));
+  if (rest.length) rows.push({ l: rest.length > 1 ? 'Before ' + top[top.length - 1].y : String(rest[0].y), n: rest.reduce((a, r) => a + r.n, 0), hit: rest.reduce((a, r) => a + r.hit, 0) });
+  for (const r of rows) r.v = r.n >= 50 ? r.hit / r.n * 100 : null;
+  const mx = Math.max(1, ...rows.map(r => r.v || 0)), on = k.yearMix !== 'newest';
+  const num = v => v >= 10 ? Math.round(v) : Math.round(v * 10) / 10;
+  return `<div class="kyears" id="keepYears"><b>Which photo years find copies</b><span class="kfaint">Out of 100 photos looked at, how many had a copy (Stolen, Licensed or Same photo)</span>
+    <div class="kyr-g">${rows.map(r => `<span>${r.l}</span><i title="${r.hit.toLocaleString()} of ${r.n.toLocaleString()} photos"><u class="${r.v != null && r.v >= mx * 0.75 ? 'hi' : ''}" style="width:${r.v == null ? 0 : r.v / mx * 100}%"></u></i>${r.v == null ? '<em>Too few yet</em>' : `<b class="num">${num(r.v)}</b>`}`).join('')}</div>
+    <div class="kyr-s"><span>First searches go to</span>${kSeg('First searches go to', 'keepyears', [['newest', 'Mostly newest'], ['copies', 'Years that find copies']], on ? 'copies' : 'newest')}</div>
+    <span class="kfaint">${!on ? '2 in 3 to the newest photos, 1 in 3 to a random older year.' : YR.enough ? '1 in 3 to the newest photos, 2 in 3 to the years with the longest bars. Years with few searches so far get a turn too. High priority photos still go first.' : 'Starts by itself once enough photos of two or more years were looked at. Until then: mostly newest.'}</span></div>`;
+}
 // 2026-11-30: Keep searching opens with the last numbers at once; fresh ones are drawn when they are in.
 const keepFresh = () => { if (state.shown === 'keep') renderAuto(); };
 V.keep = async () => {
@@ -136,7 +200,7 @@ V.keep = async () => {
   if (routeArg('clients') || routeArg('tab') === 'clients') { location.hash = 'clients'; return ''; }
   // The address says which tab is open, so a reload (or an update) opens the same one.
   const TAB = state.keepTab = KEEP_TABS.includes(routeArg('tab')) ? routeArg('tab') : 'now';
-  const [k, cov, hw, store] = [await FC.keep(), await FC.coverageSoft(keepFresh), await ppHardware(), await api.storage.local.get(['fcStatus', 'fcToday', 'fcRest', 'fcPause', 'fcPauseUntil', 'fcShoots', 'fcFifty', 'fcLadder', 'fcRecent', 'fcDays', 'rsSettings', 'fcReopened', 'fcRestWhy', 'fcRestAt', 'fcCrop'])];
+  const [k, cov, hw, store] = [await FC.keep(), await FC.coverageSoft(keepFresh), await ppHardware(), await api.storage.local.get(['fcStatus', 'fcToday', 'fcRest', 'fcPause', 'fcPauseUntil', 'fcPauseAway', 'fcYears', 'fcLibFull', 'fcShoots', 'fcFifty', 'fcLadder', 'fcRecent', 'fcDays', 'rsSettings', 'fcReopened', 'fcRestWhy', 'fcRestAt', 'fcCrop'])];
   const st = store.fcStatus, lad = store.fcLadder || null;
   const lib = TAB === 'settings' ? (await FC.meta.get('libLooks').catch(() => null)) || {} : {};
   const alive = !!(st && Date.now() - st.beat < 90000);
@@ -168,7 +232,8 @@ V.keep = async () => {
   // ---- info bars (the old banners)
   let bars = await driveBanner();
   // Pause for a while (big batch #3): a timed pause says when it starts again by itself.
-  if (k.on && store.fcPause) bars += `<div class="kbar warn" role="status" id="keepPausedBar">${kSq(KC.amber, KI.pause, 28)}<div><b>Paused ${esc(FC.pauseWords(store.fcPauseUntil))}</b><span>${store.fcPauseUntil ? 'Searching starts again by itself then. Nothing is lost while it waits.' : 'Nothing is searched until you press Resume. Next time, pick how long, and it starts again by itself.'}</span></div><span class="sp"></span>${store.fcPauseUntil ? '<button class="btn" data-act="keeppausemore" data-v="60">Add 1 hour</button>' : ''}<button class="btn primary" data-act="keeppause">${KI.play}Resume now</button></div>`;
+  if (k.on && store.fcPause) bars += `<div class="kbar warn" role="status" id="keepPausedBar">${kSq(KC.amber, KI.pause, 28)}<div><b>${store.fcPauseAway ? 'Paused while you work' : 'Paused ' + esc(FC.pauseWords(store.fcPauseUntil))}</b><span>${store.fcPauseAway ? 'Searching starts again by itself 5 minutes after your last click or key, and stops again when you come back.' : store.fcPauseUntil ? 'Searching starts again by itself then. Nothing is lost while it waits.' : 'Nothing is searched until you press Resume. Next time, pick how long, and it starts again by itself.'}</span></div><span class="sp"></span>${store.fcPauseUntil ? '<button class="btn" data-act="keeppausemore" data-v="60">Add 1 hour</button>' : ''}<button class="btn primary" data-act="keeppause">${KI.play}Resume now</button></div>`;
+  if (k.on && !store.fcPause && store.fcPauseAway) bars += `<div class="kbar info" role="status" id="keepAwayBar">${kSq(KC.blue, KI.pause, 28)}<div><b>Searching only while you are away</b><span>It pauses by itself as soon as you use the mouse or keys.</span></div><span class="sp"></span><button class="btn" data-act="keepon2">Search all the time</button></div>`;
   if (k.on && !store.fcPause && st && st.state === 'closed') bars += `<div class="kbar warn" role="alert">${kSq(KC.amber, KI.warn, 28)}<div><b>Keep searching is stopped</b><span>Its search window was closed, so no new photos are being searched.</span></div><span class="sp"></span><button class="btn primary" data-act="keepshow">${KI.play}Start it again</button></div>`;
   const ro = store.fcReopened;
   if (ro && ro.at && !ro.seen && Date.now() - ro.at <= 3 * 3600000) bars += `<div class="kbar info" role="status" id="keepReopened">${kSq(KC.blue, KI.info, 28)}<div><b>The search window was closed, so PageProof opened it again</b><span>It carried on where it was at ${kClock(ro.at)}. Nothing was lost.</span></div><span class="sp"></span><button class="btn" data-act="reopenpause">${KI.pause}Pause searching</button><button class="btn" data-act="reopenok">OK</button></div>`;
@@ -178,7 +243,7 @@ V.keep = async () => {
   if (TAB === 'now') {
     const clients = new Map((await FC.DB.all('clients')).map(c => [c.name, c]));
     const top = [60, 40, 30].includes(+k.ladderTop) ? +k.ladderTop : 40, nSteps = FC.LADDER.indexOf(top) + 1, gStep = lad && lad.g ? lad.g.step + 1 : 1;
-    const offText = { off: 'Turn it on and PageProof searches your clients\' photos in the background while you work. You can stop it any time.', paused: 'Paused by you. Press Resume and it carries on where it was.', closed: 'Its search window was closed, so no new photos are being searched.' }[s];
+    const offText = { off: 'Turn it on and PageProof searches your clients\' photos in the background while you work. You can stop it any time.', paused: store.fcPauseAway ? 'Paused while you work. It carries on 5 minutes after your last click or key.' : 'Paused by you. Press Resume and it carries on where it was.', closed: 'Its search window was closed, so no new photos are being searched.' }[s];
     const brokenE = await FC.brokenEngines(), restE = Object.fromEntries(Object.entries(store.fcRest || {}).filter(([, t]) => t > Date.now()));
     const engOnE = ((store.rsSettings || {}).engines) || {};
     let hero;
@@ -334,7 +399,7 @@ V.keep = async () => {
           [KC.teal, KI.cal, esc(bare(by) || '—'), by === 'Done' ? 'new photos join by themselves' : by ? 'all done at this pace' : 'turn on Keep searching for a date', ''],
           [KC.grey, KI.info, F.cant.toLocaleString(), 'can\'t be searched (POOL, TIFF, HEIC, broken)' + (F.cant ? ' · <a href="#skipped">See them</a>' : ''), '']]
           .map(([c, i, b, x, id]) => `<div class="kmini"${id ? ` id="${id}"` : ''}>${kSq(c, i, 32)}<span><b class="num">${b}</b><span>${x}</span></span></div>`).join('')}
-      </div></section>`;
+      </div>${await kHoursPick(k, F, rate, share)}</section>`;
     // Smart big shoots (4.125): what rests, and about how much searching it saves.
     const BIG = (await FC.meta.get('bigShoots').catch(() => null)) || null;
     const bigCard = BIG && BIG.shoots && BIG.shoots.length ? (() => {
@@ -348,12 +413,13 @@ V.keep = async () => {
     const grp = [['⚑ High priority and ★ priority clients', G.top, 'Every 3 to 7 days'], ['Newest photos', G.recent, 'Every month · this and last quarter'], ['This year', G.year, 'Every 6 months'], ['Older photos', G.older, 'Once a year']];
     const fresh = `<section class="kfresh" id="keepFresh"><div class="kh2 out">Kept up to date <span class="kfaint">${cov.quiet.toLocaleString()} quiet photos are searched less often · ${cov.doubles.toLocaleString()} doubles go with their twin</span></div>
       <div class="k4">${grp.map(([l, [a, b], x]) => `<div class="card kgr">${kRing2(b ? a / b : 1, 92, 9, (b ? Math.round(a / b * 100) : 100) + '%', l + ': ' + a + ' of ' + b + ' up to date')}<span><b>${l}</b><span class="kfaint">${x}</span><span class="kfaint num">${a.toLocaleString()} of ${b.toLocaleString()} up to date</span></span></div>`).join('')}</div></section>`;
+    const YR = FC.yearRates(store.fcYears && store.fcYears.years), yearsOn = YR.enough && k.yearMix !== 'newest';
     const shared = `<section class="card kshare" id="keepShare"><div class="kh2">How the searches are shared</div>
       ${F.never ? `<div class="kln"><span class="kll">Google</span><div class="ksb sharebar" role="img" aria-label="Google: High priority first, then 1 in ${share} searches for never-searched photos, the rest keep photos up to date"><span class="s1" style="flex:.45">⚑ High first</span><span class="s2" style="flex:1">1 in ${share}: never searched</span><span class="s3" style="flex:${share - 1}">The rest: keeping photos up to date</span></div></div>
       <div class="kln"><span class="kll">Yandex + Bing</span><div class="ksb sharebar" id="quickLane" role="img" aria-label="Yandex and Bing: a quick look at every never-searched photo first, then re-searches"><span class="s4" style="flex:${Math.max(1, F.total - q)}">Quick look at never-searched</span><span class="s3" style="flex:${Math.max(1, Math.round(F.total / 6))}">then re-searches</span></div></div>
-      <p class="kmuted">The two lanes run side by side. Inside each client, 2 of every 3 first searches are its newest photos and 1 comes from a random older year.</p>`
+      <p class="kmuted">The two lanes run side by side. ${yearsOn ? 'Inside each client, 1 of every 3 first searches is a newest photo and 2 come from the years that find copies.' : 'Inside each client, 2 of every 3 first searches are its newest photos and 1 comes from a random older year.'}</p>`
       : '<p class="kmuted">Every photo has had its first search, so all searches go to keeping photos up to date. When new photos arrive, they get their share again.</p>'}
-      <div class="kshset"><span class="kfaint">Share for never-searched photos: <b>1 in ${share}</b> · <a href="#keep?tab=settings">Change it in Settings</a></span></div></section>`;
+      <div class="kshset"><span class="kfaint">Share for never-searched photos: <b>1 in ${share}</b> · <a href="#keep?tab=settings">Change it in Settings</a></span></div>${F.never ? kYears(k, YR) : ''}</section>`;
     const order = `<section class="card korder" id="keepOrder"><div class="kh2">Which photos go first</div><ol>
       ${[[KC.red, KI.flag, '⚑ High priority photos', 'Next in line, then every 3 days'], [KC.amber, KI.star, '★ Priority clients', 'Right after'], [KC.blue, KI.sun, 'Newest photos', 'By year, quarter and day'], [KC.purple, KI.star, 'Popular and stolen before', 'Every 7 days'], [KC.teal, KI.clock, 'Everything else', 'The longest-waiting first'], [KC.grey, KI.week, 'Quiet photos', 'Last'], [KC.grey, KI.photo, 'Resting frames of big shoots', 'One quick look a year']].map(([c, i, b, x], j) => `<li><span class="kon">${j + 1}</span>${kSq(c, i, 30)}<span><b>${b}</b><span>${x}</span></span></li>`).join('')}</ol>
       <p class="kmuted">On top of that, 1 in ${share} searches goes to a photo that was never searched, until there are none left.</p></section>`;
@@ -362,7 +428,7 @@ V.keep = async () => {
     const dkey = (() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
     const week = `<section class="card kweek" id="keepWeek"><div class="kh2">Last 7 days of searching <span class="kfaint">Full searches, quick looks and new copies found</span><span class="klegend"><i class="g"></i>Google searches<i class="q"></i>Quick looks<i class="c"></i>New copies</span></div>
       ${days.length ? `<div class="kchart" style="grid-template-columns:repeat(${days.length},1fr)">${days.map(([d, v]) => `<div class="kday"><div class="kbars"><span class="g" style="height:${(v.full || 0) / mx * 100}%"><em>${(v.full || 0).toLocaleString()}</em></span><span class="q" style="height:${(v.quick || 0) / mx * 100}%"><em>${(v.quick || 0).toLocaleString()}</em></span></div><span class="kc">${v.found != null ? v.found.toLocaleString() + ' new' : '&nbsp;'}</span><span class="kd">${d === dkey ? 'Today' : esc(new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' }))}</span></div>`).join('')}</div>`
-      : '<p class="kmuted">Shown after the first day of searching.</p>'}</section>`;
+      : '<p class="kmuted">Shown after the first day of searching.</p>'}${await kPauseCost(store)}</section>`;
     body = `${firstCard}${bigCard}${fresh}<div class="kgrid two">${shared}${order}</div>${week}
       <p class="kfaint" style="margin:0">New photos you add to Google Drive are picked up within the hour and join the never-searched photos by themselves.</p>`;
   }
@@ -439,6 +505,7 @@ V.keep = async () => {
           ${''/* 2026-12-02 (Ben): Where searches run and Read account details live only in Settings › Searching */}
           ${cropRow}
           ${row(KC.teal, KI.search, 'Whole library check', esc(libText(lib, k)), kSwitch('data-act="keeplib"', k.libCheck !== false, 'Whole library check'))}
+          ${k.libCheck !== false ? row(KC.teal, KI.photo, 'Also read photos without a small preview', esc(libFullText(lib, k, store.fcLibFull)), kSwitch('data-act="keeplibfull"', k.libFull !== false, 'Also read photos without a small preview'), '', 'keepLibFull') : ''}
           ${row(KC.green, KI.share, 'Share for never-searched photos', '⚑ High priority photos always go first', kSeg('Share for never-searched photos', 'firstshare', [[4, '1 in 4'], [3, '1 in 3'], [2, '1 in 2']], share))}
         </section>
         <div class="kgh">Daily batch</div>
@@ -488,5 +555,5 @@ Object.assign(ACTS, {
 
 // Pause for a while (big batch #3): Pause opens a short menu of how long.
 function kPauseMenu(cls = 'btn kbtn') {
-  return `<details class="ddw kpausew"><summary class="${cls} ddb" aria-label="Pause searching">${KI.pause}Pause <span class="caret">▾</span></summary><div class="ddm" role="menu"><div class="kpm-h">Pause searching for</div>${FC.PAUSE_CHOICES.map(([v, l]) => `<button role="menuitem" data-act="keeppausefor" data-v="${v}">${l}${v === 'tomorrow' ? '' : ''}</button>`).join('')}</div></details>`;
+  return `<details class="ddw kpausew"><summary class="${cls} ddb" aria-label="Pause searching">${KI.pause}Pause <span class="caret">▾</span></summary><div class="ddm" role="menu"><div class="kpm-h">Pause searching for</div>${FC.PAUSE_CHOICES.map(([v, l]) => `<button role="menuitem" data-act="keeppausefor" data-v="${v}">${l}${v === 'away' ? '<small>Starts again after 5 minutes without mouse or keys</small>' : ''}</button>`).join('')}</div></details>`;
 }

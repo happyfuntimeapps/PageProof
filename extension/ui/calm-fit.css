@@ -138,3 +138,23 @@
 #sxTint,#sxGlass,#textsize{flex-wrap:wrap;row-gap:8px}
 :is(#sxTint,#sxGlass,#textsize)>.sx-tt{flex:1 1 170px}
 @media (min-width:1200px) and (max-width:1600px){.head.sx-head{flex-wrap:nowrap}.sx-head>.l{flex:none}.sx-head>.headact{flex:1 1 auto;min-width:0;flex-wrap:nowrap}.sx-head .headact>:has(>input[type=search]),.sx-head .headact>:has(>input){flex:0 1 240px;min-width:120px}}
+/* Keep searching: pause until I step away, what pausing costs, hours by finish date, years that find copies (2026-12-22) */
+.kpausew .ddm button small{display:block;font-size:12px;font-weight:400;color:var(--muted);white-space:normal}
+.kpcost{display:flex;align-items:center;gap:12px 24px;flex-wrap:wrap;margin-top:16px;padding:12px 16px;border-radius:8px;background:var(--sunk);font-size:14px}
+.kpcost .kpbar{flex:1 1 180px;height:14px;border-radius:7px;overflow:hidden;background:#C27C00;display:flex}
+.kpcost .kpbar i{display:block;height:100%;background:var(--accent)}
+:root[data-theme="dark"] .kpcost .kpbar{background:#FFB900}
+.khpick{grid-column:1/-1;display:grid;gap:10px;padding-top:20px;border-top:1px solid var(--line)}
+.khp-h{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap;font-size:14px}
+.khp-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.khp{display:grid;gap:2px;align-content:start;padding:12px 16px;border:1px solid var(--line);border-radius:8px;font-size:13px;color:var(--muted)}
+.khp b{font-size:20px;line-height:28px;color:var(--ink)}
+.khp.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.khp .btn{justify-self:start;margin-top:8px}
+.kyears{display:grid;gap:8px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.kyr-g{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:8px 12px;align-items:center;font-size:13px}
+.kyr-g i{display:block;height:14px;border-radius:4px;overflow:hidden;background:var(--sunk)}
+.kyr-g u{display:block;height:100%;border-radius:4px;background:var(--accent);opacity:.4}
+.kyr-g u.hi{opacity:1}
+.kyr-g em{font-style:normal;color:var(--muted)}
+.kyr-s{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}

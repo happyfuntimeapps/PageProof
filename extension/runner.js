@@ -96,6 +96,21 @@ const inHours = (k, d) => FC.inHours(k, d);
 // other photos. 20 photos every 20 seconds; 5 a minute while you use the PC; 10 minutes off
 // after Drive is slow. Off with the switch on Keep searching › Settings.
 S.libNext = 0; S.libBusy = false;
+// Photos without a preview inside (improvement pick 10): read in full, a few at a time, only after
+// 5 minutes without mouse or keys, inside the hours, and never while a search waits for memory.
+S.fullNext = 0; S.fullBusy = false;
+async function libFullTick(k) {
+  if (k.libCheck === false || k.libFull === false || S.fullBusy || Date.now() < S.fullNext) return;
+  const away = async () => { const s = await FC.useState(FC.AWAY_SEC); return !!s && s !== 'active' && !(await api.storage.local.get('fcPause')).fcPause; };
+  if (!(await away())) return;
+  S.fullBusy = true;
+  try {
+    const r = await FC.libFullStep(8, away);
+    S.fullNext = Date.now() + (r.slow ? 15 * 60000 : r.full || !r.left ? 3600000 : 20000);
+    if (r.done) S.sortAt = 0;                       // big shoots are sorted again with the new looks
+  } catch (e) { S.fullNext = Date.now() + 15 * 60000; console.warn('PageProof whole library check (full read):', e); }
+  finally { S.fullBusy = false; }
+}
 async function libTick(k) {
   if (k.libCheck === false || S.libBusy || Date.now() < S.libNext) return;
   S.libBusy = true;
@@ -134,10 +149,12 @@ async function bgHold() {
   S.held = { id, text };
   await api.storage.local.set({ fcFifty: { id, beat: 0, running: false } }).catch(() => {});
 }
-async function pausedText(tally, until) {
+async function pausedText(tally, st) {
+  const until = st.fcPauseUntil;
   const waiting = (await bgList()).length;
   const big = S.held && S.held.text ? ' The big search stopped at ' + S.held.text + ' and carries on from there.' : waiting ? ' ' + waiting + (waiting === 1 ? ' big search waits' : ' big searches wait') + ' too.' : '';
-  const when = until ? 'Paused ' + FC.pauseWords(until) + '. Nothing is searched or checked, and no tabs open, until then (or until you press Resume). Then it picks up where it stopped.'
+  const when = st.fcPauseAway ? 'Paused while you use this computer. Searching starts by itself 5 minutes after your last click or key, and pauses again when you come back.'
+    : until ? 'Paused ' + FC.pauseWords(until) + '. Nothing is searched or checked, and no tabs open, until then (or until you press Resume). Then it picks up where it stopped.'
     : 'Paused. Nothing is searched or checked, and no tabs open, until you press Resume. Then it picks up where it stopped.';
   return when + big + ' ' + tally + '.';
 }
@@ -261,10 +278,10 @@ async function tick() {
 async function step() {
   const k = await FC.keep();
   await FC.pauseCheck();
-  const st = await api.storage.local.get(['fcPause', 'fcPauseUntil', 'fcFifty', 'fcToday']);
+  const st = await api.storage.local.get(['fcPause', 'fcPauseUntil', 'fcPauseAway', 'fcFifty', 'fcToday']);
   const today = st.fcToday && st.fcToday.day === new Date().toDateString() ? st.fcToday : { searched: 0, found: 0 };
   const tally = today.searched + ' photos searched today' + (today.found ? ', ' + today.found + ' new copies' : '');
-  if (st.fcPause) { await pauseAll(); return status('paused', await pausedText(tally, st.fcPauseUntil)); }
+  if (st.fcPause) { await pauseAll(); return status('paused', await pausedText(tally, st)); }
   S.held = null;
   if (!k.on) {
     await stopJob();
@@ -313,6 +330,7 @@ async function step() {
   const busy = await computerBusy();
   if (busy) return status(S.jobs.length ? 'running' : 'busy', S.jobs.length ? runningText(tally) : busy + ', so PageProof is waiting. It carries on when the computer calms down.', { current: firstCurrent() });
   libTick(k);
+  libFullTick(k);
   const rest = await RS_JOB.resting();
   const s = await RS_JOB.settings();
   const on = RS_JOB.ENGINES.filter(e => s.engines[e]);
@@ -710,7 +728,7 @@ api.storage.onChanged.addListener(ch => {
   if (ch.fcBgJobs || ch.fcFiftyWant) bgNext();
   // Pause: stop at once (even in the middle of a step). Resume: carry on straight away.
   if (ch.fcPause) {
-    if (ch.fcPause.newValue) pauseAll().then(async () => { const g = await api.storage.local.get(['fcToday', 'fcPauseUntil']), t = g.fcToday; const n = t && t.day === new Date().toDateString() ? t.searched : 0; status('paused', await pausedText(n + ' photos searched today', g.fcPauseUntil)); });
+    if (ch.fcPause.newValue) pauseAll().then(async () => { const g = await api.storage.local.get(['fcToday', 'fcPauseUntil', 'fcPauseAway']), t = g.fcToday; const n = t && t.day === new Date().toDateString() ? t.searched : 0; status('paused', await pausedText(n + ' photos searched today', g)); });
     // Resume: say so at once. Before, the tab still said Paused for the few seconds the first
     // photo took to start, so Resume looked like it had done nothing.
     else { S.held = null; status('waiting', 'Carrying on where it stopped…'); bgNext(); }
@@ -738,7 +756,7 @@ async function skipNow(g) {
 setInterval(() => { FC.resetQueue(); S.skip = new Set(S.jobs.map(j => j.photoId)); FC.coverage().catch(() => {}); }, 3600000);
 $('pause').onclick = async () => {
   const p = (await api.storage.local.get('fcPause')).fcPause;
-  if (p) await FC.resume(); else await api.storage.local.set({ fcPause: Date.now(), fcPauseUntil: 0 });
+  if (p) await FC.resume(); else await api.storage.local.set({ fcPause: Date.now(), fcPauseUntil: 0, fcPauseAway: false });
 };
 $('open').onclick = e => { e.preventDefault(); api.tabs.create({ url: api.runtime.getURL('app.html#keep') }); };
 
@@ -775,6 +793,8 @@ $('open').onclick = e => { e.preventDefault(); api.tabs.create({ url: api.runtim
   addEventListener('beforeunload', e => { if (!reloading && !S.quit && clicked()) { e.preventDefault(); e.returnValue = ''; } });
   api.storage.onChanged.addListener(ch => { if (ch.ppRunnerQuit) S.quit = true; });
   tick();
+  // "Until I step away": back at the computer = paused at once, not at the next 30-second step.
+  ppOnUseChange(() => { FC.pauseCheck().catch(() => {}); });
   RCLOCK.every(30000, tick);
   bgNext();
   RCLOCK.every(10000, () => { if (BG.id) bgShow(); else bgNext(); });
