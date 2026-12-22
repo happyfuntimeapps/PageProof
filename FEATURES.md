@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.162.0** (21 Dec 2026).
+Last updated: version **4.162.1** (21 Dec 2026).
 
 ---
 
@@ -815,3 +815,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.161.1 | 21 Dec | Fix: Company tag no longer shows names hidden in a site's code |
 | 4.161.2 | 21 Dec | Fix: Artwork, logos, flags and signs in a photo no longer match |
 | 4.162 | 21 Dec | One set of text and button sizes, titles that stay put, matching drop-down lists; Laptop screens, menu, scroll bars, button icons and green for Same photo; What's new by day, tutorial sections, one empty-page design, even Tools cards, Large rows; One shared "is the internet back?" check |
+| 4.162.1 | 21 Dec | Fix: Photos Bing keeps refusing no longer take every other turn; X picture links, posts with only words and gone LinkedIn pages are read right |
