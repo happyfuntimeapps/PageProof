@@ -8,7 +8,11 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   const page = await ctx.newPage(); page.on('pageerror', e => { console.log('PAGE ERROR ' + e); bad++; });
   await page.goto(url('app.html#help')); await page.waitForTimeout(800); await seed(page);
   const open = async (r, w, h, sel) => { await page.setViewportSize({ width: w, height: h }); await page.goto(url('app.html#' + r)); await page.reload(); await page.waitForSelector(sel, { timeout: 30000 }); await page.waitForTimeout(900); };
-  const over = () => page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  // A page slides up 4 px as it opens (pagein in app.css). On a slow computer that was still running here.
+  const over = () => page.evaluate(async () => {
+    await Promise.all(document.getAnimations().filter(a => a.animationName === 'pagein').map(a => a.finished.catch(() => {})));
+    return document.documentElement.scrollHeight - innerHeight;
+  });
   // 1 Home: the work card is never squeezed
   for (const w of [1410, 1440, 1490, 1600]) {
     await open('home', w, 800, '#homeWork .hwl');

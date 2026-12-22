@@ -1049,6 +1049,9 @@ const PP_ALIGN = (() => {
   function logoAlone(n, T, off) {
     const logo = n.logoIn / Math.max(1, n.logoIn + n.sceneIn), scene = n.sceneIn / Math.max(1, n.sceneIn + n.sceneOut);
     if (n.sceneOut < 40 || logo < 0.58) return '';        // your photo has little else to miss, or it isn't a logo
+    // What is round it must look different from it: in a picture that is flat colours all over (a
+    // drawing, a wall of posters) this part is nothing special.
+    if (logo - n.logoOut / (n.logoOut + n.sceneOut) < 0.1) return '';
     const skew = Math.max(Math.abs((T.w || 1) / (T.h || 1) - 1), Math.abs(T.k || 0));
     const camera = skew >= 0.02 || Math.abs(T.r || 0) >= 0.3 || off >= 0.2;
     if (camera && n.logoIn >= 25 && scene < 0.3) return 'only';
