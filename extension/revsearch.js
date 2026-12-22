@@ -448,6 +448,7 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === 'rsStage') { t.stage = msg.stage; if (msg.more) t.deadline = Date.now() + TASK_TIMEOUT; }
   else if (msg.type === 'rsCaptcha') { if (!t.captcha) PP_STATS.restLog({ src: t.engine, why: 'robot', where: job.kind, ...(msg.seen || {}) }); onCaptcha(t); }
   else if (msg.type === 'rsLimited') blankPage(t, msg);
+  else if (msg.type === 'rsNoMatch') noMatchPage(t, msg);
   else if (msg.type === 'rsResults') onResults(t, msg);
   else if (msg.type === 'rsFail' && msg.hiccup) { t.p.runs[t.engine].hiccup = true; PP_STATS.add('eng.' + t.engine + '.hiccup'); finishTask(t, 'fail', msg.why); }
   else if (msg.type === 'rsFail') { if (msg.page) { t.pageSaved = true; saveProblemPage(t.engine, msg.page); } finishTask(t, 'fail', msg.why || 'Something went wrong on the page'); }
@@ -679,11 +680,55 @@ async function blankPage(t, msg) {
   PP_STATS.restLog({ src: t.engine, why: 'blank', where: job.kind, path: d.path, top: d.top, links: d.links, again: !!d.again });
   onLimited(t);
 }
+// 2026-12-22 (Ben's support details): Google's own "No matches for your search" page. Six of them
+// in 14 minutes rested Google as "blank", yet other photos got results between five of the six, so
+// Google was not holding back. It is about that photo:
+// - The photo is not called "nothing found" on one such page. It is asked once more, 2 hours or
+//   more later (FC.oweFail / oweUpdate), and the same answer then counts: searched, no copies.
+// - It never rests Google or slows the pace, and never counts toward two blank pages in a row.
+// - Lens's Visual matches lists look-alikes for nearly every photo, so NOMATCH_ROW different photos
+//   in a row, with no results for any photo in between, is Google holding back quietly: it rests.
+const NOMATCH_ROW = 4, NOMATCH_WINDOW = 2 * 3600000, NOMATCH_AGAIN = 100 * 60000;
+async function noMatchPage(t, msg) {
+  const p = t.p, run = p.runs[t.engine], now = Date.now(), id = p.fcId || p.hash || '?';
+  let row = 1, again = false;
+  try {
+    const all = (await api.storage.local.get('fcNoMatch')).fcNoMatch || {}, m = all[t.engine] || {};
+    const list = now - (m.at || 0) < NOMATCH_WINDOW ? (m.row || []) : [];
+    if (!list.includes(id)) list.push(id);
+    row = list.length;
+    // Said before about this photo, and the only one since Google last gave results.
+    const seen = m.seen || {};
+    again = !t.crop && row === 1 && !!seen[id] && now - seen[id] >= NOMATCH_AGAIN;
+    if (again) delete seen[id]; else if (!t.crop && !seen[id]) seen[id] = now;
+    const ids = Object.keys(seen);
+    if (ids.length > 500) for (const x of ids.sort((a, b) => seen[a] - seen[b]).slice(0, ids.length - 500)) delete seen[x];
+    all[t.engine] = { at: now, row: list.slice(-20), seen };
+    await api.storage.local.set({ fcNoMatch: all });
+  } catch (e) { /* no note: treated as the first */ }
+  const d = { ...(msg.diag || {}), pic: String(p.hash || '').slice(0, 6), crop: !!t.crop, row };
+  PP_STATS.add('eng.' + t.engine + '.noMatch');
+  saveDiag(t.engine, 'no matches' + (t.crop ? ' (close crop)' : ''), d);
+  if (row >= NOMATCH_ROW) {
+    PP_STATS.restLog({ src: t.engine, why: 'nomatch', n: row, where: job.kind, path: d.path, top: d.top, links: d.links });
+    onLimited(t, 'nomatch');
+    return;
+  }
+  if (msg.tm) t.tm = msg.tm;
+  run.pageUrl = msg.pageUrl;
+  // The close crop found nothing more: the full search before it stands.
+  if (t.crop) { finishTask(t, 'done'); return; }
+  if (again && !job.selftest) { run.count = 0; run.pageOk = true; finishTask(t, 'done'); return; }   // Google's real page, so 0 is an answer, not a fault
+  run.hiccup = true;
+  finishTask(t, 'fail', ENGINES[t.engine].short + ' said it has no matches for this photo. It is asked once more later, and only the same answer again counts as "nothing found".');
+}
 // A search that gave links: the next blank page is a first one again.
 function blankClear(engine) {
+  api.storage.local.get('fcNoMatch').then(st => { const all = st.fcNoMatch, m = all && all[engine]; if (m && (m.row || []).length) { m.row = []; return api.storage.local.set({ fcNoMatch: all }); } }).catch(() => {});
   api.storage.local.get('fcBlankOne').then(st => { const one = st.fcBlankOne; if (one && one[engine]) { delete one[engine]; return api.storage.local.set({ fcBlankOne: one }); } }).catch(() => {});
 }
-async function onLimited(t) {
+async function onLimited(t, kind = 'blank') {
+  const SENT = kind === 'nomatch' ? '"no matches" for one photo after another' : 'blank pages';
   PP_STATS.add('eng.' + t.engine + '.limited');
   let fresh = false, ms = LIMIT_REST;
   try {
@@ -696,19 +741,19 @@ async function onLimited(t) {
     fresh = !(rest[t.engine] > Date.now());
     if (fresh) PP_STATS.add('eng.' + t.engine + '.restMin', ms / 60000);
     PP_STATS.ran(t.engine);
-    if (fresh) PP_STATS.pause(t.engine, 'blank', { ms, job: job.kind });
-    if (fresh) { rat[t.engine] = Date.now(); ba[t.engine] = Date.now(); why[t.engine] = 'blank'; }
+    if (fresh) PP_STATS.pause(t.engine, kind, { ms, job: job.kind });
+    if (fresh) { rat[t.engine] = Date.now(); ba[t.engine] = Date.now(); why[t.engine] = kind; }
     rest[t.engine] = Math.max(rest[t.engine] || 0, Date.now() + ms);
     await api.storage.local.set({ fcSoftAt: ra, fcRest: rest, fcRestWhy: why, fcRestAt: rat, fcBlankAt: ba });
   } catch (e) { /* the rest is only a courtesy */ }
   const name = ENGINES[t.engine].short;
-  finishTask(t, 'skip', name + ' sent a blank page: it is limiting searches from this internet connection for now. Not counted as "nothing found".');
+  finishTask(t, 'skip', name + ' sent ' + (kind === 'nomatch' ? SENT : 'a blank page') + ': it is limiting searches from this internet connection for now. Not counted as "nothing found".');
   rememberRestRetry(t.engine);
   giveUp(t.engine);
   if (fresh && api.notifications) {
     try {
       api.notifications.create('fcLimited:' + t.engine, { type: 'basic', iconUrl: api.runtime.getURL('icons/icon128.png'), title: name + ' is limiting searches for now',
-        message: name + ' is sending blank pages to your internet connection (too many searches). PageProof rests it for ' + (ms < LIMIT_REST ? '20 minutes, then tries one photo' : 'an hour') + '. Your photos are not marked "nothing found".', priority: 0 });
+        message: name + ' is sending ' + SENT + ' to your internet connection (too many searches). PageProof rests it for ' + (ms < LIMIT_REST ? '20 minutes, then tries one photo' : 'an hour') + '. Your photos are not marked "nothing found".', priority: 0 });
     } catch (e) { /* no notifications here */ }
   }
 }
@@ -1948,6 +1993,9 @@ function maybeIngest(p) {
     return;
   }
   if (p.netDown === null) return;
+  // 2026-12-22: a close-crop try that failed took the photo's finished Google search down with it:
+  // the photo was not saved as searched. The full search before the crop stands, whatever the crop did.
+  if (p.crop === 'go' && p.runs.google && p.runs.google.state !== 'done') { const g = p.runs.google; g.state = 'done'; for (const k of ['why', 'hiccup', 'refused', 'unread', 'word']) delete g[k]; }
   if (p.netDown) PP_STATS.add('keep.netDown');
   const allNoAnswer = !!p.netDown || (job.engines.length > 1 && job.engines.every(noAns));
   if (allNoAnswer && !p.netDown) PP_STATS.add('keep.allNoAnswer');
@@ -1959,7 +2007,10 @@ function maybeIngest(p) {
     if (!p.healthNoted && Object.keys(health).length) { p.healthNoted = true; FC.engineResults(health, null, false, whys).catch(() => {}); }
     // 2026-12-21: a catch-up search that got nothing still counts as a try, so a photo a site
     // refuses every time doesn't stand first in line again and again.
-    if (!p.oweNoted && !allNoAnswer && p.fcId) { p.oweNoted = true; const tried = job.engines.filter(e => p.runs[e].state === 'fail'); if (tried.length) FC.oweFail(p.fcId, tried).catch(() => {}); }
+    if (!p.oweNoted && !allNoAnswer && p.fcId) { p.oweNoted = true; const tried = job.engines.filter(e => p.runs[e].state === 'fail');
+      // 2026-12-22: a photo searched on one site only, which turned it down or hiccuped, was not kept
+      // for later at all, so it could stay first in line and be asked again minutes later.
+      if (tried.length) FC.oweFail(p.fcId, tried, tried.filter(e => p.runs[e].refused || p.runs[e].hiccup)).catch(() => {}); }
     return;
   }
   if (p.links.some(l => verdict(l) === 'pending' && !RS_LISTS.isHidden(l.site, l.url))) return;

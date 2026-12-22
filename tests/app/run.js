@@ -29,6 +29,7 @@ FILES.push('checks-inert.js'); TIMES['checks-inert.js'] = 10;
 FILES.push('checks-upbar.js'); TIMES['checks-upbar.js'] = 15;
 FILES.push('checks-hidetags.js'); TIMES['checks-hidetags.js'] = 20;
 FILES.push('checks-bugcheck5.js'); TIMES['checks-bugcheck5.js'] = 35;
+FILES.push('checks-nomatch.js'); TIMES['checks-nomatch.js'] = 15;
 FILES.push('checks-bugcheck6.js'); TIMES['checks-bugcheck6.js'] = 10;
 FILES.push('checks-picks1217.js'); TIMES['checks-picks1217.js'] = 45;
 FILES.push('checks-biglists.js'); TIMES['checks-biglists.js'] = 45;

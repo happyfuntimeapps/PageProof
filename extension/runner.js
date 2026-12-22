@@ -398,7 +398,8 @@ async function step() {
   if (gReady) {
     S.gClaim = true;                                 // no close-crop try may take Google meanwhile
     if (!S.lastCatchG) { owed = await catchUp(['google']); if (owed) { p = owed.p; lane = 'google'; } }
-    if (!lane) { [p] = await FC.next(1, skip); if (p) lane = 'google'; }
+    // 2026-12-22: a photo Google just said "no matches" to (or hiccuped on) waits its 2 hours.
+    if (!lane) { [p] = await FC.next(1, new Set([...skip, ...(await FC.owedWaiting('google').catch(() => []))])); if (p) lane = 'google'; }
     if (!lane && S.lastCatchG) { owed = await catchUp(['google']); if (owed) { p = owed.p; lane = 'google'; } }
     if (lane) S.lastCatchG = !!owed;
   }
