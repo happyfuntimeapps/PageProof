@@ -14,7 +14,7 @@ const msText = ms => ms == null ? '' : ms < 1000 ? ms + ' ms' : (ms / 1000).toFi
 // ---------------------------------------------------------------- the lights
 // Each light: [colour, title, what it says, optional button html]
 async function healthLights() {
-  const st = await api.storage.local.get(['fcStatus', 'fcPause', 'fcPauseUntil', 'fcRest', 'fcRestWhy', 'fcRestAt', 'fcLastSearch', 'ppBackupAt', 'fcPerf', 'ppClockOff', 'ppSelfTest']);
+  const st = await api.storage.local.get(['fcStatus', 'fcPause', 'fcPauseUntil', 'fcPauseAway', 'fcRest', 'fcRestWhy', 'fcRestAt', 'fcLastSearch', 'ppBackupAt', 'fcPerf', 'ppClockOff', 'ppSelfTest']);
   const [k, d, ds, docs, eng, rs, skipped, moved] = [await FC.keep(), await FC.drive(), await FC.driveStateSoft(true), await RS_DOCS.state(), await FC.engines(), await RS_JOB.settings(), await FC.skipped(), await FC.meta.get('picsMoved')];
   const perf = st.fcPerf || {}, now = Date.now(), L = [];
   // Google Drive
@@ -32,7 +32,7 @@ async function healthLights() {
   const s = st.fcStatus, alive = s && now - s.beat < 90000;
   if (!d.done) L.push(['grey', 'Keep searching', 'Waiting for the photos to be connected.']);
   else if (!k.on) L.push(['grey', 'Keep searching', 'Switched off.', '<a class="btn sm" href="#keep">Open Keep searching</a>']);
-  else if (st.fcPause) L.push(['warn', 'Keep searching', 'Paused by you, ' + FC.pauseWords(st.fcPauseUntil) + '.', '<a class="btn sm" href="#keep">Open Keep searching</a>']);
+  else if (st.fcPause) L.push(['warn', 'Keep searching', 'Paused by you, ' + FC.pauseSay(st) + '.', '<a class="btn sm" href="#keep">Open Keep searching</a>']);
   else if (!alive) L.push(['warn', 'Keep searching', 'Switched on, but its pinned tab is not running.', '<button class="btn sm" data-act="keepshow">Start it</button>']);
   // Drive answered on this page: an "allow" or "offline" line from Keep searching is from before
   // that and changes at its next look (every 30 seconds).

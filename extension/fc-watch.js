@@ -87,7 +87,7 @@ const PP_WATCH = (() => {
     const c = (await FC.meta.get('creditCfg')) || {};
     // usual (calm look): the wordings for every client without their own. Empty = the standard 3.
     const usual = (Array.isArray(c.usual) ? c.usual : []).map(x => String(x).trim()).filter(Boolean).slice(0, 8);
-    return { on: c.on !== false, every: c.every || 15, clients: c.clients || {}, usual };
+    return { on: c.on !== false, every: c.every || 15, weekly: c.weekly === true, clients: c.clients || {}, usual };
   }
   async function setCreditCfg(cfg) { await FC.meta.set('creditCfg', cfg); FC.touch('credit'); }
   async function creditState() {
@@ -127,14 +127,29 @@ const PP_WATCH = (() => {
     return out;
   }
   const clientOn = (cfg, cl) => cl.searching !== false && (cfg.clients[cl.name] || {}).on !== false;
-  // The next wording that is due (each one once a week), least lately done first.
+  // Improvement pick 11 (2026-12-22): four weeks of reading credited pages (50 or more) without one
+  // new copy, and each wording is searched once a month instead of once a week. The first copy
+  // found by a credit puts it back (s.slowAt is taken off), and so does "Keep it weekly".
+  const SLOW_AFTER = 28 * DAY, MONTH = 28 * DAY, SLOW_PAGES = 50;
+  function creditSlow(cfg, s, now = Date.now()) {
+    if (cfg.weekly) { delete s.slowAt; return false; }
+    const late = (s.wlog || []).filter(x => x[0] > now - SLOW_AFTER);
+    if (late.some(x => x[2] === 'f')) { delete s.slowAt; return false; }
+    if (s.slowAt) return true;
+    let from = Infinity;
+    for (const t of Object.values(s.seen || {})) if (t < from) from = t;
+    if (from > now - SLOW_AFTER || late.length < SLOW_PAGES) return false;
+    s.slowAt = now; stat('credit.monthly');
+    return true;
+  }
+  // The next wording that is due (each one once a week, or once a month), least lately done first.
   async function nextWording(cfg, s) {
-    const due = [];
+    const due = [], wait = creditSlow(cfg, s) ? MONTH : WEEK;
     for (const cl of await FC.DB.all('clients')) {
       if (!clientOn(cfg, cl)) continue;
       for (const w of wordsFor(cfg, cl.name)) {
         const k = cl.name + '\n' + w, t = s.done[k] || 0;
-        if (Date.now() - t >= WEEK) due.push({ client: cl.name, words: w, key: k, t, pri: cl.priority ? 0 : 1 });
+        if (Date.now() - t >= wait) due.push({ client: cl.name, words: w, key: k, t, pri: cl.priority ? 0 : 1 });
       }
     }
     due.sort((a, b) => a.t - b.t || a.pri - b.pri);
@@ -288,13 +303,13 @@ const PP_WATCH = (() => {
       known++;   // their photo is there, but this copy was already in Copies found
     }
     const note = how => { (s.wlog || (s.wlog = [])).push([Date.now(), q.client + '\n' + q.words, how]); };
-    if (found) { s.found = (s.found || 0) + 1; stat('credit.found'); note('f'); return 'found'; }
+    if (found) { s.found = (s.found || 0) + 1; delete s.slowAt; stat('credit.found'); note('f'); return 'found'; }
     if (known) { stat('credit.known'); note('k'); return 'known'; }
     // Credit search full check (big batch #7): the quick look missed, so the page's pictures get
     // the full photo check against that client's photos from the 2 weeks before the article.
     try {
       const fh = await creditFull(q, html, pics);
-      if (fh) { s.found = (s.found || 0) + 1; stat('credit.found'); stat('credit.full.found'); note('f'); return 'found'; }
+      if (fh) { s.found = (s.found || 0) + 1; delete s.slowAt; stat('credit.found'); stat('credit.full.found'); note('f'); return 'found'; }
     } catch (e) { stat('credit.full.error'); console.warn('PageProof credit full check:', e); }
     stat('credit.none'); note('n');
     {
@@ -857,6 +872,6 @@ const PP_WATCH = (() => {
     } finally { busy = false; }
   }
 
-  return { articleDay, photoDay, creditFull, DEFAULT_WORDS, usualWords, quoteWord, wordStats, creditStop, ENGINES, ENG_NAME, creditRun, resumeRun, runInfo, runActive, live: () => RUN, creditCfg, setCreditCfg, creditState, wordsFor, creditStep, creditNow, readResultsInTab, readFeed, findFeed, watchList, watchAdd, watchOff, watchNow, watchDrop, watchStop, watchStep, watchCfg, setWatchList, listCount, turnOf, TURN_DAYS, TURN_POSTS, TURN_NAME, slot, slotAdd, slotInfo, slotOK, setWatchCap, step, nearest, looks, dropLooks: () => { LOOKS = null; BY.clear(); } };
+  return { creditSlow, articleDay, photoDay, creditFull, DEFAULT_WORDS, usualWords, quoteWord, wordStats, creditStop, ENGINES, ENG_NAME, creditRun, resumeRun, runInfo, runActive, live: () => RUN, creditCfg, setCreditCfg, creditState, wordsFor, creditStep, creditNow, readResultsInTab, readFeed, findFeed, watchList, watchAdd, watchOff, watchNow, watchDrop, watchStop, watchStep, watchCfg, setWatchList, listCount, turnOf, TURN_DAYS, TURN_POSTS, TURN_NAME, slot, slotAdd, slotInfo, slotOK, setWatchCap, step, nearest, looks, dropLooks: () => { LOOKS = null; BY.clear(); } };
 })();
 if (typeof module !== 'undefined') module.exports = PP_WATCH;

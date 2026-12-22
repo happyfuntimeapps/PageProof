@@ -279,7 +279,7 @@ const SETUP = { link: false };
 const KPAUSE = { on: false };
 async function kpauseLoad() { try { KPAUSE.on = !!(await api.storage.local.get('fcPause')).fcPause; } catch (e) { KPAUSE.on = false; } }
 async function kResume() {
-  await api.storage.local.remove('fcPause');
+  await api.storage.local.remove(['fcPause', 'fcPauseUntil', 'fcPauseAway']);
   api.runtime.sendMessage({ type: 'fcKeepWake' }).catch(() => {});
   api.runtime.sendMessage({ type: 'fcBgStart' }).catch(() => {});
 }

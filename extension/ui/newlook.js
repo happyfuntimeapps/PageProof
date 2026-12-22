@@ -291,7 +291,7 @@ async function ppStatusLine() {
   const items = [];
   try {
     const d = await FC.drive();
-    const st = await api.storage.local.get(['fcStatus', 'fcPause', 'fcDriveOffline', 'fcToday']);
+    const st = await api.storage.local.get(['fcStatus', 'fcPause', 'fcPauseAway', 'fcDriveOffline', 'fcToday']);
     if (!d.done) items.push(['grey', 'Your photos', 'Photos not connected', { href: '#connect', label: 'Connect' }]);
     else {
       const ds = st.fcDriveOffline ? 'offline' : await RS_LATE(FC.driveStateSoft(false), 2000, 'granted');
@@ -302,7 +302,7 @@ async function ppStatusLine() {
       const alive = s && Date.now() - s.beat < 90000;
       const today = st.fcToday && st.fcToday.day === new Date().toDateString() ? st.fcToday : { searched: 0, found: 0 };
       if (!k.on) items.push(['grey', 'Keep searching', 'Off', { href: '#keep', label: 'Turn on' }]);
-      else if (st.fcPause) items.push(['warn', 'Keep searching', 'Paused', { href: '#keep', label: 'Open' }]);
+      else if (st.fcPause) items.push(['warn', 'Keep searching', st.fcPauseAway ? 'Paused while you work' : 'Paused', { href: '#keep', label: 'Open' }]);
       else if (s && s.state === 'closed') items.push(['bad', 'Keep searching', 'Stopped', { act: 'keepshow', label: 'Fix it' }]);
       else items.push([alive ? 'run' : 'grey', 'Keep searching', (alive && s.state !== 'starting' ? 'Searching' : 'Starting') + ` · ${today.searched} today${today.found ? ', ' + today.found + ' new' : ''}`, { href: '#keep' }]);
       const broken = Object.keys(await FC.brokenEngines());

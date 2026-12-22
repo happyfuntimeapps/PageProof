@@ -637,14 +637,14 @@ Object.assign(ACTS, {
   },
   keepon: async (v, el) => {
     await FC.setKeep({ on: el.checked });
-    if (el.checked) { await api.storage.local.remove(['fcPause', 'fcPauseUntil']); api.runtime.sendMessage({ type: 'fcKeepWake' }).catch(() => {}); }
+    if (el.checked) { await api.storage.local.remove(['fcPause', 'fcPauseUntil', 'fcPauseAway']); api.runtime.sendMessage({ type: 'fcKeepWake' }).catch(() => {}); }
     else api.runtime.sendMessage({ type: 'fcKeepStop' }).catch(() => {});
     toast(el.checked ? 'Keep searching is on. It runs in the background.' : 'Keep searching is off.');
     render(true);
   },
   keepturnon: async () => ACTS.keepon('', { checked: true }),   // 4.104: the big button when Keep searching is off
   keeppause: async () => { const p = (await api.storage.local.get('fcPause')).fcPause; if (p) await FC.resume(); else await FC.pauseFor('0'); render(true); },
-  keeppausefor: async (v, el) => { el && el.closest('details') && el.closest('details').removeAttribute('open'); const until = await FC.pauseFor(v); toast('Paused ' + FC.pauseWords(until) + '.'); render(true); },
+  keeppausefor: async (v, el) => { el && el.closest('details') && el.closest('details').removeAttribute('open'); const until = await FC.pauseFor(v); toast(v === 'away' ? 'Paused. Searching starts 5 minutes after you step away, and pauses again when you are back.' : 'Paused ' + FC.pauseWords(until) + '.'); render(true); },
   keeppausemore: async v => { const until = await FC.pauseMore(+v || 60); if (until) toast('Paused ' + FC.pauseWords(until) + '.'); render(true); },
   keepskip: async (v, el) => {
     if (!v) return;
@@ -669,6 +669,17 @@ Object.assign(ACTS, {
   firstall: () => { state.firstAll = true; render(true); },
   firstseen: async () => { await api.storage.local.set({ fcFirstSeen: new Date().toISOString() }); const el = document.getElementById('firstDone'); if (el) el.remove(); },
   keepwd: async (v, el) => { await FC.setKeep({ weekdays: el.checked }); },
+  keepon2: async () => { await FC.resume(); toast('Searching all the time again, in your hours.'); render(true); },
+  keeplibfull: async (v, el) => { await FC.setKeep({ libFull: el.checked }); toast(el.checked ? 'Photos without a small preview are read while you are away.' : 'Photos without a small preview are left out again.'); render(true); },
+  // Which photos get most of the first searches (improvement pick 9).
+  keepyears: async v => { await FC.setKeep({ yearMix: v }); FC.queueDirty(); toast(v === 'newest' ? 'First searches go mostly to your newest photos.' : 'First searches go mostly to the years that find copies.'); render(true); },
+  // Hours by finish date (improvement pick 3): one press sets the hours, Undo puts them back.
+  keephours: async v => {
+    const was = await FC.keep(), [h, f, t, w] = v.split('|');
+    await FC.setKeep(h === 'all' ? { hours: 'all' } : { hours: 'work', from: +f, to: +t, weekdays: w === '1' });
+    toast('New searching hours saved.', async () => { await FC.setKeep({ hours: was.hours, from: was.from, to: was.to, weekdays: was.weekdays }); render(true); });
+    render(true);
+  },
   keeplib: async (v, el) => { await FC.setKeep({ libCheck: el.checked }); toast(el.checked ? 'Whole library check on: every search also spots copies of your other photos.' : 'Whole library check off.'); render(true); },
   keepauto: async (v, el) => { await FC.setKeep({ fiftyAuto: el.checked }); api.runtime.sendMessage({ type: 'fcFiftyAlarm' }).catch(() => {}); toast(el.checked ? 'Daily batch starts by itself on weekdays.' : 'Daily batch only starts when you click.'); },
   keeptime: async (v, el) => { if (/^\d\d:\d\d$/.test(el.value)) { await FC.setKeep({ fiftyTime: el.value }); api.runtime.sendMessage({ type: 'fcFiftyAlarm' }).catch(() => {}); } },
@@ -696,5 +707,5 @@ Object.assign(ACTS, {
 
 Object.assign(ACTS, {
   reopenok: async () => { const r = (await api.storage.local.get('fcReopened')).fcReopened || {}; await api.storage.local.set({ fcReopened: { ...r, seen: true } }); render(true); },
-  reopenpause: async () => { const r = (await api.storage.local.get('fcReopened')).fcReopened || {}; await api.storage.local.set({ fcPause: Date.now(), fcReopened: { ...r, seen: true } }); toast('Searching is paused. Press Resume on Keep searching to start again.'); render(true); },
+  reopenpause: async () => { const r = (await api.storage.local.get('fcReopened')).fcReopened || {}; await api.storage.local.set({ fcPause: Date.now(), fcPauseUntil: 0, fcPauseAway: false, fcReopened: { ...r, seen: true } }); toast('Searching is paused. Press Resume on Keep searching to start again.'); render(true); },
 });

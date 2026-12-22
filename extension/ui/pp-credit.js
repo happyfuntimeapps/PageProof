@@ -88,7 +88,7 @@ function crRunWatch() {
 const crHow = () => `<section class="card chow" id="creditHow" aria-label="How it works"><div class="kh2">How it works</div>
   ${[[KC.blue, KI.search, 'Ask Google and Bing', 'for pages that print a credit, like "Photo: Harbor Times"'], [KC.purple, CRI.page, 'Read each page once', 'a page both of them list is read once, without your cookies'], [KC.green, KI.copies, 'Compare its pictures', 'with that client\'s photos. Finds heavy crops and edits a picture search misses']]
     .map(([c, i, b, t], k) => `<div class="chs"><span class="chn">${k + 1}</span>${kSq(c, i, 32)}<span class="kn1"><b>${b}</b><span>${t}</span></span></div>`).join('')}
-  <p class="kfoot">Each wording is searched once a week, in your hours, alongside Keep searching.</p></section>`;
+  <p class="kfoot">Each wording is searched once a ${CR.slow ? 'month' : 'week'}, in your hours, alongside Keep searching.</p></section>`;
 
 V.credit = async () => {
   await ppHowLoad();
@@ -99,6 +99,8 @@ V.credit = async () => {
   // 4.127: Credit search uses Google and Bing TEXT searches, which rest on their own (FC.textResting).
   const R = {}, RW = {}, RS = await api.storage.local.get(['fcRestWhy', 'fcRestAt']).catch(() => ({}));
   for (const e of PP_WATCH.ENGINES) { R[e] = await FC.textResting(e); RW[e] = (await FC.textRestWords(e)) || (R[e] ? FC.restWords(e, R[e], RS) : ''); }
+  const away = !!(await api.storage.local.get('fcPauseAway')).fcPauseAway;
+  const slow = CR.slow = cfg.on && PP_WATCH.creditSlow(cfg, S);
   const isOn = cl => (cfg.clients[cl.name] || {}).on !== false, ownOf = cl => ((cfg.clients[cl.name] || {}).words || []).length;
   const onCount = clients.filter(isOn).length, ownCount = clients.filter(ownOf).length;
   const nm = S.nomatch.slice().reverse();
@@ -118,13 +120,15 @@ V.credit = async () => {
   try {
     const q = await FC.quietOK();
     if (!q.ok && cfg.on && !CR.barOff) {
-      const [b, t, btn] = q.why === 'paused' ? ['Keep searching is paused, so the weekly searches wait', 'They carry on when you press Resume. Search now still works any time.', 'Keep searching']
+      const [b, t, btn] = q.why === 'paused' ? ['Keep searching is paused, so the weekly searches wait', (away ? 'They carry on once you step away for 5 minutes.' : 'They carry on when you press Resume.') + ' Search now still works any time.', 'Keep searching']
         : q.why === 'nonet' ? ['The internet is down, so the weekly searches wait', 'They carry on by themselves when the internet is back.', 'Keep searching']
         : q.why === 'hours' ? ['Outside your hours, so the weekly searches wait until your hours start', 'Search now still works any time. Credit search runs alongside Keep searching, in its hours.', 'Change hours']
         : ['Keep searching is off, so the weekly searches do not run', 'Credit search runs alongside Keep searching. Turn it on to use it. Search now still works any time.', 'Keep searching'];
       bar = `<div class="kbar info" id="creditBar" role="status">${kSq(KC.blue, KI.clock, 28)}<div><b>${b}</b><span>${t}</span></div><span class="sp"></span><a class="btn kbtn" href="#keep${q.why === 'hours' ? '?tab=settings' : ''}">${KI.clock}${btn}</a><button class="kx" data-act="creditbarx" title="Close" aria-label="Close">${CRI.x}</button></div>`;
     }
   } catch (e) { /* no note */ }
+  // Once a month after 4 weeks without a copy (improvement pick 11), and the way back.
+  if (slow) bar += `<div class="kbar warn" id="creditSlow" role="status">${kSq(KC.amber, KI.cal, 28)}<div><b>Credit search found no copies in the last 4 weeks, so it now runs once a month</b><span>The time goes to photo searches instead. The first copy it finds puts it back to once a week. Search now still works any time.</span></div><span class="sp"></span><button class="btn kbtn" data-act="creditweekly">Keep it weekly</button><button class="btn kbtn" data-act="creditoff">Turn it off</button></div>`;
   const how = CR.how && TAB !== 'overview' ? crHow() : '';
 
   let body = '', panel = '';
@@ -139,9 +143,9 @@ V.credit = async () => {
     };
     let next = 'Off';
     if (cfg.on) { let q = { ok: true }; try { q = await FC.quietOK(); } catch (e) { /* assume fine */ }
-      next = !q.ok ? (q.why === 'hours' ? 'When your hours start' : q.why === 'nonet' ? 'When the internet is back' : q.why === 'paused' ? 'When you press Resume' : 'Keep searching is off') : S.queue.length ? 'After the waiting pages' : kClock(Math.max(Date.now(), (S.lastSearch || 0) + cfg.every * 60000)); }
+      next = !q.ok ? (q.why === 'hours' ? 'When your hours start' : q.why === 'nonet' ? 'When the internet is back' : q.why === 'paused' ? (away ? 'When you step away' : 'When you press Resume') : 'Keep searching is off') : S.queue.length ? 'After the waiting pages' : kClock(Math.max(Date.now(), (S.lastSearch || 0) + cfg.every * 60000)); }
     const sites = `<section class="card csites" id="creditSites" aria-label="Search sites"><div class="kh2">Search sites</div>${PP_WATCH.ENGINES.map(site).join('')}
-      <div class="ksr">${kSq(KC.grey, KI.clock)}<span class="kn1"><b>Next weekly search</b><span>One wording at most every ${cfg.every} min, in your hours</span></span><span class="cst plain" id="creditNext">${esc(next)}</span></div>
+      <div class="ksr">${kSq(KC.grey, KI.clock)}<span class="kn1"><b>Next ${slow ? 'monthly' : 'weekly'} search</b><span>One wording at most every ${cfg.every} min, in your hours</span></span><span class="cst plain" id="creditNext">${esc(next)}</span></div>
       <p class="kfoot">PageProof never tries to get past a robot check. That site rests and the other carries on.</p></section>`;
     const wkPages = Object.values(W7).reduce((a, o) => a + o.pages, 0);
     const tiles = `<div class="ktiles2" id="creditTiles">${[[KC.green, KI.copies, (S.found || 0).toLocaleString(), 'Copies found by a credit', '<a href="#found?via=credit">See them in All copies ›</a>'], [KC.blue, CRI.page, (S.pages || 0).toLocaleString(), 'Credited pages read', wkPages.toLocaleString() + ' this week'],
@@ -263,6 +267,11 @@ Object.assign(ACTS, {
   creditbarx: () => { CR.barOff = true; render(true); },
   creditalllog: () => { CR.allLog = !CR.allLog; render(true); },
   crediton: async (v, el) => { const c = await PP_WATCH.creditCfg(); c.on = !!el.checked; await PP_WATCH.setCreditCfg(c); toast(c.on ? 'Credit search is on.' : 'Credit search is off.'); render(true); },
+  creditweekly: async () => { const c = await PP_WATCH.creditCfg(); c.weekly = true; await PP_WATCH.setCreditCfg(c); toast('Credit search stays once a week.'); render(true); },
+  creditoff: async () => {
+    const c = await PP_WATCH.creditCfg(); c.on = false; await PP_WATCH.setCreditCfg(c);
+    toast('Credit search is off.', async () => { const b = await PP_WATCH.creditCfg(); b.on = true; await PP_WATCH.setCreditCfg(b); render(true); }); render(true);
+  },
   creditcl: async (v, el) => { const c = await PP_WATCH.creditCfg(); c.clients[v] = { ...(c.clients[v] || {}), on: !!el.checked }; await PP_WATCH.setCreditCfg(c); render(true); },
   creditcf: v => { CR.cf = v; render(true); },
   creditsort: (v, el) => { CR.sort = el.value; render(true); },
