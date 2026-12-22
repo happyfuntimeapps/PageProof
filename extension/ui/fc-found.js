@@ -1388,7 +1388,7 @@ function copyRow(c) {
     <input type="checkbox" class="cpick" aria-label="Pick ${esc(isSoc(c) && c.acct ? c.acct.handle : c.site)}" data-act="pick" data-v="${esc(c.id)}" ${state.picked.includes(c.id) ? 'checked' : ''}>
     <div class="cpair" data-hover="${esc(c.id)}"><img class="ours" src="${oursImg(p)}" alt="" loading="lazy"><img class="thumb" src="${theirImg(c)}" alt="" loading="lazy" referrerpolicy="no-referrer"></div>
     <div class="cinfo">
-      ${isSoc(c) ? socLine(c) : `<div class="l1">${newSince(c)}<b>${siteShown(c.site)}</b>${limTag(c)}${ctryTag(c)}${popTag(c)}${done || c.status === 'later' ? tagFor(c) : ''}${embedTag(c)}${sigIcons(c)}${typeof ppRowTags === 'function' ? ppRowTags(c) : ''}${typeof clRowTag === 'function' ? clRowTag(c) : ''}${nfTag(c)}${c.status === 'removed' && c.removedBy === 'stopped' ? '<span class="tag grey" title="Removed when you stopped searching this photo. Search again on the client\'s photos page brings it back.">Photo stopped</span>' : ''}${c.status === 'removed' && c.removedBy === 'pagecheck' ? '<span class="tag grey" title="Their picture is on another website, and none of the pictures on their own page is your client\'s photo. Put back if you see it there.">Not on their page</span>' : ''}${c.status === 'removed' && c.removedBy === 'weakmaybe' ? '<span class="tag grey" title="A Maybe under 50% that nobody answered for 30 days. Put back if it is a copy.">Weak Maybe, never answered</span>' : ''}${c.status === 'removed' && c.removedBy && !['stopped', 'pagecheck', 'weakmaybe'].includes(c.removedBy) ? `<span class="tag grey" title="PageProof moved this to Removed by itself. Put back if it is a copy.">${c.removedBy === 'postcheck' ? 'Not in the post' : c.removedBy === 'weaksocial' ? 'Weak social match' : c.removedBy === 'linkcard' ? 'Link preview only' : c.otherShot ? 'Another shot of the same place' : c.foldedInto ? 'Same page as a better frame' : 'Removed by PageProof'}</span>` : ''}</div>`}
+      ${isSoc(c) ? socLine(c) : `<div class="l1">${newSince(c)}<b>${siteShown(c.site)}</b>${limTag(c)}${ctryTag(c)}${popTag(c)}${done || c.status === 'later' ? tagFor(c) : ''}${embedTag(c)}${sigIcons(c)}${typeof ppRowTags === 'function' ? ppRowTags(c) : ''}${rmTag(c)}${typeof clRowTag === 'function' ? clRowTag(c) : ''}${nfTag(c)}${c.status === 'removed' && c.removedBy === 'stopped' ? '<span class="tag grey" title="Removed when you stopped searching this photo. Search again on the client\'s photos page brings it back.">Photo stopped</span>' : ''}${c.status === 'removed' && c.removedBy === 'pagecheck' ? '<span class="tag grey" title="Their picture is on another website, and none of the pictures on their own page is your client\'s photo. Put back if you see it there.">Not on their page</span>' : ''}${c.status === 'removed' && c.removedBy === 'weakmaybe' ? '<span class="tag grey" title="A Maybe under 50% that nobody answered for 30 days. Put back if it is a copy.">Weak Maybe, never answered</span>' : ''}${c.status === 'removed' && c.removedBy && !['stopped', 'pagecheck', 'weakmaybe'].includes(c.removedBy) ? `<span class="tag grey" title="PageProof moved this to Removed by itself. Put back if it is a copy.">${c.removedBy === 'postcheck' ? 'Not in the post' : c.removedBy === 'weaksocial' ? 'Weak social match' : c.removedBy === 'linkcard' ? 'Link preview only' : c.otherShot ? 'Another shot of the same place' : c.foldedInto ? 'Same page as a better frame' : 'Removed by PageProof'}</span>` : ''}</div>`}
       ${state.fDense ? '<span class="dline">' : ''}<a class="curl" href="${safeUrl(c.url)}" target="_blank" rel="noreferrer" data-act="openlink" title="Open this page in a new tab"><span>${esc(String(c.url || '').replace(/^https?:\/\/(www\.)?/, ''))}</span>${ic('ext', 13)}</a>${state.fDense ? `<span class="dname" title="Your photo">${esc(c.photoName)}</span></span>` : ''}${c.alts && c.alts.length ? `<span class="tag grey altn" title="${esc(c.alts.join('\n'))}" data-gloss="Same page">+${c.alts.length} ${c.alts.length === 1 ? 'address' : 'addresses'}</span>` : ''}
 ${state.fLarge && c.title ? `      <div class="ltitle" title="${esc(c.title)}">${esc(c.title)}</div>\n` : ''}      <div class="l3">${esc(c.photoName)}<span class="l3x">${isSoc(c) && c.acct ? ' · ' + esc(c.site) : ''}${c.pct >= 0 && c.pct != null ? ` · <b class="num" data-gloss="Lines up">${c.pct}%</b> lines up` : ''} · ${esc(FC.USE[c.use][0])}${c.country ? ' · ' + esc(c.country) : ''} · found ${shortDate(c.firstSeen).toLowerCase()}</span></div>
       ${claimLine(c)}${typeof ppMaybeLine === 'function' ? (state.fDense ? '' : ppMaybeLine(c)) : ''}${typeof ppAsideRow === 'function' ? ppAsideRow(c) : ''}
@@ -1494,6 +1494,7 @@ V.found = async () => {
   fillCountriesSoon();
   popSoon();
   await htLoad();
+  await cantLoad();
   if (!state.fCols || !state.dView) {
     const pr = await api.storage.local.get(['fcCols', 'fcDense', 'fcLarge', 'fcDView', 'fcCalmCols', 'fcNoUseCol', 'fcDrawerW', 'fcSeenAt']).catch(() => ({}));
     state.fDense = !!pr.fcDense; state.fLarge = !state.fDense && !!pr.fcLarge;   // 4.104 Roomy / Compact, remembered on this computer
@@ -1548,7 +1549,7 @@ V.found = async () => {
   rows = holdRows(rows, draw);
   NF_WAIT = state.fFilter === 'Not finished' && typeof needsCapture === 'function' ? new Set((await needsCapture().catch(() => ({ up: [] }))).up.map(c => c.id)) : new Set();
   const main = all.filter(passMain);
-  const cnt = f => f === 'Set aside' ? (() => { const was = state.fFilter; state.fFilter = f; try { return everything.filter(c => asideIn(c) && passMain(c)).length; } finally { state.fFilter = was; } })() : main.filter(c => passStatus(c, f)).length;
+  const cnt = f => f === CANT_TAB ? cantRows().length : f === 'Set aside' ? (() => { const was = state.fFilter; state.fFilter = f; try { return everything.filter(c => asideIn(c) && passMain(c)).length; } finally { state.fFilter = was; } })() : main.filter(c => passStatus(c, f)).length;
   const groups = [];
   const by = (keyFn) => { const m = new Map(); for (const c of rows) { const k = keyFn(c); if (!m.has(k)) m.set(k, []); m.get(k).push(c); } return m; };
   if (state.fView === 'client') {
@@ -1749,7 +1750,7 @@ V.found = async () => {
   ${typeof ppAsideBar === 'function' ? ppAsideBar(everything.filter(asideIn)) : ''}
   <section class="card found-card">
     <div class="toolbar tidy">
-      <div class="tabs ansbar" role="tablist" aria-label="Status">${['New', 'Check later', 'Stolen', 'Licensed', 'Removed', 'Set aside', 'All'].map(f => `<button role="tab" aria-selected="${state.fFilter === f}" class="${state.fFilter === f ? 'on' : ''}" data-act="ffilter" data-v="${f}"${f === 'All' ? ' title="Every copy except the removed ones"' : f === 'Set aside' ? ' title="Copies PageProof put away by itself, each with the reason. Bring back puts one in New."' : f === 'Not finished' ? ' title="Stolen copies not sent to legal yet. Each one shows the one thing still missing."' : ''}>${state.fFilter === f ? '<i class="tick" aria-hidden="true">✓</i>' : ''}${TAB_NAME(f)} <span>${cnt(f)}</span></button>`).join('')}${['Still online', 'Back online', 'Gone'].includes(state.fFilter) ? `<button role="tab" aria-selected="true" class="on" data-act="ffilter" data-v="${state.fFilter}"><i class="tick" aria-hidden="true">✓</i>${state.fFilter} <span>${cnt(state.fFilter)}</span></button>` : ''}</div>
+      <div class="tabs ansbar" role="tablist" aria-label="Status">${['New', 'Check later', 'Stolen', 'Licensed', 'Removed', CANT_TAB, 'Set aside', 'All'].map(f => `<button role="tab" aria-selected="${state.fFilter === f}" class="${state.fFilter === f ? 'on' : ''}" data-act="ffilter" data-v="${f}"${f === 'All' ? ' title="Every copy except the removed ones"' : f === CANT_TAB ? ' title="Google said these pages have the exact photo, but PageProof could not open them to compare."' : f === 'Set aside' ? ' title="Copies PageProof put away by itself, each with the reason. Bring back puts one in New."' : f === 'Not finished' ? ' title="Stolen copies not sent to legal yet. Each one shows the one thing still missing."' : ''}>${state.fFilter === f ? '<i class="tick" aria-hidden="true">✓</i>' : ''}${TAB_NAME(f)} <span>${cnt(f)}</span></button>`).join('')}${['Still online', 'Back online', 'Gone'].includes(state.fFilter) ? `<button role="tab" aria-selected="true" class="on" data-act="ffilter" data-v="${state.fFilter}"><i class="tick" aria-hidden="true">✓</i>${state.fFilter} <span>${cnt(state.fFilter)}</span></button>` : ''}</div>
       ${rows.filter(isNewSince).length ? `<span class="newsince"><span class="newdot" aria-hidden="true"></span> ${rows.filter(isNewSince).length} new since you last looked</span>` : ''}
       ${social ? `<div class="seg sm" role="radiogroup" aria-label="Show">${[['copies', 'Copies'], ['accounts', 'Accounts']].map(([k, l]) => `<button role="radio" aria-checked="${state.sView === k}" class="${state.sView === k ? 'on' : ''}" data-act="sview" data-v="${k}">${l}</button>`).join('')}</div>` : ''}
       <span style="flex:1"></span>
@@ -1781,7 +1782,7 @@ V.found = async () => {
       ${''/* Hide tags pick 4: one press hides every embed */}${social ? '' : (() => { const on = htList('web').includes('Embed'), n = htB.filter(c => c.status !== 'stolen' && htTags(c).includes('Embed')).length; return n || on ? `<button class="qf qfhide${on ? ' on' : ''}" data-act="qtoggle" data-v="hideembed" aria-pressed="${on}" title="Take every copy tagged Embed out of this list (and One at a time). Press again to show them.">${on ? '<span class="tick" aria-hidden="true">✓</span>' : '<span class="qfx" aria-hidden="true">⊘</span>'}Hide embeds <span class="num">${n}</span></button>` : ''; })()}
     </div>
     ${state.fFilter === 'Removed' ? (() => { const rm = all.filter(c => passMain(c) && passStatus(c)), pp = rm.filter(c => c.removedBy).length, by = state.fRmBy || '';
-      return `<div class="qfrow rmby" aria-label="Removed by"><span class="qflabel">Removed by</span>${[['', 'Everyone', rm.length], ['you', 'You', rm.length - pp], ['pp', 'PageProof', pp]].map(([k, l, n]) => `<button class="qf${by === k ? ' on' : ''}" data-act="frmby" data-v="${k}" aria-pressed="${by === k}"${k === 'pp' ? ' title="Copies PageProof moved to Removed by itself (a weak Maybe nobody answered, not on their page, the photo was stopped). Look them over and Put back any it got wrong."' : ''}>${by === k ? '<span class="tick" aria-hidden="true">✓</span>' : ''}${l} <span class="num">${n}</span></button>`).join('')}</div>`; })() : ''}
+      return `<div class="qfrow rmby" aria-label="Removed by"><span class="qflabel">Removed by</span>${[['', 'Everyone', rm.length], ['you', 'You', rm.length - pp], ['pp', 'PageProof', pp]].map(([k, l, n]) => `<button class="qf${by === k ? ' on' : ''}" data-act="frmby" data-v="${k}" aria-pressed="${by === k}"${k === 'pp' ? ' title="Copies PageProof moved to Removed by itself (a weak Maybe nobody answered, not on their page, the photo was stopped). Look them over and Put back any it got wrong."' : ''}>${by === k ? '<span class="tick" aria-hidden="true">✓</span>' : ''}${l} <span class="num">${n}</span></button>`).join('')}</div>${whyLine(rm)}`; })() : ''}
     ${htLine(htB)}
     ${hiddenN && !state.showFilters ? `<div class="ctryline" role="status"><span class="ctrydot" aria-hidden="true"></span><span>Showing ${esc(FCD.countries.length ? FCD.countries.join(' and ').replace(/ and (?=.* and )/g, ', ') : 'no countries')} only${FCD.countries.length ? ' (and sites without a country ending, like .com)' : ''}. <b class="num">${plural(hiddenN, 'copy', 'copies')}</b> from other countries ${hiddenN === 1 ? 'is' : 'are'} hidden.</span><button class="linkbtn" data-act="togglefilters">Show them</button></div>` : ''}
     ${!social && state.fFilter !== 'Set aside' ? spamLine(spamCs) : ''}
@@ -1824,10 +1825,10 @@ V.found = async () => {
         <input id="pursueIn" type="text" class="chip" style="min-height:28px;min-width:180px" placeholder="dailymail.co.uk" aria-label="Site you can pursue"><button class="btn ghost sm" data-act="pursueadd">Add site</button>
         ${outSites.length ? `<span class="faint">Hidden by country:</span>${outSites.slice(0, 8).map(([b, n]) => `<button class="chip" style="cursor:pointer" data-act="pursuesite" data-v="${esc(b)}" title="We can pursue ${esc(b)}: show its ${n} ${n === 1 ? 'copy' : 'copies'}">${esc(b)} <span class="num faint">${n}</span> ＋</button>`).join('')}` : ''}
       </div></div>` : ''}
-    ${shownOn.length ? `<div class="showing" role="status"><span>Showing <b class="num">${rows.length}</b> of <b class="num">${all.filter(c => passStatus(c)).length}</b> ${esc(state.fFilter === 'All' ? '' : state.fFilter === 'Not finished' ? 'to send to legal' : state.fFilter.toLowerCase())} copies</span>${shownOn.map(([k, v]) => `<button class="stag" data-act="unfilter" data-v="${k}" title="Turn this filter off">${esc(v)} <span aria-hidden="true">✕</span></button>`).join('')}<button class="sclear" data-act="unfilter" data-v="all">Clear filters</button></div>` : ''}
+    ${shownOn.length && state.fFilter !== CANT_TAB ? `<div class="showing" role="status"><span>Showing <b class="num">${rows.length}</b> of <b class="num">${all.filter(c => passStatus(c)).length}</b> ${esc(state.fFilter === 'All' ? '' : state.fFilter === 'Not finished' ? 'to send to legal' : state.fFilter.toLowerCase())} copies</span>${shownOn.map(([k, v]) => `<button class="stag" data-act="unfilter" data-v="${k}" title="Turn this filter off">${esc(v)} <span aria-hidden="true">✕</span></button>`).join('')}<button class="sclear" data-act="unfilter" data-v="all">Clear filters</button></div>` : ''}
     ${recent.length ? `<div class="row activebar">
       <details class="justhid" style="margin-left:auto;max-width:100%"${state.justHidOpen ? ' open' : ''}><summary class="faint" style="cursor:pointer;text-align:right">Just hidden (${recent.length})</summary><div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:6px">${recent.map(h => `<button class="chip" style="cursor:pointer;text-decoration:line-through;text-decoration-color:var(--faint)" data-act="showsite" data-v="${esc(h)}" title="Show ${esc(h)} again">${esc(h)} <span style="text-decoration:none">↺</span></button>`).join('')}</div></details></div>` : ''}
-    <div class="cbody${state.fDense ? ' dense' : state.fLarge ? ' large' : ''}${state.fView === 'client' ? ' grp-client' : ''}${DMG_EMPTY ? ' nodmg' : ''}">${social && state.sView === 'accounts' || !rows.length ? '' : colHead(list)}${social && state.sView === 'accounts' ? accountsView(all.filter(c => passMain(c) && passStatus(c))) : body || (state.fFilter === 'New' && !active.length && state.fWhen === 'any' && state.fMatch === 'any' ? caughtUp(cnt('Stolen'), cnt('Check later')) : state.fFilter === 'Not finished' && !rows.length ? `<div class="cempty"><b>Every Stolen copy is sent to legal</b>A copy you mark Stolen waits here until you press Mark sent to legal in its panel.</div>` : state.fFilter === 'Check later' && !rows.length ? `<div class="cempty"><b>Nothing saved to check later</b>Not sure about a copy? Press Check later (or the C key) and it waits here, out of the New list, until you answer it.</div>` : `<div class="cempty"><b>Nothing matches</b>Try another tab, or clear a filter.</div>`)}</div>
+    <div class="cbody${state.fDense ? ' dense' : state.fLarge ? ' large' : ''}${state.fView === 'client' ? ' grp-client' : ''}${DMG_EMPTY ? ' nodmg' : ''}">${state.fFilter === CANT_TAB || social && state.sView === 'accounts' || !rows.length ? '' : colHead(list)}${state.fFilter === CANT_TAB ? await cantHtml() : social && state.sView === 'accounts' ? accountsView(all.filter(c => passMain(c) && passStatus(c))) : body || (state.fFilter === 'New' && !active.length && state.fWhen === 'any' && state.fMatch === 'any' ? caughtUp(cnt('Stolen'), cnt('Check later')) : state.fFilter === 'Not finished' && !rows.length ? `<div class="cempty"><b>Every Stolen copy is sent to legal</b>A copy you mark Stolen waits here until you press Mark sent to legal in its panel.</div>` : state.fFilter === 'Check later' && !rows.length ? `<div class="cempty"><b>Nothing saved to check later</b>Not sure about a copy? Press Check later (or the C key) and it waits here, out of the New list, until you answer it.</div>` : `<div class="cempty"><b>Nothing matches</b>Try another tab, or clear a filter.</div>`)}</div>
   </section>
   ${state.sis ? `<div class="bulk sis"><div style="flex:1 1 300px;min-width:0"><b>Same ${state.sis.same ? 'photo' : 'article'} on ${plural(state.sis.sites.length, 'sister site')} of ${esc(state.sis.owner)}</b><div style="font-size:13px;opacity:.85;overflow-wrap:anywhere">${esc(state.sis.sites.slice(0, 5).join(', '))}${state.sis.sites.length > 5 ? '…' : ''}</div></div><button class="btn" data-act="sisall">Mark ${state.sis.ids.length === 1 ? 'it' : 'all ' + state.sis.ids.length} stolen too</button><button class="btn" data-act="sisno">Not now</button></div>` : ''}
   ${state.picked.length ? `<div class="bulk float" role="toolbar" aria-label="Answer the picked copies"><b class="num">${state.picked.length} picked</b><i class="bsep" aria-hidden="true"></i><button class="bb stolen" data-act="bulk" data-v="stolen">Stolen</button><button class="bb licensed" data-act="bulk" data-v="licensed">Licensed</button><button class="bb" data-act="bulk" data-v="removed">Remove</button><button class="bb" data-act="bulk" data-v="later">Check later</button><button class="bb" data-act="bulkhide">${state.fTab === 'social' ? 'Hide accounts' : 'Hide sites'}</button><button class="bb x" data-act="clearpick" aria-label="Clear the picks" title="Clear">✕</button></div>` : ''}
@@ -2181,7 +2182,7 @@ async function undoLast() {
   toast('Undone: ' + h.label + '. It\'s back the way it was.');
   render(true);
 }
-function toastUndo(msg) { toast(msg, undoLast); }
+function toastUndo(msg, whyIds) { toast(msg, undoLast); if (whyIds) toastWhy(whyIds); }   // whyIds: copies you just removed (fc-cant.js)
 
 // "Stop searching this photo" (4.52): a client photo nobody wants searched any more. Keep
 // searching and the daily batch skip it from now on; the copies already found stay. Undo (U) or
@@ -2316,7 +2317,7 @@ async function drawerVerdict2(status, id, c) {
   if (typeof NX !== 'undefined') NX.showMore(c, status);    // next round pick 5
   // 2026-12-02 (Ben): Stolen works like Licensed, the next copy opens. No claim steps.
   if (state.open === id) state.open = nextId;
-  toastUndo(who + ' ' + VERB[status] + (status === 'stolen' && isSoc(c) && c.acct ? '. ' + c.acct.handle + ' is now a known account.' : '.') + (nextId ? ' Next copy opened.' : ''));
+  toastUndo(who + ' ' + VERB[status] + (status === 'stolen' && isSoc(c) && c.acct ? '. ' + c.acct.handle + ' is now a known account.' : '.') + (nextId ? ' Next copy opened.' : ''), status === 'removed' ? [id] : null);
   // 2026-12-02 (Ben, pick 2): the next copy's panel shows at once; the list follows a moment later.
   const fast = !sis && panelFast();
   if (fast) { await fast; listSoon(); } else await render(true);
@@ -2413,7 +2414,7 @@ Object.assign(ACTS, {
     if (!ids.length) { toast(plural(kept, 'Stolen copy', 'Stolen copies') + ' kept. Stolen copies are never removed in a group; open one to change its answer.'); render(true); return; }
     if (kept) setTimeout(() => toast(plural(kept, 'Stolen copy', 'Stolen copies') + ' left as they are. Only the other ' + plural(ids.length, 'copy', 'copies') + ' were removed.', undoLast), 2700);
     const saved = answerQuick(ids, v, plural(ids.length, 'copy', 'copies') + ' ' + VERB[v]);
-    toastUndo(plural(ids.length, 'copy', 'copies') + ' ' + VERB[v] + '.');
+    toastUndo(plural(ids.length, 'copy', 'copies') + ' ' + VERB[v] + '.', v === 'removed' && !kept ? ids : null);
     render(true); await saved;
   },
   bulkhide: async () => {
@@ -2484,7 +2485,7 @@ Object.assign(ACTS, {
     const saved = answerQuick([id], status, who + ' ' + VERB[status]);
     state.sis = sis;
     if (typeof NX !== 'undefined') NX.showMore(c, status);    // next round pick 5
-    toastUndo(who + ' ' + VERB[status] + (status === 'stolen' && isSoc(c) && c.acct ? '. ' + who + ' is now a known account.' : '.'));
+    toastUndo(who + ' ' + VERB[status] + (status === 'stolen' && isSoc(c) && c.acct ? '. ' + who + ' is now a known account.' : '.'), status === 'removed' ? [id] : null);
     // The row left at the click (dropRows); the list catches up a moment later, once for quick clicks in a row.
     if (sis || state.shown !== 'found') await render(true); else listSoon();
     await saved;
@@ -2493,7 +2494,7 @@ Object.assign(ACTS, {
   siteall: async v => {
     const [status, ...ids] = v.split('\n');
     const saved = answerQuick(ids, status, plural(ids.length, 'copy', 'copies') + ' ' + VERB[status]);
-    toastUndo(plural(ids.length, 'copy', 'copies') + ' ' + VERB[status] + '.');
+    toastUndo(plural(ids.length, 'copy', 'copies') + ' ' + VERB[status] + '.', status === 'removed' ? ids : null);
     render(true); await saved;
   },
   sisall: async () => {
@@ -2958,7 +2959,7 @@ V.review = async () => {
   const who = soc
     ? `<div class="sn"><h2>${c.acct ? acctHtml(c.acct) : '<span style="color:var(--warn)">Account not found yet</span>'}</h2><span class="hdl">${esc(postWord(c))} · found ${shortDate(c.firstSeen).replace(/^(Today|Yesterday)/, m => m.toLowerCase())}</span></div>`
     : `<div class="sn"><h2>${siteShown(c.site)}</h2><span class="hdl">${esc(FC.USE[c.use][0])} · found ${shortDate(c.firstSeen).replace(/^(Today|Yesterday)/, m => m.toLowerCase())}</span></div>`;
-  const tags = knownTag(c) + xGoneTag(c) + spamTag(c) + repeatTag(c) + flagWords(c);
+  const tags = knownTag(c) + xGoneTag(c) + spamTag(c) + repeatTag(c) + flagWords(c) + rmTag(c);
   const hasPct = c.pct >= 0 && c.pct != null;
   const match = `<div class="mbox ${c.match === 'same' ? 'same' : 'maybe'}">${hasPct ? `<div class="mn"><b class="num">${c.pct}%</b><span>lines up</span></div><div class="mbar"><i style="width:${c.pct}%"></i></div>` : '<div class="mbar none"></div>'}<span class="mpill">${c.match === 'same' ? 'Same photo' : 'Maybe the same'}</span></div>`;
   const chips = `<div class="cchips"><span class="cchip"><span class="cav" style="--h:${hue(c.clientName)}" aria-hidden="true">${esc(ini(String(c.clientName || '?').split(/\s+/).map(w => w[0]).join('')))}</span>${esc(c.clientName || 'Client unknown')}</span><span class="cchip plain">${RVI.pic} ${esc(c.photoName)}</span></div>`;
@@ -3023,7 +3024,7 @@ Object.assign(ACTS, {
       // 4.97: the next copy shows now; the answer is saved behind (Undo is ready at once).
       saved = answerQuick([c.id], v, c.site + ' ' + VERB[v]);
       if (state.rvHold === c.id) state.rvHold = '';
-      toastUndo(c.site + ' ' + VERB[v] + '.');
+      toastUndo(c.site + ' ' + VERB[v] + '.', v === 'removed' ? [c.id] : null);
       await render(true);
     } finally { answering = false; }
     await saved;
@@ -3054,6 +3055,8 @@ document.addEventListener('keydown', e => {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   // 4.15: holding a key down gives ONE answer, not one copy after another.
   if (e.repeat && (map[k] || k === 'u')) { e.preventDefault(); return; }
+  // 1 to 5: why you removed it, while the note asks (the pile keeps its own numbers).
+  if (/^[1-5]$/.test(k) && !(r === 'review' && state.rvTab === 'grid') && whyOpen()) { e.preventDefault(); whyOpen().querySelectorAll('[data-why]')[+k - 1].click(); return; }
   if (k === 'u' && HIST.length && ['found', 'review'].includes(r)) { e.preventDefault(); undoLast(); return; }
   if (r === 'found' && state.open) {
     if (k === 'Escape') { state.open = ''; drawPanel(); return; }

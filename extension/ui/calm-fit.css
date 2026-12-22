@@ -158,3 +158,24 @@
 .kyr-g u.hi{opacity:1}
 .kyr-g em{font-style:normal;color:var(--muted)}
 .kyr-s{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+/* Copies found: Could not check, and the reasons after Remove (2026-12-22) */
+.content:has(#cantNote,#cantEmpty) :is(.qfrow,.ctryline,.spamline){display:none}
+.cbody .crow.cantrow::after{display:none}
+.content:has(> .drawer) .toolbar.tidy .tabs.ansbar{flex-wrap:wrap;gap:0 18px}
+@media (max-width:1700px){.content:has(> .drawer) .toolbar.tidy .tabs.ansbar{gap:0 8px}.content:has(> .drawer) .toolbar.tidy .tabs.ansbar button{font-size:14px}.content:has(> .drawer) .toolbar.tidy .tabs.ansbar button span{margin-left:2px}}
+.cantnote{padding:12px 16px;font-size:13px;color:var(--muted);border-bottom:1px solid var(--line)}
+.crow.cantrow{grid-template-columns:auto minmax(0,1fr) minmax(150px,240px) auto;cursor:default}
+.cantrow .cpair{display:flex;gap:6px}
+.cantrow .cpair>*{width:84px;height:60px;border-radius:6px;object-fit:cover;background:var(--sunk)}
+.cantrow .nopic{display:grid;place-items:center;font-size:12px;color:var(--muted)}
+.cantwhy{display:grid;gap:2px;font-size:13px;color:var(--muted)}
+.cantwhy b{font-weight:600;color:var(--ink)}
+.cantrow .acts{display:flex;gap:8px}
+@media (max-width:1100px){.crow.cantrow{grid-template-columns:auto minmax(0,1fr)}.cantrow .cantwhy,.cantrow .acts{grid-column:1/-1}}
+.toast.why{max-width:min(860px,calc(100vw - 32px))}
+/* a copy is open beside the list: the note stays left of it, so the answer buttons stay free */
+@media (min-width:1180px){.toast.why.beside{left:var(--tw-x);max-width:var(--tw-w)}}
+.toast .twhy{display:flex;align-items:center;justify-content:center;gap:6px 8px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+.toast .twhy .btn{min-height:28px;height:28px;padding:0 10px;gap:6px;font-size:13px}
+.toast .twhy kbd{font:inherit;font-size:12px;color:var(--muted)}
+.whyline{display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;padding:8px 0;font-size:13px;color:var(--muted)}

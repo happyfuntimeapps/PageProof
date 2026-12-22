@@ -107,7 +107,9 @@ async function readAcctInfoNow(acct) {
     // Entity finder pick 8: Instagram accounts with a Stolen copy also get "About this account" read.
     const ent = FCD && FCD.accts && FCD.accts.get(acct.key);
     const igAbout = acct.plat === 'instagram.com' && !!ent && ent.copies.some(x => x.status === 'stolen');
-    const pages = await PP_SOCIAL.readProfile(acct, { igAbout });
+    // Improvement pick 7: X accounts with a Stolen copy get their "About this account" page read too.
+    const xAbout = isXAcct(acct) && !!ent && ent.copies.some(x => x.status === 'stolen');
+    const pages = await PP_SOCIAL.readProfile(acct, { igAbout, xAbout });
     // Paused or switched off half way: nothing is saved, so this account is read again after Resume.
     if (PP_SOCIAL.halt.on) return null;
     const f = PP_SOCIAL.profileFacts(acct, pages);
@@ -122,6 +124,13 @@ async function readAcctInfoNow(acct) {
     // A failed read keeps what was known before (with its date).
     all[acct.key] = f.ok ? f : { ...(was && was.ok ? was : {}), ok: !!(was && was.ok), failAt: f.at, at: was && was.ok ? was.at : f.at, tries: ((was && was.tries) || 0) + 1 };
     if (igAbout) { all[acct.key].igAboutTry = f.at; if (f.ok && pages.some(p => p.about)) all[acct.key].igAboutAt = f.at; else if (was && was.igAboutAt) all[acct.key].igAboutAt = was.igAboutAt; }
+    if (xAbout) {
+      const got = pages.some(p => p.kind === 'transparency' && /based in/i.test(PP_SOCIAL.xAboutText(p.text)));
+      all[acct.key].xAboutTry = f.at;
+      if (f.ok && got) all[acct.key].xAboutAt = f.at;
+      // Not read this time: what X said before stands.
+      else if (was && was.xAboutAt) { all[acct.key].xAboutAt = was.xAboutAt; if (was.country) all[acct.key].country = was.country; }
+    }
     await FC.meta.set('acctInfo', all);
     if (FCD) FCD.acctInfo = all;
     FCD_STALE = true;
@@ -205,6 +214,7 @@ async function acctOnOpen(c) {
 }
 // Entity finder pick 8: a Stolen Instagram account whose "About this account" wasn't read yet (tried at most once a week).
 const igAboutDue = (e, i) => e.acct.plat === 'instagram.com' && !!i && i.ok && !i.igAboutAt && !(i.igAboutTry && Date.now() - Date.parse(i.igAboutTry) < 7 * 864e5) && e.copies.some(x => x.status === 'stolen');
+const xAboutDue = (e, i) => isXAcct(e.acct) && !!i && i.ok && !i.xAboutAt && !(i.xAboutTry && Date.now() - Date.parse(i.xAboutTry) < 7 * 864e5) && e.copies.some(x => x.status === 'stolen');
 const infoSay = v => api.storage.local.set({ fcAcctRead: { ...v, beat: Date.now() } }).catch(() => {});
 async function infoQueue() {
   if (infoQueueOn || !FCD) return;
@@ -219,7 +229,7 @@ async function infoQueue() {
       // Accounts with new copies first, then the rest; each account once.
       // Only accounts with a copy still waiting for your answer (answered and removed ones are skipped;
       // opening a copy reads its account then, see acctOnOpen).
-      const due = [...FCD.accts.values()].filter(e => !INFO_BUSY.has(e.key) && ((e.copies.some(x => x.status === 'new') && infoDue(info[e.key], e.acct)) || igAboutDue(e, info[e.key])));
+      const due = [...FCD.accts.values()].filter(e => !INFO_BUSY.has(e.key) && ((e.copies.some(x => x.status === 'new') && infoDue(info[e.key], e.acct)) || igAboutDue(e, info[e.key]) || xAboutDue(e, info[e.key])));
       if (!due.length) { await infoSay({ state: 'done', done }); break; }
       const ok = await FC.quietOK();
       if (!ok.ok) { infoHeld = true; await infoSay({ state: 'held', why: ok.why, done, total: done + due.length }); await infoWait(); continue; }
@@ -465,6 +475,7 @@ function acctAbout(c) {
   if (i.created) rows.push(['Created', i.created]);
   if (i.oldNames && i.oldNames.length) rows.push(['Old names', i.oldNames.join(', ')]);
   if (i.igAboutAt) rows.push(['About this account', 'Read from Instagram ' + fmtDate(i.igAboutAt)]);
+  if (i.xAboutAt) rows.push(['About this account', 'Country read from X ' + fmtDate(i.xAboutAt)]);
   if (i.website) rows.push(['Website', i.website + (i.shop ? ' (sells things)' : '')]);
   if (i.email) rows.push(['Email', i.email]);
   if (i.phone) rows.push(['Phone', i.phone]);
@@ -597,7 +608,7 @@ function socLine(c) {
   return `<div class="l1 soc">${platBadge(c)}${a ? acctHtml(a) : '<b class="nofind">Account not found yet</b>'}<span class="pkind">${esc(postWord(c))}</span>${c.status !== 'new' ? tagFor(c) : ''}${typeof clRowTag === 'function' ? clRowTag(c) : ''}${typeof limTag === 'function' ? limTag(c) : ''}${rpTags(c)}${typeof ppFrameTag === 'function' ? ppFrameTag(c) : ''}
     ${a && c.repeat && c.status === 'new' ? `<span class="tag bad" title="You marked this account stolen before">Marked stolen ${c.repeat === 1 ? 'once' : c.repeat + ' times'} before</span>` : ''}
     ${a ? acctBadges(c) : ''}
-    ${!a ? `<button class="btn sm ghost setacct" data-act="openacct" data-v="${esc(c.id)}">Set account</button>` : a.sure === 'likely' ? '<span class="tag warn" title="Read from the page\'s text. Check it once.">Account: likely</span>' : ''}${sigIcons(c)}</div>`;
+    ${!a ? `<button class="btn sm ghost setacct" data-act="openacct" data-v="${esc(c.id)}">Set account</button>` : a.sure === 'likely' ? '<span class="tag warn" title="Read from the page\'s text. Check it once.">Account: likely</span>' : ''}${sigIcons(c)}${typeof rmTag === 'function' ? rmTag(c) : ''}</div>`;
 }
 // Websites tab: a website showing an embedded social post names the account.
 const embedTag = c => c.pf && Array.isArray(c.pf.embeds) && c.pf.embeds.length ? `<span class="tag grey" title="${esc(c.pf.embeds.map(e => e.handle).join(', '))}">Embedded post by ${esc(c.pf.embeds[0].handle)}${c.pf.embeds.length > 1 ? ' +' + (c.pf.embeds.length - 1) : ''}</span>` : '';
@@ -703,7 +714,7 @@ function accountsView(rows) {
     const i = infoOf(first), vk = verOf(first), vt = V_KIND[vk] ? `<span title="${esc(V_KIND[vk][1] + ': ' + V_KIND[vk][2])}">${vIcon(vk, 17)}</span>` : vk === 'no' ? '<span class="faint">No</span>' : '<span class="faint">?</span>';
     const status = allowed(a.key) ? '<span class="tag ok">Approved</span>' : st ? '<span class="tag bad">Known stolen</span>' : '<span class="tag grey">Watching</span>';
     return `<tr class="arow" data-act="acctonly" data-v="${esc(a.key)}"><td>${platBadge(first)} ${acctHtml(a)}${others.length || linked.length ? ` <span class="faint" style="font-size:12px">+ ${esc([...others, ...linked].map(k => (FCD.accts.get(k) || { acct: { handle: k } }).acct.handle + ' on ' + PP_SOCIAL.platform((FCD.accts.get(k) || {}).site || k.split('/')[0]).name).join(', '))}</span>` : ''}</td>
-      <td class="num">${i && i.ok && i.followers != null ? PP_SOCIAL.shortNum(i.followers) : '<span class="faint">?</span>'}</td><td>${vt}</td><td>${i && i.ok && i.type ? esc(i.type) + (i.typeSure === 'guess' ? ' <span class="faint">(guess)</span>' : '') : '<span class="faint">Not known</span>'}${i && i.company ? '<br><span class="faint" style="font-size:12px">' + esc(i.company) + '</span>' : ''}</td><td>${i && i.country ? esc(i.country) : '<span class="faint">?</span>'}</td>
+      <td class="num">${i && i.ok && i.followers != null ? PP_SOCIAL.shortNum(i.followers) : '<span class="faint">?</span>'}</td><td>${vt}</td><td>${i && i.ok && i.type ? esc(i.type) + (i.typeSure === 'guess' ? ' <span class="faint">(guess)</span>' : '') : '<span class="faint">Not known</span>'}${i && i.company ? '<br><span class="faint" style="font-size:12px">' + esc(i.company) + '</span>' : ''}</td><td>${i && i.country ? esc(i.country) + (i.xAboutAt ? '<br><span class="faint" style="font-size:12px">From X\'s "About this account"</span>' : '') : '<span class="faint">?</span>'}</td>
       <td class="num">${e.xs.length}</td><td class="num">${e.xs.filter(x => x.status === 'new').length}</td><td class="num">${st}</td><td>${esc(clients.slice(0, 2).join(', '))}${clients.length > 2 ? ' +' + (clients.length - 2) : ''}</td><td>${status}</td>
       <td><a class="btn ghost sm" href="${safeUrl(a.url)}" target="_blank" rel="noreferrer" data-act="openlink" aria-label="Open ${esc(a.handle)}">${ic('ext', 14)}</a></td></tr>`;
   };

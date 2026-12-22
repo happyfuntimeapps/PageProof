@@ -1343,6 +1343,7 @@ async function scoreLinkInner(p, l, seen, setTb, getTb) {
     // ("Picture blocked"), read their page once (signed out, like anyone visiting) and check its
     // own pictures: the share picture first, then the pictures in the article.
     if (await ownPageCheck(l, p)) return;
+    if (!l.cw) l.cw = tb || l.thumb ? 'picblocked' : 'noread';
     l.pct = -1; l.sv = SCORE_VERSION;
   }
 }
@@ -1457,13 +1458,19 @@ async function exactOnPage(p, l) {
 async function ownPageCheck(l, p) {
   let social = false;
   try { social = !!(globalThis.PP_SOCIAL && PP_SOCIAL.isSocial(new URL(l.url).hostname)); } catch (e) { return false; }
+  // l.cw: why it could not be checked, for Copies found › Could not check (pp-cant.js).
+  l.cw = social ? 'signin' : 'noread';
   const t0 = Date.now();
   let best = null, bestUrl = '', bw = 0, bh = 0;
   try {
-    const { html, final } = await readTheirPage(l.url);
+    const { html, final, status } = await readTheirPage(l.url);
+    if (!social && [401, 403, 429, 451, 503].includes(status)) l.cw = 'blocked';
+    if (status === 404 || status === 410) l.cw = 'gone';
     if (!html) { PP_STATS.add('job.own.n'); PP_STATS.add('job.own.fail'); return false; }
     const doc = new DOMParser().parseFromString(ppInertHtml(html), 'text/html');
-    for (const u of pagePictures(doc, final, social).slice(0, 4)) {
+    const own = pagePictures(doc, final, social).slice(0, 4);
+    if (!social) l.cw = own.length ? 'picblocked' : 'nopics';
+    for (const u of own) {
       if (R.stop && !BG) break;
       const pic = await fetchPicture(u);
       if (!pic) continue;
@@ -1472,7 +1479,7 @@ async function ownPageCheck(l, p) {
       freePic(pic);
       if (['same', 'maybe'].includes(baseVerdict({ ...m }))) break;
     }
-  } catch (e) { if (!e || e.message !== 'paced') PP_STATS.site(l.url, 'f'); }
+  } catch (e) { if (!social) l.cw = e && e.message === 'paced' ? 'rest' : 'noanswer'; if (!e || e.message !== 'paced') PP_STATS.site(l.url, 'f'); }
   PP_STATS.time('job.own', Date.now() - t0);
   if (!best) { PP_STATS.add('job.own.n'); PP_STATS.add('job.own.fail'); return false; }
   PP_STATS.add('job.own.n'); PP_STATS.add('job.own.ok');
@@ -2021,9 +2028,12 @@ function maybeIngest(p) {
   if (cropWanted(p, links)) { cropRun(p); return; }
   p.ingested = true;
   const done = job.engines.filter(e => p.runs[e].state === 'done');
+  // Google's exact matches that could not be compared go to Copies found › Could not check.
+  const cant = p.links.filter(l => l.gx && verdict(l) === 'cant' && l.pct !== null && l.cw !== 'gone' && !l.sells && !userNo(l) && !isRejected(p, l) && !RS_LISTS.isHidden(l.site, l.url) && !(typeof RS_FORUM !== 'undefined' && RS_FORUM.is(l.site, l.url)))
+    .map(l => ({ ...l, cw: l.pct >= 0 ? 'small' : l.cw }));
   INGESTING.add(p);
   const cropped = p.crop === 'done' ? { found: links.filter(l => l.crop).length } : null;
-  FC.ingest(p, links, BY[job.kind] || 'a search', { engines: done, owe: job.engines.filter(e => p.runs[e].refused || p.runs[e].hiccup || (p.netDown && noAns(e))), oweTried: job.engines.filter(e => p.runs[e].refused || p.runs[e].hiccup), crop: cropped }).then(r => { statPhoto(p, r && r.fresh || 0); if (!p.healthNoted) { p.healthNoted = true; return FC.engineResults(health, r.photo.id, !links.length, whys); } })
+  FC.ingest(p, links, BY[job.kind] || 'a search', { engines: done, owe: job.engines.filter(e => p.runs[e].refused || p.runs[e].hiccup || (p.netDown && noAns(e))), oweTried: job.engines.filter(e => p.runs[e].refused || p.runs[e].hiccup), crop: cropped }).then(async r => { if (r && r.photo && typeof PP_CANT !== 'undefined') await PP_CANT.add(r.photo, cant, links).catch(() => {}); return r; }).then(r => { statPhoto(p, r && r.fresh || 0); if (!p.healthNoted) { p.healthNoted = true; return FC.engineResults(health, r.photo.id, !links.length, whys); } })
     .catch(err => { p.ingested = false; console.warn('PageProof: could not add the copies', err); })
     .then(() => alikeCheck(p))
     .finally(() => { INGESTING.delete(p); saveJob(); autoDone(); });
