@@ -12,6 +12,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.goto(url('app.html#help')); await page.waitForTimeout(800);
   await page.evaluate(() => chrome.storage.local.set({ ppSetupDone: true, ppTourDone: true, ppSeenVersion: chrome.runtime.getManifest().version, ppReconnectVer: chrome.runtime.getManifest().version, fcDrive: { label: 'H:\\Shared drives', done: true } }));
   await page.goto(url('app.html#bigtest')); await page.waitForTimeout(1500);
+  await page.click('#fwMore summary').catch(() => {});             // folded away under Search fewer photos (2026-12-21)
   ok(await page.isVisible('#btStart [data-act="btpick"]'), 'The test page opens with Pick the test folder');
   // A made-up 150-frame shoot: 5 moments of 30 frames each (drawn here), one frame in a Selects folder.
   const r = await page.evaluate(async () => {

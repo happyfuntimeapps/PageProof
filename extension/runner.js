@@ -280,7 +280,7 @@ async function step() {
   // Big shoots test with "Test goes first" on (2026-12-04, Ben's pick 5): Keep searching starts
   // nothing new while that test searches. It carries on by itself when the test is done.
   if (BG.id && BG.bt && ((await api.storage.local.get('fcTestFirst')).fcTestFirst || []).includes(BG.bt)) {
-    return status(S.jobs.length ? 'running' : 'fifty', 'Keep searching is waiting: a Big shoots test goes first' + (BG.text ? ' (' + BG.text + ')' : '') + '. It starts again by itself when the test is done.', { current: firstCurrent() });
+    return status(S.jobs.length ? 'running' : 'fifty', 'Keep searching is waiting: ' + (BG.bt.startsWith('fewer:') ? 'the test of ' + BG.bt.slice(6) : 'a Big shoots test') + ' goes first' + (BG.text ? ' (' + BG.text + ')' : '') + '. It starts again by itself when the test is done.', { current: firstCurrent() });
   }
   const hw = await ppHardware();
   const most = big || (hw.limits.tabs || 1) < 2 ? 1 : 2;
@@ -529,6 +529,7 @@ function bgDone() {
   Object.assign(BG, { id: null, frame: null, text: '', bt: '' });
   S.bgSkip = new Set();
   btTold(id).catch(e => console.warn('PageProof big shoots test notice:', e));
+  fewTold(id).catch(e => console.warn('PageProof client test notice:', e));
   $('big').hidden = true;
   api.storage.local.set({ fcFifty: { id, beat: 0, running: false } }).catch(() => {});
   FC.backupCopiesSoon();
@@ -545,6 +546,16 @@ async function btTold(jobId) {
   api.notifications.create('btDone:' + x.t.id, { type: 'basic', iconUrl: api.runtime.getURL('icons/icon128.png'), title: x.smart ? 'PageProof · Big shoots test: Smart side done' : 'PageProof · Big shoots test finished',
     message: (x.t.hide ? 'Test shoot' : x.t.name || x.t.folder || 'Test shoot') + ': ' + PP_BIGTEST.headline(x.r) + ' Click to open the report.', priority: 1 });
 }
+// Search fewer photos (2026-12-21): after each shoot of a client's test, look if the answer is clear.
+// If so the rest of the test is not searched, and a notice says what came out.
+async function fewTold(jobId) {
+  if (typeof PP_FEWER === 'undefined' || !jobId) return;
+  const job = await RS_DB.get('jobs', jobId).catch(() => null);
+  if (!job || !job.fewer) return;
+  const x = await PP_FEWER.testCheck(job.fewer.client);
+  if (!x || !x.now || !api.notifications) return;
+  api.notifications.create('fwDone:' + job.fewer.client, { type: 'basic', iconUrl: api.runtime.getURL('icons/icon128.png'), title: 'PageProof · Test of ' + job.fewer.client + ' finished', message: PP_FEWER.testLine(x.r, true) + ' Click to open it.', priority: 1 });
+}
 // 4.126 (Ben's pick 2): a big search that skipped a search site because it rested goes back in
 // the line once the rest is over (2 minutes after), and searches only that site's skipped photos.
 // Their new finds are added like any others. At most 3 times for one search; never after Stop.
@@ -558,8 +569,8 @@ async function restRetryDue() {
     const job = await RS_DB.get('jobs', r.job).catch(() => null);
     // Big shoots test searches (2026-12-04, Ben): every photo that missed a resting site is searched
     // with it again when the rest is over, as often as it takes, at the normal pace from then on.
-    if (!job || job.stoppedAt || (job.restRetry || 0) >= (job.bigTest ? 20 : 3) || !(job.engines || []).includes(r.engine)) continue;
-    if (job.bigTest) job.speed = 'normal';
+    if (!job || job.stoppedAt || (job.restRetry || 0) >= (job.bigTest || job.fewer ? 20 : 3) || !(job.engines || []).includes(r.engine)) continue;
+    if (job.bigTest || job.fewer) job.speed = 'normal';
     let n = 0;
     for (const p of job.pics) {
       const run = p.runs && p.runs[r.engine];
@@ -591,7 +602,7 @@ async function bgNext() {
       // 4.42: Keep searching carries on (at half speed) and leaves this search's photos alone.
       S.bgSkip = new Set(job.pics.map(p => p.fcId).filter(Boolean));
       if ((await api.storage.local.get('fcPause')).fcPause) return;
-      Object.assign(BG, { id, since: Date.now(), text: '', bt: (job.bigTest && job.bigTest.id) || '' });
+      Object.assign(BG, { id, since: Date.now(), text: '', bt: (job.bigTest && job.bigTest.id) || (job.fewer && 'fewer:' + job.fewer.client) || '' });
       const f = document.createElement('iframe');
       f.src = 'revsearch.html?job=' + encodeURIComponent(id) + '&bg=1';
       f.title = 'Big search'; f.style.display = 'none';

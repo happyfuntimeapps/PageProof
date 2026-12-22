@@ -35,7 +35,7 @@ const PP_CRUMBS = {
   home: 'Home', tools: 'Tools', capture: 'Evidence › Overview', search: 'New search', searches: 'All searches', found: 'All copies found',
   review: 'One at a time', clients: 'Clients and photos', folders: 'Client folders', photos: 'Clients and photos', owners: 'Site owners',
   who: 'Who\'s behind this site', keep: 'Keep searching', connect: 'Connect your photos', weekly: 'Evidence › Weekly summary', tocapture: 'Evidence › All evidence',
-  inspect: 'Tools › Inspect a photo', compare: 'Tools › Compare two photos', markup: 'Tools › Mark up a copy', training: 'Tools › Training round', bigtest: 'Tools › Big shoots test', files: 'Tools › Open or convert files',
+  inspect: 'Tools › Inspect a photo', compare: 'Tools › Compare two photos', markup: 'Tools › Mark up a copy', training: 'Tools › Training round', bigtest: 'Tools › Search fewer photos', files: 'Tools › Open or convert files',
   openfiles: 'Tools › Open or convert files', library: 'Evidence › All evidence', verify: 'Tools › Verify a pack', browser: 'Toolbar', settings: 'Settings',
   hidden: 'Settings › Site lists', computer: 'Settings › Searching', whatsnew: 'Settings › Help and about › What\'s new', health: 'Settings › Health', stats: 'Settings › Health › Stats', skipped: 'Skipped photos', setup: 'First-time setup', help: 'Settings › Help and about'
 };

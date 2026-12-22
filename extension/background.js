@@ -1408,5 +1408,6 @@ if (api.notifications) {
     if (id === 'fcDrive') api.tabs.create({ url: api.runtime.getURL('app.html#keep') });
     if (id.startsWith('fcEngine:')) api.tabs.create({ url: api.runtime.getURL('app.html#health') });
     if (id.startsWith('btDone:')) api.tabs.create({ url: api.runtime.getURL('app.html#bigtest?id=' + encodeURIComponent(id.slice(7))) });
+    if (id.startsWith('fwDone:')) api.tabs.create({ url: api.runtime.getURL('app.html#bigtest?test=' + encodeURIComponent(id.slice(7))) });
   });
 }

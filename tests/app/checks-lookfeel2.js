@@ -34,7 +34,8 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   await page.click('#pdTile'); await page.waitForSelector('#pdtUrl'); await page.waitForTimeout(200);
   ok(await page.evaluate(() => document.activeElement.id === 'pdtUrl' && document.getElementById('pdTile').getAttribute('aria-expanded') === 'true'), 'Post date finder opens its paste box, ready to type');
   // 13 the Big shoots test form
-  await open('bigtest', '#btStart');
+  await open('bigtest', '#fwMore');
+  await page.click('#fwMore summary'); await page.waitForSelector('#btStart', { state: 'visible' });
   ok(await page.evaluate(() => { const l = document.querySelector('#btStart .btul').getBoundingClientRect(), r = document.querySelector('#btStart .btradios').getBoundingClientRect(), c = document.getElementById('btStart').getBoundingClientRect(); return r.left > l.right && r.right > c.right - 60 && c.height < 520; }), 'Big shoots test: steps on the left, choices on the right');
   // 15 Large rows
   await open('found', '.frow.crow');

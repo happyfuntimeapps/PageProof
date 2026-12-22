@@ -586,7 +586,7 @@ async function onCaptcha(t) {
     setTimeout(() => { if (t.captcha && R.tasks.has(t.tabId)) { hideSearchWindow(t.tabId, false); t.captcha = false; restAfterRobot(t, true); } }, AUTO_ASK_MS);
     return;
   }
-  if (job.auto || job.bigTest) return restAfterRobot(t);
+  if (job.auto || job.bigTest || job.fewer) return restAfterRobot(t);
   askYou(t);
 }
 const AUTO_ASK_MS = 5 * 60000;
