@@ -20,7 +20,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     const S = PP_VERDICT.score, l = { pct: 98, inl: 300, tiles: 120, str: 0.95, mid: 0.9, n: 312, cov: 0.1, skew: 0 };
     const W = 1200, H = 800, box = [380, 120, 400, 400];
     let s = 5; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    const shapes = (g, w, h, n, big) => { for (let i = 0; i < n; i++) { g.fillStyle = `hsl(${rnd() * 360},65%,${15 + rnd() * 70}%)`; g.beginPath(); g.ellipse(rnd() * w, rnd() * h, 4 + rnd() * big, 4 + rnd() * big, rnd() * 3, 0, 7); g.fill(); } };
+    const shapes = (g, w, h, n, big) => { for (let i = 0; i < n; i++) { const x = rnd() * w, y = rnd() * h, r = 4 + rnd() * big, hue = rnd() * 360, l = 25 + rnd() * 50, f = g.createLinearGradient(x - r, y - r, x + r, y + r); f.addColorStop(0, `hsl(${hue},65%,${l - 22}%)`); f.addColorStop(1, `hsl(${hue},65%,${l + 22}%)`); g.fillStyle = f; g.beginPath(); g.ellipse(x, y, r, 4 + rnd() * big, rnd() * 3, 0, 7); g.fill(); } };
     const art = new OffscreenCanvas(800, 800); { const g = art.getContext('2d'); g.fillStyle = '#c96'; g.fillRect(0, 0, 800, 800); shapes(g, 800, 800, 350, 45); }
     const A = new OffscreenCanvas(W, H); { const g = A.getContext('2d'); g.fillStyle = '#223'; g.fillRect(0, 0, W, H); shapes(g, W, H, 500, 30);
       // the artwork as a camera sees it: drawn in thin strips that bow by up to 3 pixels
@@ -68,24 +68,24 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   // 3. Copies found before this version: checked once more, only the ones that can be artwork.
   const k = await page.evaluate(async () => {
     const W = 1200, H = 800; let s = 9; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    const shapes = (g, w, h, n, big) => { for (let i = 0; i < n; i++) { g.fillStyle = `hsl(${rnd() * 360},65%,${15 + rnd() * 70}%)`; g.beginPath(); g.ellipse(rnd() * w, rnd() * h, 4 + rnd() * big, 4 + rnd() * big, rnd() * 3, 0, 7); g.fill(); } };
+    const shapes = (g, w, h, n, big) => { for (let i = 0; i < n; i++) { const x = rnd() * w, y = rnd() * h, r = 4 + rnd() * big, hue = rnd() * 360, l = 25 + rnd() * 50, f = g.createLinearGradient(x - r, y - r, x + r, y + r); f.addColorStop(0, `hsl(${hue},65%,${l - 22}%)`); f.addColorStop(1, `hsl(${hue},65%,${l + 22}%)`); g.fillStyle = f; g.beginPath(); g.ellipse(x, y, r, 4 + rnd() * big, rnd() * 3, 0, 7); g.fill(); } };
     const art = new OffscreenCanvas(800, 800); { const g = art.getContext('2d'); g.fillStyle = '#c96'; g.fillRect(0, 0, 800, 800); shapes(g, 800, 800, 350, 45); }
     const A = new OffscreenCanvas(W, H); { const g = A.getContext('2d'); g.fillStyle = '#223'; g.fillRect(0, 0, W, H); shapes(g, W, H, 500, 30); for (let y = 0; y < 400; y++) g.drawImage(art, 0, y * 2, 800, 2, 380 + 3 * Math.sin(y / 60), 120 + y, 400, 1); }
     const crop = new OffscreenCanvas(480, 480); crop.getContext('2d').drawImage(A, 340, 80, 480, 480, 0, 0, 480, 480);
     const jpg = c => c.convertToBlob({ type: 'image/jpeg', quality: 0.9 });
-    const pics = { a1: await jpg(art), a2: await jpg(art), a3: await jpg(crop) }, ours = await jpg(A);
+    const pics = { a1: await jpg(art), a2: await jpg(art), a3: await jpg(crop), a4: await jpg(art) }, ours = await jpg(A);
     for (const c of await FC.allCopies()) if (c.status === 'new') { c.status = 'licensed'; await FC.DB.put('copies', c); }
     const base = await FC.DB.get('copies', 'big');
-    for (const id of ['a1', 'a2', 'a3']) { const c = Object.assign({}, base, { id, url: 'https://example-music.com/' + id, key: 'example-music.com/' + id, status: 'new', removedBy: '', cov: undefined, img: 'https://example-music.com/' + id + '.jpg', w: 500, h: 500 }); if (id === 'a2') c.cut = { r: 0.2 }; await FC.DB.put('copies', c); }
+    for (const id of ['a1', 'a2', 'a3', 'a4']) { const c = Object.assign({}, base, { id, url: 'https://example-music.com/' + id, key: 'example-music.com/' + id, status: 'new', removedBy: '', cov: undefined, img: 'https://example-music.com/' + id + '.jpg', w: 500, h: 500 }); if (id === 'a2') c.cut = { r: 0.2 }; if (id === 'a4') c.cut = { t: 0.25, l: 0.3 }; await FC.DB.put('copies', c); }
     const asked = [], f0 = window.fetch;
     window.fetch = async (u, o) => { const m = /example-music\.com\/(a\d)\.jpg/.exec(String(u && u.url || u)); if (!m) return f0(u, o); asked.push(m[1]); return new Response(pics[m[1]], { headers: { 'content-type': 'image/jpeg' } }); };
     FC.fileFor = async () => ours;
     await FC_PREV.artRecheck(); await FC_PREV.artRecheck(); window.fetch = f0;
-    const c = id => FC.DB.get('copies', id), one = await c('a1'), two = await c('a2'), three = await c('a3');
-    return { asked: asked.join(), a1: one.status + '/' + one.removedBy + '/' + one.art, a2: two.status, a3: three.status + '/' + three.match + '/' + (three.cov > 0.2 && three.cov < 0.3) };
+    const c = id => FC.DB.get('copies', id), one = await c('a1'), two = await c('a2'), three = await c('a3'), four = await c('a4');
+    return { asked: asked.join(), a1: one.status + '/' + one.removedBy + '/' + one.art, a2: two.status, a4: four.status, a3: three.status + '/' + three.match + '/' + (three.cov > 0.2 && three.cov < 0.3) };
   }).catch(e => ({ err: String(e) }));
-  ok(k.a1 === 'removed/checker/1' && k.a3 === 'new/same/true', 'a copy found before this version that is only the artwork moves to Set aside, a real cut-out stays: ' + j(k));
-  ok(k.a2 === 'new' && k.asked === 'a1,a3', 'each is downloaded once, and one known to show most of the photo not at all: ' + j(k));
+  ok(k.a1 === 'removed/checker/1' && k.a4 === 'removed' && k.a3 === 'new/same/true', 'a copy found before this version that is only the artwork moves to Set aside, a real cut-out stays: ' + j(k));
+  ok(k.a2 === 'new' && k.asked === 'a1,a3,a4', 'each is downloaded once, and one known to show most of the photo not at all: ' + j(k));
   await ctx.close();
   console.log(fails ? `\n${fails} check(s) failed` : '\nAll checks passed');
   process.exit(fails ? 1 : 0);

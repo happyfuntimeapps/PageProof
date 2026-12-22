@@ -1017,13 +1017,59 @@ const PP_ALIGN = (() => {
     }
     return n;
   }
+  // Ben, 2026-12-22: "the things around a logo matter a lot too". A band's logo on the stage screen,
+  // straight on, sits on the photo as exactly as a real cut-out, so only what is around it can tell.
+  // Looks at every small square of your whole photo with real detail: is it printed graphics (two
+  // flat colours: a logo, lettering) or scene (people, instruments, a room), and does the copy show it?
+  function around(Abm, Bbm, T) {
+    const f = Math.min(1, 480 / Math.max(Abm.width, Abm.height)), a = grayAt(Abm, f), rb = render(Bbm, T, a.w, a.h, f), w = a.w, h = a.h;
+    const s = blur(a, 2), hp = new Float32Array(w * h); for (let i = 0; i < hp.length; i++) hp[i] = a.g[i] - s.g[i];
+    const S = 10, N = S * S, vals = new Float32Array(N), n = { logoIn: 0, sceneIn: 0, logoOut: 0, sceneOut: 0 };
+    for (let ty = 0; ty + S <= h; ty += S) for (let tx = 0; tx + S <= w; tx += S) {
+      let k = 0, sa = 0, saa = 0, seen = 0, xx = 0, yy = 0, xy = 0;
+      for (let y = ty; y < ty + S; y++) for (let x = tx; x < tx + S; x++) {
+        const i = y * w + x, p = hp[i]; vals[k++] = a.g[i]; sa += p; saa += p * p; seen += rb.m[i] ? 1 : 0;
+        if (x > 0 && y > 0 && x < w - 1 && y < h - 1) { const gx = hp[i + 1] - hp[i - 1], gy = hp[i + w] - hp[i - w]; xx += gx * gx; yy += gy * gy; xy += gx * gy; }
+      }
+      const va = saa / N - (sa / N) ** 2, tr = xx + yy, dt = Math.sqrt((xx - yy) ** 2 + 4 * xy * xy);
+      if (va < 20 || (tr - dt) <= 0.12 * (tr + dt)) continue;       // plain, or one straight edge
+      vals.sort();
+      let tot = 0, tq = 0; for (const v of vals) { tot += v; tq += v * v; }
+      const mu = tot / N, vt = tq / N - mu * mu; let best = 0, c = 0;
+      for (let i = 0; i < N - 1; i++) { c += vals[i]; const w0 = (i + 1) / N; best = Math.max(best, w0 * (1 - w0) * (c / (i + 1) - (tot - c) / (N - i - 1)) ** 2); }
+      n[(vt > 50 && best / vt > 0.8 ? 'logo' : 'scene') + (seen > N / 2 ? 'In' : 'Out')]++;
+    }
+    return n;
+  }
+  // 'only': most of what the copy shares with your photo is a logo or lettering, the scene round it is
+  // missing, and it went through a camera: it had to be stretched, slanted or turned a little to fit, or
+  // its parts sit out of place. A copy cut out of a photo is only resized (made cut-outs: no stretch
+  // and no turn at all in 98 of 100), so one that fits exactly is 'mostly' a logo: at most a Maybe.
+  // On the answered pairs no real copy came near (at most 46% logo).
+  function logoAlone(n, T, off) {
+    const logo = n.logoIn / Math.max(1, n.logoIn + n.sceneIn), scene = n.sceneIn / Math.max(1, n.sceneIn + n.sceneOut);
+    if (n.sceneOut < 40 || logo < 0.58) return '';        // your photo has little else to miss, or it isn't a logo
+    const skew = Math.max(Math.abs((T.w || 1) / (T.h || 1) - 1), Math.abs(T.k || 0));
+    const camera = skew >= 0.02 || Math.abs(T.r || 0) >= 0.3 || off >= 0.2;
+    if (camera && n.logoIn >= 25 && scene < 0.3) return 'only';
+    return n.logoIn >= 15 && scene < 0.5 ? 'mostly' : '';
+  }
+  // What inset() says: how exactly the copy fits, and what is around the part it shows.
   function inset(Abm, Bbm, T) {
+    const res = insetFit(Abm, Bbm, T);
+    if (res.cov >= INSET_MAX) return res;
+    res.logo = logoAlone(around(Abm, Bbm, T), T, res.off);
+    if (res.logo === 'only') res.sure = true; else if (res.logo && !res.sure) res.maybe = true;
+    return res;
+  }
+  function insetFit(Abm, Bbm, T) {
     const b = bounds(T, Bbm), { bw, bh } = sizes(T, Bbm);
     const x0 = Math.max(0, b.x0), y0 = Math.max(0, b.y0), x1 = Math.min(Abm.width, b.x1), y1 = Math.min(Abm.height, b.y1);
     const cov = Math.max(0, x1 - x0) * Math.max(0, y1 - y0) / (Abm.width * Abm.height);
-    const inB = Math.max(0, x1 - x0) * Math.max(0, y1 - y0) / Math.max(1, (b.x1 - b.x0) * (b.y1 - b.y0));
     const res = { sure: false, maybe: false, cov, parts: 0, off: null, r: null };
-    if (cov >= INSET_MAX || inB < 0.85) return res;
+    // A copy may also run past the edge of your photo (a logo cut off by the edge, or a real copy in a
+    // frame): only the shared part is judged.
+    if (cov >= INSET_MAX) return res;
     // The copy ends exactly where a sign, a poster or a screen ends in your photo.
     res.framed = framedSides(Abm, b) >= 3;
     // Only the shared part, as sharp as the less sharp of the two pictures (and at the size the limits

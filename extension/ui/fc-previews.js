@@ -213,12 +213,15 @@ const FC_PREV = (() => {
   // 2026-12-21 (Ben): artwork on a screen, posters, signs, logos, flags and banners in your clients'
   // photos. Copies found before that check are checked once more, but only those that can be one: a
   // picture with another shape than the photo (a full copy has the same shape) and no "Edge cut off"
-  // answer (that one says they show 40% or more), or one on a page older than the photo.
+  // answer that says they show 60% or more, or one on a page older than the photo.
+  // Version 2 (2026-12-22): once more for logos, also ones that run past the edge of the photo.
+  const ART_CHECK = 2;
+  const cutShows = c => c.cut ? (1 - (c.cut.t || 0) - (c.cut.b || 0)) * (1 - (c.cut.l || 0) - (c.cut.r || 0)) : 0;
   async function artRecheck() {
     if (!document.body.isConnected) return;
     const now = Date.now(), done = (await FC.meta.get('artChecked')) || {};
-    const old = (await FC.allCopies()).filter(c => c.status === 'new' && c.cov === undefined && !c.inset && !c.backIn && !/by hand/.test(c.by || '') && /^https?:/i.test(c.img || '') && c.match !== 'no'
-      && done[c.id] !== 1 && !(typeof done[c.id] === 'string' && now - Date.parse(done[c.id]) < AGAIN));
+    const old = (await FC.allCopies()).filter(c => c.status === 'new' && !(c.cov >= 0.6) && !c.backIn && !/by hand/.test(c.by || '') && /^https?:/i.test(c.img || '') && c.match !== 'no'
+      && done[c.id] !== ART_CHECK && !(typeof done[c.id] === 'string' && now - Date.parse(done[c.id]) < AGAIN));
     const shape = new Map(), photos = new Map();
     let gone = 0, n = 0;
     for (const c of old) {
@@ -233,10 +236,10 @@ const FC_PREV = (() => {
         shape.set(c.photo, s);
       }
       const s = shape.get(c.photo), older = typeof NX !== 'undefined' && !!NX.beforeCam(c, photos.get(c.photo));
-      const full = c.cut || (s && c.w && c.h && Math.abs(c.w / c.h / s - 1) < 0.03);
-      if (full && !older) { done[c.id] = 1; n++; continue; }
+      const full = c.cut ? cutShows(c) >= 0.6 : c.cov === undefined && (s && c.w && c.h && Math.abs(c.w / c.h / s - 1) < 0.03);
+      if (full && !older) { done[c.id] = ART_CHECK; n++; continue; }
       const out = await recheckOne(c), fresh = await FC.DB.get('copies', c.id);
-      done[c.id] = out ? 1 : new Date().toISOString();
+      done[c.id] = out ? ART_CHECK : new Date().toISOString();
       if (++n % 10 === 0) await FC.meta.set('artChecked', done);
       if (!fresh || fresh.status !== 'new') continue;          // answered meanwhile: leave it
       if (out && !out.none) {
