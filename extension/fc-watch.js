@@ -352,6 +352,28 @@ const PP_WATCH = (() => {
     const W = fullWorker(), id = ++W.n;
     return late(new Promise(r => { W.waits.set(id, r); W.w.postMessage({ type: 'check', id, key, bmp }, [bmp]); }), 30000);
   }
+  // One photo against pictures already downloaded ([{ img, blob }]), for a page opened in a quiet tab
+  // (pp-cant.js). { hit: { img, v, f } | null, n: compared }, or null when the photo can't be read now.
+  async function matchPics(photo, pics) {
+    let A;
+    try { A = await small(await late(FC.fileFor(photo), 20000), 640); } catch (e) { return null; }
+    const W = fullWorker(), key = 'qt' + photo.id;
+    W.w.postMessage({ type: 'orig', key, bmp: A }, [A]);
+    let n = 0, best = null;
+    try {
+      for (const p of pics) {
+        let b;
+        try { b = await small(p.blob, 640); } catch (e) { continue; }
+        if (Math.min(b.width, b.height) < 80) { b.close && b.close(); continue; }
+        const r = await fullCheck(key, b).catch(() => null);
+        const f = r && r.out ? PP_VERDICT.fields(PP_VERDICT.fromWorker(r.out), 0) : null, v = f && PP_VERDICT.score(f);
+        if (f) n++;
+        if (v === 'same') { best = { img: p.img, v, f }; break; }
+        if (v === 'maybe' && !best) best = { img: p.img, v, f };
+      }
+    } finally { W.w.postMessage({ type: 'forget', key }); }
+    return { hit: best, n };
+  }
   const small = async (blob, side) => {
     const b = await createImageBitmap(blob);
     const f = Math.min(1, side / Math.max(b.width, b.height));
@@ -872,6 +894,6 @@ const PP_WATCH = (() => {
     } finally { busy = false; }
   }
 
-  return { creditSlow, articleDay, photoDay, creditFull, DEFAULT_WORDS, usualWords, quoteWord, wordStats, creditStop, ENGINES, ENG_NAME, creditRun, resumeRun, runInfo, runActive, live: () => RUN, creditCfg, setCreditCfg, creditState, wordsFor, creditStep, creditNow, readResultsInTab, readFeed, findFeed, watchList, watchAdd, watchOff, watchNow, watchDrop, watchStop, watchStep, watchCfg, setWatchList, listCount, turnOf, TURN_DAYS, TURN_POSTS, TURN_NAME, slot, slotAdd, slotInfo, slotOK, setWatchCap, step, nearest, looks, dropLooks: () => { LOOKS = null; BY.clear(); } };
+  return { creditSlow, matchPics, articleDay, photoDay, creditFull, DEFAULT_WORDS, usualWords, quoteWord, wordStats, creditStop, ENGINES, ENG_NAME, creditRun, resumeRun, runInfo, runActive, live: () => RUN, creditCfg, setCreditCfg, creditState, wordsFor, creditStep, creditNow, readResultsInTab, readFeed, findFeed, watchList, watchAdd, watchOff, watchNow, watchDrop, watchStop, watchStep, watchCfg, setWatchList, listCount, turnOf, TURN_DAYS, TURN_POSTS, TURN_NAME, slot, slotAdd, slotInfo, slotOK, setWatchCap, step, nearest, looks, dropLooks: () => { LOOKS = null; BY.clear(); } };
 })();
 if (typeof module !== 'undefined') module.exports = PP_WATCH;

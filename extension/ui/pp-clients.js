@@ -161,6 +161,52 @@ Object.assign(ACTS, {
   },
 });
 
+// ---------------------------------------------------------------- Stolen per 1,000 searched (improvement pick 4, 2026-12-22)
+// Which clients the searching pays off for: Stolen copies per 1,000 photos that had a search or a
+// quick look. Under ST_MIN photos the number says nothing yet, so it says so instead.
+const ST_MIN = 100;
+function stolenRates(clients, by, copies) {
+  const st = {}, ph = {};
+  for (const c of copies) if (c.status === 'stolen' && c.client) { st[c.client] = (st[c.client] || 0) + 1; (ph[c.client] = ph[c.client] || new Set()).add(c.photo); }
+  const R = {}; let n = 0, s = 0;
+  for (const c of clients) {
+    const f = by[c.name]; if (!f) continue;
+    const seen = f[3] || 0, x = { seen, left: Math.max(0, (f[1] || 0) - (f[0] || 0)), all: f[1] || 0, stolen: st[c.name] || 0, photos: (ph[c.name] || new Set()).size };
+    R[c.name] = x;
+    if (seen >= ST_MIN) { x.rate = x.stolen / seen * 1000; n += seen; s += x.stolen; }
+  }
+  const usual = n ? s / n * 1000 : 0;
+  // Far above the rest: at least twice the usual number, from 2 photos or more (one photo that is
+  // everywhere is not a pattern), no ★ yet, and most of the photos still wait for a first search.
+  const best = clients.filter(c => { const x = R[c.name]; return x && x.rate >= Math.max(1, usual * 2) && x.stolen >= 3 && x.photos >= 2 && !c.priority && c.searching === true && x.left >= 50 && x.left > x.all / 2; })
+    .sort((a, b) => R[b.name].rate - R[a.name].rate).slice(0, 3).map(c => c.name);
+  return { by: R, max: Math.max(0, ...Object.values(R).map(x => x.rate || 0)), usual, best };
+}
+const rateSay = r => r >= 100 ? Math.round(r).toLocaleString() : r ? String(Math.round(r * 10) / 10) : '0';
+function stCell(S, c) {
+  const x = S.by[c.name];
+  if (!x) return '<span class="st1k"></span>';
+  if (x.rate == null) return `<span class="st1k kfaint" title="${x.seen.toLocaleString()} photos searched so far. The number shows from ${ST_MIN}.">Too few searched yet</span>`;
+  return `<span class="st1k" title="${plural(x.stolen, 'Stolen copy', 'Stolen copies')} from ${x.seen.toLocaleString()} photos searched"><i class="${x.rate >= S.usual && x.rate ? 'hi' : ''}" style="width:${S.max ? Math.round(x.rate / S.max * 62) : 0}%"></i><b class="num">${rateSay(x.rate)}</b></span>`;
+}
+async function starHint(S) {
+  const no = (await api.storage.local.get('ppStarNo').catch(() => ({}))).ppStarNo || {}, xs = S.best.filter(n => !(no[n] > Date.now() - 60 * 864e5));
+  if (!xs.length) return '';
+  const names = xs.map(esc), say = names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+  return `<div class="card sthint" id="starHint" role="status"><span><b>${xs.length === 1 ? '1 client finds' : xs.length + ' clients find'} far more Stolen copies than the rest.</b> ${say} ${xs.length === 1 ? 'has' : 'have'} most of ${xs.length === 1 ? 'its' : 'their'} photos still waiting.</span>
+    <span class="stbtns"><button class="btn sm primary" data-act="starall" data-v="${esc(xs.join('\n'))}" title="Their photos are searched before everyone else's">Give ${xs.length === 1 ? 'it' : xs.length === 2 ? 'both' : 'all ' + xs.length} a ★</button><button class="btn sm" data-act="starno" data-v="${esc(xs.join('\n'))}">Not now</button></span></div>`;
+}
+Object.assign(ACTS, {
+  starall: async v => { const ns = String(v).split('\n'); await clientUndo(ns, { priority: true, searching: true }, ns.length === 1 ? ns[0] + ' is a priority client' : ns.length + ' clients are priority clients'); },
+  starno: async v => {
+    const was = (await api.storage.local.get('ppStarNo')).ppStarNo || {}, no = { ...was };
+    for (const n of String(v).split('\n')) no[n] = Date.now();
+    await api.storage.local.set({ ppStarNo: no });
+    toast('Not shown again for these clients for 2 months.', async () => { await api.storage.local.set({ ppStarNo: was }); render(true); });
+    render(true);
+  },
+});
+
 // ---------------------------------------------------------------- every client
 V.clients = async () => {
   const clients = await FC.DB.all('clients');
@@ -182,6 +228,7 @@ V.clients = async () => {
   const spC = await FC.speed();
   const rateC = firstPerDay(await FC.keep(), await ppHardware(), F1.week || 0, spC, (await api.storage.local.get('fcLadder')).fcLadder || null);
   const doneBy = Object.fromEntries(firstClientRows(F1).map(r => [r.name, r.left <= 0 ? 'Done' : firstDoneBy(r.need, rateC)]));
+  const ST = stolenRates(clients, once, copies);
   const allBy = F1.never ? firstDoneBy(F1.never, rateC) : '';
   const R = await regData(), tab = ['none', 'app', 'done'].includes(regArg()) ? regArg() : '';
   const per = {}; for (const k of ['none', 'app']) for (const r of R[k]) { const c = r.p.client || ''; (per[c] = per[c] || { none: 0, app: 0 })[k]++; }
@@ -210,9 +257,9 @@ V.clients = async () => {
       <span class="r num">${(nAll[c.name] || 0).toLocaleString()}</span>
       <span>${nNew[c.name] ? `<a class="ktag acc" href="#found" data-act="cfound" data-v="${esc(c.name)}">${nNew[c.name].toLocaleString()} new</a>` : ''}</span>
       <span class="rgcol">${x.none ? `<button class="rgchip none" data-act="regopen" data-v="none|${esc(c.name)}">${x.none} need a number</button>` : ''}${x.app ? `<button class="rgchip app" data-act="regopen" data-v="app|${esc(c.name)}">${x.app} applied</button>` : ''}</span>
-      <span class="clsw"><label class="switch"><input type="checkbox" data-act="csearch" data-v="${esc(c.name)}" aria-label="Search for ${esc(c.name)}" ${o ? 'checked' : ''}><span></span></label><span class="wswl">${o ? 'On' : 'Off'}</span></span>${KI.chev}${ktOn ? KT.cell(c.name) : ''}</div>`; };
+      <span class="clsw"><label class="switch"><input type="checkbox" data-act="csearch" data-v="${esc(c.name)}" aria-label="Search for ${esc(c.name)}" ${o ? 'checked' : ''}><span></span></label><span class="wswl">${o ? 'On' : 'Off'}</span></span>${KI.chev}${ktOn ? KT.cell(c.name) : ''}${stCell(ST, c)}</div>`; };
   const shown = list.slice(0, state.cShow);
-  const tbl = `<section class="card cllist${ktOn ? ' ktcol' : ''}" id="clientList"><div class="clh2"><span></span><span>Client</span><span class="r">Photos</span><span>Searched once</span><span>Done by</span><span class="r">Copies</span><span>New</span><span>Registration</span><span>Searching</span><span></span>${ktOn ? '<span class="ktnw">Newest work</span>' : ''}</div>
+  const tbl = `<section class="card cllist${ktOn ? ' ktcol' : ''} st1" id="clientList"><div class="clh2"><span></span><span>Client</span><span class="r">Photos</span><span>Searched once</span><span>Done by</span><span class="r">Copies</span><span>New</span><span>Registration</span><span>Searching</span><span></span>${ktOn ? '<span class="ktnw">Newest work</span>' : ''}<span class="st1k" title="Stolen copies for every 1,000 photos searched: where searching pays off most">Stolen per 1,000</span></div>
     ${shown.map(row).join('') || '<p class="kmuted" id="clientNone" style="padding:24px 0;text-align:center;margin:0">No clients here.</p>'}
     ${list.length > shown.length ? `<div class="clshow"><button class="btn kbtn" data-act="cmore">Show ${Math.min(60, list.length - shown.length)} more clients</button></div>` : ''}</section>`;
   const foot = state.scanText ? `<div class="scanbar"><span class="spin"></span>${esc(state.scanText)}</div>`
@@ -221,7 +268,7 @@ V.clients = async () => {
   const bulk = n ? `<div class="clfloat" id="clientBulk"><b>${n} picked</b><span class="clsep"></span>${clBtn(KI.play, 'Start searching', 'cbulk', 'start')}${clBtn(KI.pause, 'Stop searching', 'cbulk', 'stop')}${clBtn(CLI.star, 'Make priority', 'cbulk', 'pri')}${clBtn(CLI.people, 'Make normal', 'cbulk', 'norm')}${typeof PP_TOUCH !== 'undefined' ? clBtn(PP_TOUCH.ICON, 'Keep in touch', 'ktbulk', '', 'ktb') : ''}<span class="clsep"></span>${clBtn(CLI.x, 'Clear', 'cbulk', 'clear')}</div>` : '';
   const panel = tab ? await regPanel(R, tab) : '';
   document.body.classList.toggle('cpopen', !!panel);
-  return head('Clients', 'Clients and photos', '') + (await driveBanner()) + `<div class="rvn kpn crn cln${panel ? ' withpanel rgopen' : ''}">${tiles}${cmd}${await xdBox(copies).catch(e => { console.warn('PageProof two-client photos:', e); return ''; })}${tbl}${foot}</div>${bulk}${panel}`;
+  return head('Clients', 'Clients and photos', '') + (await driveBanner()) + `<div class="rvn kpn crn cln${panel ? ' withpanel rgopen' : ''}">${tiles}${cmd}${await xdBox(copies).catch(e => { console.warn('PageProof two-client photos:', e); return ''; })}${await starHint(ST)}${tbl}${foot}</div>${bulk}${panel}`;
 };
 V.clients.guard = V.found.guard;
 const clKeepFocus = (id, set, more) => { const i = document.getElementById(id); if (i) i.oninput = () => { set(i.value); clearTimeout(i._t); i._t = setTimeout(() => render(true).then(() => { const j = document.getElementById(id); if (j) { j.focus(); j.setSelectionRange(j.value.length, j.value.length); } }), 250); }; };

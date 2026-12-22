@@ -45,6 +45,8 @@ FILES.push('checks-lookfeel2.js'); TIMES['checks-lookfeel2.js'] = 40;
 FILES.push('checks-lookfeel3.js'); TIMES['checks-lookfeel3.js'] = 30;
 FILES.push('checks-improve1221.js'); TIMES['checks-improve1221.js'] = 12;
 FILES.push('checks-improve13a.js'); TIMES['checks-improve13a.js'] = 45;
+FILES.push('checks-improve13b.js'); TIMES['checks-improve13b.js'] = 50;
+FILES.push('checks-improve13c.js'); TIMES['checks-improve13c.js'] = 40;
 const RUN = pick();
 let bad = 0;
 for (const f of RUN) {

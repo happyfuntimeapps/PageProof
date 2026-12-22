@@ -4279,6 +4279,7 @@ const FC = (() => {
       else { c.status = status; c.answered = now; delete c.skipped; }
       // All copies review pick 13: Removed › By PageProof only counts what PageProof removed itself.
       if (!extra.removedBy) delete c.removedBy;
+      delete c.rmWhy;                    // the reason belonged to the old answer (improvement pick 13)
       Object.assign(c, extra);
       touchedPhotos.add(c.photo);
       if (status === 'removed' && !['weakmaybe', 'weaksocial', 'oldart'].includes(extra.removedBy)) {
@@ -5015,7 +5016,7 @@ const FC = (() => {
       const k = j.keep, hr = v => (Number.isInteger(v) && v >= 0 && v <= 23 ? v : null);
       set.fcKeep = { ...KEEP_DEFAULT, on: false, pace: PACE[k.pace] ? k.pace : KEEP_DEFAULT.pace, hours: k.hours === 'all' ? 'all' : 'work', from: hr(k.from) ?? KEEP_DEFAULT.from, to: hr(k.to) ?? KEEP_DEFAULT.to,
         weekdays: k.weekdays !== false, fiftyTime: /^\d\d:\d\d$/.test(k.fiftyTime || '') ? k.fiftyTime : KEEP_DEFAULT.fiftyTime, fiftyAuto: k.fiftyAuto === true, perDay: [10, 25, 50, 75, 100].includes(k.perDay) ? k.perDay : 50,
-        firstShare: [2, 3, 4].includes(k.firstShare) ? k.firstShare : 3, fiftyWhich: k.fiftyWhich === 'first' ? 'first' : 'next', goal: /^\d{4}-\d{2}-\d{2}$/.test(k.goal || '') ? k.goal : '' };
+        firstShare: [2, 3, 4].includes(k.firstShare) ? k.firstShare : 3, fiftyWhich: k.fiftyWhich === 'first' ? 'first' : 'next', ...(k.quietPages === false ? { quietPages: false } : {}), goal: /^\d{4}-\d{2}-\d{2}$/.test(k.goal || '') ? k.goal : '' };
     }
     if (j.drive && typeof j.drive === 'object') set.fcDrive = { label: str(j.drive.label) || OS_PHOTOS(), done: false };
     if (Array.isArray(j.shownCountries)) set.fcShownCountries = j.shownCountries.map(str).filter(Boolean);

@@ -240,6 +240,8 @@ async function chores() {
     // only while Keep searching is on and in your hours. Not waited for: a slow Google page must never
     // hold up the Keep searching tab (PP_WATCH.step skips itself while the last one is still going).
     if (typeof PP_WATCH !== 'undefined' && (await FC.quietOK()).ok) PP_WATCH.step().catch(e => console.warn('PageProof watch:', e));
+    // Pages that turned the background reader away, once each in a quiet tab (improvement pick 6). Not waited for either.
+    if (typeof PP_CANT !== 'undefined') PP_CANT.step().catch(e => console.warn('PageProof quiet tab:', e));
     // Who's behind new sites: one site at a time, only sites with copies you still care about.
     if (now - (m.owner || 0) > 120000) {
       ch.owner = now;

@@ -670,6 +670,7 @@ Object.assign(ACTS, {
   firstseen: async () => { await api.storage.local.set({ fcFirstSeen: new Date().toISOString() }); const el = document.getElementById('firstDone'); if (el) el.remove(); },
   keepwd: async (v, el) => { await FC.setKeep({ weekdays: el.checked }); },
   keepon2: async () => { await FC.resume(); toast('Searching all the time again, in your hours.'); render(true); },
+  keepquiet: async (v, el) => { await FC.setKeep({ quietPages: el.checked }); toast(el.checked ? 'Pages that turn PageProof away are opened once in a quiet tab.' : 'Pages that turn PageProof away are left alone.'); render(true); },
   keeplibfull: async (v, el) => { await FC.setKeep({ libFull: el.checked }); toast(el.checked ? 'Photos without a small preview are read while you are away.' : 'Photos without a small preview are left out again.'); render(true); },
   // Which photos get most of the first searches (improvement pick 9).
   keepyears: async v => { await FC.setKeep({ yearMix: v }); FC.queueDirty(); toast(v === 'newest' ? 'First searches go mostly to your newest photos.' : 'First searches go mostly to the years that find copies.'); render(true); },

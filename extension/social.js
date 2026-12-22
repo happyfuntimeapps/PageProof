@@ -366,6 +366,9 @@ const PP_SOCIAL = (() => {
   // The pages worth reading for an account: the profile, plus the transparency page where the
   // site has one (Facebook Page transparency, X "About this account"). Instagram's "About this
   // account" opens from the profile's menu, so the reader clicks it there.
+  const isX2 = p => p === 'x.com' || p === 'twitter.com';
+  // X's about page also shows the menu and what is trending: only its own block counts.
+  const xAboutText = t => { const s = String(t || ''), a = s.search(/about this account/i), i = a >= 0 ? a : s.search(/account based in/i); return i < 0 ? '' : s.slice(i, i + 900); };
   function profilePages(acct, opts) {
     if (!acct || !acct.url) return [];
     // 4.30.2 : X, Instagram and Threads put everything useful in the bio on the profile itself;
@@ -376,6 +379,9 @@ const PP_SOCIAL = (() => {
     // 2026-12-17 (entity finder pick 8): for Instagram accounts you marked Stolen, the reader also opens
     // "About this account" from the profile's menu (country it's based in, date joined, old usernames).
     if (opts && opts.igAbout && acct.plat === 'instagram.com') out[0].click = 'ig-about';
+    // Improvement pick 7 (2026-12-22): X accounts you marked Stolen, their "About this account" page
+    // (the country the account is based in). One extra page, only for those accounts.
+    if (opts && opts.xAbout && isX2(acct.plat)) out.push({ url: acct.url.replace(/[?#].*$/, '').replace(/\/+$/, '') + '/about', kind: 'transparency', x: true });
     if (acct.plat === 'facebook.com' && !/\/groups\//.test(acct.url)) {
       const id = /(?:^|\/)(?:id\.)?(\d{6,})$/.exec(acct.key || '');
       out.push({ url: id ? 'https://www.facebook.com/profile.php?id=' + id[1] + '&sk=about_profile_transparency' : acct.url.replace(/\/+$/, '') + '/about_profile_transparency', kind: 'transparency' });
@@ -513,10 +519,10 @@ const PP_SOCIAL = (() => {
     if (!document.head) document.addEventListener('DOMContentLoaded', fix, { once: true });
     setInterval(fix, 1000);   // the sites keep putting their own icon and title back
   }
-  const QUIET_TITLE = '🔒 PageProof · checking owner · closes itself';
-  const brandQuiet = id => api.scripting.executeScript({ target: { tabId: id }, func: brandTab, args: [LOGO, QUIET_TITLE], injectImmediately: true }).catch(() => {});
+  const quietTitle = what => `🔒 PageProof · ${what} · closes itself`;
+  const brandQuiet = (id, what) => api.scripting.executeScript({ target: { tabId: id }, func: brandTab, args: [LOGO, quietTitle(what)], injectImmediately: true }).catch(() => {});
   // Opens url quietly and waits until it has loaded (at most ms). Returns the tab.
-  async function openQuiet(url, ms = 25000) {
+  async function openQuiet(url, ms = 25000, what = 'checking owner') {
     // 4.64 : Instagram at most one page every 30 seconds for all of PageProof, none while a
     // site rests after "too many requests" (429).
     if (globalThis.PP_PACE && !(await PP_PACE.turn(url))) { const e = new Error('paced'); e.paced = true; throw e; }
@@ -529,8 +535,8 @@ const PP_SOCIAL = (() => {
       function done() { clearTimeout(t); api.tabs.onUpdated.removeListener(on); res(); }
       function on(id, ch) {
         if (id !== tab.id) return;
-        if (ch.status === 'loading' || ch.title || ch.favIconUrl) brandQuiet(tab.id);
-        if (ch.status === 'complete') { brandQuiet(tab.id); done(); }
+        if (ch.status === 'loading' || ch.title || ch.favIconUrl) brandQuiet(tab.id, what);
+        if (ch.status === 'complete') { brandQuiet(tab.id, what); done(); }
       }
       api.tabs.onUpdated.addListener(on);
     });
@@ -690,7 +696,7 @@ const PP_SOCIAL = (() => {
     if (!acct || !Array.isArray(pages) || !pages.length) return f;
     const plat = acct.plat || '';
     const prof = pages.find(p => p.kind === 'profile') || pages[0];
-    const tr = noCopyright(pages.filter(p => p.kind === 'transparency').map(p => p.text || '').join('\n') + '\n' + pages.map(p => p.about || '').join('\n'));
+    const tr = noCopyright(pages.filter(p => p.kind === 'transparency').map(p => isX2(acct.plat) ? xAboutText(p.text) : p.text || '').join('\n') + '\n' + pages.map(p => p.about || '').join('\n'));
     const isX = plat === 'x.com' || plat === 'twitter.com';
     // On X the page's data is the viewer's and suggested accounts', not this profile's (4.24).
     // 4.30.1 (his own name showed on other Instagram accounts): the page's data holds the
@@ -871,7 +877,7 @@ const PP_SOCIAL = (() => {
   const shortNum = n => n == null ? '' : n >= 1e9 ? (n / 1e9).toFixed(n >= 1e10 ? 0 : 1).replace(/\.0$/, '') + 'B' : n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'M' : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e4 ? 0 : 1).replace(/\.0$/, '') + 'k' : String(n);
 
   return { SITES, ready, listed, isSocial, platform, postKind, fromUrl, fromTyped, isShort, unshort, publicInfo, xPostState, xIdOf, xTombstone, hasPublic: url => !!OEMBED[listed(host(url))], fromTags, shapeOf, pageSigns, askFor, setMine, mine: () => mine, mineFor, ELSEWHERE, plainName, bareName, host,
-    big, quickType, kindOf, cardPic, personName, isGovText, profilePages, readProfileInTab, readProfile, openQuiet, closeQuiet, stopQuiet, halt, profileFacts, addShopSign, FOL_BANDS, folBand, shortNum };
+    big, quickType, kindOf, cardPic, personName, isGovText, profilePages, readProfileInTab, readProfile, openQuiet, closeQuiet, stopQuiet, halt, profileFacts, xAboutText, addShopSign, FOL_BANDS, folBand, shortNum };
 })();
 if (typeof self !== 'undefined') self.PP_SOCIAL = PP_SOCIAL;
 

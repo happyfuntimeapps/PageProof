@@ -37,7 +37,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(tiles.join('|') === 'Clients searched|Photos|Need a registration|Skipped photos', 'four tiles (Searched once is on Home and Keep searching › Progress, and in the list): ' + tiles.join(' | '));
   ok(/\d+ of \d+/.test(await T('#clientTiles .kt2')) && /38 new · looked 4\d min ago/.test(await T('#clientTiles')), 'the tiles say how many clients are searched and when PageProof last looked for photos');
   const cols = await page.$$eval('#clientList .clh2 span', x => x.map(e => e.textContent.trim()).filter(Boolean));
-  ok(cols.join('|') === 'Client|Photos|Searched once|Done by|Copies|New|Registration|Searching', 'list columns: ' + cols.join('|'));
+  ok(cols.join('|') === 'Client|Photos|Searched once|Done by|Copies|New|Registration|Searching|Stolen per 1,000', 'list columns (Stolen per 1,000 is drawn next to Copies): ' + cols.join('|'));
   const order = await page.$$eval('#clientList .clr2', r => r.map(x => x.classList.contains('off')));
   ok(order.length === S.nClients && order.indexOf(true) > 0 && !order.slice(order.indexOf(true)).includes(false), 'one line per client, clients switched off are grey at the bottom');
   ok(await page.locator('#clientList .rgchip.none').count() > 0 && await page.locator('#clientList .rgchip.app').count() === 1, 'the Registration column says who needs a number and who has only applied');

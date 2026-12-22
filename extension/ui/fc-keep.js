@@ -507,6 +507,7 @@ V.keep = async () => {
           ${row(KC.teal, KI.search, 'Whole library check', esc(libText(lib, k)), kSwitch('data-act="keeplib"', k.libCheck !== false, 'Whole library check'))}
           ${k.libCheck !== false ? row(KC.teal, KI.photo, 'Also read photos without a small preview', esc(libFullText(lib, k, store.fcLibFull)), kSwitch('data-act="keeplibfull"', k.libFull !== false, 'Also read photos without a small preview'), '', 'keepLibFull') : ''}
           ${row(KC.green, KI.share, 'Share for never-searched photos', '⚑ High priority photos always go first', kSeg('Share for never-searched photos', 'firstshare', [[4, '1 in 4'], [3, '1 in 3'], [2, '1 in 2']], share))}
+          ${row(KC.green, KI.search, 'Open blocked news pages in a quiet tab', 'When a website turns PageProof\'s background reader away, the page is opened once in a quiet tab of your own browser, up to ' + PP_CANT.DAY_MAX + ' a day. If the site asks "are you a robot?", the tab closes and that site is left alone for the day.', kSwitch('data-act="keepquiet"', k.quietPages !== false, 'Open blocked news pages in a quiet tab'), '', 'keepQuiet')}
         </section>
         <div class="kgh">Daily batch</div>
         <section class="card kgroup">
