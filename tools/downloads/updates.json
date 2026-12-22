@@ -1,6 +1,20 @@
 {
- "latest": "4.162.0",
+ "latest": "4.162.1",
  "versions": [
+  {
+   "v": "4.162.1",
+   "day": "21 Dec 2026",
+   "items": [
+    [
+     "Bing no longer gets the same refused photos over and over",
+     "Some photos are refused by Bing every time, and Keep searching kept sending them again every hour. Now it waits 2 hours, then a day, then a week, and after the fourth try it leaves Bing out for that photo, so new photos get those turns. Google and Yandex still search the photo as usual."
+    ],
+    [
+     "X and LinkedIn posts are read better",
+     "Links to one picture of an X post now open the post itself, so its pictures are found. A post with only words now says so instead of counting as \"could not read\", and LinkedIn pages that no longer exist show as gone."
+    ]
+   ]
+  },
   {
    "v": "4.162.0",
    "day": "21 Dec 2026",
