@@ -1957,6 +1957,9 @@ function maybeIngest(p) {
   for (const e of job.engines) if (p.runs[e].state === 'fail' && p.runs[e].why) whys[e] = String(p.runs[e].why).slice(0, 200);
   if (!job.engines.some(e => p.runs[e].state === 'done')) {                // nothing actually searched
     if (!p.healthNoted && Object.keys(health).length) { p.healthNoted = true; FC.engineResults(health, null, false, whys).catch(() => {}); }
+    // 2026-12-21: a catch-up search that got nothing still counts as a try, so a photo a site
+    // refuses every time doesn't stand first in line again and again.
+    if (!p.oweNoted && !allNoAnswer && p.fcId) { p.oweNoted = true; const tried = job.engines.filter(e => p.runs[e].state === 'fail'); if (tried.length) FC.oweFail(p.fcId, tried).catch(() => {}); }
     return;
   }
   if (p.links.some(l => verdict(l) === 'pending' && !RS_LISTS.isHidden(l.site, l.url))) return;
@@ -1969,7 +1972,7 @@ function maybeIngest(p) {
   const done = job.engines.filter(e => p.runs[e].state === 'done');
   INGESTING.add(p);
   const cropped = p.crop === 'done' ? { found: links.filter(l => l.crop).length } : null;
-  FC.ingest(p, links, BY[job.kind] || 'a search', { engines: done, owe: job.engines.filter(e => p.runs[e].refused || p.runs[e].hiccup || (p.netDown && noAns(e))), crop: cropped }).then(r => { statPhoto(p, r && r.fresh || 0); if (!p.healthNoted) { p.healthNoted = true; return FC.engineResults(health, r.photo.id, !links.length, whys); } })
+  FC.ingest(p, links, BY[job.kind] || 'a search', { engines: done, owe: job.engines.filter(e => p.runs[e].refused || p.runs[e].hiccup || (p.netDown && noAns(e))), oweTried: job.engines.filter(e => p.runs[e].refused || p.runs[e].hiccup), crop: cropped }).then(r => { statPhoto(p, r && r.fresh || 0); if (!p.healthNoted) { p.healthNoted = true; return FC.engineResults(health, r.photo.id, !links.length, whys); } })
     .catch(err => { p.ingested = false; console.warn('PageProof: could not add the copies', err); })
     .then(() => alikeCheck(p))
     .finally(() => { INGESTING.delete(p); saveJob(); autoDone(); });

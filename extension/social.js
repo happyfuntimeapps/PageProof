@@ -487,7 +487,7 @@ const PP_SOCIAL = (() => {
     // The account is gone (TikTok "Couldn't find this account", Instagram "Sorry, this page isn't
     // available") or the site sent the tab somewhere else (Instagram /popular/): no reader is broken.
     const body = (document.body ? document.body.innerText : '').slice(0, 30000);
-    const gone = /couldn[’']t find this account|this account (?:doesn[’']t|does not) exist|sorry, this page isn[’']t available|this content isn[’']t available|this page isn[’']t available|page not found|user not found|this profile is not available|account suspended/i.test(body.slice(0, 6000)) ? 'gone' : '';
+    const gone = /couldn[’']t find this account|this account (?:doesn[’']t|does not) exist|sorry, this page isn[’']t available|this content isn[’']t available|this page isn[’']t available|page not found|user not found|this profile is not available|account suspended|this page doesn[’']t exist/i.test(body.slice(0, 6000)) ? 'gone' : '';
     return { who, own, h1, siteTitle, selfName, gone, ytSubs, url: location.href, title: document.title, desc: meta('og:description') || meta('description'), ogTitle: meta('og:title'), text: body, about, data, badge, links, buttons, x };
   }
 
