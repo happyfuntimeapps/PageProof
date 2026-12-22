@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.164.1** (22 Dec 2026).
+Last updated: version **4.165.0** (22 Dec 2026).
 
 ---
 
@@ -219,6 +219,7 @@ Last updated: version **4.164.1** (22 Dec 2026).
 - **Pause until I step away.** Searching starts 5 minutes after your last click or key and pauses again when you are back. (4.164)
 - **Years that find copies.** A chart of the photo years that find copies, and 2 of every 3 first searches go to them. (4.164)
 - **What is around a logo counts.** When only a logo or lettering lines up and the scene around it in your client's photo is missing, the match is Different (or at most a Maybe when it could be a real crop of just the logo). (4.164.1)
+- **Blocked news pages in a quiet tab.** One try per page, 3 a day per website, 40 a day in all. Robot checks are never answered: the tab closes and the site rests. (4.165)
 
 ## 5. Review the copies found
 
@@ -310,6 +311,9 @@ Last updated: version **4.164.1** (22 Dec 2026).
 - **Steady order while reviewing.** Headings and site bars keep their place as you answer copies. (4.157.4)
 - **Pages older than the photo.** Stolen is never suggested for them, and one that shows only a small part of the photo goes to Set aside ("Artwork older than the photo") with Bring back. (4.161.2)
 - **Large rows.** All copies › Columns › Row size › Large shows photos almost twice as wide, plus the article's title. (4.162)
+- **Could not check tab.** Google exact matches whose page would not open, with the reason, your photo and theirs, and two answers (both with Undo). (4.165)
+- **You removed this before.** A grey reminder tag on new copies from a page, site or account you removed before. Nothing is answered by itself. (4.165)
+- **Why you removed it.** Five optional reasons after Remove (keys 1 to 5), counted on the Removed tab. (4.165)
 
 ## 6. Social media accounts
 
@@ -335,6 +339,7 @@ Last updated: version **4.164.1** (22 Dec 2026).
 - **Where the checker goes wrong.** How PageProof is doing shows the checker's answers next to yours for the last 30 days, by kind of site (news, social media, shops, stock photo sites, blogs). (4.47)
 - **Accounts start open.** Grouped by account on Social media, every account starts open; click a heading to fold it. (4.96.11)
 - **Rumble is social media.** Rumble copies show on the Social media tab, grouped by channel; video pages find their channel. (4.113)
+- **Country of X accounts.** Read from "About this account", only for accounts you marked Stolen. (4.165)
 
 ## 7. Everyday tools
 
@@ -343,6 +348,7 @@ Last updated: version **4.164.1** (22 Dec 2026).
 - **Right-click menu:** Inspect this photo, Find copies of it, Save biggest copy (Save As window), Open biggest copy, Capture this page, Capture the linked page. Finds pictures hidden under Instagram/Facebook covers. (3.7 to 4.5.1)
 - **Copy** a whole capture to the clipboard. (3.0)
 - **Post date finder (Tools).** Paste a post link and get the date it went up. (4.94)
+- **Stolen per 1,000 searched.** A column on Clients that shows where searching pays off, with a hint to give the best clients a ★. (4.165)
 
 ## 8. Easy to use
 
@@ -380,6 +386,7 @@ Last updated: version **4.164.1** (22 Dec 2026).
 - **One look for sizes and lists.** Six text sizes, the same button heights and the same drop-down menu on every page. (4.162)
 - **Fits a laptop.** Home, One at a time and the menu rearrange themselves on a smaller screen, so nothing is squeezed or off the bottom. (4.162)
 - **What's new by day.** Every change under its day and version, with a box to find one. (4.162)
+- **Helpers you haven't switched on.** Settings › Health lists the ones not in use, one step away, with Not for us. (4.165)
 
 ## 9. Safety nets
 
@@ -831,3 +838,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.163.1 | 22 Dec | Fix: Google's "no matches" answer no longer pauses Google Lens |
 | 4.164 | 22 Dec | Credit search goes monthly when it finds nothing; Hours by finish date; Whole library check reads photos without a preview; What pausing costs, on Progress; Pause until I step away; First searches go to the years that find copies |
 | 4.164.1 | 22 Dec | Fix: What is around a logo counts, so a band's logo alone is not a match |
+| 4.165 | 22 Dec | Could not check tab; List of helpers not switched on; Blocked news pages opened in a quiet tab; "You removed this before" tag; Stolen per 1,000 searched on Clients; Optional reasons after Remove; Country of Stolen X accounts |
