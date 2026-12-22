@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.163.1** (22 Dec 2026).
+Last updated: version **4.164.0** (22 Dec 2026).
 
 ---
 
@@ -212,6 +212,12 @@ Last updated: version **4.163.1** (22 Dec 2026).
 - **Search fewer photos.** Tools › Search fewer photos works out, from past searches, how many copies you would still find if only the first 3, 5 or 8 photos of each shoot were searched first, client by client. (4.163)
 - **First photos first.** Turned on for a client, a shoot of 10 or more photos gets its first photos searched (spread over the people in it). A copy opens the whole shoot; the rest is searched last. 1 in 10 is searched in full to check. (4.163)
 - **Test this client.** PageProof picks 5 shoots and up to 30 photos from each, searches them, shows the answer while it runs and stops by itself when it is clear. (4.163)
+- **Credit search goes monthly.** After 4 weeks without a copy it runs once a month, until it finds one or you press Keep it weekly. (4.164)
+- **Hours by finish date.** Three sets of hours with their finish time from your own speed, and one button to switch. (4.164)
+- **Photos without a small preview.** The Whole library check reads them in full while nobody is at the computer, at most 500 a day. Only read, never changed. (4.164)
+- **What pausing costs.** One line under the 7-day chart: hours searched, hours paused, and about how many Google searches that held back. (4.164)
+- **Pause until I step away.** Searching starts 5 minutes after your last click or key and pauses again when you are back. (4.164)
+- **Years that find copies.** A chart of the photo years that find copies, and 2 of every 3 first searches go to them. (4.164)
 
 ## 5. Review the copies found
 
@@ -822,3 +828,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.162.1 | 21 Dec | Fix: Photos Bing keeps refusing no longer take every other turn; X picture links, posts with only words and gone LinkedIn pages are read right |
 | 4.163 | 21 Dec | Search fewer photos: first photos of each shoot first, the rest last |
 | 4.163.1 | 22 Dec | Fix: Google's "no matches" answer no longer pauses Google Lens |
+| 4.164 | 22 Dec | Credit search goes monthly when it finds nothing; Hours by finish date; Whole library check reads photos without a preview; What pausing costs, on Progress; Pause until I step away; First searches go to the years that find copies |

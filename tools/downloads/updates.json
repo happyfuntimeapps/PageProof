@@ -1,6 +1,36 @@
 {
- "latest": "4.163.1",
+ "latest": "4.164.0",
  "versions": [
+  {
+   "v": "4.164.0",
+   "day": "22 Dec 2026",
+   "items": [
+    [
+     "Credit search slows down when it finds nothing",
+     "After 4 weeks without a copy, Credit search runs once a month instead of once a week, and says so. The first copy it finds puts it back. You can also keep it weekly."
+    ],
+    [
+     "Pick your hours by finish date",
+     "Keep searching › Progress shows how long until every photo is searched once with work hours, with evenings and weekends too, or all day and night. Press Use this to switch."
+    ],
+    [
+     "Photos without a small preview are checked too",
+     "The Whole library check now also reads photos with no small preview inside. It does this only after 5 minutes without mouse or keys, at most 500 a day, and only reads them."
+    ],
+    [
+     "What pausing costs",
+     "Keep searching › Progress shows how many hours were searched and paused in the last 7 days, and about how many Google searches the pauses held back."
+    ],
+    [
+     "Pause until you step away",
+     "Pause has a new first choice, Until I step away. Searching starts by itself 5 minutes after your last click or key, and pauses again when you come back."
+    ],
+    [
+     "First searches go to the years that find copies",
+     "Progress shows which photo years find copies. 2 of every 3 first searches now go to those years and 1 to the newest photos. One switch goes back to mostly newest."
+    ]
+   ]
+  },
   {
    "v": "4.163.1",
    "day": "22 Dec 2026",
