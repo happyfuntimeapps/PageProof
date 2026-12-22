@@ -187,7 +187,7 @@ const PP_STATS = (() => {
   // One line of the rest log in plain words.
   function restLine(r) {
     const WHERE = { keep: 'Keep searching', fifty: 'Daily batch', new: 'a search you started', credit: 'Credit search', news: 'Breaking News' };
-    const how = r.why === 'blank' ? 'blank page' + (r.again ? ' (still blank on a second look)' : '') : 'robot check' + (r.sorry ? ' (Google /sorry/ page)' : r.how === 'words' ? ' (robot words, no results)' : r.form || r.box ? ' (captcha box)' : '');
+    const how = r.why === 'nomatch' ? '"no matches" for ' + (r.n || 'several') + ' different photos in a row' : r.why === 'blank' ? 'blank page' + (r.again ? ' (still blank on a second look)' : '') : 'robot check' + (r.sorry ? ' (Google /sorry/ page)' : r.how === 'words' ? ' (robot words, no results)' : r.form || r.box ? ' (captcha box)' : '');
     return new Date(r.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' · ' + (r.src || '?') + ' · ' + how + ' · in ' + (WHERE[r.where] || r.where || '?') + (r.path ? ' · ' + r.path : '') + (r.top ? ' · "' + r.top + '"' : '');
   }
   return { restLog, restLine, add, time, max, site, siteName, minute, ran, pause, speedNow, _pz: () => pz, flush, all, sum, usual, avg, dayKey, setMeta, B, _buf: () => buf };

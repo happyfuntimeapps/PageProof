@@ -2918,9 +2918,10 @@ const FC = (() => {
   // st = storage with fcRestWhy and fcRestAt; until = when the rest ends.
   function restWords(e, until, st) {
     const why = ((st || {}).fcRestWhy || {})[e] || 'robot';
-    const at = ((st || {}).fcRestAt || {})[e] || (why === 'blank' ? 0 : until - 3600000);
+    const at = ((st || {}).fcRestAt || {})[e] || (why === 'blank' || why === 'nomatch' ? 0 : until - 3600000);
     const when = at ? ' at ' + new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
     if (why === 'blank') return 'Sent blank pages' + when + ' (busy, not a robot check)';
+    if (why === 'nomatch') return 'Said "no matches" for several different photos in a row' + when + ' (busy, not a robot check)';
     if (why === 'robotCredit') return 'Asked "are you a robot?"' + when + ' in a Credit search';
     if (why === 'robotNews') return 'Asked "are you a robot?"' + when + ' in the Breaking News search';
     return 'Asked "are you a robot?"' + when;
@@ -2976,11 +2977,18 @@ const FC = (() => {
     return true;
   }
   // A catch-up search that got nothing at all: tried = the sites that refused it or never answered.
-  function oweFail(id, tried) {
+  // add = the ones of those that are kept for later even when the photo owed nothing before.
+  function oweFail(id, tried, add = []) {
     const run = async () => {
-      const ix = (await api.storage.local.get('fcOwed')).fcOwed || {}, v = ix[id];
+      const ix = (await api.storage.local.get('fcOwed')).fcOwed || {}, now = Date.now();
+      const more = add.filter(e => !((ix[id] || {}).e || []).includes(e));
+      if (more.length) {
+        const p = await DB.get('photos', id).catch(() => null);
+        if (p) { p.owe = [...new Set([...(p.owe || []), ...more])]; await DB.put('photos', p); ix[id] = { at: now, ...(ix[id] || {}), e: p.owe }; }
+      }
+      const v = ix[id];
       if (!v) return;
-      const now = Date.now(), left = (v.e || []).filter(e => !tried.includes(e) || oweTry(v, e, now));
+      const left = (v.e || []).filter(e => !tried.includes(e) || oweTry(v, e, now));
       const gone = left.length < (v.e || []).length;
       if (left.length) v.e = left; else delete ix[id];
       if (gone) {
@@ -3022,6 +3030,12 @@ const FC = (() => {
     const ix = (await api.storage.local.get('fcOwed')).fcOwed || {}, n = { google: 0, yandex: 0, bing: 0 };
     for (const v of Object.values(ix)) for (const e of v.e || []) if (e in n) n[e]++;
     return n;
+  }
+  // Photos that wait before a site is asked about them again (it turned them down, hiccuped, or had
+  // no matches). Keep searching leaves them out of that site's normal line until then.
+  async function owedWaiting(e) {
+    const ix = (await api.storage.local.get('fcOwed')).fcOwed || {}, now = Date.now();
+    return Object.keys(ix).filter(id => (ix[id].e || []).includes(e) && ((ix[id].w || {})[e] || 0) > now);
   }
   // The oldest owed photo for any of these sites (not in skip): { p, engines } or null.
   async function owedNext(engines, skip = new Set()) {
@@ -4959,7 +4973,7 @@ const FC = (() => {
     }
   }
 
-  return { FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, crossDoubles, xOwnerSet, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine,

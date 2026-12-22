@@ -53,7 +53,7 @@
   // photo came back as a blank page while plain searches got the robot page.
   function googleBlank() {
     if (engine !== 'google') return false;
-    if (googleLostPic()) return false;
+    if (googleLostPic() || googleNoMatch()) return false;
     const outside = [...document.querySelectorAll('a[href]')].some(a => !!external(a.href));
     if (outside) return false;
     const list = document.querySelector('#rso, #search');
@@ -73,6 +73,17 @@
     if (engine !== 'google' || !document.body) return false;
     const t = clean(document.body.innerText).slice(0, 2000);
     return /\bImage not found\b/i.test(t) && /image you.{0,2}re searching with/i.test(t);
+  }
+
+  // 2026-12-22 (Ben: "Google paused saying it came up blank, so I searched an image myself and it
+  // worked"): Google's own "No matches for your search. To get better results, try ..." page. Its
+  // list is empty too, so it was read as a blank page and Google rested, although other photos got
+  // results in between. It is Google's answer about this one photo; revsearch.js noMatchPage()
+  // decides what it means (only several different photos in a row can be Google holding back).
+  function googleNoMatch() {
+    if (engine !== 'google' || !document.body) return false;
+    if ([...document.querySelectorAll('a[href]')].some(a => !!external(a.href))) return false;
+    return /\bNo matches for your search\b/i.test(clean(document.body.innerText).slice(0, 3000));
   }
 
   // 4.110 (Ben, 2026-12-02): Google now hides each result behind a coded link
@@ -137,7 +148,7 @@
     const rso = document.querySelector('#rso'), srch = document.querySelector('#search');
     let outside = 0, viaUrl = 0, coded = 0;
     for (const a of all) { if (external(a.href)) outside++; if (/\/url\?/.test(a.getAttribute('href') || '')) viaUrl++; if (/\/goto\?/.test(a.getAttribute('href') || '')) coded++; }
-    const top = document.body ? clean(document.body.innerText).slice(0, 160) : '';
+    const top = document.body ? clean(document.body.innerText).slice(0, 260) : '';
     let params = [];
     try { params = [...new URL(location.href).searchParams.keys()]; } catch (e) { /* none */ }
     return { at: Date.now(), path: location.pathname, udm: new URLSearchParams(location.search).get('udm') || '', params: params.join(','),
@@ -521,10 +532,12 @@
     // 4.125 (Ben, 2026-12-03): a page that looks blank is given one more chance before Google is
     // rested: Google sometimes fills its list a few seconds late. Wait, look again, and read it if
     // results came in. Only a page that is still blank counts as Google limiting.
-    if (diag && googleBlank()) {
+    // Google's "No matches for your search" page gets the same second look.
+    if (diag && (googleBlank() || googleNoMatch())) {
       await sleep(5000); eager(); window.scrollTo(0, document.body.scrollHeight); await sleep(1500); window.scrollTo(0, 0);
       if (robotCheck()) return send({ type: 'rsCaptcha', seen: robotSeen() });
       links = await googleLinks(false);
+      if (!links.length && googleNoMatch()) return send({ type: 'rsNoMatch', diag: { ...googleDiag(), again: true }, pageUrl: location.href, tm: { read: readMs } });
       if (!links.length) { diag = googleDiag(); if (googleBlank()) return send({ type: 'rsLimited', diag: { ...diag, again: true }, page: pageCopy() }); }
       else diag = null;
     }

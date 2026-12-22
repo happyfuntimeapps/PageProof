@@ -39,7 +39,7 @@ const code = 'const engine = "google";\n' + piece('  const OWN =', '\n', 0) + '\
   ok(d.links === 2 && d.outside === 0 && d.rso === 0 && 'top' in d && 'udm' in d, 'the support snapshot counts links and the empty list');
   await browser.close();
   // Wiring: the tab reports it, the search page rests Google and never counts it as empty.
-  ok(/if \(diag && googleBlank\(\)\) \{[\s\S]{0,400}?if \(googleBlank\(\)\) return send\(\{ type: 'rsLimited'/.test(SRC), 'readResults sends rsLimited for a Google page that is still blank on a second look');
+  ok(/if \(diag && \(googleBlank\(\) \|\| googleNoMatch\(\)\)\) \{[\s\S]{0,700}?if \(googleBlank\(\)\) return send\(\{ type: 'rsLimited'/.test(SRC), 'readResults sends rsLimited for a Google page that is still blank on a second look');
   ok(/msg\.type === 'rsLimited'\) blankPage\(t, msg\);/.test(RV), 'the search page handles rsLimited');
   // 2026-12-17: one blank page never rests Google; only a second one in a row does.
   {
@@ -72,7 +72,7 @@ const code = 'const engine = "google";\n' + piece('  const OWN =', '\n', 0) + '\
   ok(/fcRest/.test(on) && /set\(\{ fcSoftAt: ra/.test(on) && !/fcRobotAt: ra/.test(on) && /fcRestWhy/.test(on), 'Google rests and the speed ladder steps down');
   ok(/saveDiag\(t\.engine, msg\.unreadable \? 'unreadable' : 'empty', msg\.diag\)/.test(RV) && /saveDiag\(t\.engine, 'blank', d\)/.test(RV), 'empty and blank Google pages are kept for Copy details for support');
   ok(/fcEngineDiag/.test(fs.readFileSync(path.join(__dirname, '../../extension/ui/fc-health.js'), 'utf8')), 'Copy details for support lists them');
-  ok(/if \(diag && googleLostPic\(\)\) return send\(\{ type: 'rsFail', hiccup: true/.test(SRC) && SRC.indexOf('if (diag && googleLostPic())') < SRC.indexOf('if (diag && googleBlank())'), 'the "Image not found" page is reported as a one-off hiccup (searched again later), before the blank page check');
+  ok(/if \(diag && googleLostPic\(\)\) return send\(\{ type: 'rsFail', hiccup: true/.test(SRC) && SRC.indexOf('if (diag && googleLostPic())') < SRC.indexOf('if (diag && (googleBlank()'), 'the "Image not found" page is reported as a one-off hiccup (searched again later), before the blank page check');
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
   process.exit(fails ? 1 : 0);
 })();
