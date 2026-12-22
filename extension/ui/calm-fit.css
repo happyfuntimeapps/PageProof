@@ -179,3 +179,35 @@
 .toast .twhy .btn{min-height:28px;height:28px;padding:0 10px;gap:6px;font-size:13px}
 .toast .twhy kbd{font:inherit;font-size:12px;color:var(--muted)}
 .whyline{display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;padding:8px 0;font-size:13px;color:var(--muted)}
+/* Clients: Stolen per 1,000 searched, and the ★ hint (2026-12-22). The cell comes last in the row (older rules count columns) and is moved next to Copies. */
+.st1k{display:none}
+.sthint{display:flex;align-items:center;justify-content:space-between;gap:8px 24px;flex-wrap:wrap;padding:12px 20px;margin-bottom:16px;font-size:14px}
+.sthint .stbtns{display:flex;gap:8px}
+@media (min-width:1301px){
+  .cln:not(.rgopen) .cllist.st1 .st1k{display:flex;align-items:center;gap:8px;order:1;font-size:13px;min-width:0}
+  .cln:not(.rgopen) .cllist.st1 .clh2>.st1k{font-size:inherit}
+  .st1k i{display:block;flex:none;height:8px;min-width:3px;border-radius:4px;background:color-mix(in srgb,var(--ok) 50%,transparent)}
+  .st1k i.hi{background:var(--ok)}
+  .cln:not(.rgopen) .cllist.st1 :is(.clh2,.clr2)>:is(:nth-child(7),:nth-child(8)){order:2}
+  .cln:not(.rgopen) .cllist.st1 :is(.clh2,.clr2)>.ktnw{order:3}
+  .cln:not(.rgopen) .cllist.st1 :is(.clh2,.clr2)>:nth-child(9){order:4}
+  .cln:not(.rgopen) .cllist.st1 :is(.clh2,.clr2)>:nth-child(10){order:5}
+  .cln:not(.rgopen) .cllist.st1 :is(.clh2,.clr2){grid-template-columns:20px minmax(0,1fr) 90px 200px 110px 80px 170px 100px minmax(150px,.7fr) 110px 14px}
+  .cln:not(.rgopen) .cllist.ktcol.st1 :is(.clh2,.clr2){grid-template-columns:20px minmax(0,1fr) 90px 180px 100px 80px 160px 90px minmax(150px,.7fr) 150px 110px 14px}
+}
+@media (min-width:1301px) and (max-width:2000px){
+  .cln:not(.rgopen) .cllist.st1 :is(.clh2,.clr2){grid-template-columns:20px minmax(0,1fr) 64px 140px 90px 56px 140px 72px minmax(120px,.6fr) 90px 14px;gap:12px}
+  .cln:not(.rgopen) .cllist.ktcol.st1 :is(.clh2,.clr2){grid-template-columns:20px minmax(0,1fr) 56px 120px 80px 52px 130px 66px minmax(110px,.5fr) 120px 88px 14px;gap:12px}
+}
+@media (min-width:1301px) and (max-width:1500px){
+  .cln:not(.rgopen) .cllist.st1 :is(.clh2,.clr2){grid-template-columns:20px minmax(140px,1fr) 52px 104px 68px 48px 118px 62px minmax(100px,.5fr) 90px 14px;gap:10px}
+  .cln:not(.rgopen) .cllist.ktcol.st1 .st1k{display:none}
+  .cln:not(.rgopen) .cllist.ktcol.st1 :is(.clh2,.clr2){grid-template-columns:20px minmax(150px,1fr) 52px 120px 68px 48px 62px minmax(100px,.5fr) 118px 92px 14px}
+}
+/* Settings, Health: helpers you haven't switched on (2026-12-22) */
+.sx-help{padding:16px 20px 8px;margin-bottom:20px}
+.sx-help h3{margin:0 0 8px;font-size:16px;font-weight:600}
+.sx-help h3 em{font-style:normal;font-weight:400;font-size:14px;color:var(--muted);margin-left:8px}
+.sx-helprow{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--line);font-size:14px}
+.sx-helprow .sx-tt{flex:1 1 260px}
+.sx-helprow .linkbtn{color:var(--muted)}

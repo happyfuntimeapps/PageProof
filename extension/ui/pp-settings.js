@@ -621,12 +621,33 @@ V.health = async () => {
     false, tag(!t || t.fast == null ? 'Not measured yet' : t.fast ? 'Fast checker on' : 'Fast checker off', t && t.fast === false ? 'warn' : t && t.fast ? 'ok' : 'grey'));
   const support = state.support ? `<div class="sx-group" id="sxSupport"><h3>Details for support <em>copied · numbers and settings only: no photo names, client names, sites or folder paths</em></h3><textarea readonly class="sx-support">${esc(state.support)}</textarea></div>` : '';
   const right = `<button class="btn kbtn" data-act="healthagain">${ic('repeat', 16)}Check again</button><button class="btn kbtn" data-act="supportcopy">${ic('copy', 16)}Copy details for support</button>`;
-  return sxHealthFrame('now', right, `${bar}<div class="sx-cols">
+  return sxHealthFrame('now', right, `${bar}${await sxHelpers().catch(e => { console.warn('PageProof helpers:', e); return ''; })}<div class="sx-cols">
     <div class="sx-col">${group('Your computer', rows(x => !isSign(x) && !isSite(x) && !isSearch(x) && !isSched(x)), 'sxHComputer')}${group('Searching', rows(isSearch) + time, 'sxHSearching')}${group('Schedules <em>things PageProof does by itself, and when they last ran</em>', rows(isSched), 'sxHSched')}</div>
     <div class="sx-col">${group('Search sites', rows(isSite), 'sxHSites')}${group('Sign-ins <em>optional, but social sites show more when signed in</em>', rows(isSign), 'sxHSign')}</div>
   </div>${support}`);
 };
 V.health.after = () => SX.after();
+// Helpers you haven't switched on (improvement pick 12, 2026-12-22): built already, one step away.
+// A line shows only while the helper is not in use; "Not for us" takes it away for good.
+async function sxHelpers() {
+  const no = (await api.storage.local.get('ppHelpersNo')).ppHelpersNo || {};
+  const cl = (await FC.DB.all('clients')).filter(c => c.searching === true);
+  if (!cl.length) return '';
+  const xs = [];
+  if (!no.star && !cl.some(c => c.priority)) xs.push(['star', '★ on your best clients', 'Their photos are searched before everyone else\'s.', '0 of ' + plural(cl.length, 'client'), '#clients', 'Open Clients']);
+  if (!no.sells && !cl.some(c => (c.licensed || []).length)) xs.push(['sells', 'Where each client sells', 'Copies on those agencies and sites are marked Licensed by themselves. Open a client and use the box "Where this client sells".', 'Nothing listed', '#clients', 'Open Clients']);
+  if (!no.regs && !Object.values((await FC.meta.get('regs')) || {}).some(r => r && (r.va || r.app))) { const R = await regData(); if (R.rows.length && !R.rows.some(r => r.st !== 'none')) xs.push(['regs', 'Registration numbers', 'Shows which copies can ask for statutory damages.', 'None typed in', '#clients?reg=none', 'Open Registrations']); }
+  if (!no.fewer && !Object.keys((await FC.fewer()).on).length) xs.push(['fewer', 'Search fewer photos', 'For big shoots: looks at a few photos first, and the rest only if one has a copy.', 'Off for every client', '#bigtest', 'Open the test']);
+  return xs.length ? `<section class="card sx-help" id="sxHelpers"><h3>Helpers you haven't switched on <em>They are built already. Each one is one step away.</em></h3>${xs.map(([k, t, d, st, href, btn]) => `<div class="sx-helprow" data-k="${k}"><span class="sx-tt"><b>${t}</b><span>${d}</span></span><span class="tag warn">${st}</span><a class="btn kbtn" href="${href}">${btn}</a><button class="linkbtn" data-act="helperno" data-v="${k}" aria-label="Not for us: ${t}">Not for us</button></div>`).join('')}</section>` : '';
+}
+Object.assign(ACTS, {
+  helperno: async k => {
+    const was = (await api.storage.local.get('ppHelpersNo')).ppHelpersNo || {};
+    await api.storage.local.set({ ppHelpersNo: { ...was, [k]: Date.now() } });
+    toast('Taken off the list.', async () => { await api.storage.local.set({ ppHelpersNo: was }); render(true); });
+    render(true);
+  },
+});
 // Space used: measured only when this tab is open (it reads every stored picture's size).
 function sxSpace() {
   const { ic, group } = SX;
