@@ -1,6 +1,20 @@
 {
- "latest": "4.168.0",
+ "latest": "4.168.1",
  "versions": [
+  {
+   "v": "4.168.1",
+   "day": "23 Dec 2026",
+   "items": [
+    [
+     "Hover help can be read again",
+     "The small help box that comes up when you rest the mouse on an ⓘ had dark words on a dark box (and white on white in light mode) with the glass look. Its words are clear again in both."
+    ],
+    [
+     "YouTube subscriber counts are read again",
+     "YouTube now often shows a small icon in place of the word \"subscribers\", so PageProof found no count and the daily check said \"YouTube: no followers found\". It reads the new page now."
+    ]
+   ]
+  },
   {
    "v": "4.168.0",
    "day": "23 Dec 2026",
