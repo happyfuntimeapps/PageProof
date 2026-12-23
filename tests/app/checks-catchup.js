@@ -12,10 +12,10 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
 const X = f => fs.readFileSync(path.join(__dirname, '../../extension', f), 'utf8');
 const RUN = X('runner.js'), RV = X('revsearch.js');
 // Wiring that needs a real search to see.
-ok(/if \(!S\.lastCatchG\) \{ owed = await catchUp\(\['google'\]\)/.test(RUN) && /if \(lane\) S\.lastCatchG = !!owed;/.test(RUN), 'Google catch-up takes every other turn');
+ok(/if \(!lane && !S\.lastCatchG\) \{ owed = await catchUp\(\['google'\]\)/.test(RUN) && /if \(lane\) S\.lastCatchG = !!owed;/.test(RUN), 'Google catch-up takes every other turn');
 ok(/if \(!lane && S\.lastCatchG\) \{ owed = await catchUp/.test(RUN), 'when nothing else is due, catch-up takes the turn');
-ok(/if \(!S\.lastCatchF\) \{ owed = await catchUp\(fastE\)/.test(RUN), 'Yandex and Bing catch up too');
-ok(/const engines = owed \? owed\.engines :/.test(RUN), 'a catch-up search only uses the sites the photo owes');
+ok(/if \(!lane && !S\.lastCatchF\) \{ owed = await catchUp\(fastE\)/.test(RUN), 'Yandex and Bing catch up too');
+ok(/const engines = their \? their\.engines : owed \? owed\.engines :/.test(RUN), 'a catch-up search only uses the sites the photo owes');
 ok(/rememberRestRetry\(t\.engine\);\n    giveUp\(t\.engine\);/.test(RV) && /rememberRestRetry\(t\.engine\);\n  giveUp\(t\.engine\);/.test(RV), 'a big search remembers a site that was rested (robot check or blank page)');
 ok(/await restRetryDue\(\)/.test(RUN) && /run\.state = 'wait'; delete run\.why; p\.ingested = false;/.test(RUN) && /job\.restRetry \|\| 0\) >= \(job\.bigTest \|\| job\.fewer \? 20 : 3\)/.test(RUN) && /job\.stoppedAt/.test(RUN), 'the pinned tab sends it back once the rest is over (at most 3 times, 20 for a Big shoots test or a client test, never after Stop)');
 ok(/p\.runs\[e\]\.state = 'wait'; p\.ingested = false;/.test(RV), 'Search the rest adds the new finds of photos already added');

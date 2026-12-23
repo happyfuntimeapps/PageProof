@@ -212,6 +212,25 @@
 .sx-helprow .sx-tt{flex:1 1 260px}
 .sx-helprow .linkbtn{color:var(--muted)}
 
+
+/* Search picks 1 to 4 (2026-12-23) */
+.kyt{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:8px 12px;align-items:center;padding-top:12px;font-size:13px}
+.kyt .ksb{height:26px}.kyt .ksb span{font-size:13px}
+.kyt .kytx{grid-column:1/-1}
+.k4.k5{grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+.k5 .kgr{flex-direction:column;align-items:flex-start;gap:12px;padding:18px 20px}
+.k5 .kgr b{font-size:14px}
+.ktry{display:grid;grid-template-columns:max-content minmax(60px,1fr) max-content max-content minmax(0,max-content);gap:8px 16px;align-items:center;font-size:14px}
+.ktry>b{font-size:13px;font-weight:600;color:var(--muted)}
+.ktrb{height:10px;border-radius:5px;background:var(--sunk);overflow:hidden}
+.ktrb i{display:block;height:100%;border-radius:5px;background:var(--accent)}
+.cinfo .cvia{display:flex;align-items:center;gap:10px;margin-top:5px;font-size:13px;min-width:0}
+.cinfo .cvia img{height:40px;width:40px;object-fit:cover;border-radius:4px;border:1px solid var(--line);flex:none}
+.cinfo .cvia>span{display:flex;flex-direction:column;min-width:0}
+.cinfo .cvia b{font-weight:600}
+@media (max-width:1300px){.k4.k5{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}}
+@media (max-width:700px){.kyt{grid-template-columns:1fr}.ktry{grid-template-columns:minmax(0,1fr) 60px max-content max-content;gap:8px 10px}.ktry>:nth-child(5n){display:none}}
+
 /* ============ Match layouts (2026-12-23): how the copies are laid out in All copies ============ */
 /* small photos are shown whole: a crop is something to see, not something to hide */
 .crow .cpair img,.gthumb{object-fit:contain;background:var(--gl-photo,var(--sunk))}
@@ -333,3 +352,4 @@ html.glass .pgrp>.ghead{background:var(--gl-head)}
 @container pg (min-width:1350px){.crow.calmhdr .ccols>.cc-posted{display:flex}}
 .content:has(> .drawer) .ccols>.cc-posted{display:none!important}
 .content:has(> .drawer) .crow.calmhdr .acts{width:32px}
+

@@ -242,6 +242,8 @@ async function chores() {
     if (typeof PP_WATCH !== 'undefined' && (await FC.quietOK()).ok) PP_WATCH.step().catch(e => console.warn('PageProof watch:', e));
     // Pages that turned the background reader away, once each in a quiet tab (improvement pick 6). Not waited for either.
     if (typeof PP_CANT !== 'undefined') PP_CANT.step().catch(e => console.warn('PageProof quiet tab:', e));
+    // Photos that were in the paper, month by month back (search pick 5). Not waited for either.
+    if (typeof PP_BACK !== 'undefined') PP_BACK.step().catch(e => console.warn('PageProof look back:', e));
     // Who's behind new sites: one site at a time, only sites with copies you still care about.
     if (now - (m.owner || 0) > 120000) {
       ch.owner = now;
@@ -420,7 +422,7 @@ async function step() {
   // The Google lane takes the next photo in line. The Yandex and Bing lane (Speed-ups, the team lead's
   // pick) gives never-searched photos a quick look, in the same order, then re-searches.
   const skip = new Set([...S.skip, ...S.bgSkip, ...S.jobs.map(j => j.photoId)]);
-  let lane = null, p = null, owed = null;
+  let lane = null, p = null, owed = null, their = null;
   // 4.126 (Ben's picks 1, 3, 5): photos searched while a site rested owe that site a search. They
   // get every other turn on that site (new photos keep moving), and every turn when nothing else is due.
   const catchUp = async es => {
@@ -428,16 +430,25 @@ async function step() {
     const o = await FC.owedNext(es, skip).catch(() => null);
     return o && o.engines.length ? o : null;
   };
+  // Search pick 3 (2026-12-23): 1 turn in 5 on each lane goes to a Stolen copy whose own version was
+  // not searched yet, while there are any (once per copy on each site).
+  const theirTurn = async es => {
+    const t = await FC.theirNext(es, new Set([...S.bgSkip, ...S.jobs.map(j => j.photoId)])).catch(e => { console.warn('PageProof stolen version:', e); return null; });
+    if (t) { their = t; p = t.photo; }
+    return !!t;
+  };
   if (gReady) {
     S.gClaim = true;                                 // no close-crop try may take Google meanwhile
-    if (!S.lastCatchG) { owed = await catchUp(['google']); if (owed) { p = owed.p; lane = 'google'; } }
+    if (k.their !== false && (S.theirG = (S.theirG || 0) + 1) % 5 === 0 && await theirTurn(['google', ...(fReady ? fastE : [])])) lane = 'google';
+    if (!lane && !S.lastCatchG) { owed = await catchUp(['google']); if (owed) { p = owed.p; lane = 'google'; } }
     // 2026-12-22: a photo Google just said "no matches" to (or hiccuped on) waits its 2 hours.
     if (!lane) { [p] = await FC.next(1, new Set([...skip, ...(await FC.owedWaiting('google').catch(() => []))])); if (p) lane = 'google'; }
     if (!lane && S.lastCatchG) { owed = await catchUp(['google']); if (owed) { p = owed.p; lane = 'google'; } }
     if (lane) S.lastCatchG = !!owed;
   }
   if (!lane && fReady && (most > 1 || !S.jobs.length)) {
-    if (!S.lastCatchF) { owed = await catchUp(fastE); if (owed) { p = owed.p; lane = 'fast'; } }
+    if (k.their !== false && (S.theirF = (S.theirF || 0) + 1) % 5 === 0 && await theirTurn(fastE)) lane = 'fast';
+    if (!lane && !S.lastCatchF) { owed = await catchUp(fastE); if (owed) { p = owed.p; lane = 'fast'; } }
     if (!lane) { [p] = await FC.next(1, skip, { quick: true, high: !g }); if (p) lane = 'fast'; }
     if (!lane && S.lastCatchF) { owed = await catchUp(fastE); if (owed) { p = owed.p; lane = 'fast'; } }
     if (lane) S.lastCatchF = !!owed;
@@ -451,45 +462,53 @@ async function step() {
     RCLOCK.cancel(S.wake); if (at - now < 30000) S.wake = RCLOCK.after(at - now + 200, tick);
     return status('waiting', 'Next photo at ' + time(at) + ' (' + why + '). ' + tally + '.' + (restText ? ' ' + restText + '.' : ''), { nextAt: at, ...ladExtra });
   }
-  S.skip.add(p.id);
-  const pic = await FC.readPhoto(p, { burst: !owed });
+  if (!their) S.skip.add(p.id);
+  const pic = await FC.readPhoto(p, { burst: !owed && !their });
   if (pic.error) {
+    if (their) await FC.theirStarted(their.copy.id, true).catch(() => {});   // tried again later
     // Could not be opened: it goes on the Skipped photos list (with the reason) and the line moves on.
     // A burst frame that waits behind its twin goes straight on to the next photo.
     if (pic.burst) return RCLOCK.after(1500, tick);
     return status(S.jobs.length ? 'running' : 'waiting', pic.soft ? 'Google Drive did not hand over ' + p.name + '. It is tried again later.' : 'Skipped ' + p.name + '. See why in Find copies › Skipped photos.', { current: firstCurrent() });
   }
   // Pause pressed while the photo was being read: it is not searched (and stays due).
-  if ((await api.storage.local.get('fcPause')).fcPause) { S.skip.delete(p.id); return; }
+  if ((await api.storage.local.get('fcPause')).fcPause) { if (!their) S.skip.delete(p.id); return; }
   // Which sites: the Yandex and Bing lane uses those two. The Google lane adds them when they are
   // free, unless they gave this never-searched photo a quick look in the last 60 days.
   const firstTime = !FC.searchedOnce(p);
   const looked = firstTime && p.quickAt && Date.now() - Date.parse(p.quickAt) < 60 * 864e5;
-  const engines = owed ? owed.engines : lane === 'fast' ? fastE : ['google', ...(fReady && !looked ? fastE : [])];
+  const engines = their ? their.engines : owed ? owed.engines : lane === 'fast' ? fastE : ['google', ...(fReady && !looked ? fastE : [])];
   // Look-alike frames (Speed-ups, the chosen pick): frames from the same shoot that look almost the
   // same come along, and every link found is checked against them too.
   let alike = [];
-  if (firstTime && !owed) {
+  if (firstTime && !owed && !their) {
     try { p.look = p.look || await FC.lookHash(pic.blob); alike = await FC.alikeFrames(p, p.look); } catch (e) { console.warn('PageProof look-alike frames:', e); }
   }
   // Next round pick 1: a full search that finds nothing tries once more with a close crop, at
   // most once every 180 days for each photo.
   pic.cropOk = !p.cropAt || Date.now() - Date.parse(p.cropAt) > 180 * 864e5;
-  // 2026-12-07 (Ben's speed pick 3): the close-crop try found nothing in its first weeks, so it
-  // runs on 1 in 5 photos that found nothing, and on every one again for 30 days after a close
-  // crop finds a copy. A switch in Keep searching › Settings turns it off.
-  if (pic.cropOk) pic.cropOk = await FC.cropTurn(k);
-  pic.first = firstTime;   // first search or a repeat (counted in How PageProof is doing)
+  // 2026-12-23 (Ben's search pick 4): 1 in 10 of those photos, and four kinds of second try take
+  // turns (FC.cropTurn says which). A switch in Keep searching › Settings turns it off.
+  if (their) {
+    pic.cropOk = '';
+    pic.cropBlob = their.blob; pic.theirs = { id: their.copy.id, site: their.site };   // their version is searched, the client's photo checks
+  } else if (pic.cropOk) {
+    const words = FC.searchWords(p.name, p.client);
+    pic.cropOk = await FC.cropTurn(k, words);
+    if (pic.cropOk === 'name') pic.cropWords = words;
+  }
+  if (!their) pic.first = firstTime;   // first search or a repeat (counted in How PageProof is doing)
   const job = await RS_JOB.create([pic], { kind: 'keep', auto: true, engines, alike });
   if (!job) return status('resting', restText || 'No search sites are switched on. Tick them in Find copies › New search.');
+  if (their) await FC.theirStarted(their.copy.id).catch(() => {});
   const j = { id: job.id, tab: null, started: Date.now(), photoId: p.id, engines: job.engines,
-    current: { id: p.id, name: p.name, client: p.client || '', owed: !!owed, sub: (p.client || 'Client unknown') + ' · ' + (owed ? 'catching up on ' : lane === 'fast' && firstTime ? 'quick look on ' : 'on ') + job.engines.map(e => NAMES[e]).join(', ') + (alike.length ? ' · with ' + alike.length + ' look-alike frame' + (alike.length > 1 ? 's' : '') : ''), thumb: pic.thumb } };
+    current: { id: p.id, name: p.name, client: p.client || '', owed: !!owed, sub: (p.client || 'Client unknown') + ' · ' + (their ? 'the version on ' + their.site + ' on ' : owed ? 'catching up on ' : lane === 'fast' && firstTime ? 'quick look on ' : 'on ') + job.engines.map(e => NAMES[e]).join(', ') + (alike.length ? ' · with ' + alike.length + ' look-alike frame' + (alike.length > 1 ? 's' : '') : ''), thumb: pic.thumb } };
   S.jobs.push(j);
   if (job.engines.includes('google')) S.lastG = Date.now();
   if (job.engines.some(e => e !== 'google')) S.lastF = Date.now();
   if (typeof PP_STATS !== 'undefined') PP_STATS.ran('keep');
   if (owed && typeof PP_STATS !== 'undefined') for (const e of owed.engines) PP_STATS.add('keep.catch.' + e);
-  if (typeof PP_STATS !== 'undefined') PP_STATS.add('keep.lane.' + (lane === 'fast' ? (firstTime ? 'quick' : 'fast') : job.engines.length > 1 ? 'all' : 'google'));
+  if (typeof PP_STATS !== 'undefined') PP_STATS.add('keep.lane.' + (their ? 'their' : lane === 'fast' ? (firstTime ? 'quick' : 'fast') : job.engines.length > 1 ? 'all' : 'google'));
   // Pinned: a small icon at the left of the tab bar instead of a full tab.
   try { S.win = (await api.tabs.getCurrent()).windowId; } catch (e) { /* not in a tab */ }   // the tab may have been dragged to another window
   const t = await ppOpenSearchTab(api.runtime.getURL('revsearch.html?job=' + job.id), S.win);   // searching window (4.57)

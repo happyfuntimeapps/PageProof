@@ -428,7 +428,7 @@ const picDone = p => runList(p).every(r => !['wait', 'go', 'captcha'].includes(r
 const picBusy = p => runList(p).some(r => ['go', 'captcha'].includes(r.state));
 
 async function picPayload(p, crop) {
-  const blob = crop && p.cropBlob ? p.cropBlob : p.blob;      // next round pick 1: the close crop
+  const blob = crop && p.cropBlob ? p.cropBlob : p.blob;      // a second try, or a thief's version of the photo
   const dataUrl = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(blob); });
   // A plain name: the search sites never see the photo's real file name.
   return { dataUrl, name: 'photo.jpg' };
@@ -442,7 +442,7 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     (t.marks || (t.marks = [])).push(Date.now());   // 2026-12-07: each page the site loads, for the step times
     if (t.captcha) captchaCleared(t);
     if (t.stage === 'upload') { picPayload(t.p, t.crop).then(pic => sendResponse({ task: true, stage: 'upload', pic })); return true; }
-    sendResponse({ task: true, stage: t.stage });
+    sendResponse({ task: true, stage: t.stage, ...(t.crop && t.p.crop === 'go' && t.p.cropWords ? { words: t.p.cropWords } : {}) });
     return false;
   }
   if (msg.type === 'rsStage') { t.stage = msg.stage; if (msg.more) t.deadline = Date.now() + TASK_TIMEOUT; }
@@ -706,9 +706,9 @@ async function noMatchPage(t, msg) {
     all[t.engine] = { at: now, row: list.slice(-20), seen };
     await api.storage.local.set({ fcNoMatch: all });
   } catch (e) { /* no note: treated as the first */ }
-  const d = { ...(msg.diag || {}), pic: String(p.hash || '').slice(0, 6), crop: !!t.crop, row };
+  const d = { ...(msg.diag || {}), pic: String(p.hash || '').slice(0, 6), crop: !!t.crop, ...(t.p.theirs ? { their: true } : t.crop ? { kind: t.p.cropOk } : {}), row };
   PP_STATS.add('eng.' + t.engine + '.noMatch');
-  saveDiag(t.engine, 'no matches' + (t.crop ? ' (close crop)' : ''), d);
+  saveDiag(t.engine, 'no matches' + (t.p.theirs ? ' (stolen version)' : t.crop ? ' (second try)' : ''), d);
   if (row >= NOMATCH_ROW) {
     PP_STATS.restLog({ src: t.engine, why: 'nomatch', n: row, where: job.kind, path: d.path, top: d.top, links: d.links });
     onLimited(t, 'nomatch');
@@ -898,7 +898,7 @@ function onResults(t, msg) {
   // The close crop (next round pick 1): links it adds are marked, so their copies say how they were found.
   const had = t.crop ? new Set(p.links.map(x => x.key)) : null;
   for (const l of (msg.links || []).slice(0, 150)) addLink(p, l, t.engine);
-  if (had) for (const x of p.links) if (!had.has(x.key)) x.crop = 1;
+  if (had) for (const x of p.links) if (!had.has(x.key)) x.crop = p.cropOk || 1;
   const run = p.runs[t.engine];
   run.count = (msg.links || []).length;
   run.pageUrl = msg.pageUrl;
@@ -2002,7 +2002,7 @@ function maybeIngest(p) {
   if (p.netDown === null) return;
   // 2026-12-22: a close-crop try that failed took the photo's finished Google search down with it:
   // the photo was not saved as searched. The full search before the crop stands, whatever the crop did.
-  if (p.crop === 'go' && p.runs.google && p.runs.google.state !== 'done') { const g = p.runs.google; g.state = 'done'; for (const k of ['why', 'hiccup', 'refused', 'unread', 'word']) delete g[k]; }
+  if (p.crop === 'go' && p.runs.google && p.runs.google.state !== 'done') { const g = p.runs.google; if (g.state === 'fail' && !g.hiccup && !g.refused && !p.netDown) p.cropFail = true; else p.cropNone = true; g.state = 'done'; for (const k of ['why', 'hiccup', 'refused', 'unread', 'word']) delete g[k]; }
   if (p.netDown) PP_STATS.add('keep.netDown');
   const allNoAnswer = !!p.netDown || (job.engines.length > 1 && job.engines.every(noAns));
   if (allNoAnswer && !p.netDown) PP_STATS.add('keep.allNoAnswer');
@@ -2014,7 +2014,7 @@ function maybeIngest(p) {
     if (!p.healthNoted && Object.keys(health).length) { p.healthNoted = true; FC.engineResults(health, null, false, whys).catch(() => {}); }
     // 2026-12-21: a catch-up search that got nothing still counts as a try, so a photo a site
     // refuses every time doesn't stand first in line again and again.
-    if (!p.oweNoted && !allNoAnswer && p.fcId) { p.oweNoted = true; const tried = job.engines.filter(e => p.runs[e].state === 'fail');
+    if (!p.oweNoted && !allNoAnswer && p.fcId && !p.theirs) { p.oweNoted = true; const tried = job.engines.filter(e => p.runs[e].state === 'fail');
       // 2026-12-22: a photo searched on one site only, which turned it down or hiccuped, was not kept
       // for later at all, so it could stay first in line and be asked again minutes later.
       if (tried.length) FC.oweFail(p.fcId, tried, tried.filter(e => p.runs[e].refused || p.runs[e].hiccup)).catch(() => {}); }
@@ -2032,26 +2032,51 @@ function maybeIngest(p) {
   const cant = p.links.filter(l => l.gx && verdict(l) === 'cant' && l.pct !== null && l.cw !== 'gone' && !l.sells && !userNo(l) && !isRejected(p, l) && !RS_LISTS.isHidden(l.site, l.url) && !(typeof RS_FORUM !== 'undefined' && RS_FORUM.is(l.site, l.url)))
     .map(l => ({ ...l, cw: l.pct >= 0 ? 'small' : l.cw }));
   INGESTING.add(p);
-  const cropped = p.crop === 'done' ? { found: links.filter(l => l.crop).length } : null;
-  FC.ingest(p, links, BY[job.kind] || 'a search', { engines: done, owe: job.engines.filter(e => p.runs[e].refused || p.runs[e].hiccup || (p.netDown && noAns(e))), oweTried: job.engines.filter(e => p.runs[e].refused || p.runs[e].hiccup), crop: cropped }).then(async r => { if (r && r.photo && typeof PP_CANT !== 'undefined') await PP_CANT.add(r.photo, cant, links).catch(() => {}); return r; }).then(r => { statPhoto(p, r && r.fresh || 0); if (!p.healthNoted) { p.healthNoted = true; return FC.engineResults(health, r.photo.id, !links.length, whys); } })
+  // A try Google never got to answer (it rested, or the tab was closed) counts for nothing.
+  const cropped = p.crop === 'done' && !p.cropNone ? { kind: p.cropOk, found: links.filter(l => l.crop).length, fail: !!p.cropFail } : null;
+  FC.ingest(p, links, BY[job.kind] || 'a search', { kind: job.kind, engines: done, owe: job.engines.filter(e => p.runs[e].refused || p.runs[e].hiccup || (p.netDown && noAns(e))), oweTried: job.engines.filter(e => p.runs[e].refused || p.runs[e].hiccup), crop: cropped, ...(p.theirs ? { theirs: p.theirs } : {}) }).then(async r => { if (p.theirs) await FC.theirDone(p.theirs.id, done, r && r.fresh || 0).catch(() => {}); if (r && r.photo && typeof PP_CANT !== 'undefined') await PP_CANT.add(r.photo, cant, links).catch(() => {}); return r; }).then(r => { statPhoto(p, r && r.fresh || 0); if (!p.healthNoted) { p.healthNoted = true; return FC.engineResults(health, r.photo.id, !links.length, whys); } })
     .catch(err => { p.ingested = false; console.warn('PageProof: could not add the copies', err); })
     .then(() => alikeCheck(p))
     .finally(() => { INGESTING.delete(p); saveJob(); autoDone(); });
 }
-// ---------- next round pick 1: a second try with a close crop ----------
-// When Keep searching's full search (Google Lens done) finds no copy at all, Google Lens gets one
-// more try with only the middle of the photo, where the person or subject is. Copies cropped tight,
-// or with a headline or border added, often only match on the middle. Your photo is still the one
-// every link is checked against. At most once every 180 days per photo (pic.cropOk, runner.js).
+// ---------- second tries ----------
+// When Keep searching's full search (Google Lens done) finds no copy at all, 1 in 10 photos gets one
+// more try on Google Lens. Four kinds take turns (p.cropOk says which, FC.cropTurn chooses):
+//   mid    the middle of the photo, where the person or subject is (copies cropped tight)
+//   name   the whole photo with the name from its file name (Google's Visual matches take words)
+//   mirror left and right swapped
+//   busy   the part with the most detail, away from the middle
+// Your photo is still the one every link is checked against. At most once every 180 days per photo.
 const CROP_BOX = [0.2, 0.15, 0.8, 0.85];      // left, top, right, bottom (share of the photo)
 function cropWanted(p, links) {
   if (!job || job.kind !== 'keep' || job.selftest || R.stop || p.crop || !p.cropOk || links.length) return false;
   const g = p.runs.google;
   return !!(g && g.state === 'done' && !R.gaveUp.google && !R.paused.google);
 }
-async function cropBlobOf(blob) {
+// The part with the most detail: a window of 55% by 55% whose middle is not the photo's middle.
+function busyBox(b) {
+  const N = 48, W = Math.round(N * 0.55), c = new OffscreenCanvas(N, N), x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(b, 0, 0, N, N);
+  const d = x.getImageData(0, 0, N, N).data, g = i => d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11, e = new Float64Array(N * N);
+  for (let r = 0; r < N - 1; r++) for (let q = 0; q < N - 1; q++) { const i = r * N + q; e[i] = Math.abs(g(i) - g(i + 1)) + Math.abs(g(i) - g(i + N)); }
+  let best = [0, 0], most = -1;
+  for (let r = 0; r <= N - W; r += 3) for (let q = 0; q <= N - W; q += 3) {
+    if (Math.abs(r + W / 2 - N / 2) < N * 0.12 && Math.abs(q + W / 2 - N / 2) < N * 0.12) continue;
+    let s = 0;
+    for (let y = r; y < r + W; y++) for (let z = q; z < q + W; z++) s += e[y * N + z];
+    if (s > most) { most = s; best = [q / N, r / N]; }
+  }
+  return [best[0], best[1], best[0] + 0.55, best[1] + 0.55];
+}
+async function cropBlobOf(blob, kind = 'mid') {
+  if (kind === 'name') return blob;
   const b = await createImageBitmap(blob);
-  const [x0, y0, x1, y1] = CROP_BOX, sx = Math.round(b.width * x0), sy = Math.round(b.height * y0);
+  if (kind === 'mirror') {
+    const c = new OffscreenCanvas(b.width, b.height), x = c.getContext('2d');
+    x.translate(b.width, 0); x.scale(-1, 1); x.drawImage(b, 0, 0); b.close && b.close();
+    return c.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
+  }
+  const [x0, y0, x1, y1] = kind === 'busy' ? busyBox(b) : CROP_BOX, sx = Math.round(b.width * x0), sy = Math.round(b.height * y0);
   const w = Math.max(1, Math.round(b.width * (x1 - x0))), h = Math.max(1, Math.round(b.height * (y1 - y0)));
   const c = new OffscreenCanvas(w, h); c.getContext('2d').drawImage(b, sx, sy, w, h, 0, 0, w, h);
   b.close && b.close();
@@ -2065,8 +2090,8 @@ async function cropRun(p) {
   try { lane = await api.runtime.sendMessage({ type: 'fcLaneAsk', job: job.id, engine: 'google' }); } catch (e) { lane = null; }
   if (!lane || !lane.ok) { p.crop = 'skip'; PP_STATS.add('keep.crop.busy'); maybeIngest(p); return; }
   p.crop = 'go';
-  try { p.cropBlob = await cropBlobOf(p.blob); } catch (e) { p.crop = 'done'; laneFree(['google']); maybeIngest(p); return; }
-  PP_STATS.add('keep.crop.tried');
+  try { p.cropBlob = await cropBlobOf(p.blob, p.cropOk); } catch (e) { p.crop = 'done'; laneFree(['google']); maybeIngest(p); return; }
+  PP_STATS.add('keep.crop.tried'); PP_STATS.add('keep.try.' + p.cropOk + '.tried');
   Object.assign(p.runs.google, { state: 'wait', crop: true }); delete p.runs.google.why;
   saveJob(); renderSoon();
   await takeSlot();

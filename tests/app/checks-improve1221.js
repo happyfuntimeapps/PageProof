@@ -13,7 +13,7 @@ let fails = 0;
 const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
 const X = f => fs.readFileSync(path.join(__dirname, '../../extension', f), 'utf8');
 const RV = X('revsearch.js'), FF = X('ui/fc-found.js'), SO = X('social.js');
-ok(/if \(!p\.oweNoted && !allNoAnswer && p\.fcId\)/.test(RV) && /FC\.oweFail\(p\.fcId, tried, tried\.filter\(/.test(RV), 'a search that got nothing counts as a try, never when the internet or the PC was the trouble');
+ok(/if \(!p\.oweNoted && !allNoAnswer && p\.fcId && !p\.theirs\)/.test(RV) && /FC\.oweFail\(p\.fcId, tried, tried\.filter\(/.test(RV), 'a search that got nothing counts as a try, never when the internet or the PC was the trouble, or when a stolen version was searched');
 ok(/oweTried: job\.engines\.filter\(e => p\.runs\[e\]\.refused \|\| p\.runs\[e\]\.hiccup\)/.test(RV), 'a refusal next to a site that did answer counts too (no internet does not)');
 (async () => {
   const { ctx, url } = await start();

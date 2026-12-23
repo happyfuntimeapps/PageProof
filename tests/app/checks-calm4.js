@@ -70,7 +70,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   });
   ok(p.hash === '#keep?tab=progress' && p.top === 0, 'A tab keeps its own address, so a reload opens the same tab (' + p.hash + ')');
   ok(/Every photo searched once/.test(p.first) && /photos searched at least once/.test(p.first) && p.ring && p.lanes >= 2 && p.minis === 4 && /No goal date set/.test(p.first), 'Progress: the big ring, the Google and Quick look bars, the goal line and four small boxes');
-  ok(p.rings === 4 && p.share === 2 && p.order === 7, 'Progress: four Kept up to date rings, how the searches are shared, and which photos go first');
+  ok(p.rings === 5 && p.share === 2 && p.order === 7, 'Progress: five Kept up to date rings (one for photos with a Stolen copy), how the searches are shared, and which photos go first');
   ok(p.days.length === 7 && p.days[6] === 'Today' && p.bars === 14, 'Progress: the last 7 days as a chart (' + p.days.join(', ') + ')');
 
   // ---- Clients: 4.115 keeps one client list, in Clients and photos. Old links go there.

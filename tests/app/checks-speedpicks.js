@@ -1,7 +1,7 @@
 // Search speed picks (Ben, 2026-12-07): 1 Yandex and Bing go at their own speed on every pace,
 // 2 a search site takes the next photo as soon as its own tab is done (the last photo's page
-// reads carry on behind; a close-crop try asks for Google first), 3 the close-crop try runs on
-// 1 in 5 empty photos, and on all of them for 30 days after one finds a copy. Made-up data only.
+// reads carry on behind; a close-crop try asks for Google first), 3 the second try runs on 1 in 10
+// empty photos. Made-up data only.
 const { start } = require('./h.js');
 process.env.NP = 20; process.env.NC = 5;
 const { seed } = require('./seed.js');
@@ -33,20 +33,18 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   // ---- 3. close-crop turns
   const cr = await page.evaluate(async () => {
     await chrome.storage.local.remove('fcCrop');
-    const r = [await FC.cropTurn({}, 0.1), await FC.cropTurn({}, 0.5), await FC.cropTurn({ crop: false }, 0.1)];
+    const r = [await FC.cropTurn({}, '', 0.05, 0), await FC.cropTurn({}, '', 0.5, 0), await FC.cropTurn({ crop: false }, '', 0.05, 0)];
     await chrome.storage.local.set({ fcCrop: { tried: 3, found: 1, foundAt: Date.now() - 864e5 } });
-    r.push(await FC.cropTurn({}, 0.9));
-    await chrome.storage.local.set({ fcCrop: { tried: 3, found: 1, foundAt: Date.now() - 40 * 864e5 } });
-    r.push(await FC.cropTurn({}, 0.9));
+    r.push(await FC.cropTurn({}, '', 0.9, 0));
     return r;
   });
-  ok(cr.join() === 'true,false,false,true,false', 'Close crop: 1 in 5, off when switched off, every empty photo for 30 days after a find ' + cr.join());
+  ok(cr.join() === 'mid,,,', 'Second try (since 2026-12-23, checks-search1223.js): 1 in 10, off when switched off, no more every empty photo after a find ' + cr.join());
 
   // ---- Settings shows both rows (Steady), and their switches save
   await page.evaluate(async () => { await FC.setKeep({ pace: 'Steady' }); await chrome.storage.local.set({ fcCrop: { tried: 23, found: 0 } }); });
   await page.goto(url('app.html#keep?tab=settings')); await page.waitForTimeout(1500);
   const st = await page.evaluate(() => ({ f: (document.getElementById('fLadderBox') || {}).textContent || '', c: (document.getElementById('cropBox') || {}).textContent || '' }));
-  ok(/Yandex and Bing speed/.test(st.f) && /1 photo every 90 s/.test(st.f) && /23 tries, 0 found a copy/.test(st.c) && /1 in 5/.test(st.c), 'Keep searching › Settings shows Yandex and Bing speed and the close-crop count ' + JSON.stringify(st).slice(0, 300));
+  ok(/Yandex and Bing speed/.test(st.f) && /1 photo every 90 s/.test(st.f) && /23 tries, 0 found a copy/.test(st.c) && /1 in 10/.test(st.c), 'Keep searching › Settings shows Yandex and Bing speed and the close-crop count ' + JSON.stringify(st).slice(0, 300));
   await page.click('[data-act="keepcrop"]'); await page.waitForTimeout(600);
   ok((await page.evaluate(async () => (await FC.keep()).crop)) === false, 'The close-crop switch turns it off');
 

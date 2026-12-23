@@ -175,3 +175,13 @@ body.cpopen .bnp.withbn{margin-right:0}
 .bnrange-dots i.ok{background:var(--ok,#1E8E3E);border-color:transparent}.bnrange-dots i.now{background:var(--accent);border-color:transparent}
 .bnquiet.bnbehind{border-left-color:var(--accent)}
 .bnrange .bnpanh .kn1 span{white-space:normal;overflow:visible;text-overflow:clip}
+
+/* Look back for published photos (search pick 5, 2026-12-23) */
+.bnp .kstack>section.card.bnback{display:grid;gap:12px}
+.bnback p{margin:0}
+.bnbh{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.bnbh>span{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.bnbh b{font-size:16px;font-weight:600}
+.bnbn{display:flex;flex-wrap:wrap;gap:6px 26px;font-size:14px}
+.bnbm{display:grid;grid-template-columns:repeat(36,minmax(0,1fr));gap:3px}
+.bnbm i{height:20px;border-radius:3px;background:var(--sunk)}.bnbm i.d{background:var(--accent)}.bnbm i.n{background:var(--accent);opacity:.45}
+.bnbx{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}

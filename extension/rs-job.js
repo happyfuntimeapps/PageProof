@@ -62,7 +62,7 @@ const RS_JOB = (() => {
       // Keep searching tab, not in the page you started them from (4.11).
       bg: opts.kind !== 'keep',
       limits: { tabs: hw.limits.tabs, checks: hw.limits.checks },
-      pics: pics.map((p, i) => ({ ...p, i, links: [], runs: Object.fromEntries(engines.map(e => [e, { state: 'wait' }])) })),
+      pics: pics.map((p, i) => ({ ...p, i, links: [], runs: Object.fromEntries(engines.map(e => [e, { state: 'wait', ...(p.theirs ? { crop: true } : {}) }])) })),
       // Look-alike frames (Speed-ups): not searched themselves, but every link this search finds is
       // also checked against them (revsearch.js alikeCheck). Numbered from 100 so they never share
       // a number with a searched photo.
