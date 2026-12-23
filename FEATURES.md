@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.167.0** (23 Dec 2026).
+Last updated: version **4.167.1** (23 Dec 2026).
 
 ---
 
@@ -507,6 +507,7 @@ Last updated: version **4.167.0** (23 Dec 2026).
 - **One odd page is not a limit.** A single blank or "Image not found" Google page never rests Google or slows the pace; the photo is searched again later. Two blank pages in a row still rest it. (4.157.1)
 - **"No matches" is not a blank page.** When Google Lens says it has no matches for a photo, Google keeps going and that photo is asked once more later. Only 4 different photos in a row with that answer rest Google Lens. (4.163.1)
 - **Google's ad list is checked before it is used.** A cut off or far too small download is refused and the last good list kept; Health warns when downloads keep failing, and Stats counts how many sites got a name. (4.166)
+- **Quicker pages and answers.** The list is read again once after you stop answering, not after every answer. Big jobs in Keep searching pause many times a second so the page you are on keeps working. The support details and the stats file say how quick pages and answers really are. (4.167.1)
 
 ---
 
@@ -848,3 +849,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.165 | 22 Dec | Could not check tab; List of helpers not switched on; Blocked news pages opened in a quiet tab; "You removed this before" tag; Stolen per 1,000 searched on Clients; Optional reasons after Remove; Country of Stolen X accounts |
 | 4.166 | 23 Dec | Names from Google's public list of ad sellers; Archive URL line fixed |
 | 4.167 | 23 Dec | All copies: a Signs column, your photo and the site's name said once, Group: When found, one line per answered copy |
+| 4.167.1 | 23 Dec | Fix: Quicker All copies, no stutter after an answer, Keep searching no longer freezes other PageProof pages |
