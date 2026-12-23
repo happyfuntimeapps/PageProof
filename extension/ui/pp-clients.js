@@ -83,84 +83,6 @@ async function regPanel(R, tab) {
     ${tabs}${cmd}<div class="rgscroll" id="regList">${groups || empty}${list.length > shown.length ? `<button class="btn kbtn" data-act="regmore2" style="align-self:center">Show ${Math.min(60, list.length - shown.length)} more</button>` : ''}${how}</div></aside>`;
 }
 
-// ---------------------------------------------------------------- the same photo under two clients
-// 2026-12-16 (Ben's pick 5): a photo filed in two clients' folders would count (and be claimed) for
-// both. PageProof finds them from the look it keeps for every photo (FC.crossDoubles, every 6 hours
-// while this page is open) and asks whose it is. The other copy is then left out of searching and
-// its copies say whose photo it is. Nothing in Google Drive is moved or changed.
-let XD_BUSY = false;
-// The full-size photos from Google Drive, once read (the kept preview is only 240 pixels).
-const XD_FULL = new Map();
-function xdLoadFull() {
-  for (const img of document.querySelectorAll('#xdBox img[data-full]')) {
-    const id = img.dataset.full;
-    if (XD_FULL.has(id)) { if (XD_FULL.get(id)) img.src = XD_FULL.get(id); continue; }
-    XD_FULL.set(id, '');
-    (async () => {
-      const p = await FC.DB.get('photos', id);
-      const u = URL.createObjectURL(await FC.fileFor(p));
-      XD_FULL.set(id, u);
-      for (const el of document.querySelectorAll('#xdBox img[data-full]')) if (el.dataset.full === id) { el.src = u; el.style.objectFit = 'contain'; }
-    })().catch(() => {});   // Drive not reachable: the preview stays (tried again next visit)
-  }
-}
-const xdRel = p => String((p && p.rel) || (p && p.name) || '').split('/').join(' › ');
-async function xdBox(copies) {
-  const xd = await FC.meta.get('xDoubles').catch(() => null);
-  if (!XD_BUSY && (!xd || Date.now() - Date.parse(xd.at) > 6 * 3600000)) {
-    XD_BUSY = true;
-    FC.crossDoubles().catch(e => console.warn('PageProof two-client photos:', e)).finally(() => { XD_BUSY = false; if (state.shown === 'clients' && typeof renderAuto === 'function') renderAuto(); });
-  }
-  if (!xd || !xd.pairs || !xd.pairs.length) return '';
-  const own = (await FC.meta.get('xOwner').catch(() => null)) || {};
-  const open = [];
-  for (const [a, b] of xd.pairs) {
-    if (own[a + '|' + b]) continue;
-    const [pa, pb] = [await FC.DB.get('photos', a), await FC.DB.get('photos', b)];
-    if (pa && pb && !pa.gone && !pb.gone && pa.client !== pb.client) open.push([pa, pb]);
-  }
-  if (!open.length) return '';
-  const stolen = {}; for (const c of copies) if (c.status === 'stolen') stolen[c.photo] = (stolen[c.photo] || 0) + 1;
-  const shown = state.xdAll ? open : open.slice(0, 3);
-  const pic = p => XD_FULL.get(p.id) ? XD_FULL.get(p.id) : p.thumb ? safeImg(p.thumb) : p.th && typeof lazyPic === 'function' ? (FC.pics.seen(p.id) || lazyPic(p)) : 'icons/icon48.png';
-  // 2026-12-21 (Ben): "If they look the same I need to see both images to prove it". Both photos
-  // side by side, big enough to judge, each with its client and folder; Compare closely opens the
-  // full-size photos in Tools › Compare; Not the same answers a pair that only looks alike.
-  const fig = p => `<figure class="xdfig"><img class="xdpic" data-full="${esc(p.id)}" src="${pic(p)}" alt="${esc(p.client)}'s photo" style="object-fit:${p.thumb || p.th ? 'contain' : 'scale-down'}"><figcaption><b>${esc(p.client)}</b><span title="${esc(p.rel || '')}">${esc(xdRel(p))}</span>${p.w && p.h ? `<span class="xddim">${p.w} × ${p.h}</span>` : ''}</figcaption></figure>`;
-  const row = ([a, b]) => {
-    const k = esc(a.id + '|' + b.id), st = [[a, stolen[a.id]], [b, stolen[b.id]]].filter(x => x[1]);
-    return `<div class="xdr" data-key="${k}"><div class="xdpair">${fig(a)}<span class="xdvs" aria-hidden="true">=?</span>${fig(b)}</div>
-      ${st.length ? `<span class="xdwarn">${st.map(([p, n]) => plural(n, 'copy', 'copies') + ' already Stolen under ' + esc(p.client)).join(' · ')}: check that claim's client.</span>` : ''}
-      <span class="xdbtns"><span class="xdq">Whose photo is it?</span><button class="btn kbtn sm" data-act="xdpick" data-v="${k}|a">${esc(a.client)}'s</button><button class="btn kbtn sm" data-act="xdpick" data-v="${k}|b">${esc(b.client)}'s</button><button class="btn kbtn sm" data-act="xdpick" data-v="${k}|both" title="Both clients may use it: keep searching it for both">Both (shared)</button><button class="btn kbtn sm" data-act="xdpick" data-v="${k}|diff" title="They only look alike: each stays its own client's photo and is searched as before">Not the same photo</button><span class="sp"></span><button class="btn ghost sm" data-act="xdcmp" data-v="${k}" title="Open both full-size photos in Tools › Compare">Compare closely</button></span></div>`;
-  };
-  setTimeout(xdLoadFull, 400);
-  return `<section class="card xdbox" id="xdBox" role="region" aria-label="Photos in two clients' folders"><div class="xdh">${kSq(KC.amber, CLI.hint, 30)}<span class="kn1"><b>${plural(open.length, 'photo')} ${open.length === 1 ? 'is' : 'are'} in two clients' folders</b><span>Copies of ${open.length === 1 ? 'it' : 'these'} count for both clients until you say whose ${open.length === 1 ? 'it is' : 'they are'}. Pick the owner and the other copy is left out of searching. Nothing in Google Drive is changed.</span></span></div>
-    ${shown.map(row).join('')}${open.length > shown.length ? `<button class="btn kbtn sm xdmore" data-act="xdall">See all ${open.length}</button>` : ''}</section>`;
-}
-Object.assign(ACTS, {
-  xdall: () => { state.xdAll = true; render(true); },
-  // Both full-size photos from Google Drive in Tools › Compare, to look closely before answering.
-  xdcmp: async v => {
-    const [ia, ib] = String(v).split('|'), [pa, pb] = [await FC.DB.get('photos', ia), await FC.DB.get('photos', ib)];
-    if (!pa || !pb) return;
-    toast('Opening both photos…');
-    try {
-      const [a, b] = [await ourBlob(pa), await ourBlob(pb)];
-      await PP_DB.put({ id: 'compare-rs', two: true, a: { blob: a, name: pa.client + ' · ' + pa.name }, b: { blob: b, name: pb.client + ' · ' + pb.name } });
-      await api.tabs.create({ url: api.runtime.getURL('compare.html?from=revsearch&two=1') });
-    } catch (e) { toast(String(e.message || e)); }
-  },
-  xdpick: async v => {
-    const i = String(v).lastIndexOf('|'), key = String(v).slice(0, i), pick = String(v).slice(i + 1);
-    const [ia, ib] = key.split('|'), [pa, pb] = [await FC.DB.get('photos', ia), await FC.DB.get('photos', ib)];
-    const was = await FC.xOwnerSet(key, pick);
-    if (typeof PP_STATS !== 'undefined') PP_STATS.add('xdouble.' + pick);
-    PH = null;
-    toast(pick === 'both' ? 'Kept for both clients.' : pick === 'diff' ? 'Saved: not the same photo. Each stays with its own client and is searched as before.' : 'Saved: it is ' + ((pick === 'a' ? pa : pb) || {}).client + '\'s photo. The copy in ' + ((pick === 'a' ? pb : pa) || {}).client + '\'s folder is left out of searching.', async () => { await FC.xOwnerSet(key, was); render(true); });
-    render(true);
-  },
-});
-
 // ---------------------------------------------------------------- Stolen per 1,000 searched (improvement pick 4, 2026-12-22)
 // Which clients the searching pays off for: Stolen copies per 1,000 photos that had a search or a
 // quick look. Under ST_MIN photos the number says nothing yet, so it says so instead.
@@ -268,7 +190,7 @@ V.clients = async () => {
   const bulk = n ? `<div class="clfloat" id="clientBulk"><b>${n} picked</b><span class="clsep"></span>${clBtn(KI.play, 'Start searching', 'cbulk', 'start')}${clBtn(KI.pause, 'Stop searching', 'cbulk', 'stop')}${clBtn(CLI.star, 'Make priority', 'cbulk', 'pri')}${clBtn(CLI.people, 'Make normal', 'cbulk', 'norm')}${typeof PP_TOUCH !== 'undefined' ? clBtn(PP_TOUCH.ICON, 'Keep in touch', 'ktbulk', '', 'ktb') : ''}<span class="clsep"></span>${clBtn(CLI.x, 'Clear', 'cbulk', 'clear')}</div>` : '';
   const panel = tab ? await regPanel(R, tab) : '';
   document.body.classList.toggle('cpopen', !!panel);
-  return head('Clients', 'Clients and photos', '') + (await driveBanner()) + `<div class="rvn kpn crn cln${panel ? ' withpanel rgopen' : ''}">${tiles}${cmd}${await xdBox(copies).catch(e => { console.warn('PageProof two-client photos:', e); return ''; })}${await starHint(ST)}${tbl}${foot}</div>${bulk}${panel}`;
+  return head('Clients', 'Clients and photos', '') + (await driveBanner()) + `<div class="rvn kpn crn cln${panel ? ' withpanel rgopen' : ''}">${tiles}${cmd}${await starHint(ST)}${tbl}${foot}</div>${bulk}${panel}`;
 };
 V.clients.guard = V.found.guard;
 const clKeepFocus = (id, set, more) => { const i = document.getElementById(id); if (i) i.oninput = () => { set(i.value); clearTimeout(i._t); i._t = setTimeout(() => render(true).then(() => { const j = document.getElementById(id); if (j) { j.focus(); j.setSelectionRange(j.value.length, j.value.length); } }), 250); }; };
@@ -278,7 +200,6 @@ V.clients.after = () => {
   document.querySelectorAll('#regPanel input[data-reg]').forEach(i => { i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ACTS.regsave(i.dataset.reg); } }; });
   const lit = document.querySelector('#regPanel .rgf.hl'); if (lit && !lit.dataset.seen) { lit.dataset.seen = 1; lit.scrollIntoView({ block: 'nearest' }); }
   if (typeof lazyThumbsIn === 'function') lazyThumbsIn(document.getElementById('regPanel'));
-  if (typeof lazyThumbsIn === 'function' && document.getElementById('xdBox')) lazyThumbsIn(document.getElementById('xdBox'));
 };
 const regGo = (tab, folder) => { const h = 'clients' + (tab ? '?reg=' + tab + (folder ? '&folder=' + encodeURIComponent(folder) : '') : ''); if (location.hash === '#' + h) return render(true); history.replaceState(null, '', '#' + h); render(true); };
 // The old address still works: #regs opens Clients and photos with the panel.

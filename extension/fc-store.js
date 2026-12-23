@@ -105,6 +105,28 @@ const FC = (() => {
     },
   };
   const meta = { get: k => DB.get('meta', k), set: (k, v) => DB.put('meta', v, k) };
+  // 2026-12-23: one client's record read and saved in one step, so a ★, a switch or an approved
+  // site saved a moment earlier (another page, or during a long folder read) is never put back.
+  // fn gets the record as it is right now and returns the new one (nothing = leave it).
+  async function clientPut(name, fn) {
+    stale('clients');
+    const db = await open();
+    await new Promise((resolve, reject) => {
+      const t = db.transaction('clients', 'readwrite'), o = t.objectStore('clients');
+      o.get(name).onsuccess = e => { const v = fn(e.target.result); if (v) o.put(v); };
+      t.oncomplete = resolve; t.onerror = () => reject(t.error); t.onabort = () => reject(t.error || new Error('The browser could not save'));
+    });
+  }
+  // What a folder read may change on a client. Everything else (★, on/off, approved sites, where
+  // they sell, big shoots) belongs to the person and stays as it is now.
+  const READ_FIELDS = ['folder', 'rel', 'baseName', 'extra', 'pick', 'photos', 'scanned', 'ignored', 'readErrors', 'dirs', 'badDirs'];
+  const readPut = client => clientPut(client.name, now => {
+    if (!now) return client;
+    const out = { ...now };
+    for (const k of READ_FIELDS) out[k] = client[k];
+    delete out.from;      // it has its own ticked folder now
+    return out;
+  });
   // Speed check round 4: the saved items whose names start with `prefix`, without reading every
   // saved item (the capture log and reports can be megabytes). Older browsers read everything.
   async function storedLike(prefix) {
@@ -1078,6 +1100,19 @@ const FC = (() => {
     queueDirty(); backupSoon();
     return keep;
   }
+  // Is this ticked folder the one this client is read from: its own folder, or one of its years?
+  const pickOf = (c, p) => !c.extra && !!c.rel && (p === c.rel || c.rel.startsWith(p + '/') || (p.startsWith(c.rel + '/') && YEAR_ONLY.test(p.slice(c.rel.length + 1))));
+  // The ticked folders whose client is ★ priority, for the stars on the folder pages.
+  async function starPicks() {
+    const pk = (await picked()) || [];
+    return new Set((await DB.all('clients')).filter(c => c.priority).map(c => pk.find(p => pickOf(c, p))).filter(Boolean));
+  }
+  // Did you change this client's ★ on a folder page? true / false = you did, undefined = leave it
+  // as it is. was = the stars the page opened with, now = the stars on it, ticked = the ticked folders.
+  function starChange(c, was, now, ticked) {
+    const has = [...now].some(p => pickOf(c, p)), had = [...was].some(p => ticked.has(p) && pickOf(c, p));
+    return has === had ? undefined : has;
+  }
   // Add one folder with the folder window. Inside the top folder: its path is ticked. Anywhere
   // else: it is added as its own folder (asks for a client name).
   async function pickInside() {
@@ -1394,12 +1429,12 @@ const FC = (() => {
       for (const cf of folders) {
         cf.check = check;
         const old = known.get(cf.name);
-        const client = { name: cf.name, folder: cf.folder, rel: cf.rel, baseName: cf.baseName, extra: !!cf.extra, searching: old ? old.searching : null, priority: old ? !!old.priority : false,
+        const client = { name: cf.name, folder: cf.folder, rel: cf.rel, baseName: cf.baseName, extra: !!cf.extra, pick: cf.pick || '', searching: old ? old.searching : null, priority: old ? !!old.priority : false,
           photos: old ? old.photos : 0, licensed: old ? old.licensed || [] : [], scanned: old && old.scanned, lastSearched: old && old.lastSearched,
           // Full check (2026-11-30): accounts approved for this client (4.9) and the folders Drive
           // couldn't open were dropped by every read of the folders, so an approved account came back.
           licensedAcc: old ? old.licensedAcc || [] : [], badDirs: old ? old.badDirs || [] : [], dirs: old ? old.dirs : undefined };
-        if (onlyClients && !onlyClients.includes(cf.name)) { await DB.put('clients', client); continue; }
+        if (onlyClients && !onlyClients.includes(cf.name)) { await readPut(client); continue; }
         // The hourly look skips clients nobody searches. A ticked folder that holds several
         // clients (each named by its client_info.txt) is still read if any of those is searched.
         if (!full && client.searching !== true && !watched.has(cf.name) && ![...known.values()].some(c => c.from === cf.name && (c.searching === true || watched.has(c.name)))) continue;
@@ -1455,8 +1490,7 @@ const FC = (() => {
         }
         // Clients named by a client_info.txt inside this folder: searched like the folder they're in.
         for (const [name, cnt] of Object.entries(subs)) {
-          const o = known.get(name) || (await DB.get('clients', name));
-          await DB.put('clients', { ...(o || {}), name, searching: o ? o.searching : client.searching, priority: o ? !!o.priority : client.priority, photos: fullC ? cnt : ((o && o.photos) || 0) + (subsNew[name] || 0), licensed: o ? o.licensed || [] : [], from: cf.name, scanned: fullC ? new Date().toISOString() : o && o.scanned });
+          await clientPut(name, o => ({ ...(o || {}), name, searching: o ? o.searching : client.searching, priority: o ? !!o.priority : client.priority, photos: fullC ? cnt : ((o && o.photos) || 0) + (subsNew[name] || 0), licensed: o ? o.licensed || [] : [], from: cf.name, scanned: fullC ? new Date().toISOString() : o && o.scanned }));
         }
         // 4.42 new photo fast lane: photos that arrive in a client PageProof already knows (not
         // the first big read, not a whole new shoot library of hundreds) are searched first.
@@ -1494,7 +1528,7 @@ const FC = (() => {
         // The hourly look only opens the newest folders, so it keeps what the last full read found.
         client.badDirs = (fullC ? cf.badDirs : [...cf.badDirs, ...client.badDirs]).filter((d, i, a) => a.findIndex(x => x.rel === d.rel) === i).slice(0, 20);
         total += client.photos;
-        await DB.put('clients', client);
+        await readPut(client);
         // 2026-12-10: a client inside this folder that older versions saved under its number joins its named client.
         let ren = 0;
         for (const [w, to] of Object.entries(cf.renames || {})) if (w !== to && !folders.some(f => f.name === w) && await mergeClient(w, to).catch(() => false)) ren++;
@@ -1852,7 +1886,7 @@ const FC = (() => {
   async function libFullTodo() {
     if (FULL_TODO && FULL_TODO.list.length && Date.now() - FULL_TODO.at < 6 * 3600000) return FULL_TODO;
     const on = new Set((await DB.all('clients')).filter(c => c.searching === true).map(c => c.name)), list = [];
-    await DB.each('photos', part => { for (const p of part) if (p.lookTry === 'nothumb' && !p.look && !p.gone && !p.doubleOf && !p.stopped && !p.notOurs && on.has(p.client) && !cantSearch(p)) list.push({ id: p.id, o: p.order || 0 }); });
+    await DB.each('photos', part => { for (const p of part) if (p.lookTry === 'nothumb' && !p.look && !p.gone && !p.doubleOf && !p.stopped && on.has(p.client) && !cantSearch(p)) list.push({ id: p.id, o: p.order || 0 }); });
     list.sort((a, b) => b.o - a.o);
     FULL_TODO = { at: Date.now(), list: list.map(x => x.id) };
     return FULL_TODO;
@@ -1945,78 +1979,6 @@ const FC = (() => {
     await DB.putMany('photos', changed);
     return changed.length;
   }
-  // 2026-12-16 (Ben's pick 5): the same photo filed under two clients. Uses the "look" the whole
-  // library check keeps for every photo (and the file fingerprint where both have one). Only pairs
-  // across clients; one client's own doubles are findDoubles above. Stricter than there (3 bits,
-  // nearly the same shape), because a claim for the wrong client is worse than a missed pair.
-  // Fast on big libraries: photos are only compared when one of 4 slices of their look is equal
-  // (any two looks within 3 bits share at least one slice).
-  async function crossDoubles() {
-    const all = await DB.allThat('photos', p => !p.gone && p.client && ((p.look && p.look.length === 16 && !plainLook(p.look)) || p.hash));
-    const pairs = new Map();
-    const add = (a, b, how) => {
-      if (a.client === b.client) return;
-      const [x, y] = a.id < b.id ? [a, b] : [b, a], k = x.id + '|' + y.id;
-      if (!pairs.has(k)) pairs.set(k, [x.id, y.id, how]);
-    };
-    const byHash = new Map();
-    for (const p of all) if (p.hash) { const l = byHash.get(p.hash); if (l) l.push(p); else byHash.set(p.hash, [p]); }
-    for (const l of byHash.values()) if (l.length > 1 && l.length < 50) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) add(l[i], l[j], 'file');
-    const looks = all.filter(p => p.look && p.look.length === 16 && !plainLook(p.look) && p.w && p.h);
-    for (let s4 = 0; s4 < 4; s4++) {
-      const b = new Map();
-      for (const p of looks) { const k = p.look.slice(s4 * 4, s4 * 4 + 4), l = b.get(k); if (l) l.push(p); else b.set(k, [p]); }
-      for (const l of b.values()) {
-        if (l.length < 2 || l.length > 400 || new Set(l.map(p => p.client)).size < 2) continue;
-        for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) {
-          const a = l[i], c = l[j];
-          if (a.client === c.client || Math.abs(a.w / a.h - c.w / c.h) > 0.05) continue;
-          if (hamming(a.look, c.look) <= 3) add(a, c, 'look');
-        }
-      }
-    }
-    const out = { at: new Date().toISOString(), n: all.length, pairs: [...pairs.values()].slice(0, 500) };
-    await meta.set('xDoubles', out);
-    // Bug check 2026-12-16: "it is the other client's photo" only holds while the other client's copy
-    // is still in their folder. When that copy is gone (deleted, moved, or now under the same client),
-    // this one would never be searched again without a word: it goes back to being searched.
-    const live = new Map(all.map(p => [p.id, p]));
-    let freed = 0;
-    for (const p of all) {
-      if (!p.notOurs || !p.notOursKey) continue;
-      const key = String(p.notOursKey), other = live.get(key.startsWith(p.id + '|') ? key.slice(p.id.length + 1) : key.slice(0, Math.max(0, key.length - p.id.length - 1)));
-      if (other && other.client !== p.client) continue;
-      delete p.notOurs; delete p.notOursKey; await DB.put('photos', p); freed++;
-    }
-    if (freed) { queueDirty(); touch('photos'); }
-    // Answers you gave before (also after a restore from a backup): make sure they still hold.
-    const own = (await meta.get('xOwner')) || {};
-    const byId = new Map(all.map(p => [p.id, p]));
-    for (const [a, b] of out.pairs) {
-      const k = a + '|' + b, pick = own[k], pa = byId.get(a), pb = byId.get(b);
-      const lose = pick === 'a' ? pb : pick === 'b' ? pa : null, win = pick === 'a' ? pa : pb;
-      if (lose && win && lose.notOurs !== win.client) { lose.notOurs = win.client; lose.notOursKey = k; await DB.put('photos', lose); }
-    }
-    return out;
-  }
-  // Your answer for one pair: 'a' or 'b' (whose photo it is, by the pair's order), 'both' (shared)
-  // or 'diff' (not the same photo, they only look alike: nothing is left out of searching).
-  // The photo that is not theirs gets notOurs = the owner's name: Keep searching leaves it out
-  // (its owner's copy is searched), and its copies say so. Nothing in Google Drive is changed.
-  async function xOwnerSet(key, pick) {
-    const own = (await meta.get('xOwner')) || {};
-    const [ia, ib] = String(key).split('|');
-    const [a, b] = [await DB.get('photos', ia), await DB.get('photos', ib)];
-    const was = own[key] || '';
-    for (const p of [a, b]) if (p && p.notOurs && p.notOursKey === key) { delete p.notOurs; delete p.notOursKey; }
-    if (pick === 'a' && b && a) { b.notOurs = a.client; b.notOursKey = key; }
-    if (pick === 'b' && a && b) { a.notOurs = b.client; a.notOursKey = key; }
-    for (const p of [a, b]) if (p) await DB.put('photos', p);
-    if (pick) own[key] = pick; else delete own[key];
-    await meta.set('xOwner', own);
-    queueDirty(); touch('photos');
-    return was;
-  }
   async function doublesOf(photo) {
     const mainId = photo.doubleOf || photo.id;
     const all = await DB.by('photos', 'client', photo.client);
@@ -2041,8 +2003,6 @@ const FC = (() => {
     // Stopped by hand ("Stop searching this photo", the team lead 4.52): never searched by Keep searching or
     // Daily batch until someone turns it back on. Its copies found so far stay.
     if (p.stopped) return { tier: 7, due: false, stopped: true };
-    // The same photo is in another client's folder and you said it is theirs (pick 5, 2026-12-16).
-    if (p.notOurs) return { tier: 7, due: false, notOurs: true };
     // Smart big shoots: a resting frame has no search of its own (a quick look once a year).
     if (resting(p, client)) return { tier: 7, due: false, resting: true, yearly: ageDays(p.lastSearched > (p.quickAt || '') ? p.lastSearched : p.quickAt) > 365 };
     // A woken shoot or set (Wake this shoot, or a copy found for one of its frames): every frame once.
@@ -2117,7 +2077,7 @@ const FC = (() => {
       if (p.gone || p.doubleOf) continue;
       const c = clients.get(p.client);
       if (!c || c.searching !== true) continue;
-      if (p.stopped || p.notOurs) continue;
+      if (p.stopped) continue;
       // Smart big shoots: a resting frame never joins the lines; once a year it gets a quick look.
       if (resting(p, c, k)) { const pr = plan(p, c); if (pr.yearly && !cantSearch(p)) restQ.push(p.id); continue; }
       // Never searched yet: the "every photo once" line (4.10).
@@ -2306,7 +2266,7 @@ const FC = (() => {
   // A photo the rule leaves alone: you asked for it, or something was already found for it.
   const fewForced = p => !!(p.flag || p.retry || p.likelyHand || p.published || p.copies > 0 && !searchedOnce(p) || (p.hot && p.hot > (p.lastSearched || '')) || (p.woke && p.woke > (p.lastSearched || '')) || (!p.lastSearched && BN_SOON.has(String(p.name || '').toLowerCase())));
   // Photos of a shoot that count: they can be searched and are not resting in a look-alike set.
-  const fewCounts = (p, c, k) => !(p.gone || p.doubleOf || p.stopped || p.notOurs || cantSearch(p) || resting(p, c, k));
+  const fewCounts = (p, c, k) => !(p.gone || p.doubleOf || p.stopped || cantSearch(p) || resting(p, c, k));
   // One shoot under the rule. hit = one of its searched photos has a copy.
   //   small (under 10 photos) | hit | first (its first photos still to search) | check | parked
   function fewShoot(ps, k, hit, key) {
@@ -2534,7 +2494,7 @@ const FC = (() => {
       if (p.doubleOf) { doubles++; continue; }
       const c = clients.get(p.client);
       if (!c || c.searching !== true) continue;
-      if (p.stopped || p.notOurs) { first.stopped++; continue; }
+      if (p.stopped) { first.stopped++; continue; }
       // Smart big shoots: resting frames are counted apart (they have no search of their own).
       if (resting(p, c)) { first.rest = (first.rest || 0) + 1; (first.restBy = first.restBy || {})[p.client] = (first.restBy[p.client] || 0) + 1; continue; }
       total++;
@@ -4040,7 +4000,7 @@ const FC = (() => {
     p.stolen = all.filter(c => c.status === 'stolen').length;
     if (all.length && pic.thumb && !p.thumb && !p.th) { p.thumb = pic.thumb; const pr = splitPic(p); if (pr) await pics.putMany([pr]); }
     await DB.put('photos', p);
-    if (client) { client.lastSearched = now; await DB.put('clients', client); }
+    if (client) await clientPut(client.name, c => c && { ...c, lastSearched: now });
     // Keep today's tally for the side panel and Home.
     await tallyLock(async () => {
       const day = new Date().toDateString();
@@ -4088,7 +4048,7 @@ const FC = (() => {
       const c = await DB.get('copies', id);
       if (!c || !theirDue(c, engines) || skip.has(c.photo)) continue;
       const p = await DB.get('photos', c.photo), cl = p && p.client ? await DB.get('clients', p.client) : null;
-      if (!p || p.gone || p.stopped || p.notOurs || isPool(p.name) || (cl && cl.searching !== true)) continue;
+      if (!p || p.gone || p.stopped || isPool(p.name) || (cl && cl.searching !== true)) continue;
       const no = async why => { c.verNo = why; await DB.put('copies', c); };
       const has = (await kept.get(id).catch(() => null)) || ((await keepOriginal(c)) ? await kept.get(id).catch(() => null) : null);
       if (!has || !has.blob) { await no('nopic'); continue; }
@@ -4461,7 +4421,6 @@ const FC = (() => {
       else { c.status = status; c.answered = now; delete c.skipped; }
       // All copies review pick 13: Removed › By PageProof only counts what PageProof removed itself.
       if (!extra.removedBy) delete c.removedBy;
-      delete c.rmWhy;                    // the reason belonged to the old answer (improvement pick 13)
       Object.assign(c, extra);
       touchedPhotos.add(c.photo);
       if (status === 'removed' && !['weakmaybe', 'weaksocial', 'oldart'].includes(extra.removedBy)) {
@@ -4621,12 +4580,7 @@ const FC = (() => {
     return undo;
   }
   async function setClients(names, ch) {
-    for (const n of names) {
-      const c = await DB.get('clients', n);
-      if (!c) continue;
-      Object.assign(c, ch);
-      await DB.put('clients', c);
-    }
+    for (const n of names) await clientPut(n, c => c && { ...c, ...ch });
     queueDirty(); backupSoon(); touch('clients');
   }
 
@@ -5224,7 +5178,7 @@ const FC = (() => {
       clients: clients.map(c => ({ name: c.name, searching: c.searching, priority: !!c.priority, licensed: c.licensed || [], licensedAcc: c.licensedAcc || [] })), flags, regs, picked: await picked(), unpicked: await unpicked(), forced: await forced(), hist: await histList(), alias: (await meta.get('photoAlias')) || {},
       socialSites: st.ppSocialSites || {}, accounts: (await meta.get('acctKept')) || {}, acctLinks: (await meta.get('acctLinks')) || [], acctType: (await meta.get('acctType')) || {},
       // New tools (picks): the company cards, credit search wordings and the watch list you set.
-      entities: (await meta.get('entities')) || {}, claims: (await meta.get('claims')) || {}, xOwner: (await meta.get('xOwner')) || {}, creditCfg: (await meta.get('creditCfg')) || null,
+      entities: (await meta.get('entities')) || {}, claims: (await meta.get('claims')) || {}, creditCfg: (await meta.get('creditCfg')) || null,
       watch: Object.values(((await meta.get('watch')) || {}).items || {}).filter(i => i.by === 'hand' || i.off).map(i => ({ key: i.key, kind: i.kind, base: i.base || '', url: i.url || '', label: i.label || '', plat: i.plat || '', by: i.by, off: !!i.off })),
       watchStolenList: ((await meta.get('watch')) || {}).list === true, fewer: (await meta.get('fewer')) || null };
   }
@@ -5268,8 +5222,6 @@ const FC = (() => {
     if (j.acctType && typeof j.acctType === 'object') { const TY = ['Business', 'Creator', 'Organisation', 'Government', 'News or media', 'Fan page', 'Group', 'Person']; await meta.set('acctType', Object.fromEntries(Object.entries(j.acctType).filter(([k, v]) => typeof k === 'string' && TY.includes(v)).map(([k, v]) => [str(k), v]))); }
     // 4.63: claim steps (sent to legal, closed, checked, skipped) per copy.
     if (j.claims && typeof j.claims === 'object') { const C = {}; for (const [k, v] of Object.entries(j.claims)) if (v && typeof v === 'object') C[str(k)] = Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === 'string').map(([f, x]) => [str(f), str(x)])); await meta.set('claims', C); }
-    // 2026-12-16: whose photo it is, for photos filed under two clients (re-applied by crossDoubles).
-    if (j.xOwner && typeof j.xOwner === 'object') await meta.set('xOwner', Object.fromEntries(Object.entries(j.xOwner).filter(([k, v]) => /\|/.test(k) && ['a', 'b', 'both', 'diff'].includes(v)).map(([k, v]) => [String(k).slice(0, 400), v])));
     if (j.entities && typeof j.entities === 'object') { const E = {}; for (const [k, v] of Object.entries(j.entities)) if (v && typeof v === 'object') E[str(k)] = Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === 'string').map(([f, x]) => [str(f), str(x)])); await meta.set('entities', E); }
     if (j.creditCfg && typeof j.creditCfg === 'object') { const cl = {}; for (const [k, v] of Object.entries(j.creditCfg.clients || {})) if (v && typeof v === 'object') cl[str(k)] = { on: v.on !== false, words: Array.isArray(v.words) ? v.words.filter(w => typeof w === 'string').map(str).slice(0, 8) : [] }; await meta.set('creditCfg', { on: j.creditCfg.on !== false, every: Number.isInteger(j.creditCfg.every) && j.creditCfg.every >= 5 ? j.creditCfg.every : 15, clients: cl, weekly: j.creditCfg.weekly === true, usual: Array.isArray(j.creditCfg.usual) ? j.creditCfg.usual.filter(w => typeof w === 'string').map(str).slice(0, 8) : [] }); }
     if (Array.isArray(j.watch)) { const items = {}; for (const i of j.watch) if (i && typeof i.key === 'string' && /^[as]:/.test(i.key)) items[str(i.key)] = { key: str(i.key), kind: i.kind === 'acct' ? 'acct' : 'site', base: str(i.base), url: /^https?:\/\//.test(i.url || '') ? str(i.url) : '', label: str(i.label), plat: str(i.plat), by: i.by === 'hand' ? 'hand' : 'auto', off: !!i.off }; await meta.set('watch', { items, ...(j.watchStolenList === true ? { list: true } : {}) }); }
@@ -5325,9 +5277,9 @@ const FC = (() => {
     }
   }
 
-  return { TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, paperPhoto, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { starPicks, starChange, TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, paperPhoto, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
-    regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, crossDoubles, xOwnerSet, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
+    regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine, mixGood, yearRates, goodYears, pauseSay, useState, AWAY_SEC,
     isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, embedFrom, picHost, ownHosting, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, ADULT_WHY, WALL_WHY, LIST_ADULT_WHY, LIST_GAMBLE_WHY, X_SUSP_WHY, X_DEL_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners, entsIn, siteCompany, siteAdName, readAdsTxt, coSure, cleanFacts, fixSiteNames, readSiteFacebook, ENT_V,
     countDrive, otherKind, backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };

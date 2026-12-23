@@ -1203,8 +1203,6 @@ async function drawer(list) {
   else if (ck.dmg && ck.dmg.lvl === 'bad') look.push(['bad', 'clock', ck.dmg.title, ck.dmg.text, 'dtab', 'This copy', 'sum']);
   else if (ck.dmg && ck.dmg.lvl === 'unk') look.push(['warn', 'clock', ck.dmg.title, ck.dmg.text, 'dtab', 'This copy', 'sum']);
   else if (ck.dmg && ck.dmg.lvl === 'ok') fine.push('Statutory damages');
-  // 2026-12-16 (pick 5): the same photo is in another client's folder and you said it is theirs.
-  if (p && p.notOurs) look.push(['bad', 'who', 'This photo is ' + p.notOurs + '\'s', 'The same photo is also in ' + p.notOurs + '\'s folder, and you said it is their photo (Clients and photos). A claim for this copy belongs to ' + p.notOurs + '.']);
   if (!c.clientName) look.push(['warn', 'who', 'Client unknown', 'Set the client in the This copy tab.', 'dtab', 'This copy', 'sum']);
   // Next round picks 3, 4 and 6.
   if (typeof NX !== 'undefined') {
@@ -1789,7 +1787,7 @@ V.found = async () => {
       ${bxView(social)}`}
     </div>
     ${state.fFilter === 'Removed' ? (() => { const rm = all.filter(c => passMain(c) && passStatus(c)), pp = rm.filter(c => c.removedBy).length, by = state.fRmBy || '';
-      return `<div class="qfrow rmby" aria-label="Removed by"><span class="qflabel">Removed by</span>${[['', 'Everyone', rm.length], ['you', 'You', rm.length - pp], ['pp', 'PageProof', pp]].map(([k, l, n]) => `<button class="qf${by === k ? ' on' : ''}" data-act="frmby" data-v="${k}" aria-pressed="${by === k}"${k === 'pp' ? ' title="Copies PageProof moved to Removed by itself (a weak Maybe nobody answered, not on their page, the photo was stopped). Look them over and Put back any it got wrong."' : ''}>${by === k ? '<span class="tick" aria-hidden="true">✓</span>' : ''}${l} <span class="num">${n}</span></button>`).join('')}</div>${whyLine(rm)}`; })() : ''}
+      return `<div class="qfrow rmby" aria-label="Removed by"><span class="qflabel">Removed by</span>${[['', 'Everyone', rm.length], ['you', 'You', rm.length - pp], ['pp', 'PageProof', pp]].map(([k, l, n]) => `<button class="qf${by === k ? ' on' : ''}" data-act="frmby" data-v="${k}" aria-pressed="${by === k}"${k === 'pp' ? ' title="Copies PageProof moved to Removed by itself (a weak Maybe nobody answered, not on their page, the photo was stopped). Look them over and Put back any it got wrong."' : ''}>${by === k ? '<span class="tick" aria-hidden="true">✓</span>' : ''}${l} <span class="num">${n}</span></button>`).join('')}</div>`; })() : ''}
     <div class="cbody${state.fDense ? ' dense' : state.fLarge ? ' large' : ''}${oneLine() ? ' oneline' : ''}${['client', 'photo'].includes(state.fView) ? ' grp-' + state.fView : ''}${DMG_EMPTY ? ' nodmg' : ''}${allBoxed ? ' boxes' : ''}">${state.fFilter === CANT_TAB || social && state.sView === 'accounts' || !rows.length ? '' : colHead(list, allBoxed)}${state.fFilter === CANT_TAB ? await cantHtml() : social && state.sView === 'accounts' ? accountsView(all.filter(c => passMain(c) && passStatus(c))) : body || (state.fFilter === 'New' && !active.length && state.fWhen === 'any' && state.fMatch === 'any' ? caughtUp(cnt('Stolen'), cnt('Check later')) : state.fFilter === 'Not finished' && !rows.length ? `<div class="cempty"><b>Every Stolen copy is sent to legal</b>A copy you mark Stolen waits here until you press Mark sent to legal in its panel.</div>` : state.fFilter === 'Check later' && !rows.length ? `<div class="cempty"><b>Nothing saved to check later</b>Not sure about a copy? Press Check later (or the C key) and it waits here, out of the New list, until you answer it.</div>` : `<div class="cempty"><b>Nothing matches</b>Try another tab, or clear a filter.</div>`)}</div>
   </section>
   ${state.sis ? `<div class="bulk sis"><div style="flex:1 1 300px;min-width:0"><b>Same ${state.sis.same ? 'photo' : 'article'} on ${plural(state.sis.sites.length, 'sister site')} of ${esc(state.sis.owner)}</b><div style="font-size:13px;opacity:.85;overflow-wrap:anywhere">${esc(state.sis.sites.slice(0, 5).join(', '))}${state.sis.sites.length > 5 ? '…' : ''}</div></div><button class="btn" data-act="sisall">Mark ${state.sis.ids.length === 1 ? 'it' : 'all ' + state.sis.ids.length} stolen too</button><button class="btn" data-act="sisno">Not now</button></div>` : ''}
@@ -2166,7 +2164,7 @@ async function undoLast() {
   toast('Undone: ' + h.label + '. It\'s back the way it was.');
   render(true);
 }
-function toastUndo(msg, whyIds) { toast(msg, undoLast); if (whyIds) toastWhy(whyIds); }   // whyIds: copies you just removed (fc-cant.js)
+function toastUndo(msg) { toast(msg, undoLast); }
 
 // "Stop searching this photo" (4.52): a client photo nobody wants searched any more. Keep
 // searching and the daily batch skip it from now on; the copies already found stay. Undo (U) or
@@ -2301,7 +2299,7 @@ async function drawerVerdict2(status, id, c) {
   if (typeof NX !== 'undefined') NX.showMore(c, status);    // next round pick 5
   // 2026-12-02 (Ben): Stolen works like Licensed, the next copy opens. No claim steps.
   if (state.open === id) state.open = nextId;
-  toastUndo(who + ' ' + VERB[status] + (status === 'stolen' && isSoc(c) && c.acct ? '. ' + c.acct.handle + ' is now a known account.' : '.') + (nextId ? ' Next copy opened.' : ''), status === 'removed' ? [id] : null);
+  toastUndo(who + ' ' + VERB[status] + (status === 'stolen' && isSoc(c) && c.acct ? '. ' + c.acct.handle + ' is now a known account.' : '.') + (nextId ? ' Next copy opened.' : ''));
   // 2026-12-02 (Ben, pick 2): the next copy's panel shows at once; the list follows a moment later.
   const fast = !sis && panelFast();
   if (fast) { await fast; listSoon(); } else await render(true);
@@ -2396,7 +2394,7 @@ Object.assign(ACTS, {
     if (!ids.length) { toast(plural(kept, 'Stolen copy', 'Stolen copies') + ' kept. Stolen copies are never removed in a group; open one to change its answer.'); render(true); return; }
     if (kept) setTimeout(() => toast(plural(kept, 'Stolen copy', 'Stolen copies') + ' left as they are. Only the other ' + plural(ids.length, 'copy', 'copies') + ' were removed.', undoLast), 2700);
     const saved = answerQuick(ids, v, plural(ids.length, 'copy', 'copies') + ' ' + VERB[v]);
-    toastUndo(plural(ids.length, 'copy', 'copies') + ' ' + VERB[v] + '.', v === 'removed' && !kept ? ids : null);
+    toastUndo(plural(ids.length, 'copy', 'copies') + ' ' + VERB[v] + '.');
     render(true); await saved;
   },
   bulkhide: async () => {
@@ -2467,7 +2465,7 @@ Object.assign(ACTS, {
     const saved = answerQuick([id], status, who + ' ' + VERB[status]);
     state.sis = sis;
     if (typeof NX !== 'undefined') NX.showMore(c, status);    // next round pick 5
-    toastUndo(who + ' ' + VERB[status] + (status === 'stolen' && isSoc(c) && c.acct ? '. ' + who + ' is now a known account.' : '.'), status === 'removed' ? [id] : null);
+    toastUndo(who + ' ' + VERB[status] + (status === 'stolen' && isSoc(c) && c.acct ? '. ' + who + ' is now a known account.' : '.'));
     // The row left at the click (dropRows); the list catches up a moment later, once for quick clicks in a row.
     if (sis || state.shown !== 'found') await render(true); else listSoon();
     await saved;
@@ -2476,7 +2474,7 @@ Object.assign(ACTS, {
   siteall: async v => {
     const [status, ...ids] = v.split('\n');
     const saved = answerQuick(ids, status, plural(ids.length, 'copy', 'copies') + ' ' + VERB[status]);
-    toastUndo(plural(ids.length, 'copy', 'copies') + ' ' + VERB[status] + '.', status === 'removed' ? ids : null);
+    toastUndo(plural(ids.length, 'copy', 'copies') + ' ' + VERB[status] + '.');
     render(true); await saved;
   },
   sisall: async () => {
@@ -3002,7 +3000,7 @@ Object.assign(ACTS, {
       // 4.97: the next copy shows now; the answer is saved behind (Undo is ready at once).
       saved = answerQuick([c.id], v, c.site + ' ' + VERB[v]);
       if (state.rvHold === c.id) state.rvHold = '';
-      toastUndo(c.site + ' ' + VERB[v] + '.', v === 'removed' ? [c.id] : null);
+      toastUndo(c.site + ' ' + VERB[v] + '.');
       await render(true);
     } finally { answering = false; }
     await saved;
@@ -3033,8 +3031,6 @@ document.addEventListener('keydown', e => {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   // 4.15: holding a key down gives ONE answer, not one copy after another.
   if (e.repeat && (map[k] || k === 'u')) { e.preventDefault(); return; }
-  // 1 to 5: why you removed it, while the note asks (the pile keeps its own numbers).
-  if (/^[1-5]$/.test(k) && !(r === 'review' && state.rvTab === 'grid') && whyOpen()) { e.preventDefault(); whyOpen().querySelectorAll('[data-why]')[+k - 1].click(); return; }
   if (k === 'u' && HIST.length && ['found', 'review'].includes(r)) { e.preventDefault(); undoLast(); return; }
   if (r === 'found' && state.open) {
     if (k === 'Escape') { state.open = ''; drawPanel(); return; }

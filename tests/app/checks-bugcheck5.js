@@ -69,20 +69,6 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   });
   ok(sch[0] === 'ok' && sch[1] === 'bad', 'the hourly Drive read is not called late while the internet is down (down: ' + sch[0] + ', up: ' + sch[1] + ')');
 
-  // 6. photos in two clients' folders: the owner's copy is gone
-  const xd = await page.evaluate(async () => {
-    const ps = (await FC.DB.all('photos')).filter(p => p.look);
-    const a = ps[0], b = ps.find(p => p.client !== a.client), c = ps.find(p => p.client !== a.client && p !== b), d = ps.find(p => p.client === c.client && p !== c);
-    a.notOurs = b.client; a.notOursKey = a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id;         // b is still there: stays
-    c.notOurs = 'Someone Else'; c.notOursKey = c.id + '|d:Someone Else/Registered images/gone.jpg';   // the other copy is gone: freed
-    await FC.DB.putMany('photos', [a, c]);
-    await FC.crossDoubles();
-    const [a2, c2] = [await FC.DB.get('photos', a.id), await FC.DB.get('photos', c.id)];
-    return { kept: a2.notOurs === b.client, freed: !c2.notOurs && !c2.notOursKey, plan: !FC.plan(c2, { name: c2.client, searching: true }).notOurs, d: !!d };
-  });
-  ok(xd.kept, 'a photo marked as another client\'s stays left out while that client\'s copy is there');
-  ok(xd.freed && xd.plan, 'once that client\'s copy is gone, the photo is searched again');
-
   await ctx.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
   process.exit(fails ? 1 : 0);

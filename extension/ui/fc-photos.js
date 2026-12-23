@@ -1,6 +1,6 @@
 // Find copies › Connect your photos (setup), Clients and photos, a client's photos, and
 // Keep searching with the daily batch.
-Object.assign(state, { cs: 0, csClients: null, csBusy: '', csTree: new Map(), csInfo: new Map(), csOpen: new Set(), csPick: null, csStar: new Set(), cTab: 'All', cQ: '', cSort: 'name', cPicked: [], phClient: '', phQ: '', phStop: false, phMore: 50, phPicked: [], phOpen: [] });
+Object.assign(state, { cs: 0, csClients: null, csBusy: '', csTree: new Map(), csInfo: new Map(), csOpen: new Set(), csPick: null, csStar: new Set(), csStarWas: new Set(), cTab: 'All', cQ: '', cSort: 'name', cPicked: [], phClient: '', phQ: '', phStop: false, phMore: 50, phPicked: [], phOpen: [] });
 
 // ---------------------------------------------------------------- Connect your photos
 const CS_STEPS = ['Install Drive for desktop', 'Stream your files', 'Pick your clients', 'Check and start'];
@@ -54,7 +54,7 @@ async function csBody(s, nav) {
       state.csPick = new Set((await FC.picked()) || []);
       state.csUnpick = new Set(await FC.unpicked());
       state.csForce = new Set(await FC.forced());
-      state.csStar = new Set((await FC.DB.all('clients')).filter(c => c.priority && c.pick).map(c => c.pick));
+      state.csStarWas = await FC.starPicks(); state.csStar = new Set(state.csStarWas);
       for (const r of state.csPick) { const parts = r.split('/'); for (let k = 1; k < parts.length; k++) state.csOpen.add(parts.slice(0, k).join('/')); }
     }
     // Tell the automatic photo checks to wait while this page is open (they keep Google Drive busy).
@@ -319,7 +319,7 @@ async function csCheckHtml() {
   return `<div class="ckbox">${rows.join('')}</div>
     ${!ck.busy ? `<div class="row" style="gap:8px"><span class="muted" style="font-size:14px">${bad ? plural(bad, 'client needs', 'clients need') + ' a look. You can fix the folders in Drive and check again, or start anyway.' : 'Everything looks good.'}</span><button class="btn sm" data-act="cscheck" style="margin-left:auto">Check again</button></div>` : ''}`;
 }
-function csReset() { state.csTree = new Map(); state.csInfo = new Map(); state.csOpen = new Set(); state.csPick = null; state.csUnpick = null; state.csForce = null; state.csStar = new Set(); state.csBusy = ''; }
+function csReset() { state.csTree = new Map(); state.csInfo = new Map(); state.csOpen = new Set(); state.csPick = null; state.csUnpick = null; state.csForce = null; state.csStar = new Set(); state.csStarWas = new Set(); state.csBusy = ''; }
 Object.assign(ACTS, {
   cscheck: () => { state.csCheck = null; render(true); },
   csgo: v => {
@@ -357,7 +357,7 @@ Object.assign(ACTS, {
       return render(true);
     }
     if (p.has(v)) { p.delete(v); state.csStar.delete(v); for (const o of [...un]) if (o.startsWith(v + '/')) un.delete(o); }
-    else { p.add(v); for (const o of [...p]) if (o.startsWith(v + '/')) { p.delete(o); state.csStar.delete(o); } csInfoOne(v); csLoad(v); (state.csNew = state.csNew || new Set()).add(v); }
+    else { p.add(v); for (const o of [...p]) if (o.startsWith(v + '/')) { p.delete(o); state.csStar.delete(o); } if (state.csStarWas.has(v)) state.csStar.add(v); csInfoOne(v); csLoad(v); (state.csNew = state.csNew || new Set()).add(v); }
     render(true);
   },
   cswarnok: v => { (state.csOk = state.csOk || new Set()).add(v); render(true); },
@@ -387,7 +387,7 @@ Object.assign(ACTS, {
     try {
       const picks = await FC.setPicked([...(state.csPick || [])], [...(state.csUnpick || [])], [...(state.csForce || [])]);
       const list = await FC.quickClients();
-      state.csClients = list.map(c => ({ ...c, searching: c.extra || picks.includes(c.pick), priority: c.extra ? c.priority : state.csStar.has(c.pick) }));
+      state.csClients = list.map(c => ({ ...c, searching: c.extra || picks.includes(c.pick), star: FC.starChange(c, state.csStarWas, state.csStar, state.csPick || new Set()) }));
       state.csBusy = ''; state.cs = 3; state.csCheck = null;
     } catch (e) { state.csBusy = 'Those folders could not be read: ' + (e.message || e); }
     if (v !== 'quiet') render(true);
@@ -406,7 +406,8 @@ Object.assign(ACTS, {
         await FC.DB.del('clients', c.name);
       } else if (c.searching === true) { c.searching = false; await FC.DB.put('clients', c); }
     }
-    for (const c of list) { const old = (await FC.DB.get('clients', c.name)) || {}; await FC.DB.put('clients', { ...old, ...c }); }
+    // star: only a ★ changed on the folder list is saved; every other client keeps its own.
+    for (const { star, ...c } of list) { const old = (await FC.DB.get('clients', c.name)) || {}; await FC.DB.put('clients', { ...old, ...c, priority: star === undefined ? !!old.priority : star }); }
     FC.queueDirty();
     await FC.setDrive({ done: true });
     await FC.setKeep({ on: true });

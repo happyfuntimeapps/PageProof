@@ -2,7 +2,8 @@
 // 5. "Could not check": Google's exact matches whose page would not open wait in their own tab;
 // 6. a page that turned the background reader away is opened once in a quiet tab (3 a day per site,
 //    40 a day, closed and left alone when the site asks "are you a robot?");
-// 7. the country of X accounts marked Stolen; 8. "You removed ... before" tags; 13. why removed (1-5).
+// 7. the country of X accounts marked Stolen; 8. "You removed ... before" tags.
+// Pick 13 (why removed) was taken out again on 2026-12-23: Remove asks nothing.
 // Made-up photos, accounts and sites only.
 process.env.NP = process.env.NP || '600'; process.env.NC = process.env.NC || '80';
 const fs = require('fs'), path = require('path');
@@ -46,26 +47,17 @@ const X = f => fs.readFileSync(path.join(__dirname, '../../extension', f), 'utf8
   const RV = X('revsearch.js');
   ok(/const cant = p\.links\.filter\(l => l\.gx && verdict\(l\) === 'cant'/.test(RV) && /PP_CANT\.add\(r\.photo, cant, links\)/.test(RV), 'Only Google exact matches that could not be compared are put on the list');
 
-  // ---- 13: why removed
+  // ---- Remove asks nothing (2026-12-23): only the short note with Undo
   await open('found?filter=New');
   const first = await page.evaluate(() => { const r = document.querySelector('.frow[data-act="openrow"]'); r.click(); return r.dataset.v; });
   await page.waitForSelector('.drawer'); await page.waitForTimeout(400);
-  await page.keyboard.press('n'); await page.waitForTimeout(500);
-  const why = await page.evaluate(() => [...document.querySelectorAll('#toast .twhy button')].map(b => b.textContent));
-  ok(why.join('|') === '1They have a license|2Not our photo|3Embed or repost|4Too small a use|5Page is gone' && /skip it/.test(await text('#toast .twhy')), 'After Remove the note asks why, with five short reasons: ' + why.join(' | '));
-  await page.keyboard.press('2'); await page.waitForTimeout(900);
-  let c1 = await page.evaluate(id => FC.DB.get('copies', id), first);
-  ok(c1.status === 'removed' && c1.rmWhy === 'notours', 'Key 2 saves "Not our photo" and changes nothing else: ' + c1.status + ', ' + c1.rmWhy);
-  await page.waitForTimeout(1500);
-  ok(await page.evaluate(async () => { const S = await PP_STATS.all(); return JSON.stringify(S).includes('rm.why.notours'); }), 'It is counted');
-  await page.waitForTimeout(300);
-  const second = await page.evaluate(() => state.open);
-  await page.keyboard.press('2'); await page.waitForTimeout(300);
-  ok((await page.evaluate(id => FC.DB.get('copies', id), second)).status === 'new', 'When nothing asks, the number keys do nothing');
-  await open('found?filter=Removed');
-  ok(/Your reasons ?Not our photo 1/.test(await text('#rmWhy')), 'The Removed tab counts your reasons: ' + await text('#rmWhy'));
-  const back = await page.evaluate(async id => { await FC.answer([id], 'new'); return FC.DB.get('copies', id); }, first);
-  ok(back.status === 'new' && !back.rmWhy, 'Put back: the reason goes with the old answer');
+  await page.keyboard.press('n'); await page.waitForTimeout(900);
+  const note = await page.evaluate(() => { const t = document.getElementById('toast'); return { on: t.classList.contains('show'), text: t.textContent.replace(/\s+/g, ' ').trim(), btns: [...t.querySelectorAll('button')].map(b => b.textContent.trim()) }; });
+  ok(note.on && / removed\./.test(note.text) && !/why/i.test(note.text) && note.btns.join('|') === '↶ Undo', 'After Remove: a short note with Undo and no question: ' + JSON.stringify(note));
+  const st = id => page.evaluate(async i => (await FC.DB.get('copies', i)).status, id);
+  ok(await st(first) === 'removed', 'The copy is removed');
+  await undo();
+  ok(await st(first) === 'new', 'Undo puts it back');
 
   // ---- 8: you removed this before
   const tag = await page.evaluate(async () => {

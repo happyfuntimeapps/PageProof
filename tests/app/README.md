@@ -1,9 +1,9 @@
 # PageProof's automatic checks
 
 These run by themselves on GitHub on every pull request (`.github/workflows/checks.yml`),
-split into 6 parts that run side by side. A pull request is only merged when they pass, so a
+split into 8 parts that run side by side. A pull request is only merged when they pass, so a
 broken PageProof never reaches the download page. When you add a new check file, add it to
-`FILES` in `run.js` (and its time in seconds to `TIMES`, so the 6 parts stay even).
+`FILES` in `run.js` (and its time in seconds to `TIMES`, so the 8 parts stay even).
 
 They start a real browser with PageProof loaded and a pretend library (pretend photos on a
 pretend Google Drive folder, pretend copies found). No real photos, clients or websites are used.
@@ -25,6 +25,7 @@ pretend Google Drive folder, pretend copies found). No real photos, clients or w
 | `checks-netdown.js` | Internet down (2026-12-15): PageProof looks at three small "am I online?" addresses, Keep searching and big searches wait and say "Internet is down", quiet work waits, a site that gave no answer while the internet was down is not blamed and the photo is owed to it, support details say when it was last down |
 | `checks-xgone.js` | X posts from a suspended account or deleted (2026-12-10): X's answer is read for each X post copy, New ones are hidden and listed in Set aside, Stolen and answered ones only get the tag, a hiccup or unbacked 404 never hides a post, a post that is up again loses the tag |
 | `checks-mac.js` | PageProof on a Mac: Google Drive steps say Finder, Locations and Select (no drive letters), photo paths use / (a typed Windows path keeps its \), the Mac folder-window drawing, ⌘ keys; the same pages on Windows are unchanged |
+| `checks-stars.js` | ★ priority clients keep their star (2026-12-23): after a folder read and a save on Client folders or in setup, when a star, switch or approved site changes during a read or while a search is saved; where a client sells and its big shoots choice stay too |
 | `checks-folders.js` | Clients › Client folders: the connection line, folders left and middle, what gets searched, a client's own view (only Registered images, years left out), Can't find this folder with Find it, the find box, nothing saved until Save changes and Undo changes, the folder-window drawing |
 | `checks-setup.js` | Connect your photos step 3: the folder list shows, the same top folder keeps your ticks, and every click shows its result at once |
 | `checks-restore.js` | After a reinstall, Copies found rebuilds missing preview pictures (from Drive, the picture address, or the matching picture on their page) and found-copies.txt keeps the picture address |
@@ -136,6 +137,6 @@ node run.js
 | `checks-weaksocial.js` | Weak social media matches (2026-12-10): a Google-preview-only Facebook or Instagram Maybe is set aside when the post's own picture is a different photo (even a Facebook group post that can't be opened), when the post is dated before the camera date, or under 90% with the post never showing the photo; a post whose own picture lines up well becomes Same photo; Stolen, brought back, real-picture and website copies are never touched |
 | `checks-improve1221.js` | Found in the stats of 2026-12-21: a photo a search site refuses every time waits 2 hours, a day, a week, then that site is let go; X links to one picture open the post itself; posts with only words, or with the picture in a quoted post, are not "could not read"; LinkedIn gone pages and shared articles. |
 | `checks-improve13a.js` | Improvement picks of 2026-12-22, part 1: Pause until I step away (starts after 5 minutes idle or locked, pauses when back, Resume ends it), what pausing costs, hours by finish date with Undo, first searches go to the photo years that find copies, photos without a preview read in full while away (500 a day), Credit search monthly after 4 weeks without a copy |
-| `checks-improve13b.js` | Improvement picks of 2026-12-22, part 2: Could not check tab (reasons, It is a copy / Not a copy with Undo), blocked pages opened once in a quiet tab (robot check = closed and left alone, 3 a day per site, 40 a day, off switch, pause), country of Stolen X accounts, "You removed this before" tags, optional reasons after Remove (keys 1 to 5) |
+| `checks-improve13b.js` | Improvement picks of 2026-12-22, part 2: Could not check tab (reasons, It is a copy / Not a copy with Undo), blocked pages opened once in a quiet tab (robot check = closed and left alone, 3 a day per site, 40 a day, off switch, pause), country of Stolen X accounts, "You removed this before" tags, Remove shows only a short note with Undo |
 | `checks-improve13c.js` | Improvement picks of 2026-12-22, part 3: Stolen per 1,000 searched on Clients (Too few searched yet under 100), the hint to give a ★ (Give both / Not now, Undo), Settings › Health list of helpers not switched on with Not for us |
 | `checks-simplercopies.js` | All copies, simpler, and the folding menu (2026-12-23): usual order (stolen before, best matches, A to Z), one box per site with one •••, plain answers until pointed at, one "left out" note, several photos on one page under one line, the Filter window, four tabs, the menu strip and its pin, the colored bar beside the list. |

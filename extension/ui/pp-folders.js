@@ -52,9 +52,12 @@ function fdDraw() { if (state.shown !== 'folders' || fdDrawT) return; fdDrawT = 
 // What was saved, and the working copy you change on this page.
 async function fdStart() {
   const s = fdS();
-  if (s.saved) return;
-  const clients = await FC.DB.all('clients');
-  const saved = { pick: fdSet(await FC.picked()), unpick: fdSet(await FC.unpicked()), force: fdSet(await FC.forced()), star: fdSet(clients.filter(c => c.priority && c.pick).map(c => c.pick)) };
+  if (s.saved) {
+    // A ★ given somewhere else (Clients and photos) shows here too, unless you are changing things here.
+    if (!fdDirty()) { const st = await FC.starPicks(); if (!fdDirty()) { s.saved.star = st; s.star = new Set(st); } }
+    return;
+  }
+  const saved = { pick: fdSet(await FC.picked()), unpick: fdSet(await FC.unpicked()), force: fdSet(await FC.forced()), star: await FC.starPicks() };
   s.saved = saved;
   s.pick = new Set(saved.pick); s.unpick = new Set(saved.unpick); s.force = new Set(saved.force); s.star = new Set(saved.star);
   // Start in the folder that holds the first ticked client, with the tree opened down to it.
@@ -305,7 +308,7 @@ function fdSaveBar() {
   const add = [...now].filter(r => !was.has(r)).length, rem = [...was].filter(r => !now.has(r)).length;
   const changedYears = fdClients(s.pick).filter(c => was.has(c.rel) && !fdSame(new Set(c.picks), new Set([...s.saved.pick].filter(p => fdClientOf(p) === c.rel)))).length;
   const outD = [...s.unpick].filter(u => !s.saved.unpick.has(u)).length + [...s.saved.unpick].filter(u => !s.unpick.has(u)).length + [...s.force].filter(u => !s.saved.force.has(u)).length + [...s.saved.force].filter(u => !s.force.has(u)).length;
-  const starD = [...s.star].filter(u => !s.saved.star.has(u)).length + [...s.saved.star].filter(u => !s.star.has(u)).length;
+  const starD = [...s.star].filter(u => !s.saved.star.has(u)).length + [...s.saved.star].filter(u => !s.star.has(u) && s.pick.has(u)).length;
   const chips = [add ? `<span class="a">+ ${plural(add, 'client')}</span>` : '', rem ? `<span class="m">− ${plural(rem, 'client')}</span>` : '', changedYears ? `<span class="l">${plural(changedYears, 'client')}: years changed</span>` : '', outD ? `<span class="l">${plural(outD, 'folder')} switched</span>` : '', starD ? `<span class="l">${plural(starD, 'priority change', 'priority changes')}</span>` : ''].join('');
   return `<div class="fdsave" id="fdSave" role="region" aria-label="Changes not saved yet"><b>Not saved yet</b><span class="chg">${chips}</span><button class="fdbtn" data-act="fdundo">Undo changes</button><button class="fdbtn pri" data-act="fdsave"${fdS().busy ? ' disabled' : ''}>${CLI.check} ${fdS().busy ? esc(fdS().busy) : 'Save changes'}</button></div>`;
 }
@@ -404,7 +407,7 @@ Object.assign(ACTS, {
       const kept = [...s.pick].filter(p => fdUnder(p, v));
       const star = kept.some(p => s.star.has(p));
       for (const p of kept) { s.pick.delete(p); s.star.delete(p); }
-      s.pick.add(v); if (star) s.star.add(v);
+      s.pick.add(v); if (star || s.saved.star.has(v)) s.star.add(v);     // ticked again: its ★ comes back too
       csInfoOne(v); fdLoad(v);
     }
     render(true);
@@ -487,8 +490,11 @@ Object.assign(ACTS, {
         const isNew = !old.pick || !s.saved.pick.has(old.pick);
         // New clients start searching; ones you had already keep their on/off from Clients and photos.
         const searching = isNew ? true : old.searching === false ? false : picks.includes(c.pick) ? true : old.searching;
-        await FC.DB.put('clients', { ...old, ...c, searching, priority: s.star.has(c.pick) });
+        // Only a ★ you changed on this page is saved; every other client keeps its own.
+        const star = FC.starChange(c, s.saved.star, s.star, s.pick);
+        await FC.DB.put('clients', { ...old, ...c, searching, priority: star === undefined ? !!old.priority : star });
       }
+      s.star = await FC.starPicks();
       FC.queueDirty();
       s.saved = { pick: new Set(s.pick), unpick: new Set(s.unpick), force: new Set(s.force), star: new Set(s.star) };
       s.busy = '';
