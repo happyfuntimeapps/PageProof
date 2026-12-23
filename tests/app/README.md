@@ -10,6 +10,7 @@ pretend Google Drive folder, pretend copies found). No real photos, clients or w
 
 | File | What it checks |
 | --- | --- |
+| `checks-removeclient.js` | Remove a client (2026-12-23): the question says what leaves and what stays, New and Check later copies leave while Stolen and Licensed stay, a folder read, Client folders and a backup keep it removed, Put back and Undo return everything; Clients and photos shows the list before the slow numbers are counted |
 | `checks-chores.js` | Keep searching's housekeeping (2026-12-23): Google Drive not listing a folder for a moment is asked again and, if it keeps refusing, only noted in PageProof's diary (no error on the browser's Extensions page), Drive is left alone for 5 minutes and every other chore still runs; the weekly check remembers its start; other browser errors show in plain words |
 | `checks-fewer.js` | Search fewer photos (2026-12-21): the answer replayed from past searches (only sure copies count), one verdict per client, the first photos of each shoot first and the rest parked at the end of the real search line, 1 in 10 parked shoots checked, asked-for photos never parked, backup and restore, Test this client and its stopping by itself, Worth it / Not worth it |
 | `checks-steadyorder.js` | All copies keeps its order while you review (2026-12-18): answering copies in every Group by (Site, Client, Owner, none) and sort leaves every other row, heading and site bar in the order the page opened with |

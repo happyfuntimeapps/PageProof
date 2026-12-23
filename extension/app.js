@@ -1643,6 +1643,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // 4.1 kept a link to PageProof's own folder for the old self-updater. That is gone; forget the folder.
   try { RS_DB.del('handles', 'ppInstall').catch(() => {}); api.storage.local.remove('ppUpdated'); } catch (e) { /* none */ }
   FC.movePics().catch(e => console.warn('PageProof: moving preview pictures', e));
+  FC.moveDirs().catch(e => console.warn('PageProof: moving folder lists', e));
   FC.mergeSamePages().then(n => { if (n) { toast(plural(n, 'copy was', 'copies were') + ' the same page as another copy (phone version or tracking bits on the address), so they are now one row each.'); render(true); } }).catch(e => console.warn('PageProof: same pages', e));
   // Once (2026-12-03): tracking tags off every saved copy's address, then the same page joins into one row.
   FC.cleanAddresses().then(r => { if (r && (r.cleaned || r.merged)) { toast([r.cleaned ? plural(r.cleaned, 'link', 'links') + ' had tracking tags taken off the end (like ?utm_source=…)' : '', r.merged ? plural(r.merged, 'copy was a repeat', 'copies were repeats') + ' of the same page, so they are now one row each (answers kept)' : ''].filter(Boolean).join(', and ') + '.'); render(true); } }).catch(e => console.warn('PageProof: clean addresses', e));
