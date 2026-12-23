@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.174.5** (23 Dec 2026).
+Last updated: version **4.174.6** (23 Dec 2026).
 
 ---
 
@@ -524,6 +524,7 @@ Last updated: version **4.174.5** (23 Dec 2026).
 - **Opening a tab doesn't hold up your clicks.** The checks a PageProof tab does on all copies as it opens are done in small pieces. (4.174.4)
 - **Picking a photo never trips over a changing list.** When clients, folders or flags change while Keep searching picks its next photo, it carries on with the list it has, and makes a fresh one after. (4.174.4)
 - **Moved or deleted is checked twice.** One wrong answer from Google Drive no longer skips a photo, and skipped photos are looked for again every work day. (4.174.5)
+- **Quick right after an update.** PageProof tabs that open again in the background take turns, so the one you are looking at goes first. (4.174.6)
 
 ---
 
@@ -886,3 +887,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.174.3 | 23 Dec | Fix: "You removed N copies, hide this site?" questions removed |
 | 4.174.4 | 23 Dec | Fix: Opening a PageProof tab no longer freezes the others for a moment; Keep searching no longer trips when its list changes while it picks a photo |
 | 4.174.5 | 23 Dec | Fix: Skipped photos: "moved or deleted" is checked twice, and photos that are there after all go back to the line |
+| 4.174.6 | 23 Dec | Fix: Tabs that open again after an update take turns, so the first pages open quickly |

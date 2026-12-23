@@ -1,6 +1,16 @@
 {
- "latest": "4.174.5",
+ "latest": "4.174.6",
  "versions": [
+  {
+   "v": "4.174.6",
+   "day": "23 Dec 2026",
+   "items": [
+    [
+     "PageProof is quick right after an update too",
+     "After an update, your PageProof tabs open again. They all started at the same moment, so the first pages you opened took 2 to 3 seconds. Now the tabs you are not looking at take turns, and one you go to starts at once. The numbers for Search fewer photos no longer freeze PageProof for half a second either."
+    ]
+   ]
+  },
   {
    "v": "4.174.5",
    "day": "23 Dec 2026",
@@ -464,16 +474,6 @@
     [
      "Rows no longer show through the top bar",
      "While scrolling Copies found, rows no longer peek through behind the search bar and the column titles. The top bar is solid again and the column titles sit right under it."
-    ]
-   ]
-  },
-  {
-   "v": "4.157.1",
-   "day": "17 Dec 2026",
-   "items": [
-    [
-     "One odd Google page no longer rests Google",
-     "Google sometimes loses the picture mid-search and shows \"Image not found\". PageProof read that as Google limiting you: it rested Google for 20 minutes and slowed the pace. PageProof now knows that page. And as a permanent guard, one blank Google page of any kind never rests Google or slows the pace: that photo is simply searched again later and the page is saved to your problems folder. Only two blank pages in a row count as Google limiting."
     ]
    ]
   }
