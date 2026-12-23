@@ -52,7 +52,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
       const base = acc || (v === 'client' ? 'approve-one' : 'approve-every') + (round > 1 ? '2' : '') + '.com';
       const cl = v === 'client' ? (Object.keys(cnt).find(k => k.startsWith(base + '|') && cnt[k] >= 6) || '|').split('|')[1] : '';
       const mine = shown.filter(id => { const c = byId.get(id); return c && c.status === 'new' && (acc ? c.acct && c.acct.key === acc : FC.baseOf(c.site) === base) && (!cl || c.clientName === cl); });
-      const row = document.querySelector(`.frow[data-v="${CSS.escape(mine[0])}"] .l1 b`) || [...document.querySelectorAll('.frow[data-act="openrow"]')].find(r => mine.includes(r.dataset.v))?.querySelector('.l1 b');
+      const row = document.querySelector(`.frow[data-v="${CSS.escape(mine[0])}"] .cpair`) || [...document.querySelectorAll('.frow[data-act="openrow"]')].find(r => mine.includes(r.dataset.v))?.querySelector('.cpair');
       if (!row) return { base, n: mine.length, norow: true, left: [-1], rows: rows().length, txt: location.hash + ' ' + document.getElementById('view').textContent.replace(/\s+/g, ' ').slice(0, 400) };
       if (how === 'account') {
         row.click(); await new Promise(r => setTimeout(r, 600));
@@ -64,7 +64,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
         document.querySelector(`[data-act="approvesite"][data-v="${v}"]`).click();
       } else {
         const fr = row.closest('.frow');
-        const mb = fr.querySelector('[data-act="rowmenu"], [data-act="stripok"]');
+        const mb = fr.querySelector('[data-act="rowmenu"]');
         mb.click(); await new Promise(r => setTimeout(r, 300));
         document.querySelector(`[data-act="mdo"][data-v^="${v === 'client' ? 'okclient' : 'okall'}|"]`).click();
       }

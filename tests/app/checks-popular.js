@@ -27,9 +27,9 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     for (const s of ['bignews.example', 'midsite.example', 'smallish.example', 'nobody.example', 'piratemovies.example', 'free.blogspot.com', 'login-bank.example', 'c95179kt.beget.tech']) await FC.DB.put('copies', C(s));
     location.hash = '#found'; await new Promise(r => setTimeout(r, 800)); FCD = null; await loadFC(); state.fTab = 'web'; state.fView = 'list'; state.open = ''; state.fSort = 'pop'; render(true);
     await new Promise(r => setTimeout(r, 700));
-    const rows = () => [...document.querySelectorAll('.crow:not(.calmhdr)')].map(r => ({ site: r.querySelector('.l1 b').textContent, tags: [...r.querySelectorAll('.l1 .tag')].map(t => t.textContent.trim()).join('|'), big: r.classList.contains('bigsite') }));
+    const rows = () => [...document.querySelectorAll('.crow:not(.calmhdr)')].map(r => ({ site: (r.closest('.sbox') || r).querySelector('.ssn').textContent, tags: [...r.querySelectorAll('.l1 .tag'), ...(r.closest('.sbox') || r).querySelectorAll('.stg .tag')].map(t => t.textContent.trim()).join('|'), big: !!r.closest('.bigsite') && r.classList.contains('bigsite') }));
     const sorted = rows();
-    const qf = [...document.querySelectorAll('.qf')].map(b => b.textContent.trim());
+    state.showFilters = true; await render(true); const qf = [...document.querySelectorAll('.fwin .frw')].map(b => b.textContent.replace(/\s+/g, ' ').trim()); state.showFilters = false; await render(true);
     state.fPop = '10k'; render(true); await new Promise(r => setTimeout(r, 500));
     const top = rows().map(r => r.site);
     state.fPop = 'Any'; state.fBad = true; render(true); await new Promise(r => setTimeout(r, 500));
@@ -55,7 +55,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(/Top 1K/.test(T['bignews.example'].tags) && T['bignews.example'].big && /Top 10K/.test(T['midsite.example'].tags) && /Top 100K/.test(T['smallish.example'].tags) && !T['smallish.example'].big && !/Top/.test(T['nobody.example'].tags), 'row tags and gold edge: ' + JSON.stringify(T));
   ok(!/Known/.test(T['bignews.example'].tags), 'a top 10K site on the malware list is not called a malware site');
   ok(/Known piracy site/.test(T['piratemovies.example'].tags) && /Known piracy site/.test(T['free.blogspot.com'].tags) && /Known phishing site/.test(T['login-bank.example'].tags), 'known bad sites get red tags (piracy, phishing; exact blog address)');
-  ok(v.qf.some(t => /Big sites \(top 10K\)\s*2/.test(t)) && v.qf.some(t => /Known bad sites\s*3/.test(t)), 'quick filters Big sites and Known bad sites with counts: ' + v.qf.join(' / '));
+  ok(v.qf.some(t => /Big sites \(top 10K\)\s*2/.test(t)) && v.qf.some(t => /Known bad sites\s*3/.test(t)), 'Filter › Show only: Big sites and Known bad sites with counts: ' + v.qf.join(' / '));
   ok(v.top.length === 2 && v.top.includes('bignews.example') && v.top.includes('midsite.example'), 'Top 10K filter shows only the big sites: ' + v.top.join(', '));
   ok(v.bad.length === 3 && v.sus.includes('piratemovies.example') && v.sus.includes('login-bank.example'), 'Known bad filter, and they count as Suspicious: ' + v.bad.join(', ') + ' / ' + v.sus.join(', '));
   ok(v.set, 'Settings › Site lists shows both lists');

@@ -55,7 +55,7 @@ const grab = async (page, click) => {
   ok(of('Licensed').length > 0, 'Licensed sites are in it');
   // 2. Export Stolen copies (All copies › Download › Stolen copies).
   await page.goto(url('app.html#found')); await page.waitForTimeout(2500);
-  await page.click('details[data-dd="dl"] summary'); await page.waitForTimeout(200);
+  await page.click('details[data-dd="view"] summary'); await page.waitForTimeout(200);
   const S = await grab(page, () => page.click('[data-act="exportstolen"]'));
   const sl = S.text.replace(/^﻿/, '').trim().split(/\r\n/);
   ok(/^PageProof_stolen_copies_/.test(S.name), 'Export Stolen copies saves PageProof_stolen_copies_<date>.csv');
@@ -63,7 +63,7 @@ const grab = async (page, click) => {
   const sentRow = sl.find(l => l.includes(setup.sent));
   ok(sentRow && sentRow.includes('"Sent to legal"') && sentRow.includes('"Tester"'), 'The copy sent to legal says so, with who sent it');
   ok(!sl.slice(1).some(l => l.includes('"Not finished"')), 'No Stolen copy says Not finished (marking Stolen means it went to legal)');
-  const dl = await grab(page, async () => { await page.click('details[data-dd="dl"] summary'); await page.waitForTimeout(200); await page.click('[data-act="fcsv"]'); });
+  const dl = await grab(page, async () => { await page.click('details[data-dd="view"] summary'); await page.waitForTimeout(200); await page.click('[data-act="fcsv"]'); });
   ok(dl.name === 'PageProof_copies_found.csv', 'Download › Every copy still gives the full spreadsheet');
   await ctx.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');

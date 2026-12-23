@@ -68,12 +68,12 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
 
   // ---- 3 + 5 one row per page, one row per story; rule banner
   await page.goto(url('app.html#found')); await page.waitForTimeout(3500);
-  const fd = await page.evaluate(() => ({ text: document.body.innerText, groups: [...document.querySelectorAll('[data-group]')].map(e => e.dataset.group.slice(0, 3)) }));
-  ok(/2 of your photos on this page/.test(fd.text) && fd.groups.includes('pg:'), 'two photos on one page show as one row');
+  const fd = await page.evaluate(() => ({ text: document.getElementById("view").textContent, groups: [...document.querySelectorAll('[data-group]')].map(e => e.dataset.group.slice(0, 3)) }));
+  ok(/2 photos on 1 page/.test(fd.text) && fd.groups.includes('pg:'), 'two photos on one page: said once, on one line over them');
   ok(/Same story on 3 sites/.test(fd.text) && fd.groups.includes('st:'), 'one story on 3 sites shows as one row');
   // Ben (2026-12-01): the group starts open, its copies showing under it; a click folds them.
-  const go = await page.evaluate(async () => { const g = () => document.querySelector('[data-group^="pg:"]'), n = () => document.querySelectorAll('.crow:not(.grow)').length; const btn = () => g().querySelector('[data-act="gtoggle"]'); const a = btn().textContent.trim() + ' ' + n(); btn().click(); await new Promise(r => setTimeout(r, 500)); const b = btn().textContent.trim() + ' ' + n(); btn().click(); await new Promise(r => setTimeout(r, 500)); return [a, b, n()]; });
-  ok(/^Fold/.test(go[0]) && /^Answer one by one/.test(go[1]) && +go[0].split(' ').pop() === +go[1].split(' ').pop() + 2 && go[2] === +go[0].split(' ').pop(), 'a "photos on this page" group starts open with its 2 copies showing, and folds on a click (' + go.join(' | ') + ')');
+  const go = await page.evaluate(async () => { const g = () => document.querySelector('[data-group^="pg:"]'), n = () => document.querySelectorAll('.crow:not(.grow)').length; const btn = () => g().querySelector('[data-act="gtoggle"]'), say = () => btn().getAttribute('aria-expanded') + ' ' + n(); const a = say(); btn().click(); await new Promise(r => setTimeout(r, 500)); const b = say(); btn().click(); await new Promise(r => setTimeout(r, 500)); return [a, b, n()]; });
+  ok(/^true/.test(go[0]) && /^false/.test(go[1]) && +go[0].split(' ').pop() === +go[1].split(' ').pop() + 2 && go[2] === +go[0].split(' ').pop(), 'a "photos on this page" group starts open with its 2 copies showing, and folds on a click (' + go.join(' | ') + ')');
   ok(/Is harbortimes-example\.com Harbor Times's own site\?/.test(fd.text), 'the own site question shows above the list');
   await page.click('[data-group^="pg:"] [data-act="siteall"][data-v^="stolen"]'); await page.waitForTimeout(1500);
   const pg = await page.evaluate(async () => (await FC.allCopies()).filter(c => c.pk === 'citynews-example.com/parade').map(c => c.status));

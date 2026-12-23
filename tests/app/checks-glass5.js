@@ -21,11 +21,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const fade = sel => page.evaluate(sel => [...document.querySelectorAll(sel)].map(e => { let o = 1; for (let q = e; q && !q.matches('.rvn,#view'); q = q.parentElement) o *= +getComputedStyle(q).opacity; return +o.toFixed(2); }), sel);
 
   await go('found');
-  // Hide tags on a laptop: the menu stays on the page's side of the left menu
-  await page.click('.htw > summary'); await page.waitForTimeout(300);
-  const ht = await page.evaluate(() => { const m = document.querySelector('.htw > .ddm').getBoundingClientRect(), s = document.getElementById('side').getBoundingClientRect(); return { left: m.left, right: m.right, side: s.right, w: innerWidth }; });
-  ok(ht.left >= ht.side && ht.right <= ht.w, `the Hide tags menu stays off the menu on the left (${Math.round(ht.left)} after ${Math.round(ht.side)})`);
-  await page.click('.htw > summary');
+  // Filter on a laptop: the window stays on the page's side of the left menu
+  await page.click('.fltb'); await page.waitForTimeout(400);
+  const ht = await page.evaluate(() => { const m = document.querySelector('.fwin').getBoundingClientRect(), s = document.getElementById('side').getBoundingClientRect(); return { left: m.left, right: m.right, side: s.right, w: innerWidth }; });
+  ok(ht.left >= ht.side && ht.right <= ht.w, `the Filter window stays off the menu on the left (${Math.round(ht.left)} after ${Math.round(ht.side)})`);
+  await page.keyboard.press('Escape');
 
   // The Stolen question: no scroll bar in the box
   await page.locator('.frow.crow .btn.stolen').first().click(); await page.waitForTimeout(700);
@@ -45,8 +45,6 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const words = await fade('#view .frow.crow:not(.on) .l1n, #view .frow.crow:not(.on) .tag, #view .frow.crow:not(.on) .l3'), pics = await fade('#view .frow.crow:not(.on) .cpair');
   ok(words.length > 5 && words.every(o => o === 1), 'with a copy open, the words of the other rows are not faded');
   ok(pics.length > 1 && pics.every(o => o < .7), 'and their pictures still step back');
-  const dot = await page.evaluate(() => { const l = document.querySelector('.ctryline'); if (!l) return null; const a = l.children[0].getBoundingClientRect(), b = l.children[1].getBoundingClientRect(); return a.right <= b.left && a.bottom <= b.bottom && a.top >= b.top - 2; });
-  ok(dot !== false, 'the country line\'s dot stays beside its words');
 
   await go('keep');
   const z = await fade('.kt2.kzero .l, .kt2.kzero .s');

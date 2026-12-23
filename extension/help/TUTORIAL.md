@@ -302,7 +302,7 @@ Pick **PageProof** itself, never the **Install** folder inside it. Install holds
 
 ## 17. Find copies of your clients' photos, all day
 
-Open the full PageProof page (click the PageProof icon › **Open full PageProof**). The menu on the left has six items: **Home** (a list of what to do now, most urgent first), **Copies found** (with One at a time, Keep searching, your searches, Watching and Site owners), **Clients** (Clients and photos, Skipped photos), **Evidence** (All evidence, Overview and the Weekly summary), **Tools** (Inspect a photo, Compare two photos, Mark up a copy, Convert files and Verify a pack) and **Settings** (General, Searching, Site lists, Backups and team, Health, Help and about). The bar at the top has a **search box**, **Undo** and **Capture a page**. The thin line at the bottom shows whether Drive is connected and searching is running; anything stopped turns red with a **Fix it** button.
+Open the full PageProof page (click the PageProof icon › **Open full PageProof**). The menu on the left is a strip of six icons. Point at it and it opens with the names; press the pin at its top to keep it open. The six are **Home** (a list of what to do now, most urgent first), **Copies found** (with One at a time, Keep searching, your searches, Watching and Site owners), **Clients** (Clients and photos, Skipped photos), **Evidence** (All evidence, Overview and the Weekly summary), **Tools** (Inspect a photo, Compare two photos, Mark up a copy, Convert files and Verify a pack) and **Settings** (General, Searching, Site lists, Backups and team, Health, Help and about). The bar at the top has a **search box**, **Undo** and **Capture a page**. The thin line at the bottom shows whether Drive is connected and searching is running; anything stopped turns red with a **Fix it** button.
 
 **Set up once.** This is part of **first-time setup** (it opens by itself after installing). Setup first shows **how the photo folders should look**:
 
@@ -336,9 +336,12 @@ After the browser restarts, it may ask for **one click on Allow** to read the ph
 **Clients and photos.** Turn searching on or off per client, star priority clients (tick several for bulk changes), and press **🔄 Look for new photos** after adding photos. PageProof also looks every hour in this and last quarter's folders, and in every folder once a week (on a weekday between 8 AM and 6 PM, when the office computers are on). Click a client to see their photos, flag them ⚑ High or ★ Popular, or tick some and press **Search now**.
 
 **Copies found** lists every copy found, and opens on the **New** ones. Each row shows both pictures, the page link (click it to open their page in a new tab) and **Stolen**, **Licensed** and **Remove** buttons, so you can answer without opening anything. The **⋯** on a row has Skip, Approve site, Hide site, Compare, Evidence report and Capture.
-- **Quick filters** along the top: Back online, Repeat offenders, Suspicious sites, Selling something, Credit removed and more. Click one to turn it on, click again to turn it off.
-- **Group by** client, photo, site or site owner. **Found** today, this week or this month. **Match** exact, strong or loose. **More filters** has the client, the photo's year and quarter, and countries.
-- When one site has several copies, the first shows and the rest fold under **N more from this site**, with **All stolen / All licensed / Remove all**.
+- **Four tabs:** New, Check later, Stolen, and **More** (Licensed, Removed, Could not check, Set aside, All copies).
+- **Filter** holds everything that narrows the list: **Show only** (stolen before, repeat offenders, big sites and more), **Leave out** (other countries, embeds, spam blogs, tags), **Narrow down** (client, photo year, match and more) and **Set up once** (countries to show, foreign sites we can pursue). A filter that is on stands beside the button with a ✕.
+- **"N left out · See"** says how many copies are kept out of the list, and why. **Show** brings one kind back. Nothing there was answered or deleted.
+- **View** has Group by, Sort by, Row size, Columns and Download.
+- **The usual order** under each client: sites with stolen copies before, then the best matches, then everything else A to Z.
+- **Each site stands in one box.** Its name, warnings and owner are on the left, its copies beside it. Click the name to fold the box. The **•••** under the name answers, approves or hides the whole site.
 - After you mark a copy Stolen, a bar offers the same photo or article on **sister sites** of the same owner, to mark them all.
 - The **▾ next to Undo** lists your last ten answers; take back any one.
 
@@ -410,10 +413,8 @@ Photos with `_POOL_` in their name are shared with other papers, so Keep searchi
 
 **The Copies found list:**
 
-- **Number tiles** at the top (New, Found today, Suspicious sites, Back online, Published in the last 3 months). Click one to filter, click again to undo it.
-- **Group, Found, Match and Sort** are small dropdowns next to the tabs. The other quick filters are under **＋ Filters**.
 - Each row shows a coloured **Lines up** bar, the **Client**, and **Damages**: *Statutory*, *Register by* a date, or *Actual only* (empty when the file name has no date). Small icons replace the coloured warning words: hover one to read it.
-- **Columns** lets you turn columns on or off. Narrow windows show fewer.
+- **View › Columns** lets you turn columns on or off. Narrow windows show fewer.
 - Group headings stay at the top while you scroll.
 
 **One at a time** now has **Hide site** next to Approve site, with the same choices (only this account, only this sub-site, the whole site).

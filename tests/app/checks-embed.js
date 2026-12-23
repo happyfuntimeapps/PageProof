@@ -42,7 +42,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     location.hash = '#found'; await new Promise(r => setTimeout(r, 800)); FCD = null; await loadFC(); state.fTab = 'web'; state.fView = 'list'; state.open = ''; render(true);
     await new Promise(r => setTimeout(r, 800));
     const out = {};
-    for (const r of document.querySelectorAll('.crow:not(.calmhdr)')) { const b = r.querySelector('.l1 b'); if (b) out[b.textContent] = [...r.querySelectorAll('.l1 .tag')].map(t => t.textContent.trim()).join('|'); }
+    for (const r of document.querySelectorAll('.crow:not(.calmhdr)')) { const b = (r.closest('.sbox') || r).querySelector('.ssn'); if (b) out[b.textContent] = [...r.querySelectorAll('.l1 .tag'), ...(r.closest('.sbox') || r).querySelectorAll('.stg .tag')].map(t => t.textContent.trim()).join('|'); }
     return out;
   });
   ok(/Embed · nypost\.com/.test(v['scraperone.example'] || ''), 'the scraper row says Embed · nypost.com: ' + v['scraperone.example']);

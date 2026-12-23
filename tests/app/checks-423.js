@@ -41,15 +41,16 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(r.aStatus === 'new', 'Its answer is not changed by itself');
   ok(!r.bKnown && r.bRepeat > 0, 'Another page on the same site counts as a repeat offender');
   await page.goto(url('app.html#found')); await page.waitForTimeout(1500);
-  const qf = await page.$('[data-act="qtoggle"][data-v="known"]');
-  ok(!!qf, 'Quick filter "Stolen before" shows');
+  await page.click('.fltb'); await page.waitForTimeout(400);
+  const qf = await page.$('.fwin input[data-v="known"]');
+  ok(!!qf, '"Stolen before" stands in the Filter window');
   if (qf) {
     // Group by Site so the two copies on one site are not folded into one row.
     await page.evaluate(() => { state.fView = 'site'; });
     await qf.click(); await page.waitForTimeout(600);
-    const shown = await page.evaluate(([a, b]) => { const ids = LIST.map(x => (typeof x === 'string' ? x : x.id)); const q = document.querySelector('[data-act="qtoggle"][data-v="known"] .num'); return { n: ids.length, all: ids.every(id => stolenBefore(FCD.copies.find(c => c.id === id) || {})), a: ids.includes(a), b: ids.includes(b), num: q ? +q.textContent : -1 }; }, [pick.a, pick.b]);
+    const shown = await page.evaluate(([a, b]) => { const ids = LIST.map(x => (typeof x === 'string' ? x : x.id)); const q = document.querySelector('.frw:has(input[data-v="known"]) .num'); return { n: ids.length, all: ids.every(id => stolenBefore(FCD.copies.find(c => c.id === id) || {})), a: ids.includes(a), b: ids.includes(b), num: q ? +q.textContent : -1 }; }, [pick.a, pick.b]);
     ok(shown.n >= 2 && shown.all && shown.a && shown.b, 'The Stolen before filter shows every copy with a Stolen before tag: the listed page AND the other page on that site');
-    ok(shown.num === shown.n, 'The number on the Stolen before button matches the copies shown (' + shown.num + ' / ' + shown.n + ')');
+    ok(shown.num === shown.n, 'The number beside Stolen before matches the copies shown (' + shown.num + ' / ' + shown.n + ')');
   }
   // 3. Undo the import.
   await page.goto(url('app.html#hidden')); await page.waitForTimeout(800);

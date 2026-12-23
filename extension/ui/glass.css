@@ -190,7 +190,7 @@ html.glass .gl-rail{background:var(--gl-acr);border-color:var(--gl-edge);box-sha
 body:has(#drawer) .gl-rail{display:none}
 .gl-rail.off{display:none}
 /* the page keeps a gap free for it, so it never stands on the list */
-@media (min-width:901px){.has-rail .content{padding-right:28px}}
+@media (min-width:901px){.has-rail .content:not(:has(> .drawer)){padding-right:28px}}
 .gl-rail .glr-marks{position:absolute;inset:3px 0}
 .gl-rail .glr-thumb{position:absolute;left:1px;right:1px;border-radius:8px;background:color-mix(in srgb,var(--accent) 22%,transparent);border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);pointer-events:none}
 .gl-rail .glr-m{position:absolute;left:2px;right:2px;height:4px;margin-top:-2px;padding:0;border:0;border-radius:2px;background:var(--faint);opacity:.55;cursor:pointer}

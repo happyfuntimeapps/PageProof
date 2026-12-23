@@ -41,7 +41,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   await open('found', '.frow.crow');
   const size = () => page.evaluate(() => { const i = document.querySelector('.frow.crow:not(.calmhdr) .cpair img').getBoundingClientRect(); return { w: i.width, t: !!document.querySelector('.ltitle') }; });
   const s0 = await size();
-  await page.click('[data-dd="cols"] summary'); await page.click('[data-dd="cols"] [data-act="fdense"][data-v="2"]'); await page.waitForTimeout(900);
+  await page.click('[data-dd="view"] summary'); await page.click('[data-dd="view"] [data-act="fdense"][data-v="2"]'); await page.waitForTimeout(900);
   const s1 = await size(); await page.reload(); await page.waitForSelector('.cbody.large'); const s2 = await size();
   ok(s1.w > s0.w * 1.4 && s1.t && s2.w === s1.w, `Large rows: photos ${s0.w} to ${s1.w} px wide, the title shows, remembered`);
   const al = await page.evaluate(() => { const a = document.querySelector('.calmhdr .cinfo').getBoundingClientRect().left, b = document.querySelector('.frow.crow:not(.calmhdr) .cinfo').getBoundingClientRect().left; return Math.abs(a - b); });

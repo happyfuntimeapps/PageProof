@@ -47,8 +47,8 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
 
   // ---- 2. the Set aside tab
   await page.goto(url('app.html#found?filter=Set+aside')); await page.waitForTimeout(2500);
-  let t = await page.evaluate(() => ({ tab: [...document.querySelectorAll('.tabs.ansbar button')].map(b => b.innerText.replace(/\s+/g, ' ').trim()), rows: document.querySelectorAll('.frow.crow').length, body: document.querySelector('#view').innerText }));
-  ok(t.tab.some(x => /^✓?\s*Set aside 4$/.test(x)), 'Set aside tab with its count ' + JSON.stringify(t.tab));
+  let t = await page.evaluate(() => ({ tab: [...document.querySelectorAll('.tabs.ansbar button')].map(b => b.textContent.replace(/\s+/g, ' ').trim()), rows: document.querySelectorAll('.frow.crow').length, body: document.querySelector('#view').innerText }));
+  ok(t.tab.some(x => /^✓?\s*Set aside ?4$/.test(x)), 'Set aside tab with its count ' + JSON.stringify(t.tab));
   ok(t.rows === 4 && /set these 4 copies aside by itself/.test(t.body) && /Not on their page/.test(t.body) && /Page gone/.test(t.body) && /filed as Licensed/.test(t.body), 'the 4 rows with their reasons and the line on top');
   ok((t.body.match(/Bring back/g) || []).length >= 4, 'each row has Bring back');
   // Bring back the page gone copy (it stays New and is never hidden again) and the Not on their page one

@@ -1326,12 +1326,12 @@ const NO_CLIENT = { client: 1, photo: 1 };
 // copy takes one line there. New stays roomy, and Row size Large keeps every tab roomy.
 const oneLine = () => ['Stolen', 'Licensed', 'Removed'].includes(state.fFilter) && !state.fLarge;
 let DMG_EMPTY = false;   // check-up fix 10: no copy in the list has a Damages value
-function colHead(rows) {   // rows = the ids of the copies showing
+function colHead(rows, boxed) {   // rows = the ids of the copies showing
   const K = state.fCols, all = rows.length && rows.every(id => state.picked.includes(id));
   const col = (k, label) => !K[k] || (k === 'client' && NO_CLIENT[state.fView]) || (k === 'dmg' && DMG_EMPTY) ? '' : HSORT[k]
     ? `<span class="cc-${k}"><button class="hsort${state.fSort === HSORT[k] ? ' on' : ''}" data-act="fset" data-v="fSort|${state.fSort === HSORT[k] ? 'norm' : HSORT[k]}" title="${state.fSort === HSORT[k] ? 'Sorted by this. Click to go back to the usual order.' : 'Click to sort by this'}" aria-pressed="${state.fSort === HSORT[k]}">${label}<i aria-hidden="true">${state.fSort === HSORT[k] ? '↓' : '↕'}</i></button></span>`
     : `<span class="cc-${k}"><b>${label}</b></span>`;
-  return `<div class="crow calmhdr" id="colHead">${['site', 'account'].includes(state.fView) ? '' : `<b class="hsite">${state.fTab === 'social' ? 'Account' : 'Site'}</b>`}<input type="checkbox" class="cpick cpickall" aria-label="Pick every copy showing" title="Pick every copy showing" data-act="pickall" ${all ? 'checked' : ''}><span class="chpair" aria-hidden="true"></span><div class="cinfo"><b>Copy</b><b class="hsg">Signs</b></div><div class="ccols">${col('pct', 'Match')}${col('client', 'Client')}${col('dmg', 'Damages')}${col('use', 'How it’s used')}${col('country', 'Country')}${state.fTab === 'social' ? col('posted', 'Posted') : ''}${col('found', 'Found')}</div><div class="acts" aria-hidden="true"></div></div>`;
+  return `<div class="crow calmhdr" id="colHead">${!boxed ? '' : `<b class="hsite">${state.fTab === 'social' ? 'Account' : 'Site'}</b>`}<input type="checkbox" class="cpick cpickall" aria-label="Pick every copy showing" title="Pick every copy showing" data-act="pickall" ${all ? 'checked' : ''}><span class="chpair" aria-hidden="true"></span><div class="cinfo"><b>Copy</b><b class="hsg">Signs</b></div><div class="ccols">${col('pct', 'Match')}${col('client', 'Client')}${col('dmg', 'Damages')}${col('use', 'How it’s used')}${col('country', 'Country')}${state.fTab === 'social' ? col('posted', 'Posted') : ''}${col('found', 'Found')}</div><div class="acts" aria-hidden="true"></div></div>`;
 }
 let LIST = [];           // the copies in the order they're shown, so an answer can open the next one
 // All copies review (2026-12-03): which client headings are ★ priority (pick 2), each group's copy ids
@@ -1421,17 +1421,17 @@ function copyRow(c, under = {}) {
   const bare = !!under.site && addr.indexOf('/') > 0 && addr.slice(0, addr.indexOf('/')).toLowerCase() === under.site;
   const link = `<a class="curl" href="${safeUrl(c.url)}" target="_blank" rel="noreferrer" data-act="openlink" title="Open this page in a new tab"><span>${esc(bare ? addr.slice(addr.indexOf('/')) : addr)}</span>${ic('ext', 13)}</a>`;
   // Under its site's name (Ben 2026-12-23, pick 12): the article's headline first, its address under it.
-  const inBox = !!under.box || !!under.site, socBox = inBox && isSoc(c), ttl = socBox || !inBox ? '' : bxTitle(c);
+  const inBox = !!under.box || !!under.site, socBox = inBox && isSoc(c), ttl = socBox || !inBox || under.page ? '' : bxTitle(c);
   const tags = isSoc(c) ? '' : `${limTag(c)}${ctryTag(c)}${under.pop ? '' : popTag(c)}${(done || c.status === 'later') && !oneLine() ? tagFor(c) : ''}${embedTag(c)}${sigIcons(c, under.skip)}${typeof ppRowTags === 'function' ? ppRowTags(c) : ''}${rmTag(c)}${typeof clRowTag === 'function' ? clRowTag(c) : ''}${nfTag(c)}${c.status === 'removed' && c.removedBy === 'stopped' ? '<span class="tag grey" title="Removed when you stopped searching this photo. Search again on the client\'s photos page brings it back.">Photo stopped</span>' : ''}${c.status === 'removed' && c.removedBy === 'pagecheck' ? '<span class="tag grey" title="Their picture is on another website, and none of the pictures on their own page is your client\'s photo. Put back if you see it there.">Not on their page</span>' : ''}${c.status === 'removed' && c.removedBy === 'weakmaybe' ? '<span class="tag grey" title="A Maybe under 50% that nobody answered for 30 days. Put back if it is a copy.">Weak Maybe, never answered</span>' : ''}${c.status === 'removed' && c.removedBy && !['stopped', 'pagecheck', 'weakmaybe'].includes(c.removedBy) ? `<span class="tag grey" title="PageProof moved this to Removed by itself. Put back if it is a copy.">${c.removedBy === 'postcheck' ? 'Not in the post' : c.removedBy === 'weaksocial' ? 'Weak social match' : c.removedBy === 'linkcard' ? 'Link preview only' : c.otherShot ? 'Another shot of the same place' : c.foldedInto ? 'Same page as a better frame' : 'Removed by PageProof'}</span>` : ''}`;
   const altn = `${c.alts && c.alts.length ? `<span class="tag grey altn" title="${esc(c.alts.join('\n'))}" data-gloss="Same page">+${c.alts.length} ${c.alts.length === 1 ? 'address' : 'addresses'}</span>` : ''}`;
-  const l3 = `<div class="l3">${under.photo ? '' : esc(c.photoName)}${state.fView === 'photo' && !under.photo && c.clientName ? ' · ' + esc(c.clientName) : ''}<span class="l3x">${isSoc(c) && c.acct ? ' · ' + esc(c.site) : ''}${c.pct >= 0 && c.pct != null ? ` · <b class="num" data-gloss="Lines up">${c.pct}%</b> lines up` : ''} · ${esc(FC.USE[c.use][0])}${c.country ? ' · ' + esc(c.country) : ''} · found ${shortDate(c.firstSeen).toLowerCase()}</span></div>`;
+  const l3 = `<div class="l3">${under.photo || under.page ? '' : esc(c.photoName)}${state.fView === 'photo' && !under.photo && c.clientName ? ' · ' + esc(c.clientName) : ''}<span class="l3x">${isSoc(c) && c.acct ? ' · ' + esc(c.site) : ''}${c.pct >= 0 && c.pct != null ? ` · <b class="num" data-gloss="Lines up">${c.pct}%</b> lines up` : ''} · ${esc(FC.USE[c.use][0])}${c.country ? ' · ' + esc(c.country) : ''} · found ${shortDate(c.firstSeen).toLowerCase()}</span></div>`.replace('<div class="l3"><span class="l3x"> · ', '<div class="l3"><span class="l3x">');
   const line1 = lead => `<div class="l1${tags ? '' : ' notag'}"><span class="l1n">${newSince(c)}${lead}</span><span class="l1t">${tags}</span></div>`;
   const signs = viaLine(c) + claimLine(c) + (typeof ppMaybeLine === 'function' && !state.fDense ? ppMaybeLine(c) : '') + (typeof ppAsideRow === 'function' ? ppAsideRow(c) : '');
-  return `<div class="frow crow${state.open === c.id ? ' on' : ''}${c.popL >= 3 ? ' bigsite' : ''}" data-act="openrow" data-v="${esc(c.id)}">
+  return `<div class="frow crow${state.open === c.id ? ' on' : ''}${under.page ? ' inpage' : ''}${c.popL >= 3 ? ' bigsite' : ''}" data-act="openrow" data-v="${esc(c.id)}">
     <input type="checkbox" class="cpick" aria-label="Pick ${esc(isSoc(c) && c.acct ? c.acct.handle : c.site)}" data-act="pick" data-v="${esc(c.id)}" ${state.picked.includes(c.id) ? 'checked' : ''}>
     <div class="cpair" data-hover="${esc(c.id)}">${under.photo ? '' : `<img class="ours" src="${oursImg(p)}" alt="" loading="lazy">`}<img class="thumb" src="${theirImg(c)}" alt="" loading="lazy" referrerpolicy="no-referrer"></div>
     <div class="cinfo">
-      ${inBox ? `${socBox ? socLine(c, true) : line1(ttl ? `<span class="ttl" title="${esc(ttl)}">${esc(ttl)}</span>` : link)}
+      ${inBox ? `${socBox ? socLine(c, true) : line1(under.page ? `<span class="pname" title="Your photo">${esc(c.photoName)}</span>` : ttl ? `<span class="ttl" title="${esc(ttl)}">${esc(ttl)}</span>` : link)}
       <div class="fl">${ttl || socBox ? link : ''}${altn}${l3}</div>` : `${isSoc(c) ? socLine(c) : line1(`<b>${siteShown(c.site)}</b>`)}
       ${state.fDense ? `<span class="dline">${link}${under.photo ? '' : `<span class="dname" title="Your photo">${esc(c.photoName)}</span>`}</span>` : link}${altn}
       ${state.fLarge && c.title ? `<div class="ltitle" title="${esc(c.title)}">${esc(c.title)}</div>` : ''}${l3}`}
@@ -1657,6 +1657,7 @@ V.found = async () => {
   const list = [];
   let shown = 0, body = '';
   const boxes = state.fView !== 'site' && state.fView !== 'account';   // one box per site (or account)
+  const allBoxed = boxes || (!social && groups.length > 0 && groups.every(g => ['s1', 'weak'].includes(g[0])));   // then the titles start after the site column
   WEAK_OUT = 0; GROUP_IDS.clear(); BOX_IDS.clear();
   // Pick 2: when some clients are ★ priority and some are not, two quiet labels say which is which.
   const twoSects = state.fView === 'client' && groups.some(g => STAR_G.get(g[0])) && groups.some(g => g[0] !== 'weak' && !STAR_G.get(g[0]));
@@ -1724,8 +1725,9 @@ V.found = async () => {
             if (done.has(pg)) continue;
             done.add(pg);
             const on = cs.filter(x => multi.get(x.id) === pg), gk = 'm:' + k + '|' + pg, unfold = !state.exp.includes(gk) || on.some(x => x.id === state.open);
-            body += groupRow(pg, on, gk, unfold, true);
-            for (const x of on) { if (unfold) body += copyRow(x, un); list.push(x.id); shown++; }
+            body += pageLine(pg, on, gk, unfold);
+            const onPage = Object.assign({ page: true }, un);
+            for (const x of on) { if (unfold) body += copyRow(x, onPage); list.push(x.id); shown++; }
           }
         }
         body += '</div></div>';
@@ -1788,7 +1790,7 @@ V.found = async () => {
     </div>
     ${state.fFilter === 'Removed' ? (() => { const rm = all.filter(c => passMain(c) && passStatus(c)), pp = rm.filter(c => c.removedBy).length, by = state.fRmBy || '';
       return `<div class="qfrow rmby" aria-label="Removed by"><span class="qflabel">Removed by</span>${[['', 'Everyone', rm.length], ['you', 'You', rm.length - pp], ['pp', 'PageProof', pp]].map(([k, l, n]) => `<button class="qf${by === k ? ' on' : ''}" data-act="frmby" data-v="${k}" aria-pressed="${by === k}"${k === 'pp' ? ' title="Copies PageProof moved to Removed by itself (a weak Maybe nobody answered, not on their page, the photo was stopped). Look them over and Put back any it got wrong."' : ''}>${by === k ? '<span class="tick" aria-hidden="true">✓</span>' : ''}${l} <span class="num">${n}</span></button>`).join('')}</div>${whyLine(rm)}`; })() : ''}
-    <div class="cbody${state.fDense ? ' dense' : state.fLarge ? ' large' : ''}${oneLine() ? ' oneline' : ''}${['client', 'photo'].includes(state.fView) ? ' grp-' + state.fView : ''}${DMG_EMPTY ? ' nodmg' : ''}${boxes ? ' boxes' : ''}">${state.fFilter === CANT_TAB || social && state.sView === 'accounts' || !rows.length ? '' : colHead(list)}${state.fFilter === CANT_TAB ? await cantHtml() : social && state.sView === 'accounts' ? accountsView(all.filter(c => passMain(c) && passStatus(c))) : body || (state.fFilter === 'New' && !active.length && state.fWhen === 'any' && state.fMatch === 'any' ? caughtUp(cnt('Stolen'), cnt('Check later')) : state.fFilter === 'Not finished' && !rows.length ? `<div class="cempty"><b>Every Stolen copy is sent to legal</b>A copy you mark Stolen waits here until you press Mark sent to legal in its panel.</div>` : state.fFilter === 'Check later' && !rows.length ? `<div class="cempty"><b>Nothing saved to check later</b>Not sure about a copy? Press Check later (or the C key) and it waits here, out of the New list, until you answer it.</div>` : `<div class="cempty"><b>Nothing matches</b>Try another tab, or clear a filter.</div>`)}</div>
+    <div class="cbody${state.fDense ? ' dense' : state.fLarge ? ' large' : ''}${oneLine() ? ' oneline' : ''}${['client', 'photo'].includes(state.fView) ? ' grp-' + state.fView : ''}${DMG_EMPTY ? ' nodmg' : ''}${allBoxed ? ' boxes' : ''}">${state.fFilter === CANT_TAB || social && state.sView === 'accounts' || !rows.length ? '' : colHead(list, allBoxed)}${state.fFilter === CANT_TAB ? await cantHtml() : social && state.sView === 'accounts' ? accountsView(all.filter(c => passMain(c) && passStatus(c))) : body || (state.fFilter === 'New' && !active.length && state.fWhen === 'any' && state.fMatch === 'any' ? caughtUp(cnt('Stolen'), cnt('Check later')) : state.fFilter === 'Not finished' && !rows.length ? `<div class="cempty"><b>Every Stolen copy is sent to legal</b>A copy you mark Stolen waits here until you press Mark sent to legal in its panel.</div>` : state.fFilter === 'Check later' && !rows.length ? `<div class="cempty"><b>Nothing saved to check later</b>Not sure about a copy? Press Check later (or the C key) and it waits here, out of the New list, until you answer it.</div>` : `<div class="cempty"><b>Nothing matches</b>Try another tab, or clear a filter.</div>`)}</div>
   </section>
   ${state.sis ? `<div class="bulk sis"><div style="flex:1 1 300px;min-width:0"><b>Same ${state.sis.same ? 'photo' : 'article'} on ${plural(state.sis.sites.length, 'sister site')} of ${esc(state.sis.owner)}</b><div style="font-size:13px;opacity:.85;overflow-wrap:anywhere">${esc(state.sis.sites.slice(0, 5).join(', '))}${state.sis.sites.length > 5 ? '…' : ''}</div></div><button class="btn" data-act="sisall">Mark ${state.sis.ids.length === 1 ? 'it' : 'all ' + state.sis.ids.length} stolen too</button><button class="btn" data-act="sisno">Not now</button></div>` : ''}
   ${state.picked.length ? `<div class="bulk float" role="toolbar" aria-label="Answer the picked copies"><b class="num">${state.picked.length} picked</b><i class="bsep" aria-hidden="true"></i><button class="bb stolen" data-act="bulk" data-v="stolen">Stolen</button><button class="bb licensed" data-act="bulk" data-v="licensed">Licensed</button><button class="bb" data-act="bulk" data-v="removed">Remove</button><button class="bb" data-act="bulk" data-v="later">Check later</button><button class="bb" data-act="bulkhide">${state.fTab === 'social' ? 'Hide accounts' : 'Hide sites'}</button><button class="bb x" data-act="clearpick" aria-label="Clear the picks" title="Clear">✕</button></div>` : ''}
@@ -1885,22 +1887,26 @@ function pageStoryKeys(xs) {
   }
   return out;
 }
-// One row for a page with several of your photos, or one story on many sites. One answer covers
-// all of them; "Answer one by one" opens the single rows.
-function groupRow(b, cs, mk, wide, inBox) {   // inBox: the site's name already stands beside it
-  const page = b.startsWith('pg:'), c = cs[0], ids = cs.map(x => x.id).join('\n');
-  const sites = [...new Set(cs.map(x => FC.baseOf(x.site)))];
-  const photos = [...new Map(cs.map(x => [x.photo, x])).values()];
-  const pics = (page ? photos : cs).slice(0, 5).map(x => `<img class="${page ? 'ours' : 'thumb'}" src="${page ? oursImg(FCD.photos.get(x.photo)) : theirImg(x)}" alt="" loading="lazy" referrerpolicy="no-referrer" style="width:52px;height:38px;object-fit:cover;border-radius:6px">`).join('');
-  const title = page ? `${inBox ? '' : `<b>${siteShown(c.site)}</b> `}<span class="tag copy">${photos.length} of your photos on this page</span>` : `<b>Same story on ${sites.length} sites</b> <span class="tag blue">${esc(cs.length + ' copies')}</span>`;
-  const sub = page ? `<a class="curl" href="${safeUrl(c.url)}" target="_blank" rel="noreferrer" data-act="openlink"><span>${esc(String(c.url || '').replace(/^https?:\/\/(www\.)?/, ''))}</span>${ic('ext', 13)}</a>`
-    : `<span class="faint" style="overflow-wrap:anywhere">“${esc(c.title)}” · ${esc(sites.slice(0, 4).join(', '))}${sites.length > 4 ? ' and ' + (sites.length - 4) + ' more' : ''}. Often a news feed the client licenses.</span>`;
-  const all = page ? 'all ' + photos.length : 'all ' + cs.length;
+// One story on many sites: one row, one answer for all of them; "Answer one by one" opens the single rows.
+function groupRow(b, cs, mk, wide) {
+  const c = cs[0], ids = cs.map(x => x.id).join('\n'), sites = [...new Set(cs.map(x => FC.baseOf(x.site)))];
+  const pics = cs.slice(0, 5).map(x => `<img class="thumb" src="${theirImg(x)}" alt="" loading="lazy" referrerpolicy="no-referrer" style="width:52px;height:38px;object-fit:cover;border-radius:6px">`).join('');
   return `<div class="frow crow grow" data-group="${esc(b)}">
     <div class="cpair" style="display:flex;gap:4px;flex-wrap:wrap;min-width:0">${pics}</div>
-    <div class="cinfo"><div class="l1">${title}</div>${sub}<div class="l3">${esc(c.clientName || 'Client unknown')}${page ? ' · ' + esc(photos.map(x => x.photoName).slice(0, 3).join(', ')) + (photos.length > 3 ? '…' : '') : ''}</div></div>
-    <div class="acts"><button class="btn sm stolen" data-act="siteall" data-v="stolen\n${esc(ids)}">Stolen (${all})</button><button class="btn sm licensed" data-act="siteall" data-v="licensed\n${esc(ids)}">Licensed</button><button class="btn sm" data-act="siteall" data-v="removed\n${esc(ids)}">Remove all</button>
+    <div class="cinfo"><div class="l1"><b>Same story on ${sites.length} sites</b> <span class="tag blue">${esc(cs.length + ' copies')}</span></div><span class="faint" style="overflow-wrap:anywhere">“${esc(c.title)}” · ${esc(sites.slice(0, 4).join(', '))}${sites.length > 4 ? ' and ' + (sites.length - 4) + ' more' : ''}. Often a news feed the client licenses.</span><div class="l3">${esc(c.clientName || 'Client unknown')}</div></div>
+    <div class="acts"><button class="btn sm stolen" data-act="siteall" data-v="stolen\n${esc(ids)}">Stolen (all ${cs.length})</button><button class="btn sm licensed" data-act="siteall" data-v="licensed\n${esc(ids)}">Licensed</button><button class="btn sm" data-act="siteall" data-v="removed\n${esc(ids)}">Remove all</button>
       <button class="btn sm" data-act="gtoggle" data-v="${esc(mk)}" aria-expanded="${wide}">${wide ? 'Fold' : 'Answer one by one'} <span class="caret${wide ? ' on' : ''}">▸</span></button></div></div>`;
+}
+// Several of your photos on one page (Ben 2026-12-23): the headline and the link stand once, on one
+// thin line over the copies, with the answers for all of them. Each copy under it shows only what
+// is its own: the two photos, the photo's name, its signs, its match and its answers.
+function pageLine(b, cs, mk, wide) {
+  const c = cs[0], ids = esc(cs.map(x => x.id).join('\n')), n = new Set(cs.map(x => x.photo)).size, ttl = bxTitle(c), addr = String(c.url || '').replace(/^https?:\/\/(www\.)?/, ''), cut = addr.indexOf('/');
+  const pics = wide ? '' : `<span class="pgpics">${[...new Map(cs.map(x => [x.photo, x])).values()].slice(0, 4).map(x => `<img src="${oursImg(FCD.photos.get(x.photo))}" alt="" loading="lazy">`).join('')}</span>`;
+  return `<div class="pgline${wide ? '' : ' shut'}" data-group="${esc(b)}">
+    <button class="pgn" data-act="gtoggle" data-v="${esc(mk)}" aria-expanded="${wide}" title="${wide ? 'Fold these copies' : 'Show these copies'}"><span class="caret${wide ? ' on' : ''}">▸</span>${n} photos on 1 page</button>${pics}
+    <span class="pgt">${ttl ? `<span class="ttl" title="${esc(ttl)}">${esc(ttl)}</span>` : ''}<a class="curl" href="${safeUrl(c.url)}" target="_blank" rel="noreferrer" data-act="openlink" title="Open this page in a new tab"><span>${esc(cut > 0 ? addr.slice(cut) : addr)}</span>${ic('ext', 13)}</a></span>
+    <span class="acts"><button class="btn sm stolen" data-act="siteall" data-v="stolen\n${ids}">Stolen all</button><button class="btn sm licensed" data-act="siteall" data-v="licensed\n${ids}">Licensed all</button><button class="btn sm" data-act="siteall" data-v="removed\n${ids}">Remove all</button></span></div>`;
 }
 V.found.guard = async () => ((await FC.drive()).done ? null : 'connect');
 // 2026-12-02 (Ben: clicking a copy in All copies lagged): opening a copy, the arrows in the panel,
@@ -2019,6 +2025,8 @@ function dropRows(ids) {
     const c = byId.get(r.dataset.v);
     if (c && (!ids || ids.has(c.id)) && !(visible(c) && passMain(c) && passStatus(c))) { USER_DONE.add(c.id); const b = r.closest('.sbox'); r.remove(); if (b && !b.querySelector('.crow')) b.remove(); }
   }
+  // the line over several photos of one page goes with its last copy
+  for (const l of view.querySelectorAll('.pgline:not(.shut)')) if (!l.nextElementSibling || !l.nextElementSibling.matches('.inpage')) l.remove();
 }
 function markNow(ids, status) {
   if (status === 'skip') return;

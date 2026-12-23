@@ -56,6 +56,7 @@ FILES.push('checks-uispeed.js'); TIMES['checks-uispeed.js'] = 35;
 FILES.push('checks-adowners.js'); TIMES['checks-adowners.js'] = 30;
 FILES.push('checks-chores.js'); TIMES['checks-chores.js'] = 15;
 FILES.push('checks-hovertext.js'); TIMES['checks-hovertext.js'] = 15;
+FILES.push('checks-simplercopies.js'); TIMES['checks-simplercopies.js'] = 55;
 const RUN = pick();
 let bad = 0;
 for (const f of RUN) {

@@ -18,7 +18,7 @@
   body:not(.side-pinned,.side-over) .side .nav .pill-n{position:absolute;top:-5px;right:-7px;margin:0;font-size:0;line-height:1.35;padding:0 5px;min-width:0;height:auto}
   body:not(.side-pinned,.side-over) .side .nav .pill-n::after{content:attr(data-short);font-size:12px}
   /* open over the page: solid, so nothing shows through */
-  body.side-over:not(.side-pinned) .side{width:232px;padding-left:12px;padding-right:12px;overflow:hidden auto;background:var(--gl-head,var(--surface));border:1px solid var(--line);box-shadow:0 12px 40px rgba(0,0,0,.28)}
+  body.side-over:not(.side-pinned) .side{width:224px;padding-left:12px;padding-right:12px;overflow:hidden auto;background:var(--gl-head,var(--surface));border:1px solid var(--line);box-shadow:0 12px 40px rgba(0,0,0,.28)}
   body:is(.side-over,.side-pinned) .side .sidepin{position:absolute;top:18px;right:10px;width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:var(--r-ctl);background:transparent;color:var(--muted);cursor:pointer}
   .side .sidepin:hover{background:var(--hover);color:var(--ink)}
   .side .sidepin[aria-pressed="true"]{color:var(--accent);background:var(--selbg)}
@@ -171,9 +171,26 @@ html .found-card .srows .frow.crow+.frow.crow,html .found-card .sbox.story .frow
 html .found-card .sbox .frow.crow:hover{background:var(--hover)}
 html .found-card .sbox .frow.crow:is(.on,.cur){background:color-mix(in srgb,var(--surface) 90%,var(--accent));box-shadow:inset 3px 0 0 var(--accent)}
 .found-card .cbody:not(.oneline) .sbox .frow.crow:not(.calmhdr,.grow){padding-top:5px;padding-bottom:5px;min-height:0}
-.srows>.crow,.sbox.story>.crow{content-visibility:auto;contain-intrinsic-size:auto 111px}
-.cbody.dense .srows>.crow{contain-intrinsic-size:auto 75px}
-.cbody.oneline .srows>.crow{contain-intrinsic-size:auto 53px}
+.srows>.crow,.sbox.story>.crow{content-visibility:auto;contain-intrinsic-size:auto 101px}   /* (without the row's own padding) */
+.cbody.dense .srows>.crow{contain-intrinsic-size:auto 65px}
+.cbody.oneline .srows>.crow{contain-intrinsic-size:auto 41px}
+
+/* several of your photos on one page: one thin line with the headline, the link and the answers for all */
+.pgline{display:flex;align-items:center;gap:6px 14px;min-width:0;min-height:44px;padding:5px 18px 5px 14px;background:color-mix(in srgb,var(--ink) 3%,transparent)}
+.srows>.crow+.pgline,.srows>.pgline+.pgline,html .found-card .srows .pgline+.frow.crow{border-top:1px solid var(--line)}
+.pgn{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:32px;border:0;background:none;padding:0;font:inherit;font-size:14px;font-weight:600;color:var(--ink);cursor:pointer;white-space:nowrap}
+.pgn:hover{text-decoration:underline;text-underline-offset:3px}
+.pgpics{display:flex;gap:4px;flex:none}
+.pgpics img{width:44px;height:32px;object-fit:contain;border-radius:4px}
+.pgt{flex:1 1 0;display:flex;align-items:center;gap:14px;min-width:0}
+.pgt .ttl{flex:0 1 auto;font-size:14px}
+.pgt .curl{flex:0 1 auto;display:flex;min-width:60px;max-width:100%;overflow:hidden}
+.pgt .ttl+.curl{max-width:45%}
+html .pgt .curl,html .pgt .curl span{font-size:14px;font-family:var(--f-body)}
+.pgline .acts{flex:none;display:flex;gap:8px;margin-left:auto}
+.found-card .cbody:not(.oneline) .crow.inpage>.cinfo{grid-template-rows:repeat(3,auto);align-content:center}
+.pname{font-size:14px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:100%}
+@container pg (max-width:999px){.pgline{flex-wrap:wrap}.pgt{flex-basis:100%;order:1}.pgline .acts{margin-left:0}}
 
 /* headline first, the address under it, then your photo's name */
 .ttl{font-size:16px;font-weight:600;color:var(--strong);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:100%}
@@ -199,7 +216,7 @@ html .fl .curl,html .fl .curl span{font-size:14px}
 .cbody.boxes .crow.calmhdr .hsite{display:block;position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:13px;font-weight:600;color:var(--muted)}
 
 /* 7 the answers are plain coloured words until you point at the row */
-.found-card .frow.crow:not(:hover,:focus-within) .acts .btn{background:transparent;border-color:transparent;box-shadow:none}
+.found-card :is(.frow.crow,.pgline):not(:hover,:focus-within) .acts .btn{background:transparent;border-color:transparent;box-shadow:none}
 
 /* laptops: the same page, only slimmer */
 @media (max-width:1799px){

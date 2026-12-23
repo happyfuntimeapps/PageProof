@@ -98,9 +98,10 @@ const FB = `<!doctype html><html><body><div role="main">
   await page.evaluate(() => { switchTab('social'); state.fFilter = 'All'; render(true); }); await page.waitForTimeout(800);
   const inList = () => page.evaluate(id => LIST.includes(id), full.id);
   ok(!(await inList()), 'It is hidden from the list by default');
-  ok(/Show reposts and shares\s*\(1 hidden\)/.test(await page.textContent('.acctfilters')), 'The tick box says 1 hidden');
-  await page.click('[data-act="frepost"]'); await page.waitForTimeout(800);
-  ok(await inList(), 'Ticking it shows the copy again');
+  await page.click('.fltb'); await page.waitForTimeout(400);
+  ok(/Reposts and shares\s*1/.test(await page.textContent('.fwin')), 'Leave out › Reposts and shares says 1');
+  await page.click('.fwin [data-act="outck"][data-v="repost"]'); await page.waitForTimeout(800);
+  ok(await inList(), 'Taking the tick off shows the copy again');
   ok(/Share of/.test(await page.textContent(`[data-id="${full.id}"]`).catch(() => '') || await page.evaluate(id => rpTags(FCD.copies.find(c => c.id === id)), full.id)), 'The row says "Share of …"');
   const box = await page.evaluate(id => rpBox(FCD.copies.find(c => c.id === id)), full.id);
   ok(/Open the original post/.test(box) && /pfbid0BBB/.test(box), 'The copy\'s panel links the original post');

@@ -81,7 +81,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   // (a wide window: rows keep their answer buttons while the panel is open)
   await page.setViewportSize({ width: 1800, height: 900 });
   const [op] = await fresh(1, used); used.push(op);
-  await click(`${sel(op)} .l1 b`); await page.waitForTimeout(1500);
+  await click(`${sel(op)} .cpair`); await page.waitForTimeout(1500);
   // Since the calm look a row hides its answer buttons while the panel is open (only ··· stays),
   // so the row's own Remove is pressed through its action, as the button would.
   await page.waitForFunction(op => state.open === op && !!document.querySelector('.content > .drawer'), op, { timeout: 5000 }).catch(() => {});
@@ -93,15 +93,15 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   // 6: an answer in the details panel
   const [pd] = await fresh(1, used); used.push(pd);
   await page.evaluate(() => { state.open = ''; return render(true); }); await page.waitForTimeout(600);   // the panel from step 5 can cover the row
-  await click(`${sel(pd)} .l1 b`); await page.waitForTimeout(1500);
+  await click(`${sel(pd)} .cpair`); await page.waitForTimeout(1500);
   await click('#drawer button[data-act="dverdict"][data-v="licensed"]');
   await goneNowAndLater([pd], 'Panel Licensed');
   ok(await status(pd) === 'licensed', 'Panel Licensed: saved');
   await page.evaluate(() => { state.open = ''; return render(true); }); await page.waitForTimeout(600);
 
-  // 7: "All 3 stolen" on a folded site group
+  // 7: "All 3 stolen" in the ••• menu of a site's box
   const cl = await page.evaluate(() => FCD.copies.filter(c => c.site === 'cluster.com').map(c => c.id));
-  await click('.morerow button[data-act="siteall"][data-v^="stolen"]');
+  await page.click('.sbox:has(.frow[data-v="' + cl[0] + '"]) [data-act="boxmenu"]'); await page.waitForTimeout(300); await page.click('#rowMenu .mstolen');
   await goneNowAndLater(cl, 'All 3 stolen');
   ok((await Promise.all(cl.map(status))).every(s => s === 'stolen'), 'All 3 stolen: saved');
 

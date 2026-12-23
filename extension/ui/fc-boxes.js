@@ -83,6 +83,9 @@ Object.assign(ACTS, {
   mclient: v => { closeRowMenu(); state.fClient = v; state.more = 250; render(true); },
 });
 
+// A menu that is open stays open when a background redraw changes a number in it.
+const bxOpen = k => { const d = document.querySelector(`.found-card [data-dd="${k}"]`); return d && d.open ? ' open' : ''; };
+
 // ---------------------------------------------------------------- what is left out of the list
 // One note instead of four lines. Every copy counts once, under the first rule that leaves it out.
 state.fAllCtry = false;   // "Show" on Other countries: their copies stand in the list until you leave them out again
@@ -117,7 +120,7 @@ function bxOutNote(outs, recent) {
   const n = outs.filter(o => o.out).reduce((a, o) => a + o.n, 0), back = outs.filter(o => !o.out && !o.only);
   if (!n && !back.length && !recent.length) return '';
   const row = o => `<div class="outrow" data-k="${o.k}"><span title="${esc(o.hint)}">${esc(o.label)}</span><b class="num">${o.n.toLocaleString()}</b>${o.only ? `<button class="linkbtn" data-act="outtog" data-v="${o.k}|1">Show only them</button>` : `<button class="linkbtn" data-act="outtog" data-v="${o.k}|${o.out ? 1 : 0}">${o.out ? 'Show' : 'Leave out again'}</button>`}</div>`;
-  return `<details class="ddw right outw" data-dd="out"><summary class="outsum">${n ? `<b class="num">${n.toLocaleString()}</b> left out` : back.length ? 'Nothing left out' : 'Just hidden'} <u>See</u></summary><div class="ddm outm">
+  return `<details class="ddw right outw" data-dd="out"${bxOpen('out')}><summary class="outsum">${n ? `<b class="num">${n.toLocaleString()}</b> left out` : back.length ? 'Nothing left out' : 'Just hidden'} <u>See</u></summary><div class="ddm outm">
     <small class="ddh">Left out of this list</small>${outs.filter(o => o.out || !o.only).map(row).join('')}
     ${recent.length ? `<details class="justhid"${state.justHidOpen ? ' open' : ''}><summary>Sites you just hid <b class="num">${recent.length}</b></summary>${bxHidChips(recent)}</details>` : ''}
     <p class="outfoot">Nothing here was answered or deleted.</p></div></details>`;
@@ -129,7 +132,7 @@ const BX_TIP = { All: 'Every copy except the removed ones', 'Could not check': '
 function bxTabs(cnt) {
   const f = state.fFilter, main = ['New', 'Check later', 'Stolen'], other = !main.includes(f);
   const tip = k => BX_TIP[k] ? ` title="${esc(BX_TIP[k])}"` : '';
-  return `<div class="tabs ansbar" role="tablist" aria-label="Status">${main.map(k => `<button role="tab" aria-selected="${f === k}" class="${f === k ? 'on' : ''}" data-act="ffilter" data-v="${k}">${k} <span>${cnt(k)}</span></button>`).join('')}<details class="ddw moretab" data-dd="more"><summary role="tab" aria-selected="${other}" class="${other ? 'on' : ''}"${other ? tip(f) : ' title="Licensed, Removed, Could not check, Set aside and All"'}>${other ? `${esc(TAB_NAME(f) === 'All' ? 'All copies' : TAB_NAME(f))} <span>${cnt(f)}</span>` : 'More'} <i class="caret" aria-hidden="true">▾</i></summary><div class="ddm moretabs">${BX_MORE.map(k => `<button data-act="ffilter" data-v="${k}" class="${f === k ? 'on' : ''}"${tip(k)}><b>${k === 'All' ? 'All copies' : k}</b><span class="num">${cnt(k)}</span></button>`).join('')}</div></details></div>`;
+  return `<div class="tabs ansbar" role="tablist" aria-label="Status">${main.map(k => `<button role="tab" aria-selected="${f === k}" class="${f === k ? 'on' : ''}" data-act="ffilter" data-v="${k}">${k} <span>${cnt(k)}</span></button>`).join('')}<details class="ddw moretab" data-dd="more"${bxOpen('more')}><summary role="tab" aria-selected="${other}" class="${other ? 'on' : ''}"${other ? tip(f) : ' title="Licensed, Removed, Could not check, Set aside and All"'}>${other ? `${esc(TAB_NAME(f) === 'All' ? 'All copies' : TAB_NAME(f))} <span>${cnt(f)}</span>` : 'More'} <i class="caret" aria-hidden="true">▾</i></summary><div class="ddm moretabs">${BX_MORE.map(k => `<button data-act="ffilter" data-v="${k}" class="${f === k ? 'on' : ''}"${tip(k)}><b>${k === 'All' ? 'All copies' : k}</b><span class="num">${cnt(k)}</span></button>`).join('')}</div></details></div>`;
 }
 
 // ---------------------------------------------------------------- the Filter window
@@ -257,7 +260,7 @@ function bxView(social) {
   const usual = state.fView === 'client', cur = !usual && state.fSort === 'norm' ? 'act' : state.fSort;
   const sorts = [...(usual ? [['norm', 'Usual order', social ? 'Accounts stolen before, then the best matches, then A to Z' : 'Sites stolen before, then the best matches, then A to Z']] : []), ['act', 'Best claims'], ['pct', 'Lines up most'], ['newest', 'Newest'], ...(social ? [['fol', 'Most followers']] : [['risk', 'Most suspicious'], ['pop', 'Biggest site', 'Biggest websites first (Tranco top 1 million list)']])];
   const size = state.fDense ? '1' : state.fLarge ? '2' : '0';
-  return `<details class="ddw right vieww" data-dd="view"><summary class="ddb cmd">${cmdIc(CMD.cols)}<b>View</b> <span class="caret" aria-hidden="true">▾</span></summary><div class="ddm vwin">
+  return `<details class="ddw right vieww" data-dd="view"${bxOpen('view')}><summary class="ddb cmd">${cmdIc(CMD.cols)}<b>View</b> <span class="caret" aria-hidden="true">▾</span></summary><div class="ddm vwin">
     <small class="ddh">Group by</small>${seg('fView', views, state.fView)}
     <small class="ddh">Sort by</small>${seg('fSort', sorts, cur)}
     <small class="ddh">Row size</small>${seg('dense', [['2', 'Large', 'The biggest pictures'], ['0', 'Roomy', 'Big pictures, every detail on its own line'], ['1', 'Compact', 'Smaller pictures, more copies on the screen']], size)}

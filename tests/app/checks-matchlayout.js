@@ -46,8 +46,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---- Group: Site
   await set({ fView: 'site' });
   const st = await page.evaluate(() => { const hs = [...document.querySelectorAll('.ghead')], h = hs.find(x => /threecopies-example\.com/.test(x.textContent)), l = h.nextElementSibling, o = hs.find(x => /Sites with one copy/.test(x.textContent)), ol = o && o.nextElementSibling;
-    return { rows: [...l.querySelectorAll('.frow')].map(r => r.querySelector('.l1').textContent.trim() + (r.querySelector('.l1 b') ? '!' : '')), btn: !!h.querySelector('[data-act="stripok"]'), one: ol ? ol.querySelectorAll('.frow').length : 0, named: ol ? [...ol.querySelectorAll('.frow')].every(r => r.querySelector('.l1 b')) : false, solo: hs.filter(x => x.querySelector('.strip') && x.nextElementSibling.querySelectorAll('.frow').length === 1).length }; });
-  ok(st.rows.length === 3 && st.rows.every(t => /^\/2026\/story-\d/.test(t) && !/!$/.test(t)) && st.btn, 'A site with several copies says its name once; its rows lead with the page (' + st.rows.join(' | ') + ')');
+    return { rows: [...l.querySelectorAll('.frow')].map(r => r.querySelector('.l1').textContent.trim() + (r.querySelector('.ssn') ? '!' : '') + ' ' + r.querySelector('.curl').textContent), btn: !!h.querySelector('[data-act="boxmenu"]'), one: ol ? ol.querySelectorAll('.frow').length : 0, named: ol ? [...ol.querySelectorAll('.frow')].every(r => r.closest('.sbox').querySelector('.ssn').textContent) : false, solo: hs.filter(x => x.querySelector('.strip') && x.nextElementSibling.querySelectorAll('.frow').length === 1).length }; });
+  ok(st.rows.length === 3 && st.rows.every(t => /\/2026\/story-\d/.test(t) && !/!/.test(t)) && st.btn, 'A site with several copies says its name once; its rows lead with the headline and the page (' + st.rows.join(' | ') + ')');
   ok(st.one > 3 && st.named && st.solo === 0, 'Sites with one copy stand together under one heading, each with its name (' + st.one + ')');
   // steady: a site that drops to one copy while you answer keeps its heading and place
   const steady = await page.evaluate(async () => { const at = () => [...document.querySelectorAll('.ghead')].findIndex(x => /threecopies-example\.com/.test(x.textContent)); const was = at(); for (let i = 0; i < 2; i++) { const h = [...document.querySelectorAll('.ghead')][at()]; await ACTS.rowans('removed|' + h.nextElementSibling.querySelector('.frow').dataset.v); await render(true); } return { was, now: at() }; });
@@ -73,14 +73,14 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---- with a copy open
   await set({ fFilter: 'New' });
   await page.locator(row + ' .cc-pct').first().click(); await page.waitForSelector('#drawer .dans'); await page.waitForTimeout(700);
-  const op = await page.evaluate(() => { const T = e => Math.round(e.getBoundingClientRect().top), b = document.querySelector('.toolbar'), c = [...b.querySelectorAll('.cmd')].map(T); return { tools: Math.max(...c) - Math.min(...c), word: getComputedStyle(b.querySelector('.gear .cmdw')).display, over: [...document.querySelectorAll('.dans .btn')].filter(x => { const k = x.querySelector('.akey').getBoundingClientRect(), w = x.querySelector('b').getBoundingClientRect(); return k.left < w.right && k.right > w.left && k.top < w.bottom && k.bottom > w.top; }).length }; });
-  ok(op.tools < 8 && op.word === 'none', 'With a copy open the buttons above the list stay on one line (' + JSON.stringify(op) + ')');
+  const op = await page.evaluate(() => { const T = e => Math.round(e.getBoundingClientRect().top), b = document.querySelector('.toolbar'), c = [...b.querySelectorAll('.cmd')].map(T); return { tools: Math.max(...c) - Math.min(...c), word: document.querySelectorAll('.toolbar .cmd').length, over: [...document.querySelectorAll('.dans .btn')].filter(x => { const k = x.querySelector('.akey').getBoundingClientRect(), w = x.querySelector('b').getBoundingClientRect(); return k.left < w.right && k.right > w.left && k.top < w.bottom && k.bottom > w.top; }).length }; });
+  ok(op.tools < 8 && op.word === 2, 'With a copy open the buttons above the list stay on one line (' + JSON.stringify(op) + ')');
   ok(op.over === 0, 'No key letter covers an answer');
 
   // ---- a laptop: nothing runs off the side in any grouping
   await page.evaluate(() => ACTS.closedrawer()); await page.setViewportSize({ width: 1366, height: 700 });
   const lap = [];
-  for (const v of ['client', 'photo', 'site', 'found']) { await set({ fView: v }); lap.push(await page.evaluate(() => { const a = document.querySelector('.calmhdr .cinfo').getBoundingClientRect().left, b = document.querySelector('.clist .frow:not(.grow) .cinfo').getBoundingClientRect().left; return [document.documentElement.scrollWidth - innerWidth <= 0, Math.round(Math.abs(a - b))]; })); }
+  for (const v of ['client', 'photo', 'site', 'found']) { await set({ fView: v }); lap.push(await page.evaluate(() => { const a = document.querySelector('.calmhdr .cinfo').getBoundingClientRect().left, b = (document.querySelector('.cbody:not(.boxes) .clist:not(.boxed) .frow:not(.grow) .cinfo') || document.querySelector('.clist .frow:not(.grow) .cinfo')).getBoundingClientRect().left; return [document.documentElement.scrollWidth - innerWidth <= 0, Math.round(Math.abs(a - b))]; })); }
   ok(lap.every(x => x[0] && x[1] < 24), 'Laptop: all groupings fit and the titles line up (' + JSON.stringify(lap) + ')');
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); await ctx.close(); process.exit(fails ? 1 : 0);
 })();
