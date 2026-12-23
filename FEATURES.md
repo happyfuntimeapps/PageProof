@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.174.2** (23 Dec 2026).
+Last updated: version **4.174.3** (23 Dec 2026).
 
 ---
 
@@ -880,3 +880,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.174 | 23 Dec | Copy window fills the screen, photos much bigger, cut off part no longer shown |
 | 4.174.1 | 23 Dec | Fix: Stability check: searches restart by themselves, no list change is lost, honest backup light |
 | 4.174.2 | 23 Dec | Fix: Tabs stay quick while Keep searching runs |
+| 4.174.3 | 23 Dec | Fix: "You removed N copies, hide this site?" questions removed |
