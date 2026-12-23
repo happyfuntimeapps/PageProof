@@ -16,9 +16,10 @@ function ppPopTo(id) {
 }
 const cpCopy = (v, what) => `<button class="cp-cp" data-act="copytext" data-v="${esc(v)}" title="Copy ${what}" aria-label="Copy ${what}">${ic('copies', 14)}</button>`;
 const cpTag = (col, t, tip) => `<span class="tag ${col}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(t)}</span>`;
-// One column: a picture, a name, More, rows of "name: value", small buttons.
+// One column: a picture, a name, More, rows of "name: value", small buttons (beside the name on a
+// wide screen, so the pictures get that room; below the rows on a laptop).
 function cpCol(col, i, title, rows, btns, pane) {
-  return `<section class="cp-c ${col}"><h3>${ic(i, 18)}<span>${title}</span><button class="cp-more${state.dTab === pane ? ' on' : ''}" data-act="dpane" data-v="${pane}" aria-expanded="${state.dTab === pane}" aria-controls="cpPane-${pane}" aria-label="More: ${title}">More</button></h3>
+  return `<section class="cp-c ${col}"><h3>${ic(i, 18)}<span>${title}</span></h3><button class="cp-more${state.dTab === pane ? ' on' : ''}" data-act="dpane" data-v="${pane}" aria-expanded="${state.dTab === pane}" aria-controls="cpPane-${pane}" aria-label="More: ${title}">More</button>
     <dl>${rows.filter(r => r && r[1]).map(([k, v, tip]) => `<dt>${k}</dt><dd${tip ? ` title="${esc(tip)}"` : ''}>${v}</dd>`).join('')}</dl>
     <div class="cp-b">${btns.filter(Boolean).join('')}</div></section>`;
 }
@@ -29,9 +30,10 @@ function cpReg(p, reg, dmg) {
   if (reg && reg.va) return [['Registration', num(reg.va, 'the registration number') + cpTag('ok', 'Registered')], reg.app ? ['Application', num(reg.app, 'the application number')] : null];
   if (reg && reg.app) return [['Application', num(reg.app, 'the application number')], ['Registration', cpTag('warn', 'Applied, not registered yet')]];
   if (state.regAdd === p.id) return [['Registration', `<span class="cp-add"><input id="regIn" placeholder="VA 1-234-567 or 1-12345678901" aria-label="Registration or application number"><button data-act="addreg" data-v="${esc(p.folder)}">Save</button></span>`, 'Saved once for the whole folder. Add the date too if you know it: VA 1-234-567 reg 11.3.20']];
+  const add = p.rel ? `<button class="cp-num1" data-act="cpreg" data-v="${esc(p.id)}" title="Type in the registration or application number" aria-label="Add the number"><span class="lg">Add the number</span><span class="sm">Add</span></button>` : '';
   const still = dmg && dmg.lvl === 'warn' && !dmg.their;
   const soon = dmg && dmg.end && Date.now() <= dmg.end.getTime();
-  return [['Registration', still || soon ? cpTag('warn', 'Not registered yet, still time', 'No registration number found yet. Filing within 3 months of publishing keeps statutory damages.') : cpTag('grey', 'No number found', dmg && dmg.text || 'PageProof looked in the folder names and the Excel files in this folder and the folders above it.')]];
+  return [['Registration', still || soon ? cpTag('warn', 'Not registered yet, still time', 'No registration number found yet. Filing within 3 months of publishing keeps statutory damages.') + add : cpTag('grey', 'No number found', dmg && dmg.text || 'PageProof looked in the folder names and the Excel files in this folder and the folders above it.') + add]];
 }
 async function drawer(list) {
   if (!state.open) return '';
@@ -82,7 +84,7 @@ async function drawer(list) {
   // 2026-12-23 (Ben): "Not registered yet, still time" and "No number found" stand on the Registration
   // line under Your client's photo, so they are not repeated here.
   const noNum = !reg || !(reg.va || reg.app || reg.date);
-  if (ck.dmg && ['warn', 'unk', 'bad'].includes(ck.dmg.lvl) && !(noNum && !ck.dmg.their)) look.push([ck.dmg.lvl === 'bad' ? 'bad' : 'warn', 'clock', ck.dmg.title, ck.dmg.text, 'dtab', 'Dates', 'our']);
+  if (ck.dmg && ['warn', 'unk', 'bad'].includes(ck.dmg.lvl) && !(noNum && !ck.dmg.their)) look.push([ck.dmg.lvl === 'bad' ? 'bad' : 'warn', 'clock', ck.dmg.title.replace(/^(Damages: unknown),.*/, '$1'), ck.dmg.text, 'dtab', 'Dates', 'our']);
   if (!c.clientName) look.push(['warn', 'who', 'Client unknown', 'Set the client under Your client\'s photo.']);
   // Next round picks 3, 4 and 6.
   if (typeof NX !== 'undefined') {
@@ -90,7 +92,6 @@ async function drawer(list) {
     if (!soc && !c.upl) NX.readUpload(c).then(got => { if (got && state.open === c.id) renderAuto(); }).catch(() => {});
     const bc = NX.beforeCam(c, p);
     if (bc) look.push(['bad', 'clock', 'Posted before your client took it', bc.text, 'compare', 'Compare']);
-    if (NX.cutSides(c).length) look.push(['copy', 'layers', 'Edge cut off: ' + NX.cutWords(c), 'Their copy leaves out this part of your client\'s photo. Names and watermarks often sit there. See the strip.']);
   }
   const view = state.dView || 'side';
   // 4.9: social sites nearly all refuse to show inside PageProof, so "The post" shows instead
@@ -118,9 +119,13 @@ async function drawer(list) {
   const emb = typeof embedOf === 'function' ? embedOf(c) : '';
   const how = why || [emb ? 'Embed from ' + emb : FC.USE[c.use][0], sz].filter(Boolean).join(', ');
   const same = `<div class="cp-match${maybe ? ' maybe' : ''}"><span class="cp-ring" style="--v:${hasPct ? c.pct : 100}%"${hasPct ? ` data-gloss="Lines up" aria-label="${c.pct}% lines up"` : ''}><b class="num">${hasPct ? c.pct + '%' : maybe ? '?' : ic('check', 20, 3)}</b></span><div><b>${maybe ? 'Maybe the same' : 'Same photo'}</b><small title="${esc(how + (why ? '' : '. ' + FC.USE[c.use][1]))}">${esc(how)}</small></div></div>`;
-  const lookN = look.length, one = lookN === 1 && !state.sis;
-  const lookBox = lookN ? `<div class="cp-look${one ? ' one' : ''}" id="lookbox" role="group" aria-label="Look at these (${lookN})">${look.map(([col, i, t, s, act, b, v]) => `<div class="it" tabindex="0"${s ? ` title="${esc(s)}"` : ''}><span class="ico ${col}">${ic(i, 18)}</span><div><b>${esc(t)}</b>${s ? `<small class="lkwhy">${esc(s)}</small>` : ''}</div>${act ? `<button data-act="${act}"${v ? ` data-v="${v}"` : ''}>${b}</button>` : ''}</div>`).join('')}</div>` : '';
-  const strip = typeof NX !== 'undefined' ? NX.cutStrip(c, p, oursUrl(p), p && p.id) : '';
+  // They stand on the line beside "Same photo". When their names need more than that line has (by the
+  // letters, and the icon and button of each), they get a row of their own: many = on every screen,
+  // mid = up to 2199 wide, some = on a laptop. A laptop shows the names alone: the reason is in the
+  // tip, and a click does what the button does on a wide screen.
+  const lookN = look.length, abc = look.reduce((n, l) => n + l[2].length, 0);
+  const room = (abc + 22 * lookN > 130 ? ' many' : abc + 22 * lookN > 90 ? ' mid' : '') + (abc + 9 * lookN > 58 ? ' some' : '');
+  const lookBox = lookN ? `<div class="cp-look${room}" id="lookbox" role="group" aria-label="Look at these (${lookN})">${look.map(([col, i, t, s, act, b, v]) => `<div class="it" tabindex="0" title="${esc(t + (s ? '. ' + s : ''))}"><span class="ico ${col}">${ic(i, 18)}</span><div><b>${esc(t)}</b>${s ? `<small class="lkwhy">${esc(s)}</small>` : ''}</div>${act ? `<button data-act="${act}"${v ? ` data-v="${v}"` : ''}>${b}</button>` : ''}</div>`).join('')}</div>` : '';
 
   // ---- the three columns
   const pf = c.pf, up = typeof NX !== 'undefined' ? NX.uploadOf(c) : null, pd = pdOf(c);
@@ -135,14 +140,13 @@ async function drawer(list) {
     : up ? ['Uploaded', `<b>${esc((up.month || up.server).text)}</b>${info}`, up.month ? 'From the month folder in their picture\'s address' : 'The date their server gives for the file. It can be later than the real upload when a site saves its pictures again.'] : null;
   const found = ['Found', esc(shortDate(c.firstSeen) + (engines ? ', on ' + engines : '')), 'First found by ' + byName(c.by || 'a search') + (c.times > 1 ? '. Seen ' + c.times + ' times, last ' + shortDate(c.lastSeen).toLowerCase() : '')];
   const stop = p ? (isStopped(c) ? `<button data-act="stopphoto" data-v="${esc(c.id)}" title="This photo is not searched any more">Search it again</button>` : `<button data-act="stopphoto" data-v="${esc(c.id)}" title="${esc(STOP_TIP)}">Stop searching</button>`) : '';
-  const noReg = p && p.rel && !(reg && (reg.va || reg.app));
   const col1 = cpCol('our', 'cam', 'Your client\'s photo', [
     ['Client', c.clientName ? `<b class="cp-t">${esc(c.clientName)}</b>` : `<select data-act="setclient" aria-label="Set the client"><option value="">Client unknown. Set…</option>${clients.map(n => `<option>${esc(n)}</option>`).join('')}</select>`],
     ['File', `<span class="cp-t">${esc(c.photoName)}</span>`, c.photoName],
     pub ? ['Published', esc(PP_CHECKS.fmt(pub.date)), 'From ' + pub.from] : null,
     ...cpReg(p, reg, ck.dmg),
     p && isStopped(c) ? ['Searching', cpTag('warn', 'Not searched any more')] : null,
-  ], [noReg && state.regAdd !== p.id ? `<button data-act="cpreg" data-v="${esc(p.id)}">Add the number</button>` : '', path ? `<button data-act="copytext" data-v="${esc(path)}" title="${esc(path)}"><span class="lg">Copy </span>Drive path</button>` : '', stop], 'our');
+  ], [path ? `<button data-act="copytext" data-v="${esc(path)}" title="${esc(path)}"><span class="lg">Copy </span>Drive path</button>` : '', stop], 'our');
   const col2 = cpCol('their', 'copies', soc ? 'The post' : 'Their copy', [
     dated, found, soc ? null : credit, soc && c.credit === 'removed' ? credit : null, picRow,
     c.credit === 'kept' ? ['Hidden data', esc(CREDIT.kept)] : null,
@@ -220,9 +224,7 @@ async function drawer(list) {
   <div class="dscroll" id="dscroll" tabindex="-1"><div class="cp-fold${view === 'page' ? ' page' : ''}">
     ${ppSisBar()}
     <div class="dview">${viewer}</div>
-    <div class="cp-v">${go}${same}<span class="sp"></span>${one ? lookBox : ''}<button class="cp-cl" data-act="compare">${ic('layers', 16)} Compare closely</button></div>
-    ${one ? '' : lookBox}
-    ${strip}
+    <div class="cp-v">${go}${same}${lookBox}<button class="cp-cl" data-act="compare">${ic('layers', 16)} Compare closely</button></div>
     <div class="cp-cols">${col1}${col2}${col3}</div></div>
     ${clHtml}${paneOur}${paneSum}${paneWho}
   </div>
@@ -275,6 +277,10 @@ document.addEventListener('keydown', e => {
   // S: side by side or the slider.
   if ((e.key === 's' || e.key === 'S') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !e.target.closest('input,textarea,select,[contenteditable]')) { e.preventDefault(); ACTS.dview(state.dView === 'slide' ? 'side' : 'slide'); }
 }, true);
+// A laptop shows a warning's name alone: a click on it, or Enter, does what its button does.
+const cpWarn = it => { const b = it.querySelector('button'); if (b && !b.offsetParent) b.click(); };
+document.addEventListener('click', e => { const it = e.target.closest('.cp-look .it'); if (it && !e.target.closest('button')) cpWarn(it); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.cp-look .it')) { e.preventDefault(); e.stopPropagation(); cpWarn(e.target); } }, true);
 // The window takes the keyboard when it opens, so Page Down and the space bar scroll it, not the list.
 new MutationObserver(() => {
   const s = document.getElementById('dscroll'), at = document.activeElement;

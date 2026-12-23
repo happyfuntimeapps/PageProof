@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.173.0** (23 Dec 2026).
+Last updated: version **4.174.0** (23 Dec 2026).
 
 ---
 
@@ -288,7 +288,7 @@ Last updated: version **4.173.0** (23 Dec 2026).
 - **Stolen without steps.** Stolen moves on to the next copy; a Stolen copy has Portal lines and Mark sent to legal, nothing forced. (4.115)
 - **Calmer copy panel.** 2 tabs, the yellow box only for real problems, one Undo, small links in one line. (4.115)
 - **Fewer buttons.** Doubled ways in, empty filters and explaining buttons removed across every page. (4.116)
-- **Edge cut off.** A copy that leaves out an edge of your client's photo gets a tag, and the panel shows the strip they cut off (names and watermarks often sit there). (4.117)
+- **Edge cut off.** A copy that leaves out an edge of your client's photo gets a tag in the list (names and watermarks often sit there). (4.117)
 - **Posted before your client took it.** Their post or upload date before the photo's camera date shows a red warning, and Stolen asks "Are you sure?" first. (4.117)
 - **N more on this site.** After you answer a copy, a bar points out the other new copies on that site (or from that account) for the same client, with Look at them. It never answers them for you: each copy is judged on its own. (4.117)
 - **Uploaded date.** The month in their picture's address (like /uploads/2025/03/) and their server's file date show as an Uploaded row and in the Evidence report. (4.117)
@@ -324,6 +324,7 @@ Last updated: version **4.173.0** (23 Dec 2026).
 - **All copies, simpler.** Four tabs, one Filter window (Show only, Leave out, Narrow down, Set up once), one View window (Group, Sort, Row size, Columns, Download) and one "left out" note with a Show button for each kind. (4.171)
 - **One box per site.** The site's name, warnings, owner and one ••• button stand once beside its copies, headline first. Usual order under each client: stolen before, best matches, then A to Z. Several of your photos on one page: the headline, the link and Stolen all, Licensed all, Remove all stand once over them. (4.171)
 - **Maybe pile in All copies.** On the New tab, Maybe pile shows the copies PageProof is not sure about as pictures, 18 at a time: click the real ones, one button removes the rest (Undo works). It replaces One at a time, whose job the copy window now does. (4.173)
+- **Bigger photos in the copy window.** The window fills nearly the whole screen and the two photos take all the room the words leave. Warnings stand on the line under them. Which part of the photo was cut off is no longer shown there; the row keeps its Edge cut off tag. (4.174)
 
 ## 6. Social media accounts
 
@@ -872,3 +873,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.171 | 23 Dec | All copies simpler (one Filter, one View, a box per site, new order), the menu on the left folds away |
 | 4.172 | 23 Dec | Remove and put back clients; Clients and photos opens at once |
 | 4.173 | 23 Dec | One at a time removed, the Maybe pile moved into All copies |
+| 4.174 | 23 Dec | Copy window fills the screen, photos much bigger, cut off part no longer shown |

@@ -17,11 +17,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   await page.locator('.frow[data-act="openrow"] .l3').first().click(); await page.waitForSelector('#drawer .cpwin'); await page.waitForTimeout(600);
   // ---- it fits every screen without scrolling, in the middle
-  const box = () => page.evaluate(() => { const w = document.querySelector('.cpwin'), r = w.getBoundingClientRect(), s = document.getElementById('dscroll'); return { w: Math.round(r.width), h: Math.round(r.height), mid: Math.abs(r.left + r.width / 2 - document.getElementById('drawer').clientWidth / 2) < 2 && Math.abs(r.top + r.height / 2 - innerHeight / 2) < 2, in: r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth, scroll: s.scrollHeight - s.clientHeight, cut: [...w.querySelectorAll('.dhead > *, .cp-v, .dfoot')].filter(x => x.scrollWidth > x.clientWidth + 1).length, pic: Math.round(w.querySelector('.pair .frame').getBoundingClientRect().height) }; });
-  const sizes = [];
+  const box = () => page.evaluate(() => { const w = document.querySelector('.cpwin'), r = w.getBoundingClientRect(), s = document.getElementById('dscroll'); return { w: Math.round(r.width), h: Math.round(r.height), mid: Math.abs(r.left + r.width / 2 - document.getElementById('drawer').clientWidth / 2) < 2 && Math.abs(r.top + r.height / 2 - innerHeight / 2) < 2, in: r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth, scroll: s.scrollHeight - s.clientHeight, cut: [...w.querySelectorAll('.dhead > *, .cp-v, .cp-look, .cp-look b, .cp-c h3 > span, .cp-c .cp-b, .cp-c .tag, .dfoot')].filter(x => x.clientWidth && x.scrollWidth > x.clientWidth + 1).map(x => x.className + ':' + x.textContent.slice(0, 260)).join(), pic: Math.round(w.querySelector('.pair .frame').getBoundingClientRect().height) }; });
+  const sizes = [], PIC = { 1366: 220, 1536: 300, 1920: 460, 2533: 680, 3840: 1300 };   // 2026-12-23 (Ben): the pictures come first
   for (const [w, h] of [[1366, 650], [1536, 730], [1920, 950], [2533, 1272], [3840, 2000]]) {
     await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(150); const b = await box(); sizes.push(b.w);
-    ok(b.in && b.mid && b.scroll <= 0 && !b.cut && b.pic > 200, `${w} by ${h}: in the middle, everything fits (${JSON.stringify(b)})`);
+    ok(b.in && b.mid && b.scroll <= 0 && !b.cut && b.pic >= PIC[w], `${w} by ${h}: in the middle, everything fits (${JSON.stringify(b)})`);
   }
   ok(sizes.every((s, i) => !i || s >= sizes[i - 1]) && sizes[4] > sizes[0] + 800, 'It grows with the screen (' + sizes.join(', ') + ')');
   await page.setViewportSize({ width: 960, height: 900 }); await page.waitForTimeout(150); const nar = await box();
@@ -83,6 +83,24 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => { const r = document.querySelector('.frow [data-act="rowans"][data-v^="licensed|"]'); r.click(); }); await page.waitForTimeout(900);
   await page.keyboard.press('u'); await page.waitForTimeout(900);
   ok(await page.evaluate(() => !document.getElementById('drawer')), 'Undo of an answer on a row opens no window');
+  // ---- 2026-12-23 (Ben): never which part they cut off; what to look at stands on the line, or in a row when there is a lot
+  await page.locator('.frow[data-act="openrow"] .l3').first().click(); await page.waitForSelector('#drawer .cpwin'); await page.waitForTimeout(500);
+  const warn = more => page.evaluate(async more => {
+    const c = FCD.copies.find(x => x.id === state.open); c.cut = { t: 0.16, l: 0.12 }; c.risk = { level: 'ok', why: [] }; c.spam = null;
+    Object.assign(c, more ? { known: 1, credit: 'removed', repeat: 3, repeatWho: 'this site' } : { known: 0, credit: 'removed', repeat: 0 }); await render(true); await new Promise(z => setTimeout(z, 300));
+    const L = document.querySelector('.cp-look').getBoundingClientRect(), M = document.querySelector('.cp-match').getBoundingClientRect();
+    return { names: [...document.querySelectorAll('.cp-look b')].map(x => x.textContent), say: /cut off|leaves out/i.test(document.querySelector('.cp-fold').textContent), line: L.top < M.bottom && L.left >= M.right, n: document.querySelectorAll('.cp-look .it').length };
+  }, more);
+  const w1 = await warn(false), b1 = await box(), w2 = await warn(true), b2 = await box();
+  ok(!w1.say && !w2.say && w1.line && !b1.cut && b1.scroll <= 0, 'Nothing about the part they cut off, and a warning stands beside "Same photo" (' + JSON.stringify([w1, b1]) + ')');
+  ok(w2.n >= 3 && !w2.line && !b2.cut && b2.scroll <= 0 && b2.pic > 300, 'Many warnings get a row of their own and nothing is cut (' + JSON.stringify([w2, b2]) + ')');
+  await page.setViewportSize({ width: 1366, height: 650 }); await page.waitForTimeout(150); const b3 = await box();
+  ok(!b3.cut && b3.scroll <= 0 && b3.pic >= 150, 'The same on a laptop (' + JSON.stringify(b3) + ')');
+  const say = page.locator('.cp-look .it', { hasText: 'Credit removed' }); await say.click();
+  ok(await say.locator('small').isVisible(), 'On a laptop a click on a warning says why');
+  await page.evaluate(async () => { const c = FCD.copies.find(x => x.id === state.open); c.risk = { level: 'watch', why: ['odd name'] }; await render(true); }); await page.waitForTimeout(300);
+  await page.locator('.cp-look .it', { hasText: 'Worth a look' }).click(); await page.waitForTimeout(200);
+  ok(await page.evaluate(() => state.dTab === 'site' && !document.getElementById('cpPane-site').hidden), 'or opens the part it is about');
   await ctx.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.log('FAIL crashed ' + String(e).slice(0, 400)); process.exit(1); });

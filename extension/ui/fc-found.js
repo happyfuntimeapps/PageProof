@@ -272,22 +272,10 @@ function ppFixBroken(root = document) {
 document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG' && t.dataset && t.dataset.pid) setTimeout(() => ppFixPic(t), 400); }, true);
 // Your client's photo: the small copy kept with the finds, swapped for the real file from Drive.
 const OURS = new Map();
-// A plain picture address for your client's photo (no extra attributes), for CSS backgrounds such as
-// the Edge cut off strip. '' until a real picture is known; the strip is filled when the photo loads.
-const PIC_OK = /^(https?:\/\/|data:image\/(png|jpe?g|webp|avif);|blob:)/i;
-const oursUrl = p => { if (!p) return ''; const u = OURS.get(p.id) || p.thumb || (p.th && FC.pics.seen(p.id)) || ''; return PIC_OK.test(String(u)) ? u : ''; };
-// The strip copies your client's photo from the big picture above it once that picture has loaded.
-function ppFillStrips(img) {
-  const id = img && img.dataset && img.dataset.our, u = img && img.currentSrc;
-  if (!id || !u || !PIC_OK.test(u) || !img.naturalWidth) return;
-  for (const d of document.querySelectorAll(`.nx-strip[data-our="${CSS.escape(id)}"]`)) d.style.backgroundImage = `url("${u.replace(/["\\]/g, '\\$&')}")`;
-}
-document.addEventListener('load', e => { const t = e.target; if (t && t.tagName === 'IMG' && t.dataset && t.dataset.our) ppFillStrips(t); }, true);
 const oursImg = p => (p && OURS.get(p.id)) || (p && p.thumb && safeImg(p.thumb)) || (p && p.th && (seenPic(p) || lazyPic(p, 'icons/icon48.png'))) || 'icons/icon48.png';
 async function loadOurs(root = document) {
   for (const img of root.querySelectorAll('img[data-our]')) {
     const id = img.dataset.our;
-    if (img.complete) ppFillStrips(img);
     if (OURS.has(id)) { if (img.getAttribute('src') !== OURS.get(id)) img.src = OURS.get(id); continue; }
     const p = FCD && FCD.photos.get(id) || await FC.DB.get('photos', id);
     if (!p || !p.rel) continue;
@@ -1084,7 +1072,7 @@ function signals(c) {
   const emb = embedOf(c);
   if (emb) s.push(['copy', 'layers', 'Embed: their page shows the picture straight from ' + emb + ' (hotlinked). They did not save their own copy. Cloud hosting, image services and sister sites don\'t count.', 'Embed · ' + emb]);
   // Next round pick 3: their copy leaves out an edge of your client's photo.
-  if (typeof NX !== 'undefined' && NX.cutSides(c).length) s.push(['copy', 'layers', 'Edge cut off: their copy leaves out the ' + NX.cutWords(c) + ' of your client\'s photo. Names and watermarks often sit there.', 'Edge cut off']);
+  if (typeof NX !== 'undefined' && NX.cutSides(c).length) s.push(['copy', 'layers', 'Edge cut off: their copy leaves out an edge of your client\'s photo. Names and watermarks often sit there.', 'Edge cut off']);
   // Next round pick 4: their date is before the camera date.
   if (typeof NX !== 'undefined' && FCD) { const b = NX.beforeCam(c, FCD.photos.get(c.photo)); if (b) s.push(['bad', 'clock', b.text, 'Before camera date']); }
   return s;

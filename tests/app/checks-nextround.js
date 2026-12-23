@@ -72,20 +72,11 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
 
   await page.evaluate(id => { state.open = id; return render(true); }, ids[0]); await page.waitForTimeout(2000);
   const pan = await page.evaluate(() => {
-    const d = document.getElementById('drawer'); const s = d && d.querySelector('.nx-strip');
-    return { text: d ? d.textContent : '', strip: !!s, bg: s ? getComputedStyle(s).backgroundImage.slice(0, 30) : '', h: s ? s.getBoundingClientRect().height : 0, w: s ? s.getBoundingClientRect().width : 0 };
+    const d = document.getElementById('drawer');
+    return { text: d ? d.textContent : '' };
   });
-  ok(/Edge cut off: bottom 14%/.test(pan.text) && pan.strip && /url\(/.test(pan.bg), 'Pick 3: the panel says Edge cut off: bottom 14% and shows the strip: ' + JSON.stringify({ strip: pan.strip, bg: pan.bg }));
-  ok(pan.w > 100 && pan.h > 10 && pan.h < pan.w / 3, 'Pick 3: the strip is a wide, short band: ' + Math.round(pan.w) + ' x ' + Math.round(pan.h));
-  // 2026-12-16 Ben: a side strip (right 17%) was stretched to the full panel width. It must keep the photo's shape.
-  const side = await page.evaluate(async id => {
-    const c = FCD.copies.find(x => x.id === id); const p = await FC.DB.get('photos', c.photo);
-    c.cut = { r: 0.17 }; await render(true); await new Promise(r => setTimeout(r, 800));
-    const s = document.querySelector('#drawer .nx-strip'); const b = s ? s.getBoundingClientRect() : { width: 0, height: 0 };
-    return { w: b.width, h: b.height, want: Math.round(p.w * 0.17) / p.h };
-  }, ids[0]);
-  ok(side.h > 50 && Math.abs(side.w / side.h - side.want) < 0.05, 'Edge cut off: a right-side strip keeps the photo\'s shape (not stretched): ' + JSON.stringify(side));
-  await page.evaluate(async id => { FCD.copies.find(x => x.id === id).cut = { b: 0.14 }; await render(true); }, ids[0]);
+  // 2026-12-23 (Ben): the window never says which part of the photo they cut off.
+  ok(pan.text && !/cut off|leaves out/i.test(pan.text), 'Pick 3: the window says nothing about the part they cut off');
   ok(/Posted before your client took it/.test(pan.text) && /June 14, 2020|Jun 14, 2020/.test(pan.text), 'Pick 4: the panel has the red Posted before your client took it line with the camera date');
   ok(/Uploaded/.test(pan.text) && /March 2019/.test(pan.text), 'Pick 6: the panel has an Uploaded row with March 2019');
   await page.screenshot({ path: process.env.SHOT_DIR ? process.env.SHOT_DIR + '/nextround-panel.png' : '/dev/null' }).catch(() => {});
