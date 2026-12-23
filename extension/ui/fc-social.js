@@ -742,7 +742,7 @@ Object.assign(ACTS, {
   fplat: v => { state.fPlat = state.fPlat === v ? 'Any' : v; state.more = 250; render(true); },
   sview: v => { state.sView = v; render(true); },
   acctonly: v => { state.fAcct = v; state.sView = 'copies'; state.fFilter = 'All'; state.more = 250; render(true); },
-  openacct: v => { closeRowMenu(); state.open = v; state.dTabFor = v; state.dTab = 'acct'; render(true); },
+  openacct: async v => { closeRowMenu(); state.open = v; state.dTabFor = v; state.dTab = 'acct'; await render(true); ppPopTo('cpPane-acct'); },
   editacct: v => { state.acctEdit = state.acctEdit === v ? '' : v; render(true); },
   trypage: async () => { state.dView = 'page'; state.forcePage = state.open; await render(true); },
   saveacct: async v => {
@@ -792,14 +792,14 @@ Object.assign(ACTS, {
     FCD_STALE = true; toastUndo('Split: they count as separate accounts again.'); render(true);
   },
   approveacct: async v => {
-    const c = FCD.copies.find(x => x.id === state.open);
+    const c = FCD.copies.find(x => x.id === (state.actOn || state.open));
     if (!c || !c.acct) return;
     const who = v === 'client' ? c.clientName : '', key = c.acct.key;
     const i = LIST.indexOf(c.id);
     const nextId = LIST.slice(i + 1).find(id => { const x = FCD.copies.find(y => y.id === id); return x && !(x.acct && x.acct.key === key); }) || '';
     // 2026-12-16: every New post from this account leaves the list at the click (approveNow in fc-found.js).
     const ids = approveNow(x => x.acct && x.acct.key === key && (!who || x.clientName === who), c.id);
-    state.open = nextId;
+    if (!state.actOn) state.open = nextId;
     toastUndo(c.acct.handle + ' is approved' + (who ? ' for ' + who : ' for every client') + '. Their posts are marked Licensed.');
     render(true);
     let undo;

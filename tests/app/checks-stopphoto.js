@@ -25,8 +25,8 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   });
   ok(c.inLine, 'Before: the photo is in the search line');
   await page.goto(url('app.html#found?open=' + encodeURIComponent(c.id))); await page.waitForTimeout(1500);
-  const btn = page.locator('.drawer [data-act="stopphoto"]');
-  ok(await btn.count() === 1 && /Stop searching this photo/.test(await btn.textContent()), 'Details panel shows "Stop searching this photo"');
+  const btn = page.locator('#drawer [data-act="stopphoto"]');
+  ok(await btn.count() === 1 && /Stop searching/.test(await btn.textContent()), 'The copy window shows "Stop searching"');
   await btn.click(); await page.waitForTimeout(500);
   // The "are you sure" box: Stop is greyed out until the box is ticked; Cancel changes nothing.
   ok(await page.locator('dialog.stopask .stopgo').isDisabled(), 'Are-you-sure box: Stop searching is greyed out until ticked');
@@ -42,7 +42,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(s1.stolen === 'stolen', 'The Stolen match stays');
   ok(s1.open !== c.id, 'The panel moved on to another copy');
   await page.evaluate(id => { state.fFilter = 'All'; state.open = id; return render(true); }, c.id); await page.waitForTimeout(1200);
-  const panel = await page.textContent('.drawer');
+  const panel = await page.textContent('#drawer');
   ok(/Not searched any more/.test(panel) && /Search it again/.test(panel), 'Panel says "Not searched any more" with Search it again');
   ok(/won't be searched any more/.test(await page.textContent('body')), 'Toast says it won\'t be searched');
   await page.keyboard.press('u'); await page.waitForTimeout(1200);
@@ -51,10 +51,10 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(s2.st === 'new', 'U brings the match back to New');
   await page.evaluate(id => { state.fFilter = 'All'; state.open = id; return render(true); }, c.id); await page.waitForTimeout(1200);
   // More menu
-  const mi = page.locator('.drawer [data-act="stopphoto"]');
-  ok(await mi.count() === 1, 'The panel has Stop searching this photo (once: the ••• menu does not repeat it)');
+  const mi = page.locator('#drawer [data-act="stopphoto"]');
+  ok(await mi.count() === 1, 'The window has Stop searching (once: the ••• menu does not repeat it)');
   // The panel can redraw while it reads their page, so click it straight away (as other checks do).
-  await page.evaluate(() => document.querySelector('.drawer [data-act="stopphoto"]').click()); await page.waitForTimeout(500);
+  await page.evaluate(() => document.querySelector('#drawer [data-act="stopphoto"]').click()); await page.waitForTimeout(500);
   await page.locator('dialog.stopask .stopok').check(); await page.locator('dialog.stopask .stopgo').click(); await page.waitForTimeout(1000);
   ok(await page.evaluate(async c => !!(await FC.DB.get('photos', c.photo)).stopped, c), 'The panel button stops it');
   // Backup carries it

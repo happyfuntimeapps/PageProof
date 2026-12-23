@@ -65,14 +65,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(cols.use.length && cols.use.map(u => u.replace(/^Use/, '')).every(u => /^(On their site|Embed|Social post|Shop or ad|Not known)$/.test(u)), 'How it\'s used shows short words: ' + [...new Set(cols.use)].join(', '));
   ok(!cols.dmgHead && !cols.dmgRow, 'The Damages column is hidden when no copy in the list has a value');
 
-  // ---- 11: the copy panel keeps the title line tidy
+  // ---- 11: the copy window stands in front of the page
   await page.click('.frow[data-act="openrow"]'); await page.waitForTimeout(1500);
-  const pn = await page.evaluate(() => { const a = document.querySelector('#view > .head.foundhead > .headact'); return { open: !!document.querySelector('#view > aside.drawer'), hid: a ? getComputedStyle(a).display === 'none' : true }; });
-  ok(pn.open && pn.hid, 'With a copy panel open, the status tiles and One at a time step out of the title line');
-  await page.click('.drawer [aria-label="Close"], .drawer .dclose, .drawer button[title="Close"]').catch(() => page.keyboard.press('Escape'));
+  ok(await page.evaluate(() => { const d = document.querySelector('#view > #drawer'); return !!d && d.contains(document.elementFromPoint(innerWidth / 2, 20)); }), 'With a copy open, its window stands in front of the whole page, title line included');
+  await page.click('#drawer [data-act="closedrawer"]').catch(() => page.keyboard.press('Escape'));
   await page.waitForTimeout(800);
-  const back = await page.evaluate(() => { const a = document.querySelector('#view > .head.foundhead > .headact'); return !document.querySelector('#view > aside.drawer') ? (a ? getComputedStyle(a).display !== 'none' : false) : null; });
-  ok(back !== false, 'They come back when the panel closes');
+  ok(await page.evaluate(() => !document.querySelector('#drawer') && !document.documentElement.classList.contains('cp-open')), 'Close takes the window away');
 
   // ---- 14: register in time (a photo published 2 months ago with no registration number)
   const reg = await page.evaluate(async () => {

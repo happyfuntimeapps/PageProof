@@ -55,7 +55,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   const cur = await page.evaluate(() => { const rows = [...document.querySelectorAll('#view .frow.crow')]; return { i: rows.findIndex(r => r.classList.contains('cur')), id: (rows.find(r => r.classList.contains('cur')) || { dataset: {} }).dataset.v }; });
   ok(cur.i === 1, 'Down arrow moves a marker down the list (row ' + (cur.i + 1) + ')');
   await page.keyboard.press('Enter'); await page.waitForTimeout(1000);
-  ok(await page.evaluate(id => state.open === id && !!document.querySelector('.drawer'), cur.id), 'Enter opens that copy');
+  ok(await page.evaluate(id => state.open === id && !!document.querySelector('#drawer'), cur.id), 'Enter opens that copy');
   await page.keyboard.press('ArrowDown'); await page.waitForTimeout(900);
   ok(await page.evaluate(id => state.open && state.open !== id, cur.id), 'With a copy open, the down arrow goes to the next copy');
   await page.keyboard.press('Escape'); await page.waitForTimeout(500);

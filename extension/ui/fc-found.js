@@ -4,7 +4,7 @@
 // grouping by client, photo, site or site owner.
 Object.assign(state, {
   open: '', picked: [], fFilter: 'New', fq: '', fWhen: 'any', fMatch: 'any', fYear: 'Any', fQuarter: 'Any', fPhoto: '', sis: null, fView: 'client', fSort: 'norm', fClient: 'Any', fUse: 'Any', fRisk: 'Any', fCredit: 'Any', fShop: false, fCo: false, fRepeat: false, fStrong: false, fLim: false, fVia: '', fKnown: '', fSpam: 'hide', fOwner: '', fPop: 'Any',
-  showFilters: false, fFresh: false, dTab: 'sum', dTabFor: '', dView: '', slide: 50, fCols: null, exp: [], more: 250, qi: 0, cmpMode: 'side', cut: 50, rvTab: 'review', recentHides: [],
+  showFilters: false, fFresh: false, dTab: '', dTabFor: '', regAdd: '', dView: '', slide: 50, fCols: null, exp: [], more: 250, qi: 0, cmpMode: 'side', cut: 50, rvTab: 'review', recentHides: [],
 });
 const HIST = [];         // every answer and hide, newest last, so each one can be undone in turn
 let FCD = null;          // what's loaded from the copies database (cleared when anything changes)
@@ -1142,171 +1142,7 @@ async function ruleGate(c) {
     d.showModal(); sel.focus();
   });
 }
-// The copy details panel (4.7, calmer): pictures first, a short "Look at these" list of only the
-// things that need you, the rest in four small tabs, and the answer buttons pinned at the bottom.
-// Calm look: a picture address short enough for one line: the site, then the file name.
-const shortPic = u => { const t = String(u || '').replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, ''); const parts = t.split('/'); return parts.length > 3 ? parts[0] + '/…/' + parts[parts.length - 1].slice(-48) : t.slice(0, 80); };
-// Calm look: three tabs. "Their page" went: its title, other addresses and hidden data are in This copy.
-// 2026-12-02 (Ben): 2 tabs. Kind of site and the firm rules sit in The site, registration and
-// damages in This copy, and the Drive path is a link on the Photo row.
-const DTABS = [['sum', 'This copy'], ['site', 'The site']];
-async function drawer(list) {
-  if (!state.open) return '';
-  const c = FCD.copies.find(x => x.id === state.open);
-  if (!c) return '';
-  if (state.dTabFor !== c.id) { state.dTabFor = c.id; state.dTab = 'sum'; state.acctEdit = ''; }
-  const soc = isSoc(c);
-  if (!soc && state.dTab === 'acct') state.dTab = 'sum';
-  if (soc && state.dTab === 'site') state.dTab = 'acct';
-  const p = FCD.photos.get(c.photo);
-  const [reg, path, doubles] = [p ? await FC.regFor(p) : null, p ? await FC.pathOf(p) : '', p ? await FC.doublesOf(p) : []];
-  const o = FCD.ownerOf.get(c.site);
-  const f = FCD.facts.get(c.site);
-  const clients = [...FCD.clients.keys()].sort();
-  const [kinds, logR] = await Promise.all([siteKinds(), api.storage.local.get(['log', 'fcReports']).catch(() => ({}))]);
-  const kind = kinds[FC.baseOf(c.site)] || '';
-  const pub = PP_CHECKS.pubDate(p);
-  const hits = PP_CHECKS.rules(c, kind, c.pf);
-  const capturedAt = [c.url, ...(c.alts || []), c.rp && c.rp.post].filter(Boolean).map(u => PP_CHECKS.captureOf(logR.log, u)).find(Boolean) || c.packAt || null;
-  if (typeof acctOnOpen === 'function' && isSoc(c) && c.acct) acctOnOpen(c).then(r => { if (r && state.open === c.id) { FCD_STALE = true; renderAuto(); } }).catch(() => {});
-  if (needsPostCheck(c) && !POST_BUSY.has(c.id)) postCheck(c).then(() => { if (state.open === c.id) renderAuto(); }).catch(() => {});
-  else if (!c.pf && !PF_BUSY.has(c.id)) readTheirPage(c).then(() => { if (state.open === c.id) renderAuto(); }).catch(() => {});
-  const ck = checksParts(c, reg, kind, hits, pub, capturedAt);
-  // 2026-12-02 (Ben): no claim steps after Stolen. The legal portal lines show only when asked for.
-  const clHtml = c.status === 'stolen' && state.portalFor === c.id && typeof ppPortalCard === 'function' ? await ppPortalCard(c, p, reg) : '';
-  const sz = c.w && p && p.w ? (Math.abs(c.w / c.h - p.w / p.h) / (p.w / p.h) > 0.06 ? 'cropped' : (c.w * c.h) / (p.w * p.h) > 1.15 ? 'bigger than your client\'s' : (c.w * c.h) / (p.w * p.h) < 0.85 ? 'smaller' : 'same size') : '';
-  const idx = list.indexOf(c.id);
-  // "Look at these": only problems, each with where to go next. The rest folds into one green line.
-  const look = [], fine = [];
-  if (linkCardOf(c)) look.push(['bad', 'warn', 'Only in a link preview', LINK_CARD(c), 'openpost', 'Open post']);
-  else if (notInPost(c)) look.push(['bad', 'warn', 'Not seen in the post', NOT_IN_POST(c), 'openpost', 'Open post']);
-  else if (coverWait(c)) look.push(['warn', 'maybe', 'Checking the post', COVER_WAIT, 'openpost', 'Open post']);
-  // 2026-12-02 (Ben): "Maybe the same" sits in the line under the pictures; the yellow box is for real problems.
-  if (c.risk.level === 'sus') look.push(['bad', 'warn', 'Suspicious site', c.risk.why.join(' · '), 'dtab', 'Site', 'site']);
-  else if (c.risk.level === 'watch') look.push(['warn', 'warn', 'Worth a look', c.risk.why.join(' · '), 'dtab', 'Site', 'site']);
-  if (c.credit === 'removed') look.push(['copy', 'nocredit', 'Credit removed', 'Your client\'s photo carries a copyright line in its hidden data. Their copy has none.']);
-  else if (c.credit === 'kept') fine.push('Credit kept');
-  if (soc && c.rp && c.rp.state === 'repost') look.push(['warn', 'repeat', `${rpWord(c)} of ${origName(c)}'s post`, 'This account only passed someone else\'s post along. The original poster is the lead. See The post tab.', 'dtab', 'The post', 'page']);
-  else if (soc && PP_REPOST.profileOnly(c) && !(c.rp && c.rp.post)) look.push(['warn', 'warn', 'Link goes to the account page, not the post', RP_BUSY.has(c.id) ? 'Finding the post now…' : 'PageProof looks for the exact post in your browser. See The post tab.', 'dtab', 'The post', 'page']);
-  if (soc && !c.acct) look.push(['warn', 'who', 'Account not found yet', 'The link doesn\'t show who posted it. Set it in the Account tab.', 'dtab', 'Account', 'acct']);
-  if (c.xGone) look.push([c.status === 'stolen' ? 'bad' : 'warn', 'warn', X_GONE_WORD(c), X_GONE_TEXT(c), 'openpost', 'Open post']);
-  else if (c.spam && c.spam[0] === FC.ADULT_WHY) look.push(['bad', 'warn', 'Adult site', 'Their page has ' + c.spam.slice(1).join(', ') + '. It is hidden with the spam blogs. Nothing was answered for you.', 'spamhide', 'Hide all of ' + esc(FC.baseOf(c.site)), esc(FC.baseOf(c.site))]);
-  else if (c.spam && (c.spam[0] === FC.LIST_ADULT_WHY || c.spam[0] === FC.LIST_GAMBLE_WHY)) look.push(['bad', 'warn', c.spam[0] === FC.LIST_ADULT_WHY ? 'Known adult site' : 'Gambling or dating site', 'This site is on a free public list of ' + (c.spam[0] === FC.LIST_ADULT_WHY ? 'adult' : 'gambling and dating') + ' sites. It is hidden with the spam blogs. Nothing was answered for you.', 'spamhide', 'Hide all of ' + esc(FC.baseOf(c.site)), esc(FC.baseOf(c.site))]);
-  else if (c.spam && c.spam[0] === FC.WALL_WHY) look.push(['warn', 'warn', 'Their page hides behind a check', 'When PageProof read it, their page only showed a "Checking your browser" screen, and the photo comes from another site. Sites like this often hide adult or scam pages. It is hidden with the spam blogs. Nothing was answered for you.']);
-  else if (c.spam && c.spam[0] === FC.PAGE_GONE_WHY) look.push(['warn', 'warn', 'Their page is gone', 'When PageProof read it, their page answered "Page not found". It is hidden with the spam blogs. Nothing was answered for you.']);
-  else if (c.spam) look.push(['warn', 'warn', 'Looks like a spam blog', c.spam.join(' · ') + '. Nothing was answered for you.', 'spamhide', 'Hide all of ' + esc(FC.baseOf(c.site)), esc(FC.baseOf(c.site))]);
-  if (c.known) look.push(['bad', 'repeat', 'On your stolen-before list', 'This exact page is on your list of links stolen before (tracking tags, http or https, www and the end slash ignored). You already pursued it, so it stays out of New until you press the Stolen before quick filter. Nothing was answered for you.']);
-  if (soc && c.repeat && c.status === 'new') look.push(['bad', 'repeat', `Known account: marked stolen ${c.repeat === 1 ? 'once' : c.repeat + ' times'} before`, `You marked ${c.acct.handle}'s posts stolen before${c.repeatAt && c.repeatAt.length ? ' (' + c.repeatAt.slice(-3).map(shortDate).join(', ') + ')' : ''}.`, 'dtab', 'Account', 'acct']);
-  else if (c.repeat && c.status === 'new') look.push(['bad', 'repeat', `Repeat offender (${c.repeat} stolen before)`, `${c.knownN ? `${c.repeatWho} has ${c.knownN === 1 ? 'a link' : c.knownN + ' links'} on your stolen-before list.` : `You already marked copies on ${c.repeatWho} as Stolen.`}`]);
-  for (const h of hits.filter(h => h.lvl === 'stop' || h.lvl === 'warn')) look.push([h.lvl === 'stop' ? 'bad' : 'warn', 'warn', 'Firm rule: ' + PP_CHECKS.LVL[h.lvl][0], h.text, 'dtab', soc ? 'Account' : 'The site', soc ? 'acct' : 'site']);
-  if (ck.dmg && ck.dmg.lvl === 'warn') look.push(['warn', 'clock', ck.dmg.title, ck.dmg.text, 'dtab', 'This copy', 'sum']);
-  else if (ck.dmg && ck.dmg.lvl === 'bad') look.push(['bad', 'clock', ck.dmg.title, ck.dmg.text, 'dtab', 'This copy', 'sum']);
-  else if (ck.dmg && ck.dmg.lvl === 'unk') look.push(['warn', 'clock', ck.dmg.title, ck.dmg.text, 'dtab', 'This copy', 'sum']);
-  else if (ck.dmg && ck.dmg.lvl === 'ok') fine.push('Statutory damages');
-  if (!c.clientName) look.push(['warn', 'who', 'Client unknown', 'Set the client in the This copy tab.', 'dtab', 'This copy', 'sum']);
-  // Next round picks 3, 4 and 6.
-  if (typeof NX !== 'undefined') {
-    NX.camSoon(p);
-    if (!soc && !c.upl) NX.readUpload(c).then(got => { if (got && state.open === c.id) renderAuto(); }).catch(() => {});
-    const bc = NX.beforeCam(c, p);
-    if (bc) look.push(['bad', 'clock', 'Posted before your client took it', bc.text, 'compare', 'Compare']);
-    if (NX.cutSides(c).length) look.push(['copy', 'layers', 'Edge cut off: ' + NX.cutWords(c), 'Their copy leaves out this part of your client\'s photo. Names and watermarks often sit there. See the strip below.']);
-  }
-  const lookN = look.filter(x => x[0] !== 'grey').length;
-  const ruleDot = hits.some(h => h.lvl !== 'info'), dmgDot = !!(ck.dmg && ck.dmg.lvl !== 'ok');
-  const dot = { page: c.credit === 'removed', sum: dmgDot, site: c.risk.level !== 'ok' || (c.repeat && c.status === 'new') || ruleDot, acct: !c.acct || (c.repeat && c.status === 'new') || ruleDot };
-  const tabs = soc ? [['sum', 'This copy'], ['page', 'The post'], ['acct', 'Account']] : DTABS;
-  if (!soc && dot.page) dot.sum = true;
-  if (!tabs.some(t => t[0] === state.dTab)) state.dTab = 'sum';
-  const tab = state.dTab, show = k => tab === k ? '' : ' hidden';
-  const view = state.dView || 'side';
-  // 4.9: social sites nearly all refuse to show inside PageProof, so "The post" shows instead
-  // of the live page (unless you press "Try the live preview anyway").
-  const livePage = !soc || state.forcePage === c.id;
-  const ourSrc = oursImg(p), theirSrc = theirImg(c);
-  const viewer = view === 'page' ? (livePage ? pageBoxHtml(c) : postCard(c))
-    : view === 'slide' ? `<div class="dslide" style="--cut:${state.slide}%"><img data-our="${esc(c.photo)}" src="${ourSrc}" alt="Your client's photo"><img class="top" src="${theirSrc}" alt="Their copy" referrerpolicy="no-referrer"><span class="lab l">Your client's</span><span class="lab r">Theirs</span><i class="handle" aria-hidden="true"></i><input type="range" min="0" max="100" value="${state.slide}" data-act="dslide" aria-label="Slide between your client's photo and theirs"></div>`
-    : `<div class="pair"><div class="frame ours"><img data-our="${esc(c.photo)}" src="${ourSrc}" alt="Your client's photo"><span class="lab">Your client's</span></div><div class="frame theirs"><img src="${theirSrc}" alt="Their copy" referrerpolicy="no-referrer"><span class="lab">Theirs</span></div></div>`;
-  if (!FCD) await loadFC();        // something cleared it while the panel was being read
-  return `<aside class="drawer calm" aria-label="Copy details" id="drawer" data-for="${esc(c.id)}"${state.drawerW ? ` style="--dw:${state.drawerW}px"` : ''}><i class="dgrip" id="dgrip" title="Drag to make the panel wider or narrower" aria-hidden="true"></i>
-  <div class="dhead"><b class="dtitle">${esc(soc ? platOf(c).name : c.site)}</b>${tagFor(c)}<span style="flex:1"></span><button class="btn sm icon" data-act="closedrawer" aria-label="Close">✕</button></div>
-  <div class="dscroll" id="dscroll">
-  <div class="dsite${soc ? '' : ' web'}">${soc ? `<div class="row" style="gap:10px;flex-wrap:nowrap">${platBadge(c, 30)}<div style="min-width:0"><h2 style="overflow-wrap:anywhere">${c.acct ? acctHtml(c.acct) : '<span style="color:var(--warn)">Account not found yet</span>'}</h2><div class="muted" style="font-size:13px">${esc(postWord(c))}${c.acct ? ` · <a href="${safeUrl(c.acct.url)}" target="_blank" rel="noreferrer">Open account ${ic('ext', 12)}</a>` : ` · <a href="#" data-act="dtab" data-v="acct">Set account</a>`}</div></div></div>` : ''}<a class="curl" href="${safeUrl(c.url)}" target="_blank" rel="noreferrer" data-act="openlink"><span>${esc(String(c.url || '').replace(/^https?:\/\/(www\.)?/, ''))}</span>${ic('ext', 13)}</a></div>
-  <div class="dview">${viewer}</div>
-  ${view === 'side' ? `<div class="calm-caps"><span><b>Your client's</b>${p && p.w ? ` · ${p.w} × ${p.h}` : ''}</span><span><b>Theirs</b>${c.w ? ` · ${c.w} × ${c.h}` : ''}</span></div>` : ''}
-  <div class="dvbar"><div class="seg sm" role="radiogroup" aria-label="Picture view">${[['side', 'Side by side'], ['slide', 'Slider'], ['page', soc ? 'The post' : 'Their page']].map(([k, l]) => `<button role="radio" aria-checked="${view === k}" class="${view === k ? 'on' : ''}" data-act="dview" data-v="${k}">${l}</button>`).join('')}</div><button class="btn ghost sm" data-act="compare">${ic('layers', 15)} Compare closely</button></div>
-  <div class="dchips factline">${c.match === 'maybe' ? '<span class="fchip fmaybe" title="The checker is not sure. Compare them closely.">Maybe the same</span>' : ''}${c.pct >= 0 && c.pct != null ? `<span class="fchip" data-gloss="Lines up"><b class="num">${c.pct}%</b> lines up</span>` : ''}<span class="fchip" title="${esc(FC.USE[c.use][1])}">${esc(FC.USE[c.use][0])}</span>${c.country ? `<span class="fchip">${esc(c.country)}</span>` : ''}${sz ? `<span class="fchip">${esc(/^(bigger|smaller)/.test(sz) ? sz.split(' ')[0] + ' copy' : sz)}</span>` : ''}</div>
-  ${clHtml}
-  ${lookN ? `<section class="attn has" id="lookbox"><h3>${ic('warn', 15)} Look at these (${lookN})</h3>
-    ${look.map(([col, i, t, s, act, b, v]) => `<div class="it"><span class="ico tag ${col}">${ic(i, 15)}</span><div><b>${esc(t)}</b>${s ? `<span class="lkwhy">${esc(s)}</span><span class="lki" tabindex="0" title="${esc(s)}" aria-label="${esc(s)}">ⓘ</span>` : ''}</div>${act ? `<button class="btn sm" data-act="${act}"${v ? ` data-v="${v}"` : ''}>${b}</button>` : ''}</div>`).join('')}
-    ${fine.length ? `<div class="okline">${ic('check', 14)} ${fine.map(esc).join(' · ')}</div>` : ''}
-    ${typeof NX !== 'undefined' ? NX.cutStrip(c, p, oursUrl(p), p.id) : ''}</section>` : ''}
-  <div class="dtabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-act="dtab" data-v="${k}">${l}${dot[k] ? '<span class="dot" title="Something to check here"></span>' : ''}</button>`).join('')}</div>
-  <div class="dpane" data-tab="sum"${show('sum')}>
-    <dl class="facts">
-      <dt>Client</dt><dd>${c.clientName ? esc(c.clientName) : `<span style="color:var(--warn);font-weight:600">Client unknown</span> <select data-act="setclient" aria-label="Set the client" style="border:1px solid var(--line);border-radius:6px;background:var(--surface);font-size:13px;padding:2px 4px"><option value="">Set…</option>${clients.map(n => `<option>${esc(n)}</option>`).join('')}</select>`}</dd>
-      <dt>Photo</dt><dd>${esc(c.photoName)}<span class="calm-sub">${p && p.w ? `<span class="cdim">${p.w} × ${p.h}</span>` : ''}${path ? `${p && p.w ? '<i class="csep"> · </i>' : ''}<button class="linkbtn" data-act="copytext" data-v="${esc(path)}" title="${esc(path)}">Copy Drive path</button>` : ''}${(p && p.w || path) && stopRow(c) ? '<i class="csep"> · </i>' : ''}${stopRow(c)}</span></dd>
-      ${picLinkRow(c, true)}
-      <dt>Seen</dt><dd>${shortDate(c.firstSeen)}${c.lastSeen && c.lastSeen !== c.firstSeen ? ' → ' + shortDate(c.lastSeen) : ''}, ${c.times > 1 ? c.times + ' times' : 'once'}${c.by ? `<br><span class="muted" style="font-size:13px">First found by ${esc(byName(c.by))}${c.engines && c.engines.length ? ' on ' + c.engines.map(e => ({ google: 'Google Lens', yandex: 'Yandex', bing: 'Bing' }[e] || esc(e))).join(', ') : ''}</span>` : ''}</dd>
-      ${typeof NX !== 'undefined' ? NX.uploadRow(c) : ''}
-      <dt>Their picture</dt><dd>${/^https?:/i.test(c.img || '') ? `<a class="picaddr" href="${safeUrl(c.img)}" target="_blank" rel="noreferrer" title="${esc(c.img)}">${esc(shortPic(c.img))}</a><span class="calm-sub"><button class="linkbtn" data-act="copytext" data-v="${esc(c.img)}">Copy</button><i class="csep"> · </i><a href="${safeUrl(c.img)}" target="_blank" rel="noreferrer">Open</a>${keptBoxHtml(c)}${c.credit ? '' : '<i class="csep"> · </i><button class="linkbtn" data-act="checkcredit">Check hidden data</button>'}</span>` : `The search site's small preview <span class="muted" style="font-size:13px">(PageProof did not get the picture from their page itself)</span>${!isSoc(c) && c.onPage === 'unknown' ? '<br><span class="muted" style="font-size:13px">Their page could not be read, so this stays a Maybe until you look.</span>' : ''}`}${isSoc(c) ? `<br><span class="muted" style="font-size:13px">${POST_BUSY.has(c.id) || !c.postChk ? 'Checking the post\'s own picture…' : c.postChk.state === 'seen' ? `The post's own picture matches (${c.postChk.pct}% lines up).` : c.postChk.state === 'notSeen' ? `<b style="color:var(--bad)">${c.postChk.browser === 'notSeen' ? 'None of the post\'s pictures is this photo.' : `The post's own ${c.postChk.video ? 'video cover' : 'picture'} is a different photo.`}</b>` : c.postChk.state === 'unsure' ? 'The post\'s picture looks close but not clearly the same. Compare closely.' : 'The post\'s own pictures could not be read (sign in to Facebook or Instagram in this browser so PageProof can look).'}${c.postChk && c.postChk.pic ? ` <a href="${safeUrl(c.postChk.pic)}" target="_blank" rel="noreferrer">See it</a>` : ''}${c.postChk ? ` · <a href="#" data-act="postagain">Check again</a>` : ''}</span>` : ''}</dd>
-      ${doubles.length > 1 ? `<dt>Double</dt><dd><div style="border:1px solid var(--accent);background:var(--accent-soft);border-radius:10px;padding:8px 10px;font-size:14px"><b>You have ${doubles.length} versions of this photo</b>${doubles.map(d => `<br>${esc(d.name)}${d.w ? ' (' + d.w + ' × ' + d.h + ')' : ''}${d.id === p.id ? ' · <b>this one</b>' : ''}`).join('')}<br><b style="color:var(--copy)">Note them all in the claim.</b></div></dd>` : ''}
-      ${soc ? '' : `      ${c.title ? `<dt>Title</dt><dd>${esc(c.title)}</dd>` : ''}
-      ${c.alts && c.alts.length ? `<dt>Same page at</dt><dd class="mono altlist" style="font-size:12px;overflow-wrap:anywhere">${c.alts.map(u => `<a href="${safeUrl(u)}" target="_blank" rel="noreferrer">${esc(u)}</a>`).join('<br>')}<div class="faint" style="font-family:inherit;font-size:12px">Other addresses for this one page (phone version, share links). One answer covers them all.</div></dd>` : ''}
-      ${c.orig && c.orig !== c.url ? `<dt>Link as found</dt><dd class="mono" style="font-size:12px;overflow-wrap:anywhere"><a href="${safeUrl(c.orig)}" target="_blank" rel="noreferrer">${esc(c.orig)}</a><div class="faint" style="font-family:inherit;font-size:12px">The address exactly as the search site gave it. PageProof took the tracking tags off the end (like ?utm_source=…); it is the same page.</div></dd>` : ''}
-      ${c.credit ? `<dt>Hidden data</dt><dd>${CREDIT[c.credit]}</dd>` : ''}`}
-    </dl>
-    ${typeof NX !== 'undefined' ? NX.iaLine(c) : ''}
-    ${soc ? '' : ck.page}
-    ${p && p.rel && reg ? `<section class="dsec"><div class="dsh">Copyright registration</div>${regBox(p, reg)}</section>` : ''}
-    ${ck.damages}
-  </div>
-  ${soc ? `<div class="dpane" data-tab="page"${show('page')}>
-    <dl class="facts">
-      ${c.title ? `<dt>Title</dt><dd>${esc(c.title)}</dd>` : ''}
-      <dt>Page</dt><dd class="mono" style="font-size:12px;overflow-wrap:anywhere"><a href="${safeUrl(c.url)}" target="_blank" rel="noreferrer">${esc(c.url)}</a></dd>
-      ${c.alts && c.alts.length ? `<dt>Same page at</dt><dd class="mono altlist" style="font-size:12px;overflow-wrap:anywhere">${c.alts.map(u => `<a href="${safeUrl(u)}" target="_blank" rel="noreferrer">${esc(u)}</a>`).join('<br>')}<div class="faint" style="font-family:inherit;font-size:12px">Other addresses for this one page (phone version, share links). One answer covers them all.</div></dd>` : ''}
-      ${c.orig && c.orig !== c.url ? `<dt>Link as found</dt><dd class="mono" style="font-size:12px;overflow-wrap:anywhere"><a href="${safeUrl(c.orig)}" target="_blank" rel="noreferrer">${esc(c.orig)}</a><div class="faint" style="font-family:inherit;font-size:12px">The address exactly as the search site gave it. PageProof took the tracking tags off the end (like ?utm_source=…); it is the same page.</div></dd>` : ''}
-      <dt>Hidden data</dt><dd>${c.credit ? CREDIT[c.credit] : `<button class="btn ghost sm" data-act="checkcredit">Check the hidden data</button>`}</dd>
-    </dl>
-    ${ck.page}
-    ${soc ? (view !== 'page' || livePage ? postCard(c) : '') : view !== 'page' ? `<button class="btn sm" style="align-self:flex-start" data-act="dview" data-v="page">${ic('eye', 15)} See their page above</button>` : ''}
-  </div>` : ''}
-  ${soc ? `<div class="dpane" data-tab="acct"${show('acct')}>${acctPane(c)}${ck.rules}</div>` : ''}
-  ${soc ? '' : `<div class="dpane" data-tab="site"${show('site')}>
-    ${ck.rules}
-    <a class="lookup" href="#who" data-act="gowho" data-v="${esc(c.id)}">${ic('owner', 18)}<span><b>Who's behind this site</b><br><span class="muted" style="font-size:13px">${f ? esc(f.names && f.names[0] ? 'Probably ' + f.names[0] : 'Names, contacts and domain facts') : 'Read names, contacts and domain facts off the site'}</span></span><span style="margin-left:auto">${ic('chev', 16)}</span></a>
-    <dl class="facts">
-      ${o && o.real ? `<dt>Site owner</dt><dd><a href="#owners" data-act="gowner" data-v="${esc(o.key)}" style="font-weight:600">${esc(o.name)}</a><br><span class="muted" style="font-size:13px">${esc(o.kind)}${o.sites.length > 1 ? ' · ' + FCD.copies.filter(x => o.sites.includes(x.site) && x.status !== 'removed').length + ' copies on their sites' : ''}</span></dd>` : ''}
-      ${c.bad ? `<dt>Known bad site</dt><dd><b style="color:var(--bad)">${esc(c.bad.label)}</b><br><span class="muted" style="font-size:13px">${esc(c.bad.why)}</span></dd>` : ''}
-      ${typeof PP_POP !== 'undefined' && c.pop != null ? `<dt>How popular</dt><dd>${esc(PP_POP.tier(c.pop).label)}${c.pop ? ` <span class="muted">· number ${c.pop.toLocaleString()} in the world</span>` : ''}<br><span class="muted" style="font-size:13px">${c.pop ? 'From the Tranco list of the 1 million most visited websites.' : 'Not in the Tranco list of the 1 million most visited websites.'}</span></dd>` : typeof PP_POP !== 'undefined' && PP_POP.platform(c.site) ? `<dt>How popular</dt><dd>On a big shared platform<br><span class="muted" style="font-size:13px">The platform is huge, but this page belongs to one user or seller, so no rank is shown.</span></dd>` : ''}
-      <dt>Site check</dt><dd>${RISK[c.risk.level][0]}${c.risk.why.length ? `<br><span class="muted" style="font-size:13px">${esc(c.risk.why.join(' · '))}</span>` : ''}</dd>
-      ${countryRow(c)}
-    </dl>
-    <details class="hidebox" id="okbox"><summary><b>Is this site allowed to use the photo?</b> <span class="muted" style="font-size:13px">Approve it</span></summary>
-      <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
-      ${c.clientName ? `<button class="lookup" style="text-align:left;cursor:pointer" data-act="approvesite" data-v="client"><span style="color:var(--ok);display:inline-flex">${ic('check', 20)}</span><span><b>Approved for ${esc(c.clientName)} only</b><br><span class="muted" style="font-size:13px">${esc(FC.baseOf(c.site))} may use this client's photos. Other clients' photos there still show as new.</span></span></button>` : ''}
-      <button class="lookup" style="text-align:left;cursor:pointer" data-act="approvesite" data-v="all"><span style="color:var(--ok);display:inline-flex">${ic('check', 20)}</span><span><b>Approved for every client</b><br><span class="muted" style="font-size:13px">${esc(FC.baseOf(c.site))} may use any client's photos (a partner, a wire service, your own site).</span></span></button>
-      <span class="faint" style="font-size:13px">Copies on an approved site are marked Licensed by themselves, now and in every later search. Change it in Settings › Site lists.</span></div></details>
-    <details class="hidebox" id="hidebox"><summary><b>Don't want results from this site?</b> <span class="muted" style="font-size:13px">Hide it</span></summary>
-      <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">${hideChoices(c).map(([v, l, d]) => `<button class="lookup" style="text-align:left;cursor:pointer" data-act="hidesite" data-v="${esc(v)}"><span style="color:var(--bad);display:inline-flex">${ic('ban', 20)}</span><span><b>${esc(l)}</b><br><span class="muted" style="font-size:13px">${esc(d)}</span></span></button>`).join('')}
-      <span class="faint" style="font-size:13px">Hidden sites never show again in any search. Bring them back from Settings › Site lists.</span></div></details>
-  </div>`}
-  </div>
-  <div class="dacts dfoot">
-  ${c.status === 'removed' ? `<div class="banner info" style="padding:10px 12px"><span style="flex:1;font-size:14px"><b>Removed</b><br><span class="muted">Hidden from your results. It won't come back for this photo.</span></span><button class="btn" data-act="putback">Put back</button></div>` : `
-    ${c.status === 'later' ? `<div class="row" style="gap:8px;font-size:14px"><span>${tagFor(c)} Answer it when you're ready.</span><button class="btn ghost sm" style="margin-left:auto" data-act="rowans" data-v="new|${esc(c.id)}">Back to New</button></div>` : ''}
-    ${['stolen', 'licensed'].includes(c.status) ? (c.status === 'stolen' && typeof clFoot === 'function' ? clFoot(c) : '') : `<div class="dans ansstrip" title="Choose one and the next copy opens here">
-      ${''/* All copies review pick 11: each answer shows its key */}
-      <button class="btn stolen${ppSugB(c, 'stolen')}" data-act="dverdict" data-v="stolen" title="Stolen (key Y)"><b>Stolen</b><kbd class="akey" aria-hidden="true">Y</kbd></button>
-      <button class="btn licensed${ppSugB(c, 'licensed')}" data-act="dverdict" data-v="licensed" title="Licensed (key L)"><b>Licensed</b><kbd class="akey" aria-hidden="true">L</kbd></button>
-      <button class="btn${ppSugB(c, 'removed')}" data-act="dverdict" data-v="removed" title="Remove (key N)"><b>Remove</b><kbd class="akey" aria-hidden="true">N</kbd></button>
-      ${c.status === 'later' ? '' : `<button class="btn later" data-act="dverdict" data-v="later" title="Not sure yet: move it to Check later (key C)"><b>Check later</b><kbd class="akey" aria-hidden="true">C</kbd></button>`}
-      <button class="btn" data-act="dverdict" data-v="skip" title="Skip (key →)"><b>Skip</b><kbd class="akey" aria-hidden="true">→</kbd></button>
-    </div>${typeof ppSugFoot === 'function' ? ppSugFoot(c) : ''}`}`}
-    <div class="dfoot2"><span class="dnav"><button class="btn sm icon" data-act="dstep" data-v="-1" aria-label="Previous copy"${idx > 0 ? '' : ' disabled data-why="This is the first copy in the list."'}>‹</button><span class="muted num">${idx >= 0 ? `${idx + 1} of ${list.length}` : ''}${idx >= 0 && WEAK_OUT ? `<span class="dweak" title="The weak Maybes are folded at the bottom of the list. Open that fold to step through them too."> · then ${plural(WEAK_OUT, 'weak Maybe')}</span>` : ''}</span><button class="btn sm icon" data-act="dstep" data-v="1" aria-label="Next copy"${idx >= 0 && idx < list.length - 1 ? '' : ' disabled data-why="This is the last copy in the list."'}>›</button></span><span style="flex:1"></span><button class="btn sm" data-act="evidence">${ic('doc', 15)} Evidence report</button><button class="btn sm" data-act="capturecopy">${ic('capture', 15)} Capture</button><button class="btn sm" data-act="dmore" data-v="${esc(c.id)}" aria-label="More choices" title="More choices">${ic('dots', 15)}</button></div>
-  </div></aside>`;
-}
+// The copy details (one copy in a pop-up window) are drawn in fc-copypop.js.
 
 // ---------------------------------------------------------------- All copies found
 // Calm look: the title reads "Copies found › All copies" and the Websites / Social media switch
@@ -1538,7 +1374,7 @@ V.found = async () => {
   await htLoad();
   await cantLoad();
   if (!state.fCols || !state.dView) {
-    const pr = await api.storage.local.get(['fcCols', 'fcDense', 'fcLarge', 'fcDView', 'fcCalmCols', 'fcNoUseCol', 'fcDrawerW', 'fcSeenAt']).catch(() => ({}));
+    const pr = await api.storage.local.get(['fcCols', 'fcDense', 'fcLarge', 'fcDView', 'fcCalmCols', 'fcNoUseCol', 'fcSeenAt']).catch(() => ({}));
     state.fDense = !!pr.fcDense; state.fLarge = !state.fDense && !!pr.fcLarge;   // 4.104 Roomy / Compact, remembered on this computer
     state.fCols = Object.assign({ pct: true, client: true, dmg: true, use: false, country: false, posted: true, found: true }, pr.fcCols || {});
     // Calm look: Country is off to start with (it mostly says "Not known"). Done once; tick it in Columns to bring it back.
@@ -1546,7 +1382,6 @@ V.found = async () => {
     // All copies review pick 9 (2026-12-03): "How it's used" said "On their site" on nearly every row,
     // so the column is off (once; Columns can turn it back on). A shop or embed still has its own tag.
     if (!pr.fcNoUseCol) { state.fCols.use = false; api.storage.local.set({ fcNoUseCol: 1, fcCols: state.fCols }).catch(() => {}); }
-    state.drawerW = +pr.fcDrawerW || 0;
     // New since you last looked: copies found after your last visit to this page get a blue dot.
     state.seenAt = pr.fcSeenAt || '';
     api.storage.local.set({ fcSeenAt: new Date().toISOString() }).catch(() => {});
@@ -1790,7 +1625,7 @@ V.found = async () => {
       return `<div class="qfrow rmby" aria-label="Removed by"><span class="qflabel">Removed by</span>${[['', 'Everyone', rm.length], ['you', 'You', rm.length - pp], ['pp', 'PageProof', pp]].map(([k, l, n]) => `<button class="qf${by === k ? ' on' : ''}" data-act="frmby" data-v="${k}" aria-pressed="${by === k}"${k === 'pp' ? ' title="Copies PageProof moved to Removed by itself (a weak Maybe nobody answered, not on their page, the photo was stopped). Look them over and Put back any it got wrong."' : ''}>${by === k ? '<span class="tick" aria-hidden="true">✓</span>' : ''}${l} <span class="num">${n}</span></button>`).join('')}</div>`; })() : ''}
     <div class="cbody${state.fDense ? ' dense' : state.fLarge ? ' large' : ''}${oneLine() ? ' oneline' : ''}${['client', 'photo'].includes(state.fView) ? ' grp-' + state.fView : ''}${DMG_EMPTY ? ' nodmg' : ''}${allBoxed ? ' boxes' : ''}">${state.fFilter === CANT_TAB || social && state.sView === 'accounts' || !rows.length ? '' : colHead(list, allBoxed)}${state.fFilter === CANT_TAB ? await cantHtml() : social && state.sView === 'accounts' ? accountsView(all.filter(c => passMain(c) && passStatus(c))) : body || (state.fFilter === 'New' && !active.length && state.fWhen === 'any' && state.fMatch === 'any' ? caughtUp(cnt('Stolen'), cnt('Check later')) : state.fFilter === 'Not finished' && !rows.length ? `<div class="cempty"><b>Every Stolen copy is sent to legal</b>A copy you mark Stolen waits here until you press Mark sent to legal in its panel.</div>` : state.fFilter === 'Check later' && !rows.length ? `<div class="cempty"><b>Nothing saved to check later</b>Not sure about a copy? Press Check later (or the C key) and it waits here, out of the New list, until you answer it.</div>` : `<div class="cempty"><b>Nothing matches</b>Try another tab, or clear a filter.</div>`)}</div>
   </section>
-  ${state.sis ? `<div class="bulk sis"><div style="flex:1 1 300px;min-width:0"><b>Same ${state.sis.same ? 'photo' : 'article'} on ${plural(state.sis.sites.length, 'sister site')} of ${esc(state.sis.owner)}</b><div style="font-size:13px;opacity:.85;overflow-wrap:anywhere">${esc(state.sis.sites.slice(0, 5).join(', '))}${state.sis.sites.length > 5 ? '…' : ''}</div></div><button class="btn" data-act="sisall">Mark ${state.sis.ids.length === 1 ? 'it' : 'all ' + state.sis.ids.length} stolen too</button><button class="btn" data-act="sisno">Not now</button></div>` : ''}
+  ${state.open ? '' : ppSisBar()}
   ${state.picked.length ? `<div class="bulk float" role="toolbar" aria-label="Answer the picked copies"><b class="num">${state.picked.length} picked</b><i class="bsep" aria-hidden="true"></i><button class="bb stolen" data-act="bulk" data-v="stolen">Stolen</button><button class="bb licensed" data-act="bulk" data-v="licensed">Licensed</button><button class="bb" data-act="bulk" data-v="removed">Remove</button><button class="bb" data-act="bulk" data-v="later">Check later</button><button class="bb" data-act="bulkhide">${state.fTab === 'social' ? 'Hide accounts' : 'Hide sites'}</button><button class="bb x" data-act="clearpick" aria-label="Clear the picks" title="Clear">✕</button></div>` : ''}
   ${await drawer(me === RENDER_N ? (LIST = list) : list)}`;
 };
@@ -1959,7 +1794,7 @@ function panelFast() {
   return p;
 }
 // Redraws only swap what changed (app.js ppMorph): the list, its groups and the panel are compared piece by piece.
-V.found.morph = 'section.found-card, .toolbar.tidy, .fltw, .fwin, .fwc, .cbody, .pgrp, .clist, .sbox, .srows, #drawer, #dscroll';
+V.found.morph = 'section.found-card, .toolbar.tidy, .fltw, .fwin, .fwc, .cbody, .pgrp, .clist, .sbox, .srows, #drawer, .cpwin, #dscroll, .cp-fold';
 V.found.after = () => { bxAfter(); if (typeof FC_PREV !== 'undefined') FC_PREV.start(); loadOurs(); bindHover(); ppPagePic(); ppKeptLine(); socQueue(); infoQueue(); if (typeof rpQueue === 'function') rpQueue(); };
 
 // Hovering a copy's thumbnail shows it next to your client's photo.
@@ -2094,7 +1929,7 @@ function answerQuick(ids, status, label, then) {
   if (status === 'skip' && FCD) { const now = new Date().toISOString(); for (const c of FCD.copies) if (prev.has(c.id)) c.skipped = now; }
   markNow(ids, status);
   // Undo pressed before the save is done waits for it (both go through inTurn, in order).
-  const h = { label, open: ids.length === 1 ? ids[0] : '', undo: async () => { if (h.real) await h.real(); } };
+  const h = { label, open: ids.length === 1 ? ids[0] : '', win: ids.length === 1 && state.open === ids[0], undo: async () => { if (h.real) await h.real(); } };
   HIST.push(h);
   return inTurn(async () => {
     let r;
@@ -2159,7 +1994,9 @@ async function undoLast() {
   if (!h) return toast('Nothing to undo.');
   await inTurn(() => h.undo());
   dropFC();
-  if (h.open) state.open = h.open;
+  // The window shows it only if it is open already, or was when you answered: Undo from the list
+  // puts the row back and nothing jumps in front of it.
+  if (h.open && (state.open || h.win)) state.open = h.open;
   state.rvHold = '';
   toast('Undone: ' + h.label + '. It\'s back the way it was.');
   render(true);
@@ -2351,29 +2188,19 @@ async function ourBlob(p) {
 
 Object.assign(ACTS, {
   openrow: v => { state.open = v; drawPanel(); },
-  // 4.7 panel: tabs switch in place (no redraw), the picture view and column picks are remembered.
-  dtab: v => {
-    state.dTab = v;
-    const d = document.getElementById('drawer'); if (!d) return;
-    d.querySelectorAll('.dtabs [data-act="dtab"]').forEach(b => { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
-    d.querySelectorAll('.dpane').forEach(p => { p.hidden = p.dataset.tab !== v; });
-    const t = d.querySelector('.dtabs'), sc = document.getElementById('dscroll');
-    if (t && sc && t.offsetTop < sc.scrollTop) sc.scrollTop = t.offsetTop - 8;
-  },
   dview: async v => { state.dView = v; api.storage.local.set({ fcDView: v }).catch(() => {}); await drawPanel(); },
   dmore: (v, el) => ACTS.rowmenu(v, el, true),
   ftoday: () => { state.fWhen = state.fWhen === 'today' ? 'any' : 'today'; state.fFilter = 'New'; state.more = 250; render(true); },
   fdense: async v => { state.fDense = v === '1'; state.fLarge = v === '2'; api.storage.local.set({ fcDense: state.fDense, fcLarge: state.fLarge }).catch(() => {}); await render(true); },
   fcol: async (v, el) => { state.fCols[v] = !!el.checked; api.storage.local.set({ fcCols: state.fCols }).catch(() => {}); await render(true); const d = document.querySelector('[data-dd="view"]'); if (d) d.open = true; },
   dslide: (v, el) => { const n = Number(el.value); state.slide = Number.isFinite(n) ? n : 50; },
-  closedrawer: () => { state.open = ''; drawPanel(); },
   dstep: v => { const n = LIST[LIST.indexOf(state.open) + Number(v)]; if (n) { state.open = n; drawPanel(); } },
   dverdict: v => drawerVerdict(v),
   undo: () => undoLast(),
   pickall: (v, el) => { const ids = LIST.slice(); state.picked = el && el.checked ? [...new Set([...state.picked, ...ids])] : state.picked.filter(id => !ids.includes(id)); render(true); },
   pick: v => { const i = state.picked.indexOf(v); if (i >= 0) state.picked.splice(i, 1); else state.picked.push(v); render(true); },
   // Pick 3: To send to legal row buttons.
-  nfportal: async v => { state.open = v; state.portalFor = v; state.dTab = 'sum'; await render(true); const pc = document.getElementById('portalcard'), sc = document.getElementById('dscroll'); if (pc && sc) sc.scrollTop = Math.max(0, pc.offsetTop - 12); },
+  nfportal: async v => { state.open = v; state.portalFor = v; await render(true); ppPopTo('portalcard'); },
   nfsent: async v => {
     const c = FCD && FCD.copies.find(x => x.id === v); if (!c || typeof clSet !== 'function') return;
     let by = ''; try { by = (typeof getName === 'function' ? await getName() : '') || ''; } catch (e) { /* no name */ }
@@ -2521,14 +2348,14 @@ Object.assign(ACTS, {
     if (what === 'later') return ACTS.rowans('later|' + id);
     if (what === 'unlater') return ACTS.rowans('new|' + id);
     if (what === 'skip') { if (state.open === id) return drawerVerdict('skip'); const saved = answerQuick([id], 'skip', c.site + ' skipped'); toastUndo(c.site + ' skipped. It stays in New.'); await render(true); return saved; }
-    // The rest are written for the copy that is open, so open it for a moment.
-    const was = state.open; state.open = id;
+    if (what === 'capture') return ACTS.capturecopy(id);
+    // The rest are written for the copy that is open: this names another one, and opens no window.
+    state.actOn = id === state.open ? '' : id;
     try {
       if (what === 'okclient') await ACTS.approvesite('client');
       else if (what === 'okall') await ACTS.approvesite('all');
       else if (what === 'compare') await ACTS.compare();
-      else if (what === 'capture') await ACTS.capturecopy();
-    } finally { if (was !== id && ['compare', 'capture'].includes(what)) state.open = was; else if (was !== id) { state.open = was; render(true); } }
+    } finally { state.actOn = ''; }
   },
   hidesite: async v => { await hideSite(v); render(true); },
   spamshow: v => { state.fSpam = v; state.more = 250; render(true); },
@@ -2548,16 +2375,16 @@ Object.assign(ACTS, {
     });
     render(true);
   },
-  openok: () => { ACTS.dtab('site'); const d = document.getElementById('okbox'); if (d) { d.open = true; d.scrollIntoView({ block: 'center', behavior: 'smooth' }); } },
+  openok: () => { ACTS.dtab(ppPopWho()); const d = document.getElementById('okbox'); if (d) { d.open = true; d.scrollIntoView({ block: 'center', behavior: 'smooth' }); } },
   approvesite: async v => {
-    const c = FCD.copies.find(x => x.id === state.open);
+    const c = FCD.copies.find(x => x.id === (state.actOn || state.open));
     if (!c) return;
     if (isSoc(c)) { if (c.acct) return ACTS.approveacct(v); return toast('Set the account first. Approve works per account on social sites.'); }
     const base = FC.baseOf(c.site), who = v === 'client' ? c.clientName : '';
     const i = LIST.indexOf(c.id);
     const nextId = LIST.slice(i + 1).find(id => { const x = FCD.copies.find(y => y.id === id); return x && FC.baseOf(x.site) !== base; }) || '';
     const ids = approveNow(x => FC.baseOf(x.site) === base && (!who || x.clientName === who), c.id);
-    state.open = nextId;
+    if (!state.actOn) state.open = nextId;
     toastUndo(base + ' is approved' + (who ? ' for ' + who : ' for every client') + '. Its copies are marked Licensed.');
     render(true);
     let undo;
@@ -2567,7 +2394,7 @@ Object.assign(ACTS, {
     HIST.push({ label: base + ' approved' + (who ? ' for ' + who : ' for every client'), undo, open: c.id });
     render(true);
   },
-  openhide: () => { ACTS.dtab('site'); const d = document.getElementById('hidebox'); if (d) { d.open = true; d.scrollIntoView({ block: 'center', behavior: 'smooth' }); } },
+  openhide: () => { ACTS.dtab(ppPopWho()); const d = document.getElementById('hidebox'); if (d) { d.open = true; d.scrollIntoView({ block: 'center', behavior: 'smooth' }); } },
   showsite: async v => {
     await RS_LISTS.load(); await RS_LISTS.remove('hidden', v); dropFC();
     HIST.push({ label: v + ' shown again', undo: async () => { await RS_LISTS.load(); await RS_LISTS.add('hidden', v); } });
@@ -2603,7 +2430,7 @@ Object.assign(ACTS, {
   addreg: async v => {
     const i = document.getElementById('regIn');
     if (!i || !(await FC.setReg(v, i.value))) return toast('Type a number like VA 1-234-567 or 1-12345678901.');
-    toast('Saved for the whole folder.'); render(true);
+    state.regAdd = ''; dropFC(); toast('Saved for the whole folder.'); render(true);
   },
   checkcredit: async () => {
     const c = await FC.DB.get('copies', state.open);
@@ -2677,7 +2504,7 @@ Object.assign(ACTS, {
     HIST.push({ label: 'client set to ' + name, undo, open: c.id });
     dropFC(); toastUndo('Client set to ' + name + ' for this photo.'); render(true);
   },
-  compare: async () => { const c = FCD.copies.find(x => x.id === state.open); if (c) await compareCopy(c); },
+  compare: async () => { const c = FCD.copies.find(x => x.id === (state.actOn || state.open)); if (c) await compareCopy(c); },
   capturecopy: async v => { await loadFC(); const c = FCD.copies.find(x => x.id === (v || state.open)); if (c) await captureCopy(c); },
   evidence: async v => {
     await loadFC();
@@ -3033,7 +2860,7 @@ document.addEventListener('keydown', e => {
   if (e.repeat && (map[k] || k === 'u')) { e.preventDefault(); return; }
   if (k === 'u' && HIST.length && ['found', 'review'].includes(r)) { e.preventDefault(); undoLast(); return; }
   if (r === 'found' && state.open) {
-    if (k === 'Escape') { state.open = ''; drawPanel(); return; }
+    if (k === 'Escape') { ACTS.closedrawer(); return; }
     const c = FCD && FCD.copies.find(x => x.id === state.open);
     if (map[k] && c && c.status !== 'removed' && !(map[k] === 'later' && c.status === 'later')) { e.preventDefault(); drawerVerdict(map[k]); }
     // Pixmole pick 4: Enter takes the suggested answer (never on a focused button or link).
@@ -3138,18 +2965,3 @@ document.addEventListener('toggle', e => {
   if (d.matches && d.matches('details.justhid')) state.justHidOpen = d.open;   // stays as you left it while the list redraws
   if (d.matches && d.matches('details.ddw') && d.open) document.querySelectorAll('details.ddw[open]').forEach(x => { if (x !== d) x.open = false; });
 }, true);
-
-// Calm look: drag the left edge of the copy panel to make it wider or narrower. The width is
-// remembered on this computer. (--dwp is the room the list leaves for it.)
-function ppDrawerRoom() { const d = document.getElementById('drawer'), c = document.getElementById('view'); if (c) { if (d && state.drawerW) c.style.setProperty('--dwp', state.drawerW + 'px'); else c.style.removeProperty('--dwp'); } }
-document.addEventListener('pointerdown', e => {
-  const g = e.target.closest && e.target.closest('#dgrip');
-  if (!g) return;
-  e.preventDefault();
-  const d = document.getElementById('drawer');
-  const move = ev => { const w = Math.max(400, Math.min(Math.round(window.innerWidth - ev.clientX), Math.round(window.innerWidth * 0.6), 1100)); state.drawerW = w; const el = document.getElementById('drawer'); if (el) { el.style.transition = 'none'; el.style.setProperty('--dw', w + 'px'); } ppDrawerRoom(); };   // the panel may have been redrawn mid-drag
-  const up = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.body.style.userSelect = ''; const el = document.getElementById('drawer'); if (el) el.style.transition = ''; api.storage.local.set({ fcDrawerW: state.drawerW }).catch(() => {}); };
-  document.body.style.userSelect = 'none'; d.style.transition = 'none';   // follows the mouse at once
-  document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
-});
-try { new MutationObserver(ppDrawerRoom).observe(document.getElementById('view'), { childList: true }); } catch (e) { /* no page */ }

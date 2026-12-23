@@ -50,7 +50,7 @@ const X = f => fs.readFileSync(path.join(__dirname, '../../extension', f), 'utf8
   // ---- Remove asks nothing (2026-12-23): only the short note with Undo
   await open('found?filter=New');
   const first = await page.evaluate(() => { const r = document.querySelector('.frow[data-act="openrow"]'); r.click(); return r.dataset.v; });
-  await page.waitForSelector('.drawer'); await page.waitForTimeout(400);
+  await page.waitForSelector('#drawer'); await page.waitForTimeout(400);
   await page.keyboard.press('n'); await page.waitForTimeout(900);
   const note = await page.evaluate(() => { const t = document.getElementById('toast'); return { on: t.classList.contains('show'), text: t.textContent.replace(/\s+/g, ' ').trim(), btns: [...t.querySelectorAll('button')].map(b => b.textContent.trim()) }; });
   ok(note.on && / removed\./.test(note.text) && !/why/i.test(note.text) && note.btns.join('|') === '↶ Undo', 'After Remove: a short note with Undo and no question: ' + JSON.stringify(note));

@@ -131,6 +131,16 @@ function pageBoxHtml(c) {
   return `<section class="dsec"><div class="dsh">Their page</div><div class="pgbox" id="pgbox" data-id="${esc(c.id)}"><div class="pgwait pgload">Looking for a saved picture…</div></div></section>`;
 }
 let pageBusy = '';
+// Their live page fills the room it has in the copy window: drawn as wide as a normal screen
+// (1280, or the room itself when that is wider) and made smaller to fit.
+function pgFit() {
+  const live = document.querySelector('#pgbox .pglive'), f = live && live.querySelector('iframe');
+  if (!f || !live.clientWidth) return;
+  const k = Math.min(1, live.clientWidth / 1280);
+  f.style.width = Math.round(live.clientWidth / k) + 'px'; f.style.height = Math.round(live.clientHeight / k) + 'px';
+  f.style.transform = k < 1 ? `scale(${k})` : 'none';
+}
+addEventListener('resize', pgFit);
 // Ben (2026-12-01): their page must stay a live page while you look at it. It used to show live
 // once, keep a small picture, and then every redraw of the panel (which happens every few seconds
 // while PageProof works) swapped the live page for that still picture. Now:
@@ -167,7 +177,7 @@ async function ppPagePic(force, showSaved) {
   if (!c) return;
   // The same live page as a moment ago: put it straight back (no reload, same scroll).
   if (!force && !showSaved && PG_PARK && PG_PARK.id === id && PG_PARK.el.isConnected) {
-    try { box.textContent = ''; box.moveBefore(PG_PARK.el, null); box.insertAdjacentHTML('beforeend', PG_PARK.foot); PG_PARK = null; return; }
+    try { box.textContent = ''; box.moveBefore(PG_PARK.el, null); box.insertAdjacentHTML('beforeend', PG_PARK.foot); PG_PARK = null; pgFit(); return; }
     catch (e) { PG_PARK = null; }
   }
   if (PG_PARK && PG_PARK.id !== id) { PG_PARK.el.remove(); PG_PARK = null; }
@@ -189,8 +199,7 @@ async function ppPagePic(force, showSaved) {
   const savedNote = saved && saved.pic ? ` · <button class="linkbtn" data-act="pagesaved">Saved picture (${shortDate(saved.at)})</button>` : '';
   box.innerHTML = `<div class="pglive" tabindex="0" aria-label="Their page, scroll with the arrow keys"><iframe id="pgframe" sandbox="allow-scripts allow-same-origin allow-forms" referrerpolicy="no-referrer" loading="eager" title="Their page, live" src="${safeUrl(c.url)}"></iframe><div class="pgcover" id="pgcover">Loading their page…</div></div>${foot(`Their page, live. Scroll inside it to look around. · <a class="linkbtn" href="${safeUrl(c.url)}" target="_blank" rel="noreferrer">Open in a new tab</a>${savedNote}`)}`;
   const f = $id('pgframe'), live = box.querySelector('.pglive');
-  const scale = live.clientWidth / 1280;
-  f.style.transform = `scale(${scale})`; live.style.height = Math.round(800 * scale) + 'px';
+  pgFit();
   let done = false;
   // Slow or refusing sites: say so plainly, with a way to open the page itself.
   const giveUp = setTimeout(() => {
@@ -249,8 +258,8 @@ async function ppKeptLine() {
   const k = await FC.kept.get(el.dataset.id).catch(() => null);
   if ($id('keptline') !== el) return;
   const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
-  el.innerHTML = k ? `<i class="csep"> · </i><button class="linkbtn" data-act="keptsave" data-v="${esc(el.dataset.id)}" title="${esc('Their copy, kept on this computer ' + shortDate(k.at).toLowerCase() + ' (' + kb(k.size) + ')')}">Download kept copy</button>`
-    : `<i class="csep"> · </i><button class="linkbtn" data-act="keptnow" data-v="${esc(el.dataset.id)}" title="Save their copy of the picture on this computer">Keep a copy</button>`;
+  el.innerHTML = k ? `<button class="linkbtn" data-act="keptsave" data-v="${esc(el.dataset.id)}" title="${esc('Their copy, kept on this computer ' + shortDate(k.at).toLowerCase() + ' (' + kb(k.size) + ')')}">Download kept copy</button>`
+    : `<button class="linkbtn" data-act="keptnow" data-v="${esc(el.dataset.id)}" title="Save their copy of the picture on this computer">Keep a copy</button>`;
 }
 Object.assign(ACTS, {
   keptnow: async v => {

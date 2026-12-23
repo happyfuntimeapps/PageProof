@@ -68,6 +68,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.click('#rowMenu [data-act="mdo"][data-v^="okall|"]'); await page.waitForTimeout(1200);
   ok(await page.evaluate(async id => (await FC.DB.get('copies', id)).status, mid) === 'licensed' && await page.evaluate(() => !document.getElementById('rowMenu')), 'Approve site from the ⋯ menu works and the menu closes');
   await page.keyboard.press('u'); await page.waitForTimeout(900);
+  ok(await page.evaluate(() => !state.open && !document.querySelector('#drawer')), 'Undo from the list opens no copy window');
 
   // ---- filters
   const cnt = () => page.evaluate(() => LIST.length);

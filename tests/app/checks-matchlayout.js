@@ -73,8 +73,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---- with a copy open
   await set({ fFilter: 'New' });
   await page.locator(row + ' .cc-pct').first().click(); await page.waitForSelector('#drawer .dans'); await page.waitForTimeout(700);
-  const op = await page.evaluate(() => { const T = e => Math.round(e.getBoundingClientRect().top), b = document.querySelector('.toolbar'), c = [...b.querySelectorAll('.cmd')].map(T); return { tools: Math.max(...c) - Math.min(...c), word: document.querySelectorAll('.toolbar .cmd').length, over: [...document.querySelectorAll('.dans .btn')].filter(x => { const k = x.querySelector('.akey').getBoundingClientRect(), w = x.querySelector('b').getBoundingClientRect(); return k.left < w.right && k.right > w.left && k.top < w.bottom && k.bottom > w.top; }).length }; });
-  ok(op.tools < 8 && op.word === 2, 'With a copy open the buttons above the list stay on one line (' + JSON.stringify(op) + ')');
+  const op = await page.evaluate(() => { return { over: [...document.querySelectorAll('.dans .btn')].filter(x => { const k = x.querySelector('.akey').getBoundingClientRect(), w = x.querySelector('b').getBoundingClientRect(); return k.left < w.right && k.right > w.left && k.top < w.bottom && k.bottom > w.top; }).length }; });
   ok(op.over === 0, 'No key letter covers an answer');
 
   // ---- a laptop: nothing runs off the side in any grouping

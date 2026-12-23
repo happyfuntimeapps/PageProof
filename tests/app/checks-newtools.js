@@ -18,6 +18,11 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     const mk = async seed => { const c = new OffscreenCanvas(640, 480), x = c.getContext('2d'); let s = seed; for (let i = 0; i < 640; i += 8) for (let j = 0; j < 480; j += 8) { s = (s * 16807) % 2147483647; x.fillStyle = `rgb(${s % 256},${(s >> 8) % 256},${(s >> 16) % 256})`; x.fillRect(i, j, 8, 8); } x.fillStyle = '#fff'; x.fillRect(0, 0, 320, 480); return c.convertToBlob({ type: 'image/jpeg', quality: 0.95 }); };
     const ours = await mk(7), other = await mk(99), third = await mk(1234);
     const look = await FC.lookHash(ours), look3 = await FC.lookHash(third);
+    // The files, for the real photo check (2026-12-23: a small look alone adds no copy).
+    const root = await navigator.storage.getDirectory(), top = await root.getDirectoryHandle('Photos', { create: true });
+    await RS_DB.put('handles', 'fcRoot', top);
+    let dir = top; for (const d of ['Harbor Times', '2026', 'Q4']) dir = await dir.getDirectoryHandle(d, { create: true });
+    for (const [n, b] of [['a.jpg', ours], ['c.jpg', third]]) { const wr = await (await dir.getFileHandle(n, { create: true })).createWritable(); await wr.write(b); await wr.close(); }
     await FC.DB.put('clients', { name: 'Harbor Times', searching: true, priority: false, licensed: [], photos: 3 });
     const P = (n, extra) => ({ id: 'd:Harbor Times/2026/Q4/' + n, client: 'Harbor Times', name: n, rel: 'Harbor Times/2026/Q4/' + n, folder: 'Harbor Times/2026/Q4', year: 2026, quarter: 4, flag: '', searches: 1, empty: 0, copies: 1, stolen: 0, added: 1, lastSearched: d10, ...extra });
     await FC.DB.putMany('photos', [P('a.jpg', { look }), P('b.jpg', { folder: 'Harbor Times/2026/Q3' }), P('c.jpg', { folder: 'Harbor Times/2026/Q2 VA 2-412-118', look: look3 })]);

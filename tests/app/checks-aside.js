@@ -109,8 +109,8 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(t.k, 'nothing suggested for the 75% Maybe');
   await page.goto(url('app.html#found?open=' + encodeURIComponent(ids.h))); await page.waitForTimeout(2500);   // weak Maybes sit in their fold at the bottom
   ok(await page.evaluate(() => { const b = document.querySelector('.dans .sugg b'); return b && b.textContent.trim(); }) === 'Remove', 'the panel outlines Remove for the weak Maybe');   // the label only: the button also shows its key letter
-  const foot = await page.evaluate(() => (document.querySelector('.sugfoot') || {}).innerText || '');
-  ok(/Suggested\s*Remove, because only 40% lines up/.test(foot) && /Enter/.test(foot), 'the panel says the suggestion and that Enter takes it');
+  const foot = await page.evaluate(() => { const f = document.querySelector('.sugfoot'); return f ? f.innerText + ' | ' + f.title : ''; });
+  ok(/Suggested:\s*Remove\s+Press Enter \| Because only 40% lines up/.test(foot), 'the window says the suggestion and that Enter takes it, and why when you point at it (' + foot.replace(/\s+/g, ' ') + ')');
   await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
   await page.keyboard.press('Enter'); await page.waitForTimeout(2000);
   ok(await page.evaluate(async id => (await FC.DB.get('copies', id)).status, ids.h) === 'removed', 'Enter took the suggested Remove');

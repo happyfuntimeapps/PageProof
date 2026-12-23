@@ -1701,7 +1701,8 @@ const FC = (() => {
 
   // ---------------------------------------------------------------- doubles (the same picture twice)
   // A tiny "look" fingerprint (64-bit difference hash) of each photo, made when it is searched.
-  // Two photos of one client whose fingerprints are almost the same are the same picture:
+  // Two photos of one client whose fingerprints are almost the same may be the same picture (the
+  // real photo check decides, see findDoubles):
   // the older one is searched, the other is noted, and every copy says which it matches.
   async function lookHash(blob) {
     const b = await createImageBitmap(blob);
@@ -1958,27 +1959,85 @@ const FC = (() => {
     return best >= 0 && bd <= LIB_CLOSE ? { photo: L.ids[best], dist: bd } : null;
   }
   const hamming = (a, b) => { let n = 0; for (let i = 0; i < 16; i += 8) { let v = (parseInt(a.slice(i, i + 8), 16) ^ parseInt(b.slice(i, i + 8), 16)) >>> 0; while (v) { n += v & 1; v >>>= 1; } } return n; };
+  // 2026-12-23 (after Ben's manta rays, library and Sun photos counted as one photo): the small look
+  // alone never makes a double any more. A bright middle that fades to the sides gives nearly the same
+  // look for any picture. Now a photo is a double (left to its other version's search) only when
+  // the two files are the same file, or the real photo check said Same photo for the two (dblOk).
+  // A pair that only looks alike waits in "dblPend" for doublesStep below, and both photos stay in
+  // line to be searched meanwhile. That also puts back every double the look alone had made.
+  const DBL_TRIES = 4;                       // look-alikes checked for one photo before it counts as its own
   async function findDoubles() {
     // Photos get their "look" together with their fingerprint, so the fingerprint list holds
     // every photo that can be compared (a small part of a big library).
-    const all = (await tx('photos', 'readonly', o => o.index('hash').getAll())).filter(p => p.look && !p.gone);
-    const byClient = {};
-    for (const p of all) (byClient[p.client] = byClient[p.client] || []).push(p);
-    const changed = [];
-    for (const list of Object.values(byClient)) {
+    const all = (await tx('photos', 'readonly', o => o.index('hash').getAll())).filter(p => p.look && p.look.length === 16 && !p.gone);
+    const byClient = new Map(), breathe = breather();
+    for (const p of all) { const l = byClient.get(p.client); if (l) l.push(p); else byClient.set(p.client, [p]); }
+    const want = new Map(), pend = [];
+    for (const list of byClient.values()) {
       list.sort((a, b) => (a.order - b.order) || a.rel.localeCompare(b.rel));
-      for (let i = 0; i < list.length; i++) {
-        const p = list[i];
+      const mains = [], mainIds = new Set(), byHash = new Map();
+      for (const p of list) {
+        await breathe();
         if (p.notDouble) continue;
-        let main = null;
-        for (let j = 0; j < i; j++) if (!list[j].doubleOf && !list[j].notDouble && hamming(p.look, list[j].look) <= 5 && Math.abs((p.w / p.h) - (list[j].w / list[j].h)) < 0.35) { main = list[j]; break; }
-        const want = main ? main.id : null;
-        if ((p.doubleOf || null) !== want) { p.doubleOf = want; changed.push(p); }
+        const a = parseInt(p.look.slice(0, 8), 16) >>> 0, b = parseInt(p.look.slice(8), 16) >>> 0, shape = p.w && p.h ? p.w / p.h : 0;
+        let main = byHash.get(p.hash) || (mainIds.has(p.dblOk) ? p.dblOk : null);
+        const no = p.dblNo || [];
+        if (!main && no.length < DBL_TRIES) {
+          let near = null, bd = 6;
+          for (const m of mains) {
+            const d = bitsOf((m.a ^ a) >>> 0) + bitsOf((m.b ^ b) >>> 0);
+            if (d < bd && Math.abs(shape - m.shape) < 0.35 && !no.includes(m.id)) { bd = d; near = m.id; }
+          }
+          if (near) pend.push([p.id, near]);
+        }
+        if (!main) { mains.push({ id: p.id, a, b, shape }); mainIds.add(p.id); byHash.set(p.hash, p.id); }
+        if ((p.doubleOf || null) !== main) want.set(p.id, main);
       }
     }
-    await DB.putMany('photos', changed);
-    return changed.length;
+    // Read again just before saving: a search may have finished one of them meanwhile.
+    const put = [], ids = [...want.keys()];
+    let back = 0;
+    for (let i = 0; i < ids.length; i += 500) {
+      const part = (await DB.getMany('photos', ids.slice(i, i + 500))).filter(Boolean);
+      for (const p of part) { if (p.doubleOf && !want.get(p.id)) back++; p.doubleOf = want.get(p.id); put.push(p); }
+      await DB.putMany('photos', part);
+    }
+    await meta.set('dblPend', pend.slice(0, 20000));
+    if (back) stat('doubles.back', back);
+    if (put.length) { queueDirty(); COVER = null; COVER_DIRTY = true; }
+    return put.length;
   }
+  // The real photo check for photos that only look alike, a few at a time (runner.js). Uses the
+  // small previews kept on this computer, so nothing is read from Google Drive.
+  // check(photo, pics, blob) = PP_WATCH.matchPics. Returns { done, left }.
+  async function doublesStep(check, n = 6) {
+    return navigator.locks.request('pp-doubles', { ifAvailable: true }, async lock => {
+      const list = lock ? (await meta.get('dblPend').catch(() => null)) || [] : [];
+      if (!list.length) return { done: 0, left: 0 };
+      const part = list.slice(0, n), blobOf = async p => { const t = p.thumb || (p.th ? await pics.fresh(p.id) : ''); return /^data:image/.test(t) ? (await fetch(t)).blob() : null; };
+      let done = 0, more = false;
+      for (const [id, mainId] of part) {
+        const [p, m] = await DB.getMany('photos', [id, mainId]);
+        if (!p || !m || p.gone || m.gone || p.notDouble || p.doubleOf || m.doubleOf || (p.dblNo || []).includes(mainId)) { more = more || !!(p && m && m.doubleOf); continue; }
+        let r = null;
+        try { const [a, b] = [await blobOf(m), await blobOf(p)]; if (a && b) r = await check(m, [{ img: '', blob: b }], a); } catch (e) { /* no preview: both stay in line */ }
+        if (!r || !r.n) { stat('doubles.noCheck'); continue; }
+        const now = await DB.get('photos', id);
+        if (!now || now.notDouble || now.doubleOf) continue;
+        done++;
+        if (r.hit && r.hit.v === 'same') { now.dblOk = mainId; now.doubleOf = mainId; stat('doubles.same'); }
+        else { now.dblNo = [...(now.dblNo || []), mainId].slice(-DBL_TRIES); more = true; stat('doubles.notSame'); }
+        await DB.put('photos', now);
+      }
+      if (done) queueDirty(true);
+      const left = list.length - part.length;
+      await meta.set('dblPend', list.slice(part.length));
+      if (more) DBL_AGAIN = true;
+      if (!left && DBL_AGAIN) { DBL_AGAIN = false; await findDoubles(); return { done, left: ((await meta.get('dblPend')) || []).length }; }   // the next look-alike of a photo whose first one was another photo
+      return { done, left };
+    });
+  }
+  let DBL_AGAIN = false;
   async function doublesOf(photo) {
     const mainId = photo.doubleOf || photo.id;
     const all = await DB.by('photos', 'client', photo.client);
@@ -5279,7 +5338,7 @@ const FC = (() => {
 
   return { starPicks, starChange, TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, paperPhoto, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
-    regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
+    regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesStep, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine, mixGood, yearRates, goodYears, pauseSay, useState, AWAY_SEC,
     isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, embedFrom, picHost, ownHosting, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, ADULT_WHY, WALL_WHY, LIST_ADULT_WHY, LIST_GAMBLE_WHY, X_SUSP_WHY, X_DEL_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners, entsIn, siteCompany, siteAdName, readAdsTxt, coSure, cleanFacts, fixSiteNames, readSiteFacebook, ENT_V,
     countDrive, otherKind, backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };

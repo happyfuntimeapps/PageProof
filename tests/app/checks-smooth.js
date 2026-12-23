@@ -34,7 +34,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(await page.evaluate(id => document.querySelector('#drawer').dataset.for === id, ids[2]), 'The panel shows that copy');
 
   // 2. The panel keeps its scroll when a background redraw comes in (details filling in).
-  await page.evaluate(() => { const d = document.getElementById('dscroll'); d.scrollTop = 220; });
+  await page.evaluate(() => { ACTS.dtab('sum'); const d = document.getElementById('dscroll'); d.scrollTop = 120; });
   const sc0 = await page.evaluate(() => document.getElementById('dscroll').scrollTop);
   await page.evaluate(() => renderAuto()); await page.waitForTimeout(500);
   const sc1 = await page.evaluate(() => document.getElementById('dscroll').scrollTop);

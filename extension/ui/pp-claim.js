@@ -47,8 +47,7 @@ Object.assign(ACTS, {
     const c = clCur(); if (!c) return;
     state.portalFor = state.portalFor === c.id ? '' : c.id;
     await render(true);
-    const pc = document.getElementById('portalcard'), sc = document.getElementById('dscroll');
-    if (pc && sc) sc.scrollTop = Math.max(0, pc.offsetTop - 12);
+    ppPopTo('portalcard');
   },
   clnotviable: async () => {
     const c = clCur(); if (!c) return;

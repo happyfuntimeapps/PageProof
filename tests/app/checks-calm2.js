@@ -54,27 +54,14 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await page.evaluate(() => !!document.querySelector('.fwin select[data-v="fWhen"]') && !!document.querySelector('.fwin select[data-v="fMatch"]')), 'Filter holds the Found and Match choices');
   await page.click('.fltb'); await page.waitForTimeout(400);
 
-  // The copy panel.
+  // The copy window (its sizes and parts: checks-copypop.js).
   await page.locator('.frow[data-act="openrow"] .l3').first().click(); await page.waitForSelector('#drawer', { timeout: 10000 }); await page.waitForTimeout(900);
   const d = await page.evaluate(() => {
     const d = document.getElementById('drawer');
-    return {
-      tabs: [...d.querySelectorAll('.dtabs button')].map(b => b.textContent.replace(/\d+/g, '').trim()), facts: d.querySelectorAll('.factline .fchip').length,
-      caps: (d.querySelector('.calm-caps') || {}).textContent || '', kbd: d.querySelectorAll('.dfoot .kbd').length, ans: d.querySelectorAll('.dfoot [data-act="dverdict"]').length,
-      w: Math.round(d.getBoundingClientRect().width), grip: !!d.querySelector('#dgrip'), used: /How it.s used/.test(d.querySelector('.dpane[data-tab="sum"]').textContent),
-    };
+    return { labs: [...d.querySelectorAll('.pair .lab')].map(b => b.textContent).join('|'), ans: d.querySelectorAll('.dfoot [data-act="dverdict"]').length, used: /How it.s used/.test(d.querySelector('.dpane[data-tab="sum"]').textContent) };
   });
-  ok(d.tabs.join() === 'This copy,The site', 'The panel has two tabs: This copy, The site (Claim went in 4.115)');
-  ok(d.facts >= 2 && /Your client's/.test(d.caps) && /Theirs/.test(d.caps), `A line of facts sits under the pictures, which are named "Your client's" and "Theirs" (${d.facts} facts)`);
-  ok(d.ans >= 3 && d.kbd === 0 && !d.used, 'The answer buttons have no key letters on them, and "How it\'s used" is not repeated in the list');
-  // Drag the left edge to make the panel wider; it is remembered.
-  const g = await page.evaluate(() => { const r = document.getElementById('dgrip').getBoundingClientRect(); return [r.x + r.width / 2, r.y + 200]; });
-  await page.mouse.move(g[0], g[1]); await page.mouse.down(); await page.mouse.move(g[0] - 120, g[1], { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(500); await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished.catch(() => {}))));
-  const w2 = await page.evaluate(async () => ({ w: Math.round(document.getElementById('drawer').getBoundingClientRect().width), saved: (await chrome.storage.local.get('fcDrawerW')).fcDrawerW }));
-  ok(d.grip && w2.w >= d.w + 100 && w2.saved === w2.w, `Dragging the panel's left edge makes it wider and it is remembered (${d.w} to ${w2.w})`);
-  await page.reload(); await page.waitForSelector('.frow[data-act="openrow"]', { timeout: 30000 });
-  await page.locator('.frow[data-act="openrow"] .l3').first().click(); await page.waitForSelector('#drawer', { timeout: 10000 }); await page.waitForTimeout(600); await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished.catch(() => {}))));
-  ok(await page.evaluate(w => Math.abs(document.getElementById('drawer').getBoundingClientRect().width - w) <= 1, w2.w), 'The panel opens at that width next time');
+  ok(/Your client's/.test(d.labs) && /Theirs/.test(d.labs), `The pictures are named "Your client's" and "Theirs" (${d.labs})`);
+  ok(d.ans >= 3 && !d.used, 'The answers are at the bottom, and "How it\'s used" is not repeated in the list');
 
   // Grouped by client: the Client column is not repeated on the rows.
   await page.keyboard.press('Escape'); await page.evaluate(() => { state.open = null; state.fView = 'client'; return render(true); }); await page.waitForTimeout(700);

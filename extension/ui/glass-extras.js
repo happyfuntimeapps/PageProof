@@ -1,9 +1,8 @@
 // What the glass look adds besides its looks (2026-12-21, Ben's glass picks, part 2).
-//   21 the list steps back while a copy's panel is open (glass.css: #view:has(> #drawer))
 //   22 the wallpaper's corner glows amber or red when something needs you (newlook.js sets data-glstat)
 //   23 filtered to one client: the wallpaper takes that client's colour, with a "Working in" chip
 //   24 drop a file anywhere in PageProof: frosted targets for each tool
-//   26 "Who's behind this site" peeks in beside the copy panel instead of leaving the list
+//   26 "Who's behind this site" peeks in over the right half of the copy window instead of leaving the list
 //   28 a jump rail on the right edge of All copies: one mark per client, red where strong claims are
 //   29 the Stolen steps and "Stop searching" open beside the button you pressed
 //   33 the copy panel slides in (glass.css; only the first time it opens, not on every copy)
@@ -109,7 +108,7 @@ const PP_GLASS = (() => {
   addEventListener('scroll', () => { if (!railRaf) railRaf = requestAnimationFrame(() => { railRaf = 0; railThumb(); }); }, { passive: true });
   addEventListener('resize', () => { clearTimeout(railT); railT = setTimeout(rail, 200); });
 
-  // ------------------------------------------------------------ 33 the panel slides in once
+  // ------------------------------------------------------------ 33 the copy window eases in once
   let hadDrawer = false;
   function drawerWatch() {
     const d = view.querySelector(':scope > #drawer');
@@ -199,8 +198,6 @@ const PP_GLASS = (() => {
     peek.innerHTML = `<div class="glp-h"><b>Who's behind this site</b><span class="sp"></span><a class="btn sm" href="#who" data-act="glpeekfull">Open the full page</a><button class="btn sm icon" data-act="glpeekclose" aria-label="Close">✕</button></div><div class="glp-b">${html}</div>`;
     peek.dataset.h = html;
     document.body.appendChild(peek);
-    const d = document.getElementById('drawer');
-    if (d) peek.style.right = (innerWidth - d.getBoundingClientRect().left + 12) + 'px';
     if (glassOn() && motionOK()) { peek.classList.add('gl-enter'); setTimeout(() => peek && peek.classList.remove('gl-enter'), 260); }
     return true;
   }
