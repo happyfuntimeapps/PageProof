@@ -22,7 +22,8 @@ const alpha = c => { const m = /rgba?\(([^)]+)\)/.exec(c || ''); if (!m) return 
   const looks = await page.evaluate(() => {
     const bg = s => { const e = document.querySelector(s); return e ? getComputedStyle(e).backgroundColor : null; };
     window.scrollTo(0, 900);
-    return { top: bg('.top'), row: bg('.frow.crow'), hdr: bg('.crow.calmhdr'), body: getComputedStyle(document.body).backgroundImage.includes('radial-gradient'),
+    return { top: bg('.top'), row: bg('.sbox'),   /* (since 2026-12-23 the solid part is the site's box around its rows) */
+      hdr: bg('.crow.calmhdr'), body: getComputedStyle(document.body).backgroundImage.includes('radial-gradient'),
       backdrop: [...document.querySelectorAll('*')].filter(e => { const b = getComputedStyle(e).backdropFilter; return b && b !== 'none'; }).length };
   });
   ok(looks.body, 'the page sits on the wallpaper');
