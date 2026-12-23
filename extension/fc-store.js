@@ -2235,18 +2235,20 @@ const FC = (() => {
   const QUEUE_SOFT_MS = 10 * 60000;
   // quiet = only this page's list. Otherwise every page rebuilds its list (flags, clients or
   // folders changed).
+  let LINE_N = 0;           // goes up when the list is thrown away, so one being made then is not kept
+  function dropLine() { QUEUE = null; LINE_N++; }
   function queueDirty(quiet) {
     if (quiet) { if (QUEUE && !QUEUE_SOFT) QUEUE_SOFT = Date.now(); heavyTell('queueDirty', true); return; }
-    QUEUE = null; heavyTell('resetQueue'); api.storage.local.set({ fcQueueDirty: Date.now() }).catch(() => {});
+    dropLine(); heavyTell('resetQueue'); api.storage.local.set({ fcQueueDirty: Date.now() }).catch(() => {});
   }
-  function resetQueue() { QUEUE = null; heavyTell('resetQueue'); }
+  function resetQueue() { dropLine(); heavyTell('resetQueue'); }
   const queueOld = () => !QUEUE || Date.now() - QUEUE_AT > 3600000 || (QUEUE_SOFT && Date.now() - QUEUE_SOFT > QUEUE_SOFT_MS);
   // Searched at least once (a photo that could not be opened does not count).
   const searchedOnce = p => (p.searches || 0) > 0 || (!!p.lastSearched && !p.unreadable);
   // Can never be searched as it is: POOL photos, and files that would not open.
   const cantSearch = p => isPool(p.name) || !!p.unreadable;
   async function buildQueue() {
-    const t0 = Date.now();
+    const t0 = Date.now(), n0 = LINE_N;
     QUEUE_SOFT = 0;
     try { BN_SOON = new Set(Object.keys((await api.storage.local.get('bnSoon')).bnSoon || {})); } catch (e) { /* none */ }
     const clients = new Map((await DB.all('clients')).map(c => [c.name, c]));
@@ -2309,6 +2311,7 @@ const FC = (() => {
     QUICKED = quicked; REST_Q = restQ;
     api.storage.local.set({ fcShoots: { at: Date.now(), total: allShoots.size, looked: looked.size } }).catch(() => {});
     perf('searchLine', Date.now() - t0, nAll);
+    if (n0 !== LINE_N) QUEUE = null;      // something changed meanwhile: used this once, then made again
     return out;
   }
   // The never-searched line: ★ priority clients first, then the clients take turns (one photo
@@ -2605,12 +2608,14 @@ const FC = (() => {
     return out;
   }
   async function pickLine(n = 1, skip = new Set(), opts = {}) {
-    if (queueOld()) await buildQueue();
     const k = await keep();
     const share = [2, 3, 4].includes(k.firstShare) ? k.firstShare : 3;
     // Keep searching (one photo at a time) remembers whose turn it is between photos.
     const solo = opts.solo != null ? opts.solo : n === 1 && !opts.first;
     let turn = solo ? ((await api.storage.local.get('fcFirstTurn')).fcFirstTurn || 0) : 0;
+    // The list is held in a variable of its own from here on (2026-12-23): a change elsewhere can throw
+    // QUEUE away at any await, and picking from it then failed ("null, reading 'length'").
+    const line = queueOld() ? await buildQueue() : QUEUE;
     const used = new Set(skip);
     let qi = 0, fi = 0;
     // 4.42 per-site lanes: Yandex and Bing's extra photos are re-searches only (photos searched
@@ -2620,7 +2625,7 @@ const FC = (() => {
     if (opts.quick) {
       const ids = [];
       // Google resting or off: ⚑ High priority photos (and "Try again") are not left waiting.
-      if (opts.high) for (const q of QUEUE) { if (ids.length >= n || q.tier > 0) break; if (!used.has(q.id)) { ids.push(q.id); used.add(q.id); } }
+      if (opts.high) for (const q of line) { if (ids.length >= n || q.tier > 0) break; if (!used.has(q.id)) { ids.push(q.id); used.add(q.id); } }
       for (const id of FIRST) { if (ids.length >= n) break; if (!used.has(id) && !QUICKED.has(id)) { ids.push(id); used.add(id); } }
       // Smart big shoots safety net: every 4th quick look (once the never-searched are done) goes to
       // a resting frame whose yearly look is due.
@@ -2630,10 +2635,10 @@ const FC = (() => {
     }
     if (opts.repeat) {
       const ids = [];
-      for (const q of QUEUE) { if (ids.length >= n) break; if (q.tier > 0 && q.last && !used.has(q.id)) { ids.push(q.id); used.add(q.id); } }
+      for (const q of line) { if (ids.length >= n) break; if (q.tier > 0 && q.last && !used.has(q.id)) { ids.push(q.id); used.add(q.id); } }
       return (await DB.getMany('photos', ids)).filter(Boolean);
     }
-    const nq = () => { while (qi < QUEUE.length && used.has(QUEUE[qi].id)) qi++; return QUEUE[qi]; };
+    const nq = () => { while (qi < line.length && used.has(line[qi].id)) qi++; return line[qi]; };
     const nf = () => { while (fi < FIRST.length && used.has(FIRST[fi])) fi++; return FIRST[fi]; };
     let hi = 0;
     const nh = () => { while (hi < HOT.length && used.has(HOT[hi])) hi++; return HOT[hi]; };

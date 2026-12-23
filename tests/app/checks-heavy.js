@@ -118,6 +118,24 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   });
   ok(ph.kept && ph.fresh === 'renamed-just-now.jpg', 'a change elsewhere keeps the photos page as it is until the fresh list is in (' + JSON.stringify(ph) + ')');
 
+  // 5c. The search line thrown away while a photo is being picked from it (2026-12-23). Keep searching
+  // failed with "Cannot read properties of null (reading 'length')" and lost that turn.
+  const race = await page.evaluate(async () => {
+    globalThis.PP_HEAVY_FROM = Infinity;
+    const L = chrome.storage.local, get = L.get, o = { errs: [], empty: 0, hit: 0 };
+    // Thrown away at the moments the pick waits: whose turn it is, and while the line is being made.
+    for (const key of ['fcFirstTurn', 'bnSoon', 'fcKeep']) for (const opts of [{}, { repeat: true }, { quick: true, high: true }]) {
+      FC.resetQueue(); if (key === 'fcFirstTurn') await FC.next(1);
+      L.get = function (k, ...r) { const v = get.call(L, k, ...r); return JSON.stringify(k || '').includes(key) && v && v.then ? v.then(x => { o.hit++; FC.resetQueue(); return x; }) : v; };
+      try { if (!(await FC.next(1, new Set(), opts)).length && !opts.repeat) o.empty++; } catch (e) { o.errs.push(key + ': ' + e.message); }
+      L.get = get;
+    }
+    // And at any other moment.
+    for (let i = 0; i < 60; i++) { if (i % 5 === 0) FC.resetQueue(); const t = setTimeout(() => FC.resetQueue(), i % 12); try { if (!(await FC.next(1)).length) o.empty++; } catch (e) { o.errs.push(e.message); } clearTimeout(t); }
+    return o;
+  });
+  ok(race.hit >= 3 && !race.errs.length && !race.empty, 'a photo is still picked when the search line is thrown away meanwhile (' + JSON.stringify(race).slice(0, 300) + ')');
+
   // 6. Pictures shrunk beside the page come out the same.
   const pic = await page.evaluate(async () => {
     const c = new OffscreenCanvas(1500, 900), x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 1500, 900); g.addColorStop(0, '#123'); g.addColorStop(0.5, '#fa3'); g.addColorStop(1, '#28f'); x.fillStyle = g; x.fillRect(0, 0, 1500, 900); x.fillStyle = '#fff'; x.fillRect(200, 100, 300, 500);
