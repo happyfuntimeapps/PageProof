@@ -67,27 +67,6 @@ function htBase(xs) { const was = state.htShow; state.htShow = true; try { retur
 function htCounts(base) { const m = new Map(); for (const c of base) for (const n of htTags(c)) m.set(n, (m.get(n) || 0) + 1); return m; }
 const htChip = n => `<span class="tag ${HT_COL[n] || 'grey'}" style="font-size:12px">${esc(n)}</span>`;
 
-// Pick 1 + 7: the Hide tags button beside Filters, a tick for each tag found on this tab.
-function htButton(base) {
-  const tab = state.fTab === 'social' ? 'social' : 'web', on = htList(tab), cnt = htCounts(base);
-  const names = HT_TAGS.map(t => t[0]).filter(n => cnt.get(n) || on.includes(n));
-  const eye = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A10 10 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-2.2 3.1M6.6 6.6C4 8.3 2.5 12 2.5 12s3.5 7 9.5 7a9.8 9.8 0 0 0 5.4-1.6"/></svg>';
-  return `<details class="ddw right htw" data-dd="hidetags"><summary class="ddb cmd${on.length ? ' chosen' : ''}" title="Hide copies that carry a tag">${eye}Hide tags${on.length ? ` <b class="num">${on.length}</b> <span class="ddx" role="button" tabindex="0" data-act="htclear" title="Show everything again" aria-label="Stop hiding tags">✕</span>` : ' <span class="caret" aria-hidden="true">▾</span>'}</summary>
-    <div class="ddm htmenu" role="menu"><small class="ddh">Hide copies tagged</small>
-    ${names.length ? names.map(n => `<label><input type="checkbox" data-act="htag" data-v="${esc(n)}" ${on.includes(n) ? 'checked' : ''}>${htChip(n)}<span class="htn num">${(cnt.get(n) || 0).toLocaleString()}</span></label>`).join('') : '<span class="faint" style="font-size:13px;padding:6px 10px">No copies here carry a tag.</span>'}
-    <div class="htft"><label><input type="checkbox" data-act="htkeep" ${state.htKeep ? 'checked' : ''}>Keep hiding these next time</label></div>
-    <div class="htft"><button class="btn sm" data-act="htclear"${on.length ? '' : ' disabled'}>Show everything</button><span class="faint" style="font-size:12px">Stolen copies always show. Nothing is answered or deleted.</span></div></div></details>`;
-}
-// Pick 2: one line under the quick filters saying what is hidden.
-function htLine(base) {
-  const tab = state.fTab === 'social' ? 'social' : 'web', on = htList(tab);
-  if (!on.length) return '';
-  const n = base.filter(c => c.status !== 'stolen' && htTags(c).some(t => on.includes(t))).length;
-  if (!n) return '';   // picks 2026-12-17 (2): no line about hiding nothing (the button still shows a tag is ticked)
-  const chips = on.map(htChip).join(' ');
-  if (state.htShow) return `<div class="ctryline htline" role="status"><span class="ctrydot" aria-hidden="true" style="background:var(--accent)"></span><span>Showing <b class="num">${plural(n, 'copy', 'copies')}</b> tagged ${chips} that you hide.</span><button class="linkbtn" data-act="htshow" data-v="0">Hide them again</button><button class="linkbtn" data-act="htclear">Stop hiding</button></div>`;
-  return `<div class="ctryline htline" role="status"><span class="ctrydot" aria-hidden="true" style="background:var(--accent)"></span><span>Hiding <b class="num">${plural(n, 'copy', 'copies')}</b> tagged ${chips}.</span><button class="linkbtn" data-act="htshow" data-v="1">Show them</button><button class="linkbtn" data-act="htclear">Stop hiding</button></div>`;
-}
 // Pick 6: the line on One at a time.
 function htReviewLine(q0) {
   const n = q0.filter(c => htList(htTab(c)).length && htTags(c).some(t => htList(htTab(c)).includes(t))).length;
@@ -121,7 +100,6 @@ function htStash() {
     return api.storage.local.set({ fcHtOut: { ids, at: Date.now() } }).then(() => { if (typeof ppBadges === 'function') ppBadges(); });
   }).catch(() => { if (first) HT_OUT_WAS = null; });
 }
-const htReopen = () => { const d = document.querySelector('[data-dd="hidetags"]'); if (d) d.open = true; };
 // Pick 3: a small menu by a clicked row tag.
 function htPopClose() { const p = document.getElementById('htpop'); if (p) p.remove(); document.removeEventListener('keydown', htPopKey, true); document.removeEventListener('pointerdown', htPopOut, true); }
 function htPopKey(e) { if (e.key === 'Escape') { e.stopPropagation(); htPopClose(); } }
@@ -148,8 +126,8 @@ function htPop(name, el) {
   setTimeout(() => document.addEventListener('pointerdown', htPopOut, true), 0);
 }
 Object.assign(ACTS, {
-  htag: async (v, el) => { await htLoad(); htSet(state.fTab === 'social' ? 'social' : 'web', v, !!el.checked); await render(true); htReopen(); },
-  htkeep: async (v, el) => { await htLoad(); state.htKeep = !!el.checked; htSave(); await render(true); htReopen(); },
+  htag: async (v, el) => { await htLoad(); htSet(state.fTab === 'social' ? 'social' : 'web', v, !!el.checked); render(true); },
+  htkeep: async (v, el) => { await htLoad(); state.htKeep = !!el.checked; htSave(); render(true); },
   htclear: async () => { await htLoad(); const tab = state.shown === 'review' ? null : state.fTab === 'social' ? 'social' : 'web';
     state.hideTags = tab ? Object.assign({}, state.hideTags, { [tab]: [] }) : { web: [], social: [] }; state.htShow = false; htSave(); render(true); },
   htshow: v => { state.htShow = v === '1'; render(true); },
