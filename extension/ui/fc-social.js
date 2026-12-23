@@ -605,10 +605,11 @@ function readPostInTab() {
 // The row's first line on the Social media tab: the account leads.
 function socLine(c) {
   const a = c.acct;
-  return `<div class="l1 soc">${platBadge(c)}${a ? acctHtml(a) : '<b class="nofind">Account not found yet</b>'}<span class="pkind">${esc(postWord(c))}</span>${c.status !== 'new' ? tagFor(c) : ''}${typeof clRowTag === 'function' ? clRowTag(c) : ''}${typeof limTag === 'function' ? limTag(c) : ''}${rpTags(c)}${typeof ppFrameTag === 'function' ? ppFrameTag(c) : ''}
+  const tags = `${c.status !== 'new' && !oneLine() ? tagFor(c) : ''}${typeof clRowTag === 'function' ? clRowTag(c) : ''}${typeof limTag === 'function' ? limTag(c) : ''}${rpTags(c)}${typeof ppFrameTag === 'function' ? ppFrameTag(c) : ''}
     ${a && c.repeat && c.status === 'new' ? `<span class="tag bad" title="You marked this account stolen before">Marked stolen ${c.repeat === 1 ? 'once' : c.repeat + ' times'} before</span>` : ''}
     ${a ? acctBadges(c) : ''}
-    ${!a ? `<button class="btn sm ghost setacct" data-act="openacct" data-v="${esc(c.id)}">Set account</button>` : a.sure === 'likely' ? '<span class="tag warn" title="Read from the page\'s text. Check it once.">Account: likely</span>' : ''}${sigIcons(c)}${typeof rmTag === 'function' ? rmTag(c) : ''}</div>`;
+    ${!a ? `<button class="btn sm ghost setacct" data-act="openacct" data-v="${esc(c.id)}">Set account</button>` : a.sure === 'likely' ? '<span class="tag warn" title="Read from the page\'s text. Check it once.">Account: likely</span>' : ''}${sigIcons(c)}${typeof rmTag === 'function' ? rmTag(c) : ''}`.trim();
+  return `<div class="l1 soc${tags ? '' : ' notag'}"><span class="l1n">${platBadge(c)}${a ? acctHtml(a) : '<b class="nofind">Account not found yet</b>'}<span class="pkind">${esc(postWord(c))}</span></span><span class="l1t">${tags}</span></div>`;
 }
 // Websites tab: a website showing an embedded social post names the account.
 const embedTag = c => c.pf && Array.isArray(c.pf.embeds) && c.pf.embeds.length ? `<span class="tag grey" title="${esc(c.pf.embeds.map(e => e.handle).join(', '))}">Embedded post by ${esc(c.pf.embeds[0].handle)}${c.pf.embeds.length > 1 ? ' +' + (c.pf.embeds.length - 1) : ''}</span>` : '';
