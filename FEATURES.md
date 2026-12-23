@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.170.1** (23 Dec 2026).
+Last updated: version **4.171.0** (23 Dec 2026).
 
 ---
 
@@ -325,6 +325,8 @@ Last updated: version **4.170.1** (23 Dec 2026).
 - **Short rows for answered copies.** Stolen, Licensed and Removed show one short line per copy (Row size Large brings the big rows back). (4.167)
 - **Whole pictures in the list.** The small photos are shown whole, so you can see at a glance that a copy is cropped. (4.167)
 - **The copy window.** Click a row and the copy opens in a window in the middle of the screen, sized to your screen: both pictures with a magnifier at the same spot, "See it on their website", the registration or application number, the picture's own link, and the answers at the bottom. (4.170)
+- **All copies, simpler.** Four tabs, one Filter window (Show only, Leave out, Narrow down, Set up once), one View window (Group, Sort, Row size, Columns, Download) and one "left out" note with a Show button for each kind. (4.171)
+- **One box per site.** The site's name, warnings, owner and one ••• button stand once beside its copies, headline first. Usual order under each client: stolen before, best matches, then A to Z. Several of your photos on one page: the headline, the link and Stolen all, Licensed all, Remove all stand once over them. (4.171)
 
 ## 6. Social media accounts
 
@@ -398,6 +400,7 @@ Last updated: version **4.170.1** (23 Dec 2026).
 - **Fits a laptop.** Home, One at a time and the menu rearrange themselves on a smaller screen, so nothing is squeezed or off the bottom. (4.162)
 - **What's new by day.** Every change under its day and version, with a box to find one. (4.162)
 - **Helpers you haven't switched on.** Settings › Health lists the ones not in use, one step away, with Not for us. (4.165)
+- **The menu folds away.** On every page the menu on the left is a strip of icons until you point at it; a pin keeps it open on this computer. (4.171)
 
 ## 9. Safety nets
 
@@ -868,3 +871,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.169.3 | 23 Dec | Fix: "In two clients' folders" box removed; photos it left out are searched again; Status menu opens on top of the page |
 | 4.170 | 23 Dec | Copy details in a window in the middle, with a magnifier on both photos |
 | 4.170.1 | 23 Dec | Fix: Doubles, Credit search and Watching use the full photo check; wrongly skipped photos are back in line |
+| 4.171 | 23 Dec | All copies simpler (one Filter, one View, a box per site, new order), the menu on the left folds away |

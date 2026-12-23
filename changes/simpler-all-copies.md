@@ -1,7 +1,0 @@
-type: new
-title: All copies, much simpler, and a menu that folds away
-news: The top of All copies now has four tabs (New, Check later, Stolen, More), one Filter button, one View button and one note that says how many copies are left out, with See to show them. Each site stands in one box: its name, warnings and owner once on the left, its copies beside it with the headline first. Under each client, sites with stolen copies before come first, then the best matches, then everything else A to Z, unless you pick another sort in View. The menu on the left folds to a strip of icons on every page and opens when you point at it. Press the pin to keep it open. The colored bar on the right no longer covers the list and is as tall as the list.
-timeline: All copies simpler (one Filter, one View, a box per site, new order), the menu on the left folds away
-feature 5: **All copies, simpler.** Four tabs, one Filter window (Show only, Leave out, Narrow down, Set up once), one View window (Group, Sort, Row size, Columns, Download) and one "left out" note with a Show button for each kind.
-feature 5: **One box per site.** The site's name, warnings, owner and one ••• button stand once beside its copies, headline first. Usual order under each client: stolen before, best matches, then A to Z. Several of your photos on one page: the headline, the link and Stolen all, Licensed all, Remove all stand once over them.
-feature 8: **The menu folds away.** On every page the menu on the left is a strip of icons until you point at it; a pin keeps it open on this computer.
