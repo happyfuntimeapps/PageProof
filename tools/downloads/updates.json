@@ -1,6 +1,16 @@
 {
- "latest": "4.170.0",
+ "latest": "4.170.1",
  "versions": [
+  {
+   "v": "4.170.1",
+   "day": "23 Dec 2026",
+   "items": [
+    [
+     "Look-alike photos are no longer skipped or matched by mistake",
+     "PageProof used a quick look to spot doubles in a client's folder, and to add copies from Credit search and Watching. Photos that only looked alike could be skipped, or listed as copies. Now the full photo check decides. Photos skipped before are back in line to be searched, and real doubles are found again in the background, slowly while you use your PC."
+    ]
+   ]
+  },
   {
    "v": "4.170.0",
    "day": "23 Dec 2026",
@@ -460,16 +470,6 @@
     [
      "All copies opens quickly again",
      "Since 4.152, All copies could take a minute or two to open, because it went back over every new copy's page to look for adult sites and opened your client's photo from Google Drive again for each one. Now it only reads the pages again (your photo is not opened for copies it already checked), and only after the page has been open for 20 seconds, so opening the list is never held up."
-    ]
-   ]
-  },
-  {
-   "v": "4.153.1",
-   "day": "16 Dec 2026",
-   "items": [
-    [
-     "Approve takes all of that site's copies off the list at once",
-     "Approving a site or a social account (for one client or for every client) now takes all its New copies off the list the moment you click, not just the one you were looking at. Before, a social account's other posts stayed on the list until you left the page and came back."
     ]
    ]
   }

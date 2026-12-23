@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.170.0** (23 Dec 2026).
+Last updated: version **4.170.1** (23 Dec 2026).
 
 ---
 
@@ -514,6 +514,7 @@ Last updated: version **4.170.0** (23 Dec 2026).
 - **Google's ad list is checked before it is used.** A cut off or far too small download is refused and the last good list kept; Health warns when downloads keep failing, and Stats counts how many sites got a name. (4.166)
 - **Quicker pages and answers.** The list is read again once after you stop answering, not after every answer. Big jobs in Keep searching pause many times a second so the page you are on keeps working. The support details and the stats file say how quick pages and answers really are. (4.167.1)
 - **One status light.** The top right of every page says "All working", or names what needs you with its button. Press it for Google Drive, Keep searching and Search sites. (4.169)
+- **Look-alikes get the full photo check.** A photo only counts as a double, and Credit search and Watching only add a copy, after the full photo check. A page that can't be checked because Google Drive is away is tried once more. (4.170.1)
 
 ---
 
@@ -866,3 +867,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.169.2 | 23 Dec | Fix: Remove no longer asks why |
 | 4.169.3 | 23 Dec | Fix: "In two clients' folders" box removed; photos it left out are searched again; Status menu opens on top of the page |
 | 4.170 | 23 Dec | Copy details in a window in the middle, with a magnifier on both photos |
+| 4.170.1 | 23 Dec | Fix: Doubles, Credit search and Watching use the full photo check; wrongly skipped photos are back in line |
