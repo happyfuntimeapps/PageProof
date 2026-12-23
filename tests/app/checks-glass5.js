@@ -51,6 +51,16 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('keep');
   const z = await fade('.kt2.kzero .l, .kt2.kzero .s');
   ok(z.length > 1 && z.every(o => o === 1), 'the words on a zero tile are not faded');
+  // Settings: nothing slides over the top bar while scrolling (the Dec 17 rule)
+  for (const h of ['settings', 'health']) {
+    await go(h); await page.mouse.move(900, 400); await page.mouse.wheel(0, 90); await page.waitForTimeout(500);
+    const over = await page.evaluate(() => { const t = document.querySelector('.top').getBoundingClientRect(), o = new Set(); for (let x = t.left + 5; x < t.right; x += 15) for (const y of [t.top + 20, t.top + 40]) { const e = document.elementFromPoint(x, y); if (e && !e.closest('.top') && !e.closest('#side')) o.add(e.className || e.tagName); } return { y: scrollY, o: [...o] }; });
+    ok(over.y > 20 && !over.o.length, h + ': nothing slides over the top bar while scrolling' + (over.o.length ? ' NOT: ' + over.o.slice(0, 4).join(', ') : ''));
+  }
+  // Drop a file: every tool has its picture
+  await go('home');
+  const ic = await page.evaluate(() => { const d = new DataTransfer(); d.items.add(new File([new Uint8Array(9)], 'photo.jpg', { type: 'image/jpeg' })); window.dispatchEvent(new DragEvent('dragenter', { dataTransfer: d, bubbles: true })); return [...document.querySelectorAll('.gld-t')].map(t => !!t.querySelector('.ksq svg')); });
+  ok(ic.length >= 5 && ic.every(Boolean), 'every tool on the drop screen has its picture (' + ic.length + ')');
   await go('clients');
   const off = await fade('.clr2.off .cname b, .clr2.off > .num');
   ok(off.length > 1 && off.every(o => o === 1), 'a paused client\'s name and numbers are not faded');

@@ -1901,7 +1901,7 @@ a.sx-row:hover,button.sx-row:hover,.sx-det>summary:hover{background:color-mix(in
 .sx-steps .kbtn{margin-top:6px}
 .sx-page a.btn.kbtn{color:var(--ink);text-decoration:none}.sx-page a.btn.primary.kbtn{color:var(--accent-ink,#fff)}
 .sx-pick:focus-visible,.sx-seg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.sx-head{gap:24px;position:relative;z-index:6}
+.sx-head{gap:24px;position:relative;z-index:4}   /* under the top bar (5): at 6 it slid over the search box and Capture while scrolling */
 .sx-head h1{font-size:28px}
 .sx-page{display:flex;flex-direction:column;gap:20px;padding-bottom:40px}
 .sx-cols{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start}

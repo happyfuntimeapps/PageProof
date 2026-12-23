@@ -124,7 +124,7 @@ const PP_GLASS = (() => {
     .observe(document.body, { childList: true });
 
   // ------------------------------------------------------------ 24 drop a file anywhere
-  const DROP_TOOLS = () => (typeof PP_TOOL_LIST !== 'undefined' ? PP_TOOL_LIST : []).map(t => ({ k: t[0], name: t[1], takes: t[3], col: t[4] }));
+  const DROP_TOOLS = () => (typeof PP_TOOL_LIST !== 'undefined' ? PP_TOOL_LIST : []).map(t => ({ k: t[0], name: t[1], takes: t[3], col: t[4], i: t[5] }));
   let drop = null, depth = 0;
   const hasFiles = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
   const dropHere = () => !['tools', 'search', 'setup', 'connect', 'reconnect'].includes(route()) && !(typeof FRAMES !== 'undefined' && FRAMES[route()]);
@@ -140,7 +140,7 @@ const PP_GLASS = (() => {
     const g = guess(e), ic = typeof TLI !== 'undefined' ? TLI : {};
     drop = document.createElement('div'); drop.className = 'gl-drop'; drop.setAttribute('role', 'dialog'); drop.setAttribute('aria-label', 'Drop a file on a tool');
     drop.innerHTML = `<div class="gld-in"><b class="gld-h">Drop it on a tool</b><span class="gld-s">Your file is never changed. Drop it anywhere else and PageProof picks the tool for you.</span>
-      <div class="gld-ts">${DROP_TOOLS().map(t => `<div class="gld-t${t.k === g ? ' hint' : ''}" data-tool="${t.k}"><span class="ksq" style="--c:${t.col};width:52px;height:52px">${ic[t.k] || ''}</span><b>${esc(t.name)}</b><span>${esc(t.takes)}</span></div>`).join('')}</div></div>`;
+      <div class="gld-ts">${DROP_TOOLS().map(t => `<div class="gld-t${t.k === g ? ' hint' : ''}" data-tool="${t.k}"><span class="ksq" style="--c:${t.col};width:52px;height:52px">${ic[t.i] || ''}</span><b>${esc(t.name)}</b><span>${esc(t.takes)}</span></div>`).join('')}</div></div>`;
     document.body.appendChild(drop);
   }
   const hideDrop = () => { depth = 0; if (drop) { drop.remove(); drop = null; } };
