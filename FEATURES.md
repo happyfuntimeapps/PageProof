@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.174.0** (23 Dec 2026).
+Last updated: version **4.174.1** (23 Dec 2026).
 
 ---
 
@@ -517,6 +517,9 @@ Last updated: version **4.174.0** (23 Dec 2026).
 - **One status light.** The top right of every page says "All working", or names what needs you with its button. Press it for Google Drive, Keep searching and Search sites. (4.169)
 - **Look-alikes get the full photo check.** A photo only counts as a double, and Credit search and Watching only add a copy, after the full photo check. A page that can't be checked because Google Drive is away is tried once more. (4.170.1)
 - **Clients and photos opens at once.** The list shows first with last time's numbers, and fresh ones are filled in when they are counted, also with 500,000 photos. (4.172)
+- **Starts again by itself.** When Keep searching or a big search gets no answer for a long time, it starts again (or lets a stuck search go) and notes it for Claude. (4.174.1)
+- **No list change is lost.** Hide, Approve, Remove and Stolen before changes wait until they are really in your Documents folder, and an empty or locked file never empties a list. (4.174.1)
+- **Fuller backups are kept.** After a reinstall, the old backup in Documents is kept beside the new one instead of being written over. (4.174.1)
 
 ---
 
@@ -874,3 +877,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.172 | 23 Dec | Remove and put back clients; Clients and photos opens at once |
 | 4.173 | 23 Dec | One at a time removed, the Maybe pile moved into All copies |
 | 4.174 | 23 Dec | Copy window fills the screen, photos much bigger, cut off part no longer shown |
+| 4.174.1 | 23 Dec | Fix: Stability check: searches restart by themselves, no list change is lost, honest backup light |
