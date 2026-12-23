@@ -1,6 +1,16 @@
 {
- "latest": "4.174.4",
+ "latest": "4.174.5",
  "versions": [
+  {
+   "v": "4.174.5",
+   "day": "23 Dec 2026",
+   "items": [
+    [
+     "Photos are no longer skipped by mistake",
+     "A photo was put on the Skipped photos list as \"moved or deleted\" when Google Drive said once that it wasn't there. PageProof now looks a second time and checks the folder's own list first. A skipped photo that is still in its folder, or was moved to another one, goes back to the line by itself. PageProof looks for the skipped ones again every work day. A photo Google Drive shows but Windows can't open (its folder address is too long) now says so."
+    ]
+   ]
+  },
   {
    "v": "4.174.4",
    "day": "23 Dec 2026",
@@ -464,16 +474,6 @@
     [
      "One odd Google page no longer rests Google",
      "Google sometimes loses the picture mid-search and shows \"Image not found\". PageProof read that as Google limiting you: it rested Google for 20 minutes and slowed the pace. PageProof now knows that page. And as a permanent guard, one blank Google page of any kind never rests Google or slows the pace: that photo is simply searched again later and the page is saved to your problems folder. Only two blank pages in a row count as Google limiting."
-    ]
-   ]
-  },
-  {
-   "v": "4.157.0",
-   "day": "17 Dec 2026",
-   "items": [
-    [
-     "Five small improvements from the bug hunts",
-     "Five things you picked. The New copies number in the menu, on the Websites tab, in the pop-up and on Home now counts what the list shows, so copies you hide with Hide tags no longer inflate it. The \"Hiding 0 copies\" line is gone when the ticked tag hides nothing on that tab. \"Make the video\" and \"Make all 3 for me\" no longer save a Compare video when PageProof could not line the two pictures up: the question box says so and Compare stays open so you can line them up by hand. The update bar now turns yellow after 3 days behind instead of 3 updates behind, and says how many updates are waiting. The Stolen questions show each button's key: Enter, Y for Yes, A for Make all 3, Esc for Cancel."
     ]
    ]
   }
