@@ -111,6 +111,22 @@ async function libFullTick(k) {
   } catch (e) { S.fullNext = Date.now() + 15 * 60000; console.warn('PageProof whole library check (full read):', e); }
   finally { S.fullBusy = false; }
 }
+// Photos of one client that only look alike (2026-12-23): the real photo check says if they are the same
+// photo, from the small previews on this computer. 6 pairs every 20 seconds, 2 a minute while you
+// use the PC, and an hour off when none are left. They are in line to be searched meanwhile.
+S.dblNext = 0; S.dblBusy = false;
+async function dblTick() {
+  if (S.dblBusy || Date.now() < S.dblNext || typeof PP_WATCH === 'undefined') return;
+  S.dblBusy = true;
+  try {
+    const use = await ppGentle().catch(() => null), gentle = !!(use && use.gentle);
+    // One time after the update: the old doubles, made by the look alone, go back in line now.
+    if (!(await FC.meta.get('dblCheck'))) { await FC.findDoubles(); await FC.meta.set('dblCheck', new Date().toISOString()); }
+    const r = await FC.doublesStep(PP_WATCH.matchPics, gentle ? 2 : 6);
+    S.dblNext = Date.now() + (!r.left ? 3600000 : gentle ? 60000 : 20000);
+  } catch (e) { S.dblNext = Date.now() + 10 * 60000; console.warn('PageProof doubles check:', e); }
+  finally { S.dblBusy = false; }
+}
 async function libTick(k) {
   if (k.libCheck === false || S.libBusy || Date.now() < S.libNext) return;
   S.libBusy = true;
@@ -362,6 +378,7 @@ async function step() {
   if (busy) return status(S.jobs.length ? 'running' : 'busy', S.jobs.length ? runningText(tally) : busy + ', so PageProof is waiting. It carries on when the computer calms down.', { current: firstCurrent() });
   libTick(k);
   libFullTick(k);
+  dblTick();
   const rest = await RS_JOB.resting();
   const s = await RS_JOB.settings();
   const on = RS_JOB.ENGINES.filter(e => s.engines[e]);

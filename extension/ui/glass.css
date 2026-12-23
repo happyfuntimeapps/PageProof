@@ -76,9 +76,6 @@ html.glass :is(.top,.ahead,.cqhd,.kch,.sindex,.statusline,.tn-mtb){background:va
 html.glass .top #topSearch,html.glass .top .tgroup{--surface:var(--gl-card);background:var(--gl-card);border-color:var(--gl-edge);box-shadow:inset 0 1px 0 var(--gl-hi)}
 
 /* ---------- 6 the copy panel: a sheet painted from the wallpaper with a soft veil ---------- */
-html.glass .drawer,html.glass .drawer :is(.dhead,.dacts,.dtabs){background:linear-gradient(var(--gl-veil),var(--gl-veil)),var(--gl-paint);background-attachment:fixed}
-html.glass .drawer{border-left:1px solid var(--gl-edge);box-shadow:-10px 0 40px rgba(24,44,84,.10)}
-html.glass .drawer .dpane{--surface:var(--gl-card)}
 /* the other side panels are the same sheet: client details and Registrations, Keep in touch, a photo's details */
 html.glass :is(.cpanel,.kt-panel,#hPhoto){background:linear-gradient(var(--gl-veil),var(--gl-veil)),var(--gl-paint);background-attachment:fixed;border-left:1px solid var(--gl-edge);box-shadow:-10px 0 40px rgba(24,44,84,.10)}
 html.glass .rgpanel .rgf{background:var(--gl-solid)}
@@ -152,14 +149,9 @@ html.glass[data-glclient][data-glstat="bad"]{--gl-stat:radial-gradient(1300px 52
 html.glass .gl-chip{background:var(--gl-acr);border-color:var(--gl-edge);box-shadow:inset 0 1px 0 var(--gl-hi),0 4px 16px rgba(24,44,84,.12)}
 
 /* 21 while a copy's panel is open, the other rows step back and the open one lifts */
-html.glass #view:has(> #drawer) .frow.crow:not(.on):not(:hover){opacity:.5}
-html.glass #view:has(> #drawer) .frow.crow.on{position:relative;z-index:1;box-shadow:0 10px 32px rgba(24,44,84,.20),0 2px 6px rgba(24,44,84,.08)}
 @media (prefers-reduced-motion:no-preference){html.glass .frow.crow{transition:opacity .15s}}
 
 /* 30 an answered copy wears its colour: a red edge for Stolen, green for Licensed */
-html.glass .drawer:has(> .dhead > .tag.bad){border-top:4px solid var(--bad)}
-html.glass .drawer:has(> .dhead > .tag.ok){border-top:4px solid var(--ok)}
-html.glass .drawer > .dhead > :is(.tag.bad,.tag.ok){font-size:13px;padding:3px 10px;border-radius:999px}
 
 /* 31 the hover picture card: glass, and both pictures about twice as big */
 html.glass .hovcard{width:760px;padding:16px;border-radius:14px}
@@ -177,7 +169,7 @@ html.glass-blur .gl-skel i{background:linear-gradient(100deg,var(--gl-card) 30%,
 /* 33 gentle motion: the panel slides in, menus fade in. Full level only, and never when
    Windows animations are off (prefers-reduced-motion) or the reading guard has eased off. */
 @media (prefers-reduced-motion:no-preference){
-  html.glass-blur .drawer.gl-enter,html.glass-blur .gl-peek.gl-enter{animation:gl-slide .15s cubic-bezier(.2,.8,.2,1)}
+  html.glass-blur .gl-peek.gl-enter{animation:gl-slide .15s cubic-bezier(.2,.8,.2,1)}
   html.glass-blur :is(details[open]>.ddm,.tmenu,.hovcard){animation:gl-fade .12s ease-out}
 }
 /* never starts from invisible: a menu or panel can't get stuck hidden if a frame is skipped */
@@ -257,16 +249,6 @@ html.glass .otile>span:not(.ksq)>span{order:-1;font-size:13px}
 .kempty>div span{color:var(--muted);font-size:14px}
 html.glass .kt2.kzero{opacity:.55}
 /* 37: copy panel facts: actions as small pills, divider lines between facts */
-html.glass .drawer .calm-sub .csep{display:none}
-html.glass .drawer .calm-sub{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px}
-html.glass .drawer .calm-sub>br{display:none}
-html.glass .drawer .calm-sub .keptline{display:contents}
-html.glass .drawer .calm-sub :is(a,button):not(.picaddr){margin:0!important;border:1px solid var(--line);border-radius:999px;padding:2px 10px;background:var(--gl-solid);font-size:13px;line-height:1.6;text-decoration:none}
-html.glass .drawer .calm-sub :is(a,button):not(.picaddr):hover{border-color:var(--accent)}
-html.glass .drawer .calm-sub .cdim{color:var(--muted)}
-html.glass .drawer dl.facts>dt{border-top:1px solid var(--line);padding-top:8px}
-html.glass .drawer dl.facts>dd{border-top:1px solid var(--line);padding-top:8px}
-html.glass .drawer dl.facts>dt:first-of-type,html.glass .drawer dl.facts>dt:first-of-type+dd{border-top:0;padding-top:0}
 /* 38: Health rows one line, status word by the dot, the sentence behind (i) */
 html.glass .sx-light .sx-tt>span:not(.sx-i){display:none}
 html.glass .sx-light{min-height:48px}
@@ -296,8 +278,6 @@ html.glass .sx-light .sx-tt{flex-direction:row;align-items:center}
 /* ===== 2026-12-23: a read-through after two days of use ===== */
 /* 21 again: the other rows step back by their pictures and buttons. Their words stay full strength:
    at half strength the tags and links were too faint to read (2 to 1, 4.5 to 1 is the least). */
-html.glass #view:has(> #drawer) .frow.crow:not(.on):not(:hover){opacity:1;--surface:var(--gl-head)}
-html.glass #view:has(> #drawer) .frow.crow:not(.on):not(:hover) :is(.cpair,.acts){opacity:.55}
 /* 36 again: a zero tile steps back by its icon and a lighter number, its words stay readable */
 html.glass .kt2.kzero{opacity:1}
 html.glass .kt2.kzero>.ksq{opacity:.45}

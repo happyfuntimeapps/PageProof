@@ -18,7 +18,7 @@
 const PP_WATCH = (() => {
   const api = globalThis.browser || globalThis.chrome;
   const DAY = 864e5, WEEK = 7 * DAY;
-  const CLOSE = 7;                     // how near two looks must be (out of 64) to count as the same photo
+  const CLOSE = 7;                     // how near two looks must be (out of 64) for the real photo check to look at them
   const late = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('no answer')), ms))]);
   const get = async (url, kind = 'text', ms = 15000) => { const r = await late(typeof ppCalmFetch === 'function' ? ppCalmFetch(url, kind) : fetch(url, { credentials: 'omit', redirect: 'follow' }), ms); if (!r.ok) throw new Error('answered ' + r.status); return kind === 'blob' ? r.blob() : r.text(); };
   const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
@@ -66,6 +66,18 @@ const PP_WATCH = (() => {
     }
     return best && bd <= CLOSE ? { photo: best.id, dist: bd } : null;
   }
+  // The few nearest, nearest first.
+  function nearFew(list, look, client, k) {
+    const a = parseInt(look.slice(0, 8), 16) >>> 0, b = parseInt(look.slice(8), 16) >>> 0, out = [];
+    const see = (photo, dist) => {
+      if (dist > CLOSE || (out.length === k && dist >= out[k - 1].dist)) return;
+      let i = out.length; while (i && out[i - 1].dist > dist) i--;
+      out.splice(i, 0, { photo, dist }); if (out.length > k) out.pop();
+    };
+    if (list && list.lib) for (let i = 0; i < list.ids.length; i++) see(list.ids[i], bits((list.a[i] ^ a) >>> 0) + bits((list.b[i] ^ b) >>> 0));
+    else for (const p of list) if (!client || p.client === client) see(p.id, bits((p.a ^ a) >>> 0) + bits((p.b ^ b) >>> 0));
+    return out;
+  }
   // One picture: downloaded (without your cookies), fingerprinted and compared.
   async function checkPic(img, list, client) {
     let blob;
@@ -73,7 +85,22 @@ const PP_WATCH = (() => {
     if (!blob || blob.size < 4000 || blob.size > 15e6 || !/^image\//.test(blob.type || 'image/')) return {};
     let look;
     try { look = await FC.lookHash(blob); } catch (e) { return {}; }
-    return { checked: true, hit: nearest(list, look, client) };
+    // 2026-12-23: the small fingerprint only says "maybe look here". Before a copy is added, the real
+    // photo check (against the photo in Google Drive) must say Same or Maybe. Many photos can have
+    // nearly the same fingerprint, so the 3 nearest are checked, not only the first.
+    // wait = the check could not run now (Drive not reachable): the page is tried once more later.
+    let maybe = null, wait = false;
+    for (const hit of nearFew(list, look, client, 3)) {
+      const ph = await FC.DB.get('photos', hit.photo);
+      if (!ph || ph.gone) continue;
+      const m = await matchPics(ph, [{ img, blob }]);
+      if (!m || !m.n) { stat('look.noCheck'); wait = true; continue; }
+      if (!m.hit) { stat('look.notSame'); continue; }
+      const f = m.hit.f, r = { checked: true, hit, tag: { full: 1, match: m.hit.v, pct: f.pct, inl: f.inl, tiles: f.tiles, str: f.str, mid: f.mid, n: f.n } };
+      if (m.hit.v === 'same') return r;
+      maybe = maybe || r;
+    }
+    return maybe || { checked: true, hit: null, wait };
   }
   let LISTS_AT = 0;
   const skipSite = (site, url) => {
@@ -294,17 +321,19 @@ const PP_WATCH = (() => {
     try { html = await get(q.url, 'text', 15000); } catch (e) { stat('credit.pageFail'); return 'fail'; }
     const list = await looks(q.client);
     const pics = FC_RULES.pagePics(html, q.url).slice(0, 8);
-    let found = 0, known = 0;
+    let found = 0, known = 0, wait = false;
     for (const { img } of pics) {
       const r = await checkPic(img, list, q.client);
       stat('credit.pic');
+      if (r.wait) wait = true;
       if (!r.hit) continue;
-      if (await FC_RULES.addFound(r.hit.photo, q.url, img, hostOf(q.url), r.hit.dist, { by: 'a credit search for ' + q.words, tag: { via: 'credit' } })) { found++; break; }
+      if (await FC_RULES.addFound(r.hit.photo, q.url, img, hostOf(q.url), r.hit.dist, { by: 'a credit search for ' + q.words, tag: { via: 'credit', ...r.tag } })) { found++; break; }
       known++;   // their photo is there, but this copy was already in Copies found
     }
     const note = how => { (s.wlog || (s.wlog = [])).push([Date.now(), q.client + '\n' + q.words, how]); };
     if (found) { s.found = (s.found || 0) + 1; delete s.slowAt; stat('credit.found'); note('f'); return 'found'; }
     if (known) { stat('credit.known'); note('k'); return 'known'; }
+    if (wait && !q.again) { s.queue.push({ ...q, again: 1 }); return 'later'; }
     // Credit search full check (big batch #7): the quick look missed, so the page's pictures get
     // the full photo check against that client's photos from the 2 weeks before the article.
     try {
@@ -354,9 +383,10 @@ const PP_WATCH = (() => {
   }
   // One photo against pictures already downloaded ([{ img, blob }]), for a page opened in a quiet tab
   // (pp-cant.js). { hit: { img, v, f } | null, n: compared }, or null when the photo can't be read now.
-  async function matchPics(photo, pics) {
+  // orig = the photo's picture when it is already at hand (its small preview, FC.doublesStep).
+  async function matchPics(photo, pics, orig) {
     let A;
-    try { A = await small(await late(FC.fileFor(photo), 20000), 640); } catch (e) { return null; }
+    try { A = await small(orig || await late(FC.fileFor(photo), 20000), 640); } catch (e) { return null; }
     const W = fullWorker(), key = 'qt' + photo.id;
     W.w.postMessage({ type: 'orig', key, bmp: A }, [A]);
     let n = 0, best = null;
@@ -515,6 +545,7 @@ const PP_WATCH = (() => {
         const how = await creditPage(q, st);
         delete st.cur;
         await putCreditState(st);
+        if (how === 'later') continue;   // the photo check could not run: tried once more at the end
         r.read++;
         if (how === 'found') r.found++; else if (how === 'known') r.known = (r.known || 0) + 1; else if (how === 'none') r.nomatch++; else r.failed = (r.failed || 0) + 1;
         if (r.read > r.pages) r.pages = r.read;
@@ -852,20 +883,23 @@ const PP_WATCH = (() => {
     // Then the pictures of those posts, about 15 seconds at a time. A quiet turn (monthly,
     // 3-monthly) only looks at the main picture of each post.
     const list = await looks();
-    const pics = it.lite ? TURN_PICS.m : TURN_PICS.w;
+    const pics = it.lite ? TURN_PICS.m : TURN_PICS.w, later = [];
     while (it.pend.length && Date.now() - t0 < 15000) {
       const p = it.pend.shift();
       stat('watch.post');
       it.cur = p.page || it.url;
-      let imgs = p.imgs || [];
+      let imgs = p.imgs || [], wait = false;
       if (!imgs.length && p.page && it.kind === 'site') { try { imgs = FC_RULES.pagePics(await get(p.page, 'text', 12000), p.page).map(x => x.img); } catch (e) { imgs = []; } }
       for (const img of imgs.slice(0, pics)) {
         const r = await checkPic(img, list, '');
+        if (r.wait) wait = true;
         stat('watch.pic'); it.cp = (it.cp || 0) + 1;
-        if (r.hit && await FC_RULES.addFound(r.hit.photo, p.page || it.url, img, hostOf(p.page || it.url) || it.base, r.hit.dist, { by: 'the watch list (' + it.label + ')', tag: { via: 'watch' } })) { it.found = (it.found || 0) + 1; it.cf = (it.cf || 0) + 1; stat('watch.found'); break; }
+        if (r.hit && await FC_RULES.addFound(r.hit.photo, p.page || it.url, img, hostOf(p.page || it.url) || it.base, r.hit.dist, { by: 'the watch list (' + it.label + ')', tag: { via: 'watch', ...r.tag } })) { it.found = (it.found || 0) + 1; it.cf = (it.cf || 0) + 1; stat('watch.found'); wait = false; break; }
         if (!opts.fast) await new Promise(r2 => setTimeout(r2, 800));
       }
+      if (wait && !p.again) later.push({ ...p, again: 1 });
     }
+    it.pend.push(...later);      // the photo check could not run for these: once more next time
     spent();
     if (!it.pend.length) { const ms = it.ms; endCheck(it); await noteAvg(ms); }
     await saveItem(it);

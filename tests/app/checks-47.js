@@ -73,17 +73,17 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await shot('47-panel');
   const p = await page.evaluate(() => {
     const d = document.getElementById('drawer'), f = d.querySelector('.dfoot').getBoundingClientRect();
-    return { look: !!d.querySelector('#lookbox'), tabs: [...d.querySelectorAll('.dtabs button')].map(b => b.textContent.trim()), shown: [...d.querySelectorAll('.dpane')].filter(p => !p.hidden).map(p => p.dataset.tab), pinned: f.bottom <= innerHeight + 1 && f.top > innerHeight / 2, ans: d.querySelectorAll('.dfoot [data-act="dverdict"]').length, noReg: !d.querySelector('#regIn') };
+    return { look: !!d.querySelector('#lookbox'), tabs: [...d.querySelectorAll('.cp-c h3 > span')].map(b => b.textContent.trim()), shown: [...d.querySelectorAll('.dpane')].filter(p => !p.hidden).map(p => p.dataset.tab), pinned: f.bottom <= innerHeight + 1 && f.top > innerHeight / 2, ans: d.querySelectorAll('.dfoot [data-act="dverdict"]').length, noReg: !d.querySelector('#regIn') };
   });
   ok(p.look, 'Panel has the "Look at these" box');
-  ok(p.tabs.join() === 'This copy,The site' && p.shown.join() === 'sum', 'Two tabs, This copy open first');
+  ok(p.tabs.join() === "Your client's photo,Their copy,The site" && p.shown.length === 0, 'Three parts, with everything else folded behind More');
   ok(p.pinned && p.ans === 5, 'Answer buttons are pinned at the bottom of the panel');
   ok(p.noReg, 'Still no "Add the number" box in the panel');
-  await page.click('.dtabs [data-v="site"]'); await page.waitForTimeout(300);
-  const cl = await page.evaluate(() => ({ shown: [...document.querySelectorAll('.dpane')].filter(p => !p.hidden).map(p => p.dataset.tab).join(), rules: !!document.querySelector('.dpane[data-tab="site"] #rulesbox'), dmg: /Dates and damages/.test(document.querySelector('.dpane[data-tab="sum"]').textContent) }));
-  ok(cl.shown === 'site' && cl.rules && cl.dmg, 'The site tab has the firm rules; This copy has dates and damages');
+  await page.click('.cp-more[data-v="site"]'); await page.waitForTimeout(300);
+  const cl = await page.evaluate(() => ({ shown: [...document.querySelectorAll('.dpane')].filter(p => !p.hidden).map(p => p.dataset.tab).join(), rules: !!document.querySelector('.dpane[data-tab="site"] #rulesbox'), dmg: /Dates and damages/.test(document.querySelector('.dpane[data-tab="our"]').textContent) }));
+  ok(cl.shown === 'site' && cl.rules && cl.dmg, 'More under The site has the firm rules; Your client\'s photo has dates and damages');
   await page.evaluate(id => { state.open = id; return render(true); }, ids.nodate); await page.waitForTimeout(1200);
-  ok(await page.evaluate(() => state.dTab === 'sum' && !/Dates and damages/.test(document.getElementById('drawer').textContent)), 'Next copy opens on Summary; no publish date means no damages section');
+  ok(await page.evaluate(() => state.dTab === '' && !/Dates and damages/.test(document.getElementById('drawer').textContent)), 'The next copy opens with everything folded; no publish date means no damages section');
   // picture views
   await page.click('[data-act="dview"][data-v="slide"]'); await page.waitForTimeout(700);
   const sl = await page.evaluate(() => ({ imgs: document.querySelectorAll('.dslide img').length }));
@@ -108,7 +108,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   // Hide site from the panel: the next copy opens
   await page.evaluate(id => { state.fView = 'list'; state.open = id; return render(true); }, ids.nodate); await page.waitForTimeout(800);
   const h0 = await page.evaluate(() => FCD.copies.find(x => x.id === state.open).site);
-  await page.click('.dtabs [data-v="site"]'); await page.evaluate(() => { document.getElementById('hidebox').open = true; });
+  await page.click('.cp-more[data-v="site"]'); await page.evaluate(() => { document.getElementById('hidebox').open = true; });
   await page.click('#hidebox [data-act="hidesite"] >> nth=-1'); await page.waitForTimeout(1200);
   const h1 = await page.evaluate(() => ({ open: state.open, site: state.open && FCD.copies.find(x => x.id === state.open).site }));
   ok(h1.open && h1.site !== h0, 'Hide site in the panel opens the next copy (' + h0 + ' -> ' + h1.site + ')');
@@ -128,7 +128,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   // dark mode: no white boxes in the panel
   await page.evaluate(() => { const st = document.createElement('style'); st.textContent = '*{transition:none!important}'; document.head.appendChild(st); document.documentElement.dataset.theme = 'dark'; }); await page.waitForTimeout(500);
   await shot('47-panel-dark');
-  const white = await page.evaluate(() => { const lum = c => { const m = c.match(/[\d.]+/g).map(Number); return m.length > 3 && m[3] === 0 ? -1 : (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255; }; return [...document.querySelectorAll('#drawer *, .qfrow *, .toolbar *')].filter(e => e.offsetParent && !e.closest('img,.handle') && e.getBoundingClientRect().width > 30 && lum(getComputedStyle(e).backgroundColor) > 0.85).map(e => e.className + '@' + (e.closest('[id]') || {}).id + ':' + getComputedStyle(e).backgroundColor + ':' + e.textContent.trim().slice(0,10)).slice(0, 3); });
+  const white = await page.evaluate(() => { const lum = c => { const m = c.match(/[\d.]+/g).map(Number); return m.length > 3 && m[3] < 0.5 ? -1 : (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255; }; return [...document.querySelectorAll('#drawer *, .qfrow *, .toolbar *')].filter(e => e.offsetParent && !e.closest('img,.handle,.cp-seg') && e.getBoundingClientRect().width > 30 && lum(getComputedStyle(e).backgroundColor) > 0.85).map(e => e.className + '@' + (e.closest('[id]') || {}).id + ':' + getComputedStyle(e).backgroundColor + ':' + e.textContent.trim().slice(0,10)).slice(0, 3); });
   ok(!white.length, 'Nothing white in dark mode ' + white.join(', '));
   await ctx.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');

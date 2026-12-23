@@ -37,14 +37,16 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.locator('[data-act="ffilter"][data-v="Check later"]').click(); await page.waitForTimeout(900);
   ok(await page.locator('.frow[data-act="openrow"]').count() === 2, 'Check later tab lists them');
   ok(await page.locator('.frow [data-act="rowans"][data-v^="stolen|"]').count() === 2, 'They still have the Stolen / Licensed / Remove buttons');
-  await page.locator('.frow[data-act="openrow"] .cinfo').first().click(); await page.waitForTimeout(900);
+  await page.locator('.frow[data-act="openrow"] .l3').first().click();   // (the middle of the row can be the link to their page)
+  await page.waitForTimeout(900);
   ok(await page.locator('.dfoot [data-v="later"]').count() === 0 && /Back to New/.test(await page.textContent('.dfoot')), 'Panel of a Check later copy says so, offers Back to New');
   const open = await page.evaluate(() => state.open);
   await page.locator('.dfoot [data-act="dverdict"][data-v="licensed"]').click(); await page.waitForTimeout(1200);
   ok(await st(open) === 'licensed' && await tabN('Check later') === 1, 'Answering it from Check later works');
   await page.keyboard.press('u'); await page.waitForTimeout(1200);
   ok(await st(open) === 'later', 'Undo returns it to Check later');
-  // From New, the panel button.
+  // From New, the button in the window (Esc closes the open one first).
+  await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   await page.locator('[data-act="ffilter"][data-v="New"]').click(); await page.waitForTimeout(900);
   const id4 = await page.locator('.frow[data-act="openrow"]').first().getAttribute('data-v');
   await page.evaluate(id => ACTS.openrow(id), id4); await page.waitForTimeout(900);

@@ -215,7 +215,6 @@ tr:last-child td{border-bottom:0}
 .qstat{display:flex;align-items:baseline;gap:8px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);cursor:pointer;font-size:14px;color:var(--muted)}
 .qstat:hover{border-color:var(--faint)}
 .qstat b{font-family:var(--f-display);font-size:20px;font-variant-numeric:tabular-nums}
-.drawer{position:fixed;top:0;right:0;bottom:0;z-index:25;width:min(460px,100%);background:var(--surface);border-left:1px solid var(--line);box-shadow:-20px 0 50px rgba(0,0,0,.15);padding:calc(20px + env(safe-area-inset-top,0px)) max(20px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) 20px;display:flex;flex-direction:column;gap:14px;overflow-y:auto}
 .bulk{position:sticky;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:6;display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 12px 10px 18px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 .bulk .btn{border-color:transparent}
 @media (max-width:900px){
@@ -326,7 +325,6 @@ tr:last-child td{border-bottom:0}
 .cpick .crow:first-child{border-top:0}
 .cpick .crow.off{color:var(--faint)}
 .toast.show{pointer-events:auto!important;z-index:90}
-.dacts{position:sticky;bottom:-22px;background:var(--surface);padding:12px 0 22px;border-top:1px solid var(--line);margin-bottom:-22px;z-index:2}
 .hidebox{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .hidebox summary{cursor:pointer;font-size:14px}
 .dsec{display:flex;flex-direction:column;gap:6px}
@@ -379,7 +377,6 @@ iframe.tool{display:block;width:100%;height:calc(100vh - 61px);border:0;backgrou
 .more-row td{text-align:center;padding:12px}
 dialog.pp-ask::backdrop{background:rgba(8,12,20,.5)}
 .btn.sm{min-height:32px;font-size:13px;padding:0 10px}
-.drawer .pair img{object-fit:contain;background:var(--sunk)}
 .pcard .tick{position:absolute;left:8px;top:8px;width:20px;height:20px;accent-color:var(--accent)}
 .pcard{position:relative}
 .scanbar{display:flex;gap:10px;align-items:center;font-size:14px}
@@ -399,9 +396,6 @@ dialog.pp-ask::backdrop{background:rgba(8,12,20,.5)}
 .csteps li.cur { font-weight: 700; }
 .csteps li.cur .s { border-color: var(--accent); color: var(--accent); }
 .cpick .crow { display: flex; gap: 8px; align-items: center; }
-/* With the copy details panel open, the page makes room for it, so the list's tabs, Group, Sort
-   and Filters are never hidden underneath (narrow windows keep the panel on top). */
-@media (min-width:1180px){.content:has(> .drawer){padding-right:484px}}
 /* A client's photos: room inside each card, and the tick box sits on top of the picture. */
 .pcard{padding:8px;gap:6px}
 .pcard .tick{z-index:2;display:grid;place-items:center;width:26px;height:26px;left:12px;top:12px;background:var(--surface);border-radius:7px;box-shadow:0 1px 4px rgba(0,0,0,.3);cursor:pointer}
@@ -588,11 +582,7 @@ input.cpick{width:16px;height:16px;opacity:.35}
 .bulk .btn{background:var(--surface);color:var(--ink)}
 .hovcard{border-radius:14px;box-shadow:var(--pop)}
 
-/* the copy details panel */
-.drawer{width:min(450px,100%);gap:14px;box-shadow:var(--pop);padding-top:calc(14px + env(safe-area-inset-top,0px))}
-.dhead{display:flex;align-items:center;gap:8px;position:sticky;top:-14px;margin:-14px -20px 0;padding:12px 20px;background:var(--surface);border-bottom:1px solid var(--line);z-index:3}
-.drawer .pair{gap:8px}
-.drawer .frame{border-radius:10px}
+/* the copy details (ui/copy-pop.css has the window itself) */
 .keptline{display:inline}
 .pgbox{display:flex;flex-direction:column;gap:8px}
 .pgwait.pgload{aspect-ratio:16/10;display:flex;align-items:center;justify-content:center}   /* 2026-12-02: the same room the live page or its picture takes, so nothing below jumps */
@@ -629,8 +619,6 @@ input.cpick{width:16px;height:16px;opacity:.35}
 @media (prefers-reduced-motion:reduce){.crow,.caret{transition:none}}
 
 .segbar .seggrp{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}
-/* With the details panel open the list is narrow: the answers are in the panel, so the row keeps only its ⋯. */
-@media (min-width:1180px) and (max-width:1699px){.content:has(> .drawer) .crow .acts .btn:not(.icon){display:none}}
 
 /* =====================================================================================
    4.2.3 polish: one brand blue (matches the shield), narrow windows, calmer tables
@@ -718,7 +706,7 @@ td a.tag:hover{filter:brightness(.96)}
 .rvok .tmenu span{color:var(--muted);font-size:13px}
 .split.rv .dsec{display:flex;flex-direction:column;gap:8px}
 @media (max-width:700px){.rvans{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.rvans .later b,.dans.ansstrip .btn.later b{color:var(--accent)} .rvans button b{white-space:nowrap}
+.rvans .later b{color:var(--accent)} .rvans button b{white-space:nowrap}
 
 /* Firm checks in the copy details panel (checks.js) */
 .rrow{display:flex;gap:8px;align-items:flex-start;font-size:14px;border-radius:10px;padding:8px 10px;background:var(--sunk)}
@@ -741,10 +729,6 @@ dd q{quotes:"“" "”";font-style:italic}
    Home spreads into three columns. Sizes follow the page's own width (container "pg").
    ===================================================================================== */
 .content{max-width:none;container:pg/inline-size}
-@media (min-width:1700px){
-  .drawer{width:620px}
-  .content:has(> .drawer){padding-right:654px}
-}
 .ccols{display:none}
 @container pg (min-width:1250px){
   .cpair img{width:96px;height:78px}
@@ -769,12 +753,8 @@ dd q{quotes:"“" "”";font-style:italic}
    Panel: pictures first, "Look at these", four tabs, answers pinned at the bottom.
    List: number tiles, one tidy filter line, lines-up bar, quiet icons, picked columns.
    ===================================================================================== */
-.drawer.calm{padding:0;gap:0;overflow:hidden;display:flex;flex-direction:column}
-.drawer.calm .dhead{display:flex;align-items:center;gap:6px;padding:calc(12px + env(safe-area-inset-top,0px)) max(18px,env(safe-area-inset-right,0px)) 6px 18px}
 .dscroll{flex:1;min-height:0;overflow-y:auto;padding:4px max(18px,env(safe-area-inset-right,0px)) 18px 18px;display:flex;flex-direction:column;gap:12px}
 .dscroll>*{flex-shrink:0}
-.dsite{min-width:0;display:flex;flex-direction:column;gap:2px}
-.dsite h2{font-size:20px;overflow-wrap:anywhere}
 .dview{min-width:0}
 .dview .pgbox{margin:0}
 .dslide{position:relative;aspect-ratio:3/2;max-width:100%;border-radius:12px;overflow:hidden;background:var(--sunk);--cut:50%}
@@ -785,31 +765,14 @@ dd q{quotes:"“" "”";font-style:italic}
 .dslide input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:none}
 .dslide .lab{position:absolute;top:8px;font-size:12px;font-weight:700;border-radius:99px;padding:2px 9px;background:var(--surface);box-shadow:var(--shadow);pointer-events:none}
 .dslide .lab.l{left:8px;color:var(--accent)} .dslide .lab.r{right:8px;color:var(--copy)}
-.dvbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .dchips{display:flex;flex-wrap:wrap;gap:6px}
 .fchip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:13px;font-weight:600;background:var(--surface);color:var(--muted)}
 .fchip b{font-weight:800}
-.attn{border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.attn h3{display:flex;align-items:center;gap:8px;padding:9px 12px;font-size:14px;background:var(--sunk);border-bottom:1px solid var(--line);margin:0}
-.attn .it{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border-bottom:1px solid var(--line);font-size:14px}
-.attn .it:last-child{border-bottom:0}
-.attn .it>div{flex:1;min-width:0;display:flex;flex-direction:column}
-.attn .it>div>span{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
-.attn .ico{width:26px;height:26px;padding:0;border-radius:8px;display:grid;place-items:center;flex-shrink:0}
-.attn .it .btn{align-self:center}
-.attn .okline{display:flex;gap:8px;align-items:center;padding:8px 12px;font-size:13px;font-weight:600;color:var(--ok);background:var(--ok-soft)}
-.dtabs{position:sticky;top:-4px;z-index:3;display:flex;background:var(--surface);border-bottom:1px solid var(--line);margin:0 -18px;padding:0 12px}
-.dtabs button{border:0;background:none;padding:10px 10px;font-weight:600;font-size:14px;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;display:inline-flex;gap:6px;align-items:center}
-.dtabs button.on{color:var(--accent);border-bottom-color:var(--accent)}
-.dtabs .dot{width:7px;height:7px;border-radius:50%;background:var(--warn)}
 .dpane{display:flex;flex-direction:column;gap:12px}
 .dpane[hidden]{display:none}
 .dfoot{border-top:1px solid var(--line);padding:10px max(18px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) 18px;display:flex;flex-direction:column;gap:8px;background:var(--surface);margin:0}
 .dans{display:grid;grid-template-columns:1.2fr 1.2fr 1fr 1fr;gap:6px}
 .dans .btn{flex-direction:column;gap:0;min-height:48px}
-.dfoot2{display:flex;gap:6px}
-.dfoot2 .btn.primary{flex:1}
-.undoline{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 10px;font-size:13px;font-weight:600;border:1px dashed var(--accent);border-radius:9px;background:none;color:var(--accent);cursor:pointer;text-align:left}
 
 /* list: number tiles */
 /* list: one tidy filter line */
@@ -1177,21 +1140,6 @@ h2 .ahandle{font-size:13px}
 .ghead.chead:hover .gfold{background:var(--surface);color:var(--ink)}
 /* 9 details panel: only site name, tag and Close on top; bigger pictures */
 .dtitle{font-family:var(--f-display);font-size:20px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dsite.web .curl{margin-top:0}
-.drawer.calm .dview .pair{grid-template-columns:1fr 1fr}
-.drawer.calm .dhead{margin:0}
-/* 10 one joined answer strip with the key under each, smaller line below */
-.dans.ansstrip{display:flex;gap:0;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
-.dans.ansstrip .btn{flex:1;border-radius:0;border:0;border-left:1px solid var(--line);min-height:52px;flex-direction:column;gap:2px}
-.dans.ansstrip .btn:first-child{border-left:0}
-.dans.ansstrip .btn .kbd{font-size:12px;opacity:.75}
-:root .dans.ansstrip .btn.stolen,:root .dans.ansstrip .btn.licensed{border:0;border-left:1px solid var(--line)}
-.dans.ansstrip .btn.stolen{box-shadow:inset 0 -3px 0 var(--bad)} .dans.ansstrip .btn.licensed{box-shadow:inset 0 -3px 0 var(--ok)} .dans.ansstrip .btn.later{box-shadow:inset 0 -3px 0 var(--accent)}
-.dans.ansstrip .btn.stolen:first-child{border-left:0}
-.dfoot2{align-items:center;flex-wrap:nowrap}
-.dfoot2 .btn{white-space:nowrap}
-.dfoot2 .btn.primary{flex:0 0 auto}
-.dnav{display:inline-flex;align-items:center;gap:6px;font-size:13px}
 /* 11 One at a time: soft stage, thick progress bar, extra buttons on one line */
 .rvstage{background:var(--sunk);border-radius:14px;padding:14px;border:1px solid var(--line)}
 .rvstage .pair .frame{background:transparent;border:0}
@@ -1222,7 +1170,6 @@ h2 .ahandle{font-size:13px}
 :root:not([data-theme="light"]) .btn.licensed,:root:not([data-theme="light"]) .rvans .licensed{background:transparent;border:1px solid var(--ok);color:var(--ok)}
 :root:not([data-theme="light"]) .btn.stolen:hover{background:color-mix(in srgb,var(--bad) 14%,transparent)} :root:not([data-theme="light"]) .btn.licensed:hover{background:color-mix(in srgb,var(--ok) 14%,transparent)}}
 @media (prefers-reduced-motion:reduce){.gfold{transition:none}}
-.dnav .num{white-space:nowrap}
 
 /* ---------- 4.40 UI overhaul, batch 3: Keep searching ---------- */
 .know{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px;border-radius:14px;background:var(--sunk);border:1px solid var(--line)}

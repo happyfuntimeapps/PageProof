@@ -220,7 +220,7 @@ async function render1(keep, me, auto) {
     // 2026-12-03: also Client folders' folder list, Your clients and the folder-by-folder table
     // (Ben: opening a folder on the left jumped the list back to the top). Matched by name, not
     // place, so a box that appears or goes away doesn't hand its scroll to another one.
-    const SCROLLERS = '.cpick, .scroll, .drawer, .pgrid, .fdtree, .fdbasket, .fdctbl';
+    const SCROLLERS = '.cpick, .scroll, .pgrid, .fdtree, .fdbasket, .fdctbl';
     const skey = list => { const n = {}; return list.map(e => { const k = e.id || String(e.className).split(' ')[0]; n[k] = (n[k] || 0) + 1; return k + '#' + n[k]; }); };
     const sy = window.scrollY, main = document.querySelector('.main'), my = main ? main.scrollTop : 0;
     const inner = {};
@@ -810,6 +810,8 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['Look-alike photos are no longer skipped or matched by mistake', 'PageProof used a quick look to spot doubles in a client\'s folder, and to add copies from Credit search and Watching. Photos that only looked alike could be skipped, or listed as copies. Now the full photo check decides. Photos skipped before are back in line to be searched, and real doubles are found again in the background, slowly while you use your PC.', '4.170.1', '2026-12-23'],
+  ['Copy details open in a window in the middle of the screen', 'The copy details are no longer a panel on the right. A copy now opens in a window in the middle that sizes itself to your screen: big pictures on top with a magnifier on both, a big "See it on their website" button, and three clear columns under it (Your client\'s photo with the registration or application number, Their copy with the picture\'s own link, and The site). The answer buttons always stay in the same place. Close it with Esc or a click beside it.', '4.170.0', '2026-12-23'],
   ['The "photos are in two clients\' folders" box is gone', 'The box on Clients and photos that asked whose photo it is has been removed, because it paired photos that look nothing alike. Any photo an earlier answer left out of searching is searched again, for the client whose folder it is in. Nothing in Google Drive was changed.', '4.169.3', '2026-12-23'],
   ['The status menu opens on top of the page', 'Pressing "All working" at the top right could open its list half hidden behind the page. It now always opens on top.', '4.169.3', '2026-12-23'],
   ['Remove no longer asks why', 'The "Why?" question with five reasons after Remove is gone, and so are the counts on the Removed tab. You only see the short "removed" note with Undo.', '4.169.2', '2026-12-23'],
