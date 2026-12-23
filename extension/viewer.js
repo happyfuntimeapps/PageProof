@@ -700,11 +700,11 @@ async function start() {
     const zipHash = await sha256(await bytesOf(zip));
     try {
       await api.storage.local.set({ lastCase: { collector: c.collector } });
-      const { log = [] } = await api.storage.local.get('log');
-      const entry = log.find(e => e.id === rec.id) || (log.push({ id: rec.id, time: rec.time, url: rec.url, title: rec.title }), log[log.length - 1]);
-      (entry.saves = entry.saves || []).push({ at: new Date().toISOString(), file: zipName, sha256: zipHash, ...c,
-        timestamps: good.map(t => t.service + ' ' + (t.time || '')).join('; ') });
-      await api.storage.local.set({ log });
+      await PP_LOG(log => {
+        const entry = log.find(e => e.id === rec.id) || (log.push({ id: rec.id, time: rec.time, url: rec.url, title: rec.title }), log[log.length - 1]);
+        (entry.saves = entry.saves || []).push({ at: new Date().toISOString(), file: zipName, sha256: zipHash, ...c,
+          timestamps: good.map(t => t.service + ' ' + (t.time || '')).join('; ') });
+      });
     } catch (e) { /* log is a convenience */ }
     const rep = auto ? false : await askMatchReport(c.caseRef, rec);
     setStatus('Saved ' + zipName + '. Its fingerprint (' + zipHash.slice(0, 16) + '...) is in your capture log.' + (rep ? ' The match report PDF (the copy PageProof found) is being saved as its own file.' : ''));

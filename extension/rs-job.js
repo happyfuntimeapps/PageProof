@@ -98,14 +98,18 @@ const RS_JOB = (() => {
     }
     for (const id of drop) await RS_DB.del('jobs', id);
   }
+  // The line of big searches, changed one change at a time (2026-12-23). A search added in the same
+  // moment as another one finished could be written over, and then it never ran.
+  const line = fn => {
+    const go = async () => { const q = (await api.storage.local.get('fcBgJobs')).fcBgJobs || []; await api.storage.local.set({ fcBgJobs: fn(q) }); };
+    return globalThis.navigator && navigator.locks ? navigator.locks.request('pp-big-line', go) : go();
+  };
   // Hand a search to the small pinned Keep searching tab, which runs it in the background (one big
   // search at a time, in the order they were started), so no page has to stay open and no new tab
   // pulls you away from your work (4.11). Inside the full PageProof page you then see its
   // progress (app.html#results?job=ID); from anywhere else nothing opens: All searches shows it.
   async function queue(id) {
-    const q = (await api.storage.local.get('fcBgJobs')).fcBgJobs || [];
-    if (!q.includes(id)) q.push(id);
-    await api.storage.local.set({ fcBgJobs: q });
+    await line(q => (q.includes(id) ? q : [...q, id]));
     await api.runtime.sendMessage({ type: 'fcBgStart' }).catch(() => {});
   }
   async function open(job, opts = {}) {
@@ -120,5 +124,5 @@ const RS_JOB = (() => {
     try { await api.tabs.create(here ? { url, windowId: here.windowId, index: here.index + 1, active: true } : { url, active: true }); }
     catch (e) { await api.tabs.create({ url, active: true }); }
   }
-  return { prepare, create, open, queue, settings, resting, prune, KEEP, ENGINES };
+  return { prepare, create, open, queue, line, settings, resting, prune, KEEP, ENGINES };
 })();

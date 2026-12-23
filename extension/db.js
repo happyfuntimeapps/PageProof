@@ -1,22 +1,64 @@
+// One of the browser's built-in databases (IndexedDB), opened once and kept open.
+// Stability (2026-12-23): the browser can drop an open database by itself (the disk was full for a
+// moment, the computer slept, the browser tidied up). The dropped connection was kept, so every
+// read and save after it failed until that tab was reloaded, and one failed opening was never tried
+// again. Now a dropped or failed connection is forgotten and the next read opens a new one.
+const PP_IDB = (name, version, upgrade) => {
+  let p = null;
+  const me = {
+    open() {
+      if (p) return p;
+      const mine = p = new Promise((resolve, reject) => {
+        const drop = () => { if (p === mine) p = null; };
+        const req = indexedDB.open(name, version);
+        req.onupgradeneeded = () => upgrade(req.result);
+        req.onsuccess = () => {
+          const db = req.result;
+          db.onclose = drop;
+          db.onversionchange = () => { drop(); db.close(); };
+          resolve(db);
+        };
+        req.onerror = () => { drop(); reject(req.error); };
+      });
+      return mine;
+    },
+    // One read or save. fn gets the open database. If the connection turns out to be gone, nothing
+    // was read or saved yet, so it is simply done once more with a new connection.
+    async use(fn) {
+      const c = me.open();
+      try { return await fn(await c); } catch (e) {
+        if (!e || e.name !== 'InvalidStateError') throw e;
+        if (p === c) p = null;
+        return fn(await me.open());
+      }
+    },
+  };
+  return me;
+};
+// What a save that the browser stopped is reported as. (A full disk stops a save WITHOUT an error
+// event: code that only listened for errors waited forever.)
+PP_IDB.stopped = t => t.error || new Error('The browser could not save (is the disk full?)');
+
+// Changes the evidence log, one change at a time (2026-12-23): two pages saving in the same moment (a
+// row of captures, or a pack saved while a capture finishes) could lose one line of it.
+const PP_LOG = fn => {
+  const S = (globalThis.browser || globalThis.chrome).storage.local;
+  const go = async () => { const { log = [] } = await S.get('log'); const out = fn(log) || log; await S.set({ log: out }); };
+  return globalThis.navigator && navigator.locks ? navigator.locks.request('pp-log', go) : go();
+};
+
 // Small helper for saving captures in the browser's built-in database (IndexedDB).
 // Used by both the background script and the viewer page.
 const PP_DB = {
-  open() {
-    return new Promise((resolve, reject) => {
-      const req = indexedDB.open('pageproof', 1);
-      req.onupgradeneeded = () => req.result.createObjectStore('captures', { keyPath: 'id' });
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-  },
-  async run(mode, fn) {
-    const db = await PP_DB.open();
-    return new Promise((resolve, reject) => {
+  _db: PP_IDB('pageproof', 1, db => db.createObjectStore('captures', { keyPath: 'id' })),
+  open: () => PP_DB._db.open(),
+  run(mode, fn) {
+    return PP_DB._db.use(db => new Promise((resolve, reject) => {
       const tx = db.transaction('captures', mode);
       const req = fn(tx.objectStore('captures'));
       tx.oncomplete = () => resolve(req && req.result);
-      tx.onerror = () => reject(tx.error);
-    });
+      tx.onerror = tx.onabort = () => reject(PP_IDB.stopped(tx));
+    }));
   },
   put(rec) { return PP_DB.run('readwrite', s => s.put(rec)); },
   get(id) { return PP_DB.run('readonly', s => s.get(id)); },

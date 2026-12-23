@@ -482,12 +482,12 @@ $('pack').onclick = async () => {
     const zipHash = await sha256(new Uint8Array(await zip.arrayBuffer()));
     try {
       await api.storage.local.set({ lastCase: { collector: cd.collector } });
-      const { log = [] } = await api.storage.local.get('log');
       const id = 'img-' + c.captureId;
-      let entry = log.find(e => e.id === id);
-      if (!entry) { entry = { id, captureId: c.captureId, time: c.time, url: c.fromWeb ? (c.src.startsWith('data:') ? c.page : c.src) : 'file: ' + c.name, title: 'Picture: ' + c.name }; log.push(entry); }
-      (entry.saves = entry.saves || []).push({ at: new Date().toISOString(), file: zipName, sha256: zipHash, ...cd, timestamps: good.map(t => t.service + ' ' + (t.time || '')).join('; ') });
-      await api.storage.local.set({ log });
+      await PP_LOG(log => {
+        let entry = log.find(e => e.id === id);
+        if (!entry) { entry = { id, captureId: c.captureId, time: c.time, url: c.fromWeb ? (c.src.startsWith('data:') ? c.page : c.src) : 'file: ' + c.name, title: 'Picture: ' + c.name }; log.push(entry); }
+        (entry.saves = entry.saves || []).push({ at: new Date().toISOString(), file: zipName, sha256: zipHash, ...cd, timestamps: good.map(t => t.service + ' ' + (t.time || '')).join('; ') });
+      });
     } catch (e) { /* the log is a convenience */ }
     const tsNote = good.length ? 'Timestamped by ' + good.map(t => t.service).join(', ') + '.' : 'No trusted timestamp could be added (' + stamps.map(t => t.service + ': ' + t.error).join('; ') + '). Everything else is saved.';
     setStatus('Saved ' + zipName + '. ' + tsNote + ' Its fingerprint is in your capture log.', !good.length);

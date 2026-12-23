@@ -525,7 +525,7 @@ function finishTask(t, state, why) {
   // PageProof logo and showed the site's own icon among the pinned tabs). A failed one's address
   // is kept, so its "Yandex tab" button opens that page again.
   untagTab(t.tabId);
-  const close = () => api.tabs.remove(t.tabId).catch(() => {});
+  const close = () => ppTabsFree(() => api.tabs.remove(t.tabId)).catch(() => {});
   // 2026-12-10: a search that failed without handing over its page (no answer, a page PageProof's
   // reader never ran on) still leaves a copy of where it got stuck in Documents › PageProof › problems.
   if (state === 'fail') api.tabs.get(t.tabId).then(async tab => {
@@ -865,7 +865,7 @@ async function failCopy(engine, tabId) {
 function onResults(t, msg) {
   const p = t.p;
   if (msg.tm) t.tm = msg.tm;
-  if (job.selftest && !msg.unreadable && !msg.wordSearch) {            // the daily check only counts the links
+  if (job.selftest && !msg.unreadable && !msg.wordSearch && !msg.refused) {            // the daily check only counts the links
     p.runs[t.engine].count = (msg.links || []).length; p.runs[t.engine].pageUrl = msg.pageUrl;
     finishTask(t, 'done');
     return;
@@ -1797,9 +1797,18 @@ async function scoreWorker(me = 0) {
         Object.assign(l, { pct: -1, sv: SCORE_VERSION, sells: 1 }); PP_STATS.add('sells.skipped');
         saveScoresSoon(p); maybeIngest(p); saveJob(); renderSoon(); continue;
       }
-      if (l.sv !== SCORE_VERSION) { await scoreLink(l); if (l.from !== 'preview' && embeddedPic(l)) l.evNeed = 1; }
-      if (needsPage(l)) await pageCheck(l);
-      else if (needsEmbed(l)) await embedCheck(l);
+      // One link that fails in an unexpected way is shown as "Can't check". It used to stop every
+      // check of this search, so its photos never finished (2026-12-23).
+      try {
+        if (l.sv !== SCORE_VERSION) { await scoreLink(l); if (l.from !== 'preview' && embeddedPic(l)) l.evNeed = 1; }
+        if (needsPage(l)) await pageCheck(l);
+        else if (needsEmbed(l)) await embedCheck(l);
+      } catch (e) {
+        if (l.sv !== SCORE_VERSION) Object.assign(l, { pct: -1, sv: SCORE_VERSION });
+        if (needsPage(l)) { l.pv = PV; l.onPage = 'unknown'; }
+        if (needsEmbed(l)) l.ev = EV;
+        PP_STATS.add('chk.broke'); console.warn('PageProof link check:', e);
+      }
       saveScoresSoon(job.pics[l.pic]);
       maybeIngest(job.pics[l.pic]);
       saveJob(); renderSoon();
@@ -1905,7 +1914,8 @@ async function runJob(onlyEngines) {
           if (!p || R.stop || R.gaveUp[e]) { if (p) q.unshift(p); break; }
           if (p.runs[e].state !== 'wait') continue;      // skipped by you meanwhile (Skip on its square)
           await takeSlot();
-          try { await runOne(p, e); } finally { giveSlot(); }
+          // One photo that fails in an unexpected way never holds up the rest of the search (2026-12-23).
+          try { await runOne(p, e); } catch (err) { p.runs[e].state = 'fail'; p.runs[e].why = 'Something went wrong while searching'; console.warn('PageProof search:', err); } finally { giveSlot(); }
           if (q.length) await sleep(rand(sp.gap));
         }
       })());
@@ -1960,8 +1970,10 @@ async function selfTestDone(p) {
     // 2026-12-10: "gave no answer" alone is often a slow or busy moment (Ben's came straight after
     // opening his browser), not a changed page. Those sites get one more try 30 minutes later, and
     // only a second "no answer" the same day is reported. Found nothing or unreadable is reported at once.
-    const noAns = Object.entries(res).filter(([, n]) => n === -1).map(([e]) => e);
-    if (noAns.length && noAns.length === Object.values(res).filter(n => n === 0 || n === -1 || n === -2 || n === -4).length && old.retried !== today) {
+    // 2026-12-23: so does a site that turned the test photo down ("Unable to process this search",
+    // Bing). That was counted as "found nothing" and shown in red, though Bing worked all day.
+    const noAns = Object.entries(res).filter(([e, n]) => n === -1 || p.runs[e].refused).map(([e]) => e);
+    if (noAns.length && noAns.length === Object.entries(res).filter(([e, n]) => n === 0 || n === -1 || n === -2 || n === -4 || p.runs[e].refused).length && old.retried !== today) {
       PP_STATS.add('selftest.retry');
       await api.storage.local.set({ ppSelfTest: { ...old, day: '', tryAt: Date.now() + 30 * 60000, retried: today, retryEngines: noAns, firstRes: res, firstWhy: why } });
       saveJob(true); autoDone();

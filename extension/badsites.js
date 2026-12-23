@@ -41,12 +41,12 @@ const PP_BAD = (() => {
     if (!dbP) dbP = new Promise((ok, no) => {
       const r = indexedDB.open('pageproof-bad', 1);
       r.onupgradeneeded = () => r.result.createObjectStore('kv');
-      r.onsuccess = () => ok(r.result); r.onerror = () => { dbP = null; no(r.error); };
+      r.onsuccess = () => { r.result.onclose = () => { dbP = null; }; ok(r.result); }; r.onerror = () => { dbP = null; no(r.error); };
     });
     return dbP;
   }
   async function get(k) { const d = await db(); return new Promise((ok, no) => { const q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); }
-  async function put(k, v) { const d = await db(); return new Promise((ok, no) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => ok(); t.onerror = () => no(t.error); }); }
+  async function put(k, v) { const d = await db(); return new Promise((ok, no) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => ok(); t.onerror = t.onabort = () => no(t.error); }); }
   const local = () => (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) || null;
   async function info() { const s = local(); return s ? ((await s.get('ppBad').catch(() => ({}))).ppBad || {}) : {}; }
   async function setInfo(x) { const s = local(); if (s) { const i = await info(); await s.set({ ppBad: Object.assign(i, x, { src: Object.assign(i.src || {}, x.src || {}) }) }).catch(() => {}); } }
@@ -155,7 +155,7 @@ const PP_BAD = (() => {
       for (const s of due) {
         await setInfo({ src: { [s.id]: Object.assign({}, src[s.id], { tried: Date.now() }) } });
         try {
-          const r = await fetch(s.url, { credentials: 'omit', cache: 'no-store' });
+          const r = await fetch(s.url, { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(180000) });
           if (!r.ok) throw new Error('answered ' + r.status);
           const names = parse(await r.text(), s.form);
           if (!names.length) throw new Error('the list was empty');
