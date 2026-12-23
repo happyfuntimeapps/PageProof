@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.174.1** (23 Dec 2026).
+Last updated: version **4.174.2** (23 Dec 2026).
 
 ---
 
@@ -520,6 +520,7 @@ Last updated: version **4.174.1** (23 Dec 2026).
 - **Starts again by itself.** When Keep searching or a big search gets no answer for a long time, it starts again (or lets a stuck search go) and notes it for Claude. (4.174.1)
 - **No list change is lost.** Hide, Approve, Remove and Stolen before changes wait until they are really in your Documents folder, and an empty or locked file never empties a list. (4.174.1)
 - **Fuller backups are kept.** After a reinstall, the old backup in Documents is kept beside the new one instead of being written over. (4.174.1)
+- **Tabs stay quick while Keep searching runs.** The big library jobs (which photo is next, look-alike sets, the progress numbers) and the shrinking of found pictures run beside the pages. Only copies that changed are read again, and slower computers get longer rests between background work. (4.174.2)
 
 ---
 
@@ -878,3 +879,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.173 | 23 Dec | One at a time removed, the Maybe pile moved into All copies |
 | 4.174 | 23 Dec | Copy window fills the screen, photos much bigger, cut off part no longer shown |
 | 4.174.1 | 23 Dec | Fix: Stability check: searches restart by themselves, no list change is lost, honest backup light |
+| 4.174.2 | 23 Dec | Fix: Tabs stay quick while Keep searching runs |

@@ -1,6 +1,16 @@
 {
- "latest": "4.174.1",
+ "latest": "4.174.2",
  "versions": [
+  {
+   "v": "4.174.2",
+   "day": "23 Dec 2026",
+   "items": [
+    [
+     "Tabs open quickly while Keep searching runs",
+     "Every PageProof tab used to wait while Keep searching read all your photos. That reading now happens off to the side, so a click no longer waits for it. The loading line on All copies stops when the page is ready, and tabs you are not looking at rest until you come back to them."
+    ]
+   ]
+  },
   {
    "v": "4.174.1",
    "day": "23 Dec 2026",
@@ -460,16 +470,6 @@
     [
      "Finds every company behind a site, and tags copies that name one",
      "Find the company now keeps every company a site's Terms, Privacy, About and Contact pages name, with the sentence it came from, and says what each one is: likely owner, maybe the owner (a parent company), a ™ / ® brand mark, their lawyer, or a service company (hosting, web design / SEO, payments) that works for the site but doesn't own it. Service companies are greyed out and sorted last. The site's own Facebook Page transparency is now read by itself, and Instagram accounts you marked Stolen also get \"About this account\" read. Copies found shows a green \"Company: …\" tag on rows where a company is named, and a new \"Company named\" quick filter."
-    ]
-   ]
-  },
-  {
-   "v": "4.154.2",
-   "day": "17 Dec 2026",
-   "items": [
-    [
-     "Open pages no longer stutter while Keep searching runs",
-     "Every time Keep searching finished a photo, each open PageProof page read all your copies again, and the progress numbers read every photo in one go. Both froze the page for a moment. Pages now keep the copies list when no copy changed, and the photo library is read in small parts. Nothing looks or works differently."
     ]
    ]
   }
