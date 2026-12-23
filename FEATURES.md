@@ -204,7 +204,6 @@ Last updated: version **4.169.2** (23 Dec 2026).
 - **Two lanes on Keep searching › Now.** Google Lens and Yandex + Bing each have their own box: photo, Skip for now, countdown, last Google result and Up next. (4.144)
 - **Breaking News waits out Google's "Verifying your request" pages** so every article Google lists is read, not just the first one or two. (4.144.2)
 - **Photo of a screen.** A copy that is only what was on a TV or screen in your client's photo (a courtroom video call) is never called Same: Maybe, with a grey "Photo of a screen" tag. (4.145.1)
-- **Same photo under two clients.** Clients and photos asks whose a photo is when it sits in two clients' folders; the other copy is left out of searching. (4.151)
 - **Adult sites kept out.** Adult signs on their page (age check, adult label, adult words) give a red "Adult site" tag, a "Checking your browser" page with the photo from another site gives "Hidden page", and sites on the adult and gambling lists are hidden too; all hide with the spam blogs. (4.152)
 - **Faster by default.** Keep searching starts on Faster, drops Google to Steady for the rest of the day after an "are you a robot" check, and is back on Faster the next morning. (4.154)
 - **Sun and Moon photos.** Another moment of the same eclipse is Different; a Sun or Moon match is never more than a Maybe, with a grey tag. (4.157.3)

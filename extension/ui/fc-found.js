@@ -1203,8 +1203,6 @@ async function drawer(list) {
   else if (ck.dmg && ck.dmg.lvl === 'bad') look.push(['bad', 'clock', ck.dmg.title, ck.dmg.text, 'dtab', 'This copy', 'sum']);
   else if (ck.dmg && ck.dmg.lvl === 'unk') look.push(['warn', 'clock', ck.dmg.title, ck.dmg.text, 'dtab', 'This copy', 'sum']);
   else if (ck.dmg && ck.dmg.lvl === 'ok') fine.push('Statutory damages');
-  // 2026-12-16 (pick 5): the same photo is in another client's folder and you said it is theirs.
-  if (p && p.notOurs) look.push(['bad', 'who', 'This photo is ' + p.notOurs + '\'s', 'The same photo is also in ' + p.notOurs + '\'s folder, and you said it is their photo (Clients and photos). A claim for this copy belongs to ' + p.notOurs + '.']);
   if (!c.clientName) look.push(['warn', 'who', 'Client unknown', 'Set the client in the This copy tab.', 'dtab', 'This copy', 'sum']);
   // Next round picks 3, 4 and 6.
   if (typeof NX !== 'undefined') {

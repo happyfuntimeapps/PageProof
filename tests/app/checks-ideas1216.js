@@ -1,7 +1,7 @@
 // 2026-12-16 (Ben's picks 1, 4, 5 from the new ideas sheet):
 // 1 "Make all 3 for me" in the Stolen questions: capture, report and Compare video in a row, then Stolen.
 // 4 Compare videos open with a title card and keep a caption bar (client, photo, their page, time).
-// 5 The same photo in two clients' folders: Clients and photos asks whose it is; the other is not searched.
+// 5 The "in two clients' folders" box is gone, and photos it left out are searched again.
 const H = require('./h.js'); H.stolenAsk = true; const { start } = H;
 process.env.NP = 300; process.env.NC = 120;
 const { seed } = require('./seed.js');
@@ -71,37 +71,22 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(await page.evaluate(async id => !!(await FC.DB.get('copies', id)).packAt, id), 'and is off Waiting for a capture');
   ok(!cmp || cmp.isClosed(), 'the Compare tab closes itself after the video');
 
-  // ---- 5. same photo in two clients' folders
-  const pair = await page.evaluate(async () => {
+  // ---- 5. the "in two clients' folders" box is gone (Ben, 2026-12-23), and a photo an old answer
+  // left out of searching is searched again
+  const old = await page.evaluate(async () => {
     const ps = await FC.DB.all('photos'); const a = ps[0], b = ps.find(p => p.client !== a.client);
     a.look = 'a3c5e7f90b1d2f46'; b.look = 'a3c5e7f90b1d2f47'; b.w = a.w; b.h = a.h; a.gone = false; b.gone = false;
-    await FC.DB.put('photos', a); await FC.DB.put('photos', b);
-    const r = await FC.crossDoubles();
-    return { a: a.id, b: b.id, ca: a.client, cb: b.client, n: r.pairs.length, has: r.pairs.some(x => [x[0], x[1]].sort().join() === [a.id, b.id].sort().join()) };
+    const k = [a.id, b.id].sort().join('|');
+    for (const f of ['stopped', 'doubleOf', 'unreadable', 'lastSearched', 'quickAt', 'burstWait']) delete b[f];
+    b.searches = 0; b.notOurs = a.client; b.notOursKey = k;
+    await FC.DB.putMany('photos', [a, b]);
+    await FC.meta.set('xDoubles', { at: new Date().toISOString(), n: 2, pairs: [[...k.split('|'), 'look']] });
+    const cl = { ...(await FC.DB.get('clients', b.client)), searching: true };
+    return { plan: FC.plan(b, cl) };
   });
-  ok(pair.has, 'the whole-library looks find the photo filed under two clients (' + pair.n + ' pairs)');
+  ok(old.plan.due && old.plan.tier < 7, 'a photo an old answer left out is searched again (' + JSON.stringify(old.plan) + ')');
   await page.goto(url('app.html#clients')); await page.waitForTimeout(2500);
-  const box = await page.evaluate(() => (document.getElementById('xdBox') || {}).textContent || '');
-  ok(/in two clients' folders/.test(box) && box.includes(pair.ca) && box.includes(pair.cb), 'Clients and photos asks whose it is (' + box.replace(/\s+/g, ' ').slice(0, 140) + ')');
-  const key = [pair.a, pair.b].sort().join('|');
-  const [first] = key.split('|');
-  const owner = first === pair.a ? pair.ca : pair.cb, other = first === pair.a ? pair.b : pair.a;
-  const look = await page.evaluate(k => { const r = document.querySelector(`#xdBox .xdr[data-key="${k}"]`); return r ? { pics: r.querySelectorAll('img.xdpic').length, diff: !!r.querySelector('[data-act="xdpick"][data-v$="|diff"]'), cmp: !!r.querySelector('[data-act="xdcmp"]') } : null; }, key);
-  ok(look && look.pics === 2 && look.diff && look.cmp, 'both photos are shown side by side, with Not the same photo and Compare closely (' + JSON.stringify(look) + ')');
-  await page.click(`#xdBox [data-act="xdpick"][data-v="${key}|a"]`); await page.waitForTimeout(1500);
-  const r5 = await page.evaluate(async o => { const p = await FC.DB.get('photos', o); const cl = await FC.DB.get('clients', p.client); return { not: p.notOurs, plan: FC.plan(p, cl) }; }, other);
-  ok(r5.not === owner && r5.plan.notOurs && !r5.plan.due, 'the other folder\'s copy is marked as ' + owner + '\'s and left out of searching');
-  ok(!(await page.locator('#xdBox').count()), 'answered: the box goes away');
-  ok(await page.evaluate(async () => !!((await FC.meta.get('xOwner')) || {})), 'the answer is kept');
-  const bk = await page.evaluate(async () => { const r = await FC.settingsSnapshot(); return r && r.xOwner; }).catch(() => undefined);
-  if (bk !== undefined) ok(bk && Object.values(bk).includes('a'), 'the answer goes in the settings backup');
-  // Not the same photo (2026-12-21): neither copy is left out of searching, and the box goes away.
-  await page.evaluate(k => FC.xOwnerSet(k, ''), key);
-  await page.goto(url('app.html#clients')); await page.waitForTimeout(2500);
-  await page.click(`#xdBox [data-act="xdpick"][data-v="${key}|diff"]`); await page.waitForTimeout(1500);
-  const r6 = await page.evaluate(async ([a, b]) => { const [pa, pb] = [await FC.DB.get('photos', a), await FC.DB.get('photos', b)]; return { na: pa.notOurs || '', nb: pb.notOurs || '', own: ((await FC.meta.get('xOwner')) || {}) }; }, [pair.a, pair.b]);
-  ok(!r6.na && !r6.nb && r6.own[key] === 'diff', 'Not the same photo keeps both searched and is remembered (' + JSON.stringify(r6).slice(0, 160) + ')');
-  ok(!(await page.locator('#xdBox').count()), 'answered Not the same: the box goes away');
+  ok(await page.locator('#clientList').count() === 1 && !/two clients/.test(await page.evaluate(() => document.body.textContent)), 'Clients and photos shows its list, with no "in two clients\' folders" box');
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
   await ctx.close(); process.exit(fails ? 1 : 0);
 })();
