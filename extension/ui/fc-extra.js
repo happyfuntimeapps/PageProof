@@ -9,7 +9,6 @@
 //  8  Internet Archive copy when a copy is marked Stolen (Settings › General › Capturing, off unless
 //     turned on: the saved page is public on archive.org).
 const NX = (() => {
-  const SIDE = { t: 'top', b: 'bottom', l: 'left', r: 'right' };
   const DAY = 864e5;
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const fmtDay = ms => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -19,25 +18,6 @@ const NX = (() => {
     const cut = c && c.cut;
     if (!cut) return [];
     return ['t', 'b', 'l', 'r'].filter(k => cut[k] >= 0.04).sort((a, b) => cut[b] - cut[a]);
-  }
-  // "bottom 14%, right 6%"
-  function cutWords(c) { return cutSides(c).map(k => SIDE[k] + ' ' + Math.round(c.cut[k] * 100) + '%').join(', '); }
-  // The biggest strip they cut off, drawn from your client's photo with a red outline.
-  // src is a plain picture address (never one with extra attributes after it: that left the strip blank).
-  // With no address yet, the strip waits and is filled from your client's photo above once it loads.
-  function cutStrip(c, p, src, pid) {
-    const ks = cutSides(c);
-    if (!ks.length || !p || !p.w || !p.h || (!src && !pid)) return '';
-    const k = ks[0], v = Math.max(0.04, Math.min(0.6, c.cut[k])), across = k === 't' || k === 'b';
-    const pos = { t: 'top', b: 'bottom', l: 'left', r: 'right' }[k];
-    // The strip keeps the photo's real shape: its box is sized from the strip's own width and height
-    // and never stretched to fill the panel (align-self:flex-start; a flex column stretches by default).
-    const sw = across ? p.w : Math.max(1, Math.round(p.w * v)), sh = across ? Math.max(1, Math.round(p.h * v)) : p.h;
-    const H = across ? 180 : 150, wMax = (H * sw / sh).toFixed(1);
-    const box = `align-self:flex-start;width:min(100%, ${wMax}px);aspect-ratio:${sw} / ${sh};` + (across
-      ? `background-size:100% ${(100 / v).toFixed(2)}%;background-position:center ${pos}`
-      : `background-size:${(100 / v).toFixed(2)}% 100%;background-position:${pos} center`);
-    return `<div class="nx-cut"><div class="nx-strip"${pid ? ` data-our="${esc(pid)}"` : ''} role="img" aria-label="The ${SIDE[k]} strip of your client's photo that their copy leaves out" style="${box}${src ? `;background-image:url(&quot;${esc(src)}&quot;)` : ''}"></div><span class="faint">The ${SIDE[k]} ${Math.round(v * 100)}% of your client's photo, which their copy leaves out. Is a name or watermark there?</span></div>`;
   }
 
   // ---------------------------------------------------------------- 6. Uploaded
@@ -244,5 +224,5 @@ const NX = (() => {
     iasave: v => { const c = FCD && FCD.copies.find(x => x.id === v); if (!c) return; archive(c, true); toast('Saving a copy at the Internet Archive. It can take a minute.'); setTimeout(() => renderAuto(), 300); },
   });
 
-  return { cutSides, cutWords, cutStrip, monthOf, uploadOf, readUpload, uploadRow, beforeCam, camSoon, camGate, moreOnSite, showMore, archive, onAnswer, iaLine, isArchOn: () => archOn };
+  return { cutSides, monthOf, uploadOf, readUpload, uploadRow, beforeCam, camSoon, camGate, moreOnSite, showMore, archive, onAnswer, iaLine, isArchOn: () => archOn };
 })();
