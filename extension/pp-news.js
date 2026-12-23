@@ -206,8 +206,10 @@ const PP_NEWS = (() => {
   // ---------------------------------------------------------------- finding the day's articles
   // Google, with the date set to that one day: "Helayne Seidman" site:nypost.com. Tests point it at a local page.
   const googleUrl = (q, day, start) => (globalThis.PP_NEWS_URL || ((q2, d, s) => {
-    const x = dayOf(d), md = (x.getMonth() + 1) + '/' + x.getDate() + '/' + x.getFullYear();
-    return 'https://www.google.com/search?q=' + encodeURIComponent(q2) + '&tbs=' + encodeURIComponent('cdr:1,cd_min:' + md + ',cd_max:' + md) + (s ? '&start=' + s : '');
+    // One day, or 'from..to' (the look back searches a month at a time, pp-lookback.js).
+    const mdy = v => { const x = dayOf(v); return (x.getMonth() + 1) + '/' + x.getDate() + '/' + x.getFullYear(); };
+    const [from, to] = String(d).split('..').map(mdy);
+    return 'https://www.google.com/search?q=' + encodeURIComponent(q2) + '&tbs=' + encodeURIComponent('cdr:1,cd_min:' + from + ',cd_max:' + (to || from)) + (s ? '&start=' + s : '');
   }))(q, day, start);
   let lastText = 0;
   const textGap = async () => {
@@ -402,7 +404,7 @@ const PP_NEWS = (() => {
       const p = await FC.DB.get('photos', hit.photo);
       if (!p) return null;
       const rel = String(p.rel || p.id || '');
-      return { file: p.name, rel, reg: /registered|\bVA\s?\d/i.test(rel) && !/not registered/i.test(rel), dist: hit.dist };
+      return { id: p.id, file: p.name, rel, reg: /registered|\bVA\s?\d/i.test(rel) && !/not registered/i.test(rel), dist: hit.dist };
     } catch (e) { return null; }
   }
   // one: only this client (the Clients tab's Search now). Otherwise every client due that day.
@@ -529,6 +531,8 @@ const PP_NEWS = (() => {
             const pics = [];
             for (const [i, pic] of p.pics.entries()) {
               const hint = await hintFor(pic.img, cl.name);
+              // One of the client's own photos was in the paper: tagged Published (search pick 5).
+              if (hint && hint.id && !pic.pool) await FC.paperPhoto(hint.id, e.url, a.pub || day).catch(() => {});
               pics.push({ ...pic, hint, status: pic.pool ? 'pool' : 'new', file: fileName(day, subject + (i ? i + 1 : ''), cl.last, pic.pool) });
             }
             d.clients[cl.name].arts.push({ url: e.url, key: linkKey(e.url), title: a.title, site, pub: a.pub, via: [...e.via], pics, subject, known: known.some(k => k.name === cl.name), status: 'look' });
@@ -899,7 +903,7 @@ const PP_NEWS = (() => {
     return out;
   }
 
-  return { DAY, dayStr, dayOf, yesterday, addDays, dots, slash, weekend, cfg, setCfg, clients, clientCfg, addClient, updClient, dropClient, lastOf, getDay, putDay, dayList,
+  return { get, readInTab, DAY, dayStr, dayOf, yesterday, addDays, dots, slash, weekend, cfg, setCfg, clients, clientCfg, addClient, updClient, dropClient, lastOf, getDay, putDay, dayList,
     subjectOf, fileName, bigImg, picsOf, credits, suggestion, descOf, readArticle, parseMap, listDay, googleDay, googleUrl, runDay, runInfo, runActive, stop, live: () => RUN,
     missing, pendingOf, dayDone, searchName, queryOf, GROUP, autoRun, autoDue, keepReview, rangeLimits, rangeDays, runRange, RANGE_MAX, quiet, checkIn, undoCheckIn, QUIET_DAYS, rowsOf, csv, markEntered, learn, applyLearn, searchSoon, stats, STATUS, linkKey, cleanSite, hostOf, dueFor };
 })();

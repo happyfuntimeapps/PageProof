@@ -216,7 +216,7 @@ V.bn = async () => {
     const cmd = `<div class="bncmd">${sel}<button class="btn primary kbtn" data-act="bnsearch" data-v="${day}"${running || !due.length ? ' disabled' : ''}${!due.length ? ' data-why="No client is due that day. Check their news sites on the Clients tab."' : ''}>${KI.search}Search ${esc(day === y ? 'yesterday' : bnShort(day))} for ${plural(due.length, 'client')}</button><button class="btn kbtn" data-act="bnrange"${running ? ' disabled' : ''}>${BNI.cal}Search a date range</button><span class="sp"></span><span class="kfaint">Today is ${esc(new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }))}</span></div>`;
     const live = running ? `<div id="bnRunBox">${bnRunCard(run)}</div>` : run && !run.end && run.day === day && d && PP_NEWS.pendingOf(d).length ? `<section class="card bnrun" aria-label="Search stopped"><div class="bnrm"><h2>The last search stopped part way</h2><p class="kmuted" style="margin:4px 0 0">Its PageProof page was closed or refreshed, which stops a Breaking News search. Everything found so far is kept. Press Try anyway or Search again to carry on, and keep the page open while it searches.</p></div></section>` : '';
     const main = d ? bnDoneCard(d, cls) + bnDayTable(d, cls, routeArg('open')) : (running ? '' : ppEmpty(BNI.news, esc(bnLong(day)) + ' is not searched yet', cfg.auto ? 'It runs by itself every morning at ' + esc(bnTime(cfg.time)) + ', or press Search now.' : 'Press Search to run it now.'));
-    body = `${cmd}<div class="bngrid"><div class="kstack">${live}${main}</div>${await bnSide(day, cls, d)}</div>`;
+    body = `${cmd}<div class="bngrid"><div class="kstack">${live}${await bnBackCard(cls).catch(() => '')}${main}</div>${await bnSide(day, cls, d)}</div>`;
     if (d && routeArg('open')) panel = bnPanel(d, routeArg('open'));
   } else if (TAB === 'clients') body = await bnClientsTab(cls, cfg), panel = routeArg('client') ? bnClientPanel(cls.find(c => c.name === routeArg('client')), await PP_NEWS.quiet().catch(() => null)) : '';
   else if (TAB === 'rows') body = await bnRowsTab(day, d, cls, days, y);
@@ -228,6 +228,18 @@ V.bn = async () => {
 
 // ---------------------------------------------------------------- gone quiet (Ben, 2026-12-03)
 // No article with one of the client's photos for over 7 days: time to check in with them.
+// Look back for photos that were in the paper (search pick 5): how far it is.
+async function bnBackCard(cls) {
+  if (typeof PP_BACK === 'undefined' || !cls.some(c => c.on && c.sites.length)) return '';
+  const s = await PP_BACK.state(), P = PP_BACK.progress(s, cls), k = await FC.keep(), paused = (await api.storage.local.get('fcPause')).fcPause;
+  const rest = await FC.textResting('google'), mon = m => new Date(m + '-15T12:00:00').toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+  const why = !s.on ? ['', 'Paused'] : P.finished ? ['ok', 'Done'] : !k.on || paused ? ['', 'Waits for Keep searching'] : P.quiet ? ['warn', 'Google shows no articles lately'] : rest || (s.day.stop && s.day.d === PP_NEWS.dayStr(new Date())) ? ['', 'Google is resting'] : ['ok', P.now ? 'Now at ' + mon(P.now.m) : 'On'];
+  const at = [0, 12, 24, 35].map(i => P.months[i]);
+  return `<section class="card bnback" id="bnBack" aria-label="Look back for published photos"><div class="bnbh"><span><b>Look back for published photos</b><span class="ktag ${why[0]}">${esc(why[1])}</span></span>${P.finished ? '' : `<button class="btn kbtn" data-act="bnback" data-v="${s.on ? 0 : 1}">${s.on ? 'Pause' : KI.play + 'Resume'}</button>`}</div>
+    <p class="kmuted">Searches your clients' papers month by month, back to 3 years ago, about ${PP_BACK.A_DAY} searches a day. A photo that was in the paper gets the tag Published. If it was never searched, it goes near the front of the line.</p>
+    <div class="bnbn"><span><b class="num">${P.done} of ${P.total}</b> months done</span><span><b class="num">${s.read.toLocaleString()}</b> ${s.read === 1 ? 'article' : 'articles'} read</span><span><b class="num">${s.tagged.toLocaleString()}</b> ${s.tagged === 1 ? 'photo' : 'photos'} tagged Published</span><span><b class="num">${s.fresh.toLocaleString()}</b> of those never searched before</span></div>
+    <div class="bnbm" role="img" aria-label="${P.done} of ${P.total} months done">${P.months.map(x => `<i class="${x.done ? 'd' : x.n ? 'n' : ''}" title="${esc(mon(x.m))}: ${x.n} of ${x.of} searches done"></i>`).join('')}</div><div class="bnbx">${at.map(x => `<span>${esc(mon(x.m))}</span>`).join('')}</div></section>`;
+}
 const bnAgo = n => n === 0 ? 'today' : n === 1 ? 'yesterday' : plural(n, 'day') + ' ago';
 const bnQuietWhy = r => r.never ? 'No photo found since they were added (' + esc(bnShort(r.from)) + ', ' + plural(r.days, 'day') + ')' : 'Last photo found ' + esc(bnShort(r.last)) + ' (' + plural(r.days, 'day') + ' ago)';
 const bnCheckLine = k => k ? '<b>' + esc(k.by || 'Someone') + ' checked in ' + esc(new Date(k.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) + '</b>' + (k.note ? ' · “' + esc(k.note) + '”' : '') : '';
@@ -649,6 +661,7 @@ Object.assign(ACTS, {
   },
   bnlearnx: () => { BNS.learn = null; document.getElementById('bnLearn')?.remove(); },
   // Past days settings
+  bnback: async v => { await PP_BACK.setOn(v === '1'); toast(v === '1' ? 'The look back carries on.' : 'The look back is paused.'); render(true); },
   bnauto: async (v, el) => { const c = await PP_NEWS.cfg(); c.auto = !!el.checked; await PP_NEWS.setCfg(c); render(true); },
   bntime: async (v, el) => { if (!/^\d\d:\d\d$/.test(el.value)) return; const c = await PP_NEWS.cfg(); c.time = el.value; await PP_NEWS.setCfg(c); toast('Every morning at ' + bnTime(el.value) + '.'); },
   bnproofdef: async (v, el) => { const c = await PP_NEWS.cfg(); c.proof = !!el.checked; await PP_NEWS.setCfg(c); },

@@ -171,6 +171,7 @@
   // be read). The Visual matches tab is found by its name first, then by its number, so the next
   // renumbering doesn't break it again.
   const VIS_UDMS = ['44', '26'];
+  let WORDS = '';                                      // set in main()
   function visualLink() {
     for (const a of document.querySelectorAll('a[href*="udm="]')) {
       try {
@@ -189,7 +190,10 @@
     let udm = VIS_UDMS[0];
     try { if (href) udm = new URL(href).searchParams.get('udm') || udm; } catch (e) { /* keep 44 */ }
     sessionStorage.setItem('ppGoogleVis', udm);
-    location.replace(href || googleTab(udm));
+    let to = href || googleTab(udm);
+    // A second try with words (search pick 4): Google's Visual matches take words with the picture.
+    if (WORDS) try { const u = new URL(to); u.searchParams.set('q', WORDS); to = u.href; } catch (e) { /* without the words */ }
+    location.replace(to);
   }
   const onVisual = () => { const udm = new URLSearchParams(location.search).get('udm'); return !!udm && udm === (sessionStorage.getItem('ppGoogleVis') || VIS_UDMS[0]); };
 
@@ -679,6 +683,7 @@
     send({ type: 'rsIsMine' }).then(r => { if (r && r.mine) { if (document.head) brand(); else document.addEventListener('DOMContentLoaded', brand, { once: true }); } }).catch(() => {});
     const hi = await send({ type: 'rsHello', engine, url: location.href });
     if (!hi || !hi.task) return;                       // not one of PageProof's search tabs
+    if (typeof hi.words === 'string') WORDS = hi.words.slice(0, 80);
     if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
     brand();
     await sleep(800);

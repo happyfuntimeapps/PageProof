@@ -343,19 +343,52 @@ const FC = (() => {
   // 2026-12-07 (Ben's speed pick 1): on Gentle and Steady, Yandex and Bing go by their own steps
   // (the 'f' lane above): seconds between their photos. Never slower than the pace already was.
   const FLADDER = [90, 60, 45, 30];
-  // 2026-12-07 (Ben's speed pick 3): should this photo get the close-crop try if it finds nothing?
-  // 1 in 5, or every one for 30 days after a close crop found a copy. fcCrop = { tried, found, foundAt }.
-  async function cropTurn(k = {}, rnd = Math.random()) {
-    if (k.crop === false) return false;
-    const c = (await api.storage.local.get('fcCrop')).fcCrop || {};
-    if (c.foundAt && Date.now() - c.foundAt < 30 * 864e5) return true;
-    return rnd < 0.2;
+  // Second tries (Ben's search pick 4, 2026-12-23). When Google finds nothing for a photo, 1 in 10 of
+  // those photos gets one more try. Four kinds take turns, each is counted, and the kind that finds
+  // the most gets more turns (never under a tenth, so a kind can still prove itself):
+  //   mid = the middle of the photo, name = the whole photo with the name from its file name,
+  //   mirror = left and right swapped, busy = the busiest part of the photo.
+  // Before, a close crop ran on 1 in 5 empty photos, and on every one for 30 days after a find: 166
+  // tries, 4 finds, and up to 30% of the Google searches of a day.
+  // fcCrop = { tried, found, foundAt, kinds: { mid: { t, f, x }, ... } } (x = Google gave no answer).
+  const TRY_KINDS = ['mid', 'name', 'mirror', 'busy'], TRY_SHARE = 0.1, TRY_FLOOR = 0.1;
+  function tryKinds(c = {}) {
+    const k = c.kinds || { mid: { t: c.tried || 0, f: c.found || 0 } };
+    return Object.fromEntries(TRY_KINDS.map(n => [n, { t: 0, f: 0, x: 0, ...(k[n] || {}) }]));
   }
-  async function cropNote(found) {
-    const c = (await api.storage.local.get('fcCrop')).fcCrop || {};
-    c.tried = (c.tried || 0) + 1;
-    if (found) { c.found = (c.found || 0) + 1; c.foundAt = Date.now(); }
-    await api.storage.local.set({ fcCrop: c });
+  // Each kind's share of the turns. A kind that Google never answers (5 times, more often than it did
+  // answer) gets no more turns, and Keep searching › Settings says so.
+  const tryBroken = v => v.x >= 5 && v.x > v.t;
+  function tryShares(kinds, can = TRY_KINDS) {
+    const on = can.filter(n => !tryBroken(kinds[n])), w = on.map(n => (kinds[n].f + 0.5) / (kinds[n].t + 25));
+    const sum = w.reduce((a, b) => a + b, 0) || 1, spare = 1 - TRY_FLOOR * on.length;
+    return Object.fromEntries(on.map((n, i) => [n, TRY_FLOOR + spare * w[i] / sum]));
+  }
+  // Which second try this photo gets if Google finds nothing: a kind, or '' for none.
+  async function cropTurn(k = {}, words = '', rnd = Math.random(), pick = Math.random()) {
+    if (k.crop === false || rnd >= TRY_SHARE) return '';
+    const sh = Object.entries(tryShares(tryKinds((await api.storage.local.get('fcCrop')).fcCrop), TRY_KINDS.filter(n => n !== 'name' || words)));
+    for (const [n, v] of sh) { pick -= v; if (pick < 0) return n; }
+    return sh.length ? sh[sh.length - 1][0] : '';
+  }
+  // what: 'found', 'none' or 'fail' (Google gave no answer to it).
+  async function cropNote(kind, what) {
+    const c = (await api.storage.local.get('fcCrop')).fcCrop || {}, kinds = tryKinds(c), v = kinds[kind] || kinds.mid;
+    if (what === 'fail') v.x++;
+    else { v.t++; c.tried = (c.tried || 0) + 1; if (what === 'found') { v.f++; c.found = (c.found || 0) + 1; c.foundAt = Date.now(); } }
+    await api.storage.local.set({ fcCrop: { ...c, kinds } });
+  }
+  // The name for the "name" try, from the file name: "06.03.26_Awards_Jane Doe_1234.jpg" gives
+  // "Awards Jane Doe". Two words or more, or nothing: one word, a camera name or a number says too
+  // little. The photographer (the last _Word, and any word of the client's name) is left out.
+  function searchWords(name, client = '') {
+    let s = String(name || '').replace(/\.\w+$/, '').replace(/^\s*(\d{1,2}[._-]\d{1,2}[._-]\d{2,4}|\d{8}|\d{6})[\s._-]*/, '').replace(/(^|[_\s.-])POOL(?=[_\s.-]|$)/g, '$1');
+    // A number at the end (and all after it) goes; without one, the last _Word is the photographer.
+    const cut = s.replace(/__?[A-Z0-9]*\d{3,}.*$/, '');
+    s = cut !== s ? cut : s.includes('_') ? s.replace(/_[A-Za-z]+$/, '') : s;
+    const no = new Set((String(client).toLowerCase() + ' img dsc dscf mg photo photos image final edit edited copy web hires lowres small large crop new untitled').split(/[^\p{L}]+/u));
+    const w = s.replace(/(\p{Ll})(?=\p{Lu})/gu, '$1 ').split(/[^\p{L}'’]+/u).filter(x => x.length > 1 && !no.has(x.toLowerCase()));
+    return w.length > 1 ? w.slice(0, 5).join(' ') : '';
   }
   // 2026-12-17 (Ben): Faster is the pace PageProof starts on. After a real "are you a robot"
   // check from Google, Google goes at the Steady pace for the rest of that day (its lane's drop is
@@ -2008,6 +2041,8 @@ const FC = (() => {
     // 4.42 new photo fast lane: a photo that arrived in Drive (not in the first big read) is
     // searched within the hour, then again 3, 7 and 14 days after its first search.
     if (p.fresh && !p.lastSearched) return { tier: 0, due: true, fresh: true };
+    // Look back (search pick 5): a photo that was in the paper and was never searched goes near the front.
+    if (p.paper && !p.lastSearched) return { tier: 1, due: true, paper: true };
     if (p.fresh && p.firstAt) {
       const a = ageDays(p.firstAt), cp = [14, 7, 3].find(d => a >= d);
       if (a <= 30 && cp && Date.parse(p.lastSearched) < Date.parse(p.firstAt) + (cp - 0.5) * DAY) return { tier: 1, due: true, fresh: true };
@@ -2021,7 +2056,7 @@ const FC = (() => {
     if (client && client.priority) return { tier: 1, due: due || (since > 7 && age <= 3) };
     return { tier: age <= 3 ? 2 : 4, due };
   }
-  let QUEUE = null, QUEUE_AT = 0, FIRST = [], QUICKED = new Set(), BN_SOON = new Set(), REST_Q = [], REST_TURN = 0;
+  let QUEUE = null, QUEUE_AT = 0, HOT = [], BY_YEARS = false, FIRST = [], QUICKED = new Set(), BN_SOON = new Set(), REST_Q = [], REST_TURN = 0;
   // 2026-12-09 (team stats: a 450,000-photo library rebuilt this list about 450 times a day, 14 s
   // and over a gigabyte of memory each time, about 1.8 hours a day): a quiet change (one photo
   // was just searched, answered or dated) no longer throws the list away. next() already skips a
@@ -2072,12 +2107,18 @@ const FC = (() => {
       // so once everything due was done, quiet photos, photos searched last week and TIFF/HEIC
       // files that can never be searched were tried anyway, one after another.)
       if (!pl.due) continue;
-      out.push({ id: p.id, tier: pl.tier, order: p.order || 0, last: p.lastSearched || '' });
+      out.push({ id: p.id, tier: pl.tier, order: p.order || 0, last: p.lastSearched || '', ...(pl.paper ? { must: 1 } : {}), ...(p.stolen > 0 ? { st: 1 } : {}) });
     }
     // Inside each tier: never searched first, then newest folders, then searched longest ago.
     out.sort((a, b) => a.tier - b.tier || (!!a.last - !!b.last) || b.order - a.order || a.last.localeCompare(b.last));
     QUEUE = out; QUEUE_AT = t0; STALE = new Set();
-    FIRST = firstLine(fresh, clients, shotIn, few ? few.early : undefined, await goodYears(k).catch(() => null)).concat([waitBurst, parkQ].flatMap(l => l.sort((a, b) => (b.order || 0) - (a.order || 0)).map(p => p.id)));
+    // Search pick 2 (2026-12-23): the weekly re-searches (Stolen before, Popular, Published) in a line of
+    // their own, photos with a Stolen copy first, then searched longest ago. They sat behind every
+    // never-searched newest photo, so they never came up (4 repeats in 2,510 searches).
+    HOT = out.filter(q => q.tier === 3 && q.last).sort((a, b) => (b.st || 0) - (a.st || 0) || a.last.localeCompare(b.last)).map(q => q.id);
+    const good = await goodYears(k).catch(() => null);
+    BY_YEARS = !!(good && good.size);
+    FIRST = firstLine(fresh, clients, shotIn, few ? few.early : undefined, good).concat([waitBurst, parkQ].flatMap(l => l.sort((a, b) => (b.order || 0) - (a.order || 0)).map(p => p.id)));
     QUICKED = quicked; REST_Q = restQ;
     // Shoots looked at (big batch #1), for the Progress tab: shoots of searched clients with at
     // least one photo searched once.
@@ -2326,6 +2367,9 @@ const FC = (() => {
   // The next n photos to search (skipping ids in "skip": already running or just done).
   // Every share-th search (1 in 3 unless changed) is a photo never searched before, until there
   // are none left. ⚑ High priority photos (and "Try again") always go first.
+  // Search picks 1 and 2 (2026-12-23): when "Years that find copies" is on, EVERY first search comes from
+  // that line (the other turns took the newest photo, so 74% of Google's picks were new photos). And 1
+  // search in 10 goes to a photo whose weekly search is due (HOT above).
   // first = true (Daily batch set to "Never searched first"): never-searched photos first, then
   // the normal line.
   // 4.51.2 : a photo another search already has is never picked again. Two searches
@@ -2409,13 +2453,17 @@ const FC = (() => {
     }
     const nq = () => { while (qi < QUEUE.length && used.has(QUEUE[qi].id)) qi++; return QUEUE[qi]; };
     const nf = () => { while (fi < FIRST.length && used.has(FIRST[fi])) fi++; return FIRST[fi]; };
+    let hi = 0;
+    const nh = () => { while (hi < HOT.length && used.has(HOT[hi])) hi++; return HOT[hi]; };
+    const hotAt = share === 2 ? 8 : 9;                 // with 1 in 2, the odd turns are the first searches
     const ids = [];
     while (ids.length < n) {
       const q = nq(), f = nf();
       if (!q && !f) break;
       let id;
       if (q && q.tier === 0) id = q.id;
-      else if (f && (opts.first || !q || turn % share === share - 1)) { id = f; turn++; }
+      else if (!opts.first && turn % 10 === hotAt && nh()) { id = nh(); turn++; }
+      else if (f && (opts.first || !q || turn % share === share - 1 || (BY_YEARS && !q.last && !q.must && q.tier < 5))) { id = f; turn++; }
       else { id = q.id; turn++; }
       used.add(id); ids.push(id);
     }
@@ -2450,7 +2498,7 @@ const FC = (() => {
   async function coverRead() {
     COVER_DIRTY = false;
     const clients = new Map((await DB.all('clients')).map(c => [c.name, c]));
-    const g = { top: [0, 0], recent: [0, 0], year: [0, 0], older: [0, 0] };
+    const g = { hot: [0, 0], top: [0, 0], recent: [0, 0], year: [0, 0], older: [0, 0] };
     let quiet = 0, doubles = 0, total = 0;
     // Every photo searched at least once (4.10): per client [searched once, can be searched, can't].
     const first = { done: 0, total: 0, stopped: 0, cant: 0, pool: 0, broken: 0, week: 0, quick: 0, clients: {} };
@@ -2475,8 +2523,8 @@ const FC = (() => {
         if (!searchedOnce(p)) yr[2]++; }
       if (p.firstAt && p.firstAt > weekAgo) first.week++;
       const since = ageDays(p.lastSearched), age = monthsOld(p);
-      const k = p.flag === 'hi' || (c && c.priority) ? 'top' : age <= 3 ? 'recent' : age <= 12 ? 'year' : 'older';
-      const ok = k === 'top' ? since <= 7 : k === 'recent' ? since <= 30 : k === 'year' ? since <= 183 : since <= 365;
+      const k = p.flag === 'hi' ? 'top' : p.lastSearched && (p.stolen > 0 || p.flag === 'pop' || p.published) ? 'hot' : c && c.priority ? 'top' : age <= 3 ? 'recent' : age <= 12 ? 'year' : 'older';
+      const ok = k === 'hot' ? since <= (p.flag ? 8 : p.empty >= 10 ? 91 : p.empty >= 5 ? 31 : 8) : k === 'top' ? since <= 7 : k === 'recent' ? since <= 30 : k === 'year' ? since <= 183 : since <= 365;
       g[k][1]++; if (ok) g[k][0]++;
       if (p.empty >= 5) quiet++;
     } });
@@ -3835,6 +3883,7 @@ const FC = (() => {
     const old = new Map((await copiesOf(p.id)).map(c => [c.id, c]));
     const out = [];
     let fresh = 0;
+    const aside = !!(opts.shared || opts.theirs);      // not a search of this photo itself
     const oldList = [...old.values()];
     for (let l of links) {
       l = cleanLink(l);
@@ -3861,7 +3910,8 @@ const FC = (() => {
         out.push(c);
       } else {
         const n = { id, photo: p.id, client: p.client || '', ...base, firstSeen: now, lastSeen: now, times: 1, by, status: 'new', online: 'up' };
-        if (l.crop) n.crop = 1;                 // found by the close crop (next round pick 1)
+        if (opts.theirs) n.via = { id: opts.theirs.id, site: opts.theirs.site };   // found with a stolen version (search pick 3)
+        else if (l.crop) n.crop = l.crop;       // found by a second try: which kind (1 = the older close crop)
         if (lic.has(baseOf(l.site)) || lic.has(l.site)) { n.status = 'licensed'; n.auto = 'Approved site for this client'; }
         else if (approvedForAll(l.site)) { n.status = 'licensed'; n.auto = 'Approved site for every client'; }
         n.country = countryOf(l.site); n.use = useOf(n);
@@ -3882,17 +3932,22 @@ const FC = (() => {
     const firstTime = !searchedOnce(p);
     let gOn = true;
     if (opts.engines) try { gOn = (((await api.storage.local.get('rsSettings')).rsSettings || {}).engines || {}).google !== false; } catch (e) { /* default on */ }
-    const quick = !opts.shared && !!opts.engines && firstTime && gOn && !opts.engines.includes('google');
+    const quick = !aside && !!opts.engines && firstTime && gOn && !opts.engines.includes('google');
     if (opts.shared) {
       // A look-alike frame: a copy of it turned up in its twin's search, so it goes next.
       p.alikeAt = now;
       if (fresh > 0) { delete p.burstWait; p.hot = now; }
+    } else if (opts.theirs) {
+      // Searched with a thief's version: this photo's own searches and dates stay as they were.
+      if (fresh > 0) await wakeBurst(p).catch(() => {});
     } else if (quick) {
       p.quickAt = now; p.quickN = (p.quickN || 0) + 1;
       delete p.retry;
       // The quick look found a copy: Google searches it next.
       if (fresh > 0) { p.hot = now; await wakeBurst(p).catch(() => {}); }
     } else {
+      // What Google really searched, per photo year (search pick 1). Photos you or a find sent first are left out.
+      if (['keep', 'fifty'].includes(opts.kind) && (opts.engines || []).includes('google') && !(p.flag === 'hi' || p.hot || p.woke || p.fresh || p.paper)) dayLog(firstTime ? { yr: yearOfP(p) } : { re: 1 }).catch(() => {});
       if (firstTime) p.firstAt = now;            // its first search ever (the "every photo once" count)
       // Big batch #1: a first search that finds the same photo heats its shoot (the rest goes next).
       if (firstTime && out.some(c => c.match === 'same' && c.times === 1 && c.status === 'new')) {
@@ -3907,14 +3962,14 @@ const FC = (() => {
       // 4.42 bursts: this frame found copies, so the frames that waited behind it go now.
       if (fresh > 0) await wakeBurst(p).catch(() => {});
     }
-    if (opts.engines && !opts.shared) await oweUpdate(p, opts.engines, quick, opts.owe, opts.oweTried);
-    if (opts.crop) { p.cropAt = now; if (typeof PP_STATS !== 'undefined' && opts.crop.found) PP_STATS.add('keep.crop.found'); cropNote(!!opts.crop.found).catch(() => {}); }
+    if (opts.engines && !aside) await oweUpdate(p, opts.engines, quick, opts.owe, opts.oweTried);
+    if (opts.crop) { p.cropAt = now; if (typeof PP_STATS !== 'undefined' && opts.crop.found) { PP_STATS.add('keep.crop.found'); PP_STATS.add('keep.try.' + (opts.crop.kind || 'mid') + '.found'); } cropNote(opts.crop.kind || 'mid', opts.crop.fail ? 'fail' : opts.crop.found ? 'found' : 'none').catch(() => {}); }
     // Smart big shoots: found on a site where this client sells (their paper, agency, own site):
     // the frame is Published, searched every 7 days and never rests.
     if (!p.published && all.some(c => c.status === 'licensed' && /for this client/.test(c.auto || ''))) p.published = now;
     // A new copy of a frame in a look-alike set wakes the set: each frame gets one search, so the
     // exact frame that was copied is found.
-    if (fresh > 0 && p.bigSet && !opts.shared) { try { await DB.put('photos', p); const nw = await wakeShoot(p.id, p.bigSet); const me = await DB.get('photos', p.id); if (me && me.woke) p.woke = p.lastSearched && p.lastSearched < me.woke ? p.lastSearched : me.woke; /* this frame was just searched: only the rest of its set goes */ if (nw > 1 && typeof PP_STATS !== 'undefined') PP_STATS.add('keep.bigWake'); } catch (e) { /* the set waits its turn */ } }
+    if (fresh > 0 && p.bigSet && !aside) { try { await DB.put('photos', p); const nw = await wakeShoot(p.id, p.bigSet); const me = await DB.get('photos', p.id); if (me && me.woke) p.woke = p.lastSearched && p.lastSearched < me.woke ? p.lastSearched : me.woke; /* this frame was just searched: only the rest of its set goes */ if (nw > 1 && typeof PP_STATS !== 'undefined') PP_STATS.add('keep.bigWake'); } catch (e) { /* the set waits its turn */ } }
     p.copies = all.filter(c => c.status !== 'removed').length;
     p.stolen = all.filter(c => c.status === 'stolen').length;
     if (all.length && pic.thumb && !p.thumb && !p.th) { p.thumb = pic.thumb; const pr = splitPic(p); if (pr) await pics.putMany([pr]); }
@@ -3925,7 +3980,7 @@ const FC = (() => {
       const day = new Date().toDateString();
       const t = (await api.storage.local.get('fcToday')).fcToday || {};
       const today = t.day === day ? t : { day, searched: 0, found: 0 };
-      if (quick) today.quick = (today.quick || 0) + 1; else if (!opts.shared) today.searched++;
+      if (quick) today.quick = (today.quick || 0) + 1; else if (!aside) today.searched++;
       today.found += fresh;
       // Calm look (Keep searching, Now tab): how many photos each search site searched today, and
       // the last few searches with what they found.
@@ -3934,7 +3989,7 @@ const FC = (() => {
       if (!opts.shared) try {
         const th = String(pic.thumb || '');
         const rec = ((await api.storage.local.get('fcRecent')).fcRecent || []).filter(r => r && r.at);
-        rec.unshift({ at: Date.now(), id: p.id, name: p.name || pic.name || '', client: p.client || '', eng: opts.engines || [], fresh, links: links.length, quick: quick ? 1 : 0, by, thumb: th.length <= 24000 ? th : '', ...(opts.crop ? { crop: opts.crop.found } : {}) });
+        rec.unshift({ at: Date.now(), id: p.id, name: p.name || pic.name || '', client: p.client || '', eng: opts.engines || [], fresh, links: links.length, quick: quick ? 1 : 0, by, thumb: th.length <= 24000 ? th : '', ...(opts.crop ? { crop: opts.crop.found, kind: opts.crop.kind || 'mid' } : {}), ...(opts.theirs ? { their: opts.theirs.site } : {}) });
         set.fcRecent = rec.slice(0, 8);
         // Keep searching › Now (two lane boxes): the last photo each lane finished, kept apart, so
         // Google's last result still shows after many quick looks have filled Last searches.
@@ -3945,10 +4000,71 @@ const FC = (() => {
       } catch (e) { /* the list is only for show */ }
       await api.storage.local.set(set);
     });
-    if (!opts.shared) await dayLog(quick ? { quick: 1, found: fresh } : { full: 1, first: firstTime ? 1 : 0, found: fresh });
-    await logWeek({ searched: quick || opts.shared ? 0 : 1, found: fresh, first: firstTime && !quick && !opts.shared ? 1 : 0, client: p.client || '' });
+    if (!aside) await dayLog(quick ? { quick: 1, found: fresh } : { full: 1, first: firstTime ? 1 : 0, found: fresh });
+    await logWeek({ searched: quick || aside ? 0 : 1, found: fresh, first: firstTime && !quick && !aside ? 1 : 0, client: p.client || '' });
     queueDirty(true); backupCopiesSoon(); touch('copies');
     return { photo: p, fresh };
+  }
+  // ---------------------------------------------------------------- their version (search pick 3, 2026-12-23)
+  // When you mark a copy Stolen, their picture (cropped, with their headline or colours) is searched
+  // once on each search site too: sites that copied from them may match it better than the client's
+  // photo. Every find is still checked against the client's own photo. On the copy: verE { google: at }
+  // = the sites it was searched on, verTry / verTryAt = tries, verNo = why it is not searched
+  // ('nopic' their picture is gone, 'same' the same file was searched already, 'tries' gave up).
+  // fcTheir = { tried, found }. Older Stolen copies get their turn as well.
+  const THEIR_WAIT = 2 * 3600000, THEIR_TRIES = 4;
+  let THEIR = null;
+  const theirDue = (c, engines) => c.status === 'stolen' && !c.verNo && Date.now() - (c.verTryAt || 0) > THEIR_WAIT && engines.some(e => !(c.verE || {})[e]);
+  async function theirNext(engines, skip = new Set()) {
+    if (!engines.length) return null;
+    if (!THEIR || Date.now() - THEIR.at > 10 * 60000) THEIR = { at: Date.now(), ids: (await allCopies()).filter(c => c.status === 'stolen' && !c.verNo).sort((a, b) => String(b.answered || '').localeCompare(String(a.answered || ''))).map(c => c.id) };
+    for (const id of THEIR.ids) {
+      const c = await DB.get('copies', id);
+      if (!c || !theirDue(c, engines) || skip.has(c.photo)) continue;
+      const p = await DB.get('photos', c.photo), cl = p && p.client ? await DB.get('clients', p.client) : null;
+      if (!p || p.gone || p.stopped || p.notOurs || isPool(p.name) || (cl && cl.searching !== true)) continue;
+      const no = async why => { c.verNo = why; await DB.put('copies', c); };
+      const has = (await kept.get(id).catch(() => null)) || ((await keepOriginal(c)) ? await kept.get(id).catch(() => null) : null);
+      if (!has || !has.blob) { await no('nopic'); continue; }
+      let twin = false;
+      for (const o of await copiesOf(p.id)) if (o.id !== id && (o.verE || o.verTryAt)) { const k = await kept.get(o.id).catch(() => null); if (k && k.sha && k.sha === has.sha) { twin = true; break; } }
+      if (twin) { await no('same'); continue; }
+      if ((c.verTry || 0) >= THEIR_TRIES) { await no('tries'); continue; }
+      let blob;
+      try { blob = await plainJpeg(has.blob); } catch (e) { await no('nopic'); continue; }
+      return { photo: p, copy: c, site: c.site, blob, engines: engines.filter(e => !(c.verE || {})[e]) };
+    }
+    return null;
+  }
+  // The search sites get a fresh JPEG drawn from their picture, at most 2000 pixels.
+  async function plainJpeg(blob) {
+    const b = await createImageBitmap(blob), f = Math.min(1, 2000 / Math.max(b.width, b.height));
+    if (Math.min(b.width, b.height) < 100) { b.close && b.close(); throw new Error('too small'); }
+    const c = new OffscreenCanvas(Math.round(b.width * f), Math.round(b.height * f)), x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0, c.width, c.height); b.close && b.close();
+    return c.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
+  }
+  // wait = the client's photo could not be read just now: not a try, only a later turn.
+  async function theirStarted(id, wait) { const c = await DB.get('copies', id); if (!c) return; if (!wait) c.verTry = (c.verTry || 0) + 1; c.verTryAt = Date.now(); await DB.put('copies', c); }
+  async function theirDone(id, engines, fresh) {
+    const c = await DB.get('copies', id); if (!c || !engines.length) return;
+    const first = !c.verE, now = Date.now();
+    c.verE = { ...(c.verE || {}), ...Object.fromEntries(engines.map(e => [e, now])) }; c.verN = (c.verN || 0) + fresh; delete c.verTry; delete c.verTryAt;
+    await DB.put('copies', c);
+    await tallyLock(async () => { const t = (await api.storage.local.get('fcTheir')).fcTheir || {}; await api.storage.local.set({ fcTheir: { ...t, tried: (t.tried || 0) + (first ? 1 : 0), found: (t.found || 0) + fresh } }); });
+    if (typeof PP_STATS !== 'undefined') { if (first) PP_STATS.add('keep.their.tried'); if (fresh) PP_STATS.add('keep.their.found', fresh); }
+  }
+  // Look back (search pick 5): a photo whose picture was in a client's paper. Searched soon if it never
+  // was, then every 7 days like the other Published photos. Returns 'new' | 'known'.
+  async function paperPhoto(id, url, day) {
+    const p = await DB.get('photos', id);
+    if (!p || p.gone) return '';
+    if (p.paper) return 'known';
+    p.paper = { url, day, at: new Date().toISOString() };
+    if (!p.published) p.published = p.paper.at;
+    delete p.burstWait;
+    await DB.put('photos', p); queueDirty(true); touch('photos');
+    return 'new';
   }
   // Add ONE link to the copies of a photo by hand (a link the checker threw out that you say is
   // a copy). Unlike ingest(), it doesn't count as a search.
@@ -4302,7 +4418,7 @@ const FC = (() => {
     for (const [client, n] of Object.entries(tally)) await logWeek({ [status]: n, client });
     await recount(touchedPhotos);
     backupCopiesSoon(); touch('copies');
-    if (status === 'stolen') queueDirty();
+    if (status === 'stolen') { queueDirty(); THEIR = null; }
     const hot = status === 'stolen' ? await heatShoot(before.filter(c => c.status !== 'stolen').map(c => c.photo)).catch(() => []) : [];
     const undo = async () => {
       if (hot.length) await coolShoot(hot).catch(() => {});
@@ -4464,7 +4580,8 @@ const FC = (() => {
     const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     const all = (await api.storage.local.get('fcDays')).fcDays || {};
     const o = all[key] = all[key] || { full: 0, first: 0, quick: 0 };
-    for (const k of ['full', 'first', 'quick', 'found']) if (add[k]) o[k] = (o[k] || 0) + add[k];
+    for (const k of ['full', 'first', 'quick', 'found', 're']) if (add[k]) o[k] = (o[k] || 0) + add[k];
+    if (add.yr != null) { o.yr = o.yr || {}; o.yr[add.yr] = (o.yr[add.yr] || 0) + 1; }
     for (const k of Object.keys(all).sort().slice(0, -21)) delete all[k];
     await api.storage.local.set({ fcDays: all });
   }
@@ -5016,7 +5133,7 @@ const FC = (() => {
       const k = j.keep, hr = v => (Number.isInteger(v) && v >= 0 && v <= 23 ? v : null);
       set.fcKeep = { ...KEEP_DEFAULT, on: false, pace: PACE[k.pace] ? k.pace : KEEP_DEFAULT.pace, hours: k.hours === 'all' ? 'all' : 'work', from: hr(k.from) ?? KEEP_DEFAULT.from, to: hr(k.to) ?? KEEP_DEFAULT.to,
         weekdays: k.weekdays !== false, fiftyTime: /^\d\d:\d\d$/.test(k.fiftyTime || '') ? k.fiftyTime : KEEP_DEFAULT.fiftyTime, fiftyAuto: k.fiftyAuto === true, perDay: [10, 25, 50, 75, 100].includes(k.perDay) ? k.perDay : 50,
-        firstShare: [2, 3, 4].includes(k.firstShare) ? k.firstShare : 3, fiftyWhich: k.fiftyWhich === 'first' ? 'first' : 'next', ...(k.quietPages === false ? { quietPages: false } : {}), goal: /^\d{4}-\d{2}-\d{2}$/.test(k.goal || '') ? k.goal : '' };
+        firstShare: [2, 3, 4].includes(k.firstShare) ? k.firstShare : 3, fiftyWhich: k.fiftyWhich === 'first' ? 'first' : 'next', ...Object.fromEntries(['quietPages', 'crop', 'their'].filter(x => k[x] === false).map(x => [x, false])), ...(k.yearMix === 'newest' ? { yearMix: 'newest' } : {}), goal: /^\d{4}-\d{2}-\d{2}$/.test(k.goal || '') ? k.goal : '' };
     }
     if (j.drive && typeof j.drive === 'object') set.fcDrive = { label: str(j.drive.label) || OS_PHOTOS(), done: false };
     if (Array.isArray(j.shownCountries)) set.fcShownCountries = j.shownCountries.map(str).filter(Boolean);
@@ -5094,7 +5211,7 @@ const FC = (() => {
     }
   }
 
-  return { FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, paperPhoto, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, crossDoubles, xOwnerSet, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine, mixGood, yearRates, goodYears, pauseSay, useState, AWAY_SEC,
