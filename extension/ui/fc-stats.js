@@ -279,6 +279,14 @@ async function stPop() {
   return ssCard('ssPop', 'star', 'Copies by site popularity', 'Website copies (not removed), by how visited the site is.', ssHbars(rows) + (typeof PP_BAD !== 'undefined' ? `<p class="ss-cap">${stN(bad)} on a known bad site list (piracy, scam, phishing, malware).</p>` : ''),
     { why: 'Popularity comes from the site popularity list in Settings › Site lists. Hover a bar for how many you marked stolen.' });
 }
+// 2026-12-23: how often Google's list of ad sellers gives a name (adowners.js).
+async function stAds() {
+  if (typeof PP_ADS === 'undefined' || !(await PP_ADS.info()).date) return '';
+  const k = await PP_ADS.counts(); if (!k.ids) return '';
+  return ssCard('ssAds', 'star', 'Names from Google ads', 'Sites with copies, looked up in Google\'s public list of ad sellers.',
+    ssHbars([['Show Google ads', k.ids, 'blue'], ['Got a name', k.names, 'green'], ['Nothing else named a company', k.only, 'amber']]) + (k.agency ? `<p class="ss-cap">${stN(k.agency)} more only named an ad company that works for many sites.</p>` : ''),
+    { why: 'The last bar is where this list helped most: sites whose own pages, domain record and Facebook page name no company.' });
+}
 V.stats = async () => {
   const fresh = state.stModel && state.stModel.range === state.stRange && Date.now() - state.stModel.at < 30000;
   const m = fresh ? state.stModel : Object.assign(await PP_REPORT.model(state.stRange), { at: Date.now() });
@@ -297,7 +305,7 @@ V.stats = async () => {
     ${tile('clock', 'teal', 'Time to search one photo', stMs(one(D)), ssTrend(one(D), one(P), true), per(d => one(d)))}
     ${tile('bolt', 'purple', 'One photo check', stMs(u(D, 'chk.all')), ssTrend(u(D, 'chk.all'), u(P, 'chk.all'), true), per(d => u(d, 'chk.all')))}
   </div>`;
-  const groups = [['found', 'What it found', stFound(m) + stDrops(m) + await stPop()], ['sites', 'Search sites', stEngines(m) + stPauses(m) + stSpeed(m) + stSites(m)], ['checker', 'The checker', stTestCard(m) + stChecker(m) + stByKind((m.copies || {}).byKind)],
+  const groups = [['found', 'What it found', stFound(m) + stDrops(m) + await stPop() + await stAds()], ['sites', 'Search sites', stEngines(m) + stPauses(m) + stSpeed(m) + stSites(m)], ['checker', 'The checker', stTestCard(m) + stChecker(m) + stByKind((m.copies || {}).byKind)],
     ['pc', 'This computer', stKeep(m) + stDrive(m) + stStrain(m)], ['extra', 'Extra searches and helpers', stExtra(m) + stHelpers(m)]];
   const jump = `<nav class="ss-jump" id="ssJump" aria-label="Jump to a part of the stats"><span>Jump to</span>${groups.map(([k, l]) => `<button data-act="ssjump" data-v="${k}">${l}</button>`).join('')}</nav>`;
   return sxHealthFrame('stats', `${range}<button class="btn kbtn" data-act="stsave">${ic('down', 16)} Save stats for Claude</button>`, `<div class="ss">
