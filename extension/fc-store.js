@@ -105,6 +105,28 @@ const FC = (() => {
     },
   };
   const meta = { get: k => DB.get('meta', k), set: (k, v) => DB.put('meta', v, k) };
+  // 2026-12-23: one client's record read and saved in one step, so a ★, a switch or an approved
+  // site saved a moment earlier (another page, or during a long folder read) is never put back.
+  // fn gets the record as it is right now and returns the new one (nothing = leave it).
+  async function clientPut(name, fn) {
+    stale('clients');
+    const db = await open();
+    await new Promise((resolve, reject) => {
+      const t = db.transaction('clients', 'readwrite'), o = t.objectStore('clients');
+      o.get(name).onsuccess = e => { const v = fn(e.target.result); if (v) o.put(v); };
+      t.oncomplete = resolve; t.onerror = () => reject(t.error); t.onabort = () => reject(t.error || new Error('The browser could not save'));
+    });
+  }
+  // What a folder read may change on a client. Everything else (★, on/off, approved sites, where
+  // they sell, big shoots) belongs to the person and stays as it is now.
+  const READ_FIELDS = ['folder', 'rel', 'baseName', 'extra', 'pick', 'photos', 'scanned', 'ignored', 'readErrors', 'dirs', 'badDirs'];
+  const readPut = client => clientPut(client.name, now => {
+    if (!now) return client;
+    const out = { ...now };
+    for (const k of READ_FIELDS) out[k] = client[k];
+    delete out.from;      // it has its own ticked folder now
+    return out;
+  });
   // Speed check round 4: the saved items whose names start with `prefix`, without reading every
   // saved item (the capture log and reports can be megabytes). Older browsers read everything.
   async function storedLike(prefix) {
@@ -1078,6 +1100,19 @@ const FC = (() => {
     queueDirty(); backupSoon();
     return keep;
   }
+  // Is this ticked folder the one this client is read from: its own folder, or one of its years?
+  const pickOf = (c, p) => !c.extra && !!c.rel && (p === c.rel || c.rel.startsWith(p + '/') || (p.startsWith(c.rel + '/') && YEAR_ONLY.test(p.slice(c.rel.length + 1))));
+  // The ticked folders whose client is ★ priority, for the stars on the folder pages.
+  async function starPicks() {
+    const pk = (await picked()) || [];
+    return new Set((await DB.all('clients')).filter(c => c.priority).map(c => pk.find(p => pickOf(c, p))).filter(Boolean));
+  }
+  // Did you change this client's ★ on a folder page? true / false = you did, undefined = leave it
+  // as it is. was = the stars the page opened with, now = the stars on it, ticked = the ticked folders.
+  function starChange(c, was, now, ticked) {
+    const has = [...now].some(p => pickOf(c, p)), had = [...was].some(p => ticked.has(p) && pickOf(c, p));
+    return has === had ? undefined : has;
+  }
   // Add one folder with the folder window. Inside the top folder: its path is ticked. Anywhere
   // else: it is added as its own folder (asks for a client name).
   async function pickInside() {
@@ -1394,12 +1429,12 @@ const FC = (() => {
       for (const cf of folders) {
         cf.check = check;
         const old = known.get(cf.name);
-        const client = { name: cf.name, folder: cf.folder, rel: cf.rel, baseName: cf.baseName, extra: !!cf.extra, searching: old ? old.searching : null, priority: old ? !!old.priority : false,
+        const client = { name: cf.name, folder: cf.folder, rel: cf.rel, baseName: cf.baseName, extra: !!cf.extra, pick: cf.pick || '', searching: old ? old.searching : null, priority: old ? !!old.priority : false,
           photos: old ? old.photos : 0, licensed: old ? old.licensed || [] : [], scanned: old && old.scanned, lastSearched: old && old.lastSearched,
           // Full check (2026-11-30): accounts approved for this client (4.9) and the folders Drive
           // couldn't open were dropped by every read of the folders, so an approved account came back.
           licensedAcc: old ? old.licensedAcc || [] : [], badDirs: old ? old.badDirs || [] : [], dirs: old ? old.dirs : undefined };
-        if (onlyClients && !onlyClients.includes(cf.name)) { await DB.put('clients', client); continue; }
+        if (onlyClients && !onlyClients.includes(cf.name)) { await readPut(client); continue; }
         // The hourly look skips clients nobody searches. A ticked folder that holds several
         // clients (each named by its client_info.txt) is still read if any of those is searched.
         if (!full && client.searching !== true && !watched.has(cf.name) && ![...known.values()].some(c => c.from === cf.name && (c.searching === true || watched.has(c.name)))) continue;
@@ -1455,8 +1490,7 @@ const FC = (() => {
         }
         // Clients named by a client_info.txt inside this folder: searched like the folder they're in.
         for (const [name, cnt] of Object.entries(subs)) {
-          const o = known.get(name) || (await DB.get('clients', name));
-          await DB.put('clients', { ...(o || {}), name, searching: o ? o.searching : client.searching, priority: o ? !!o.priority : client.priority, photos: fullC ? cnt : ((o && o.photos) || 0) + (subsNew[name] || 0), licensed: o ? o.licensed || [] : [], from: cf.name, scanned: fullC ? new Date().toISOString() : o && o.scanned });
+          await clientPut(name, o => ({ ...(o || {}), name, searching: o ? o.searching : client.searching, priority: o ? !!o.priority : client.priority, photos: fullC ? cnt : ((o && o.photos) || 0) + (subsNew[name] || 0), licensed: o ? o.licensed || [] : [], from: cf.name, scanned: fullC ? new Date().toISOString() : o && o.scanned }));
         }
         // 4.42 new photo fast lane: photos that arrive in a client PageProof already knows (not
         // the first big read, not a whole new shoot library of hundreds) are searched first.
@@ -1494,7 +1528,7 @@ const FC = (() => {
         // The hourly look only opens the newest folders, so it keeps what the last full read found.
         client.badDirs = (fullC ? cf.badDirs : [...cf.badDirs, ...client.badDirs]).filter((d, i, a) => a.findIndex(x => x.rel === d.rel) === i).slice(0, 20);
         total += client.photos;
-        await DB.put('clients', client);
+        await readPut(client);
         // 2026-12-10: a client inside this folder that older versions saved under its number joins its named client.
         let ren = 0;
         for (const [w, to] of Object.entries(cf.renames || {})) if (w !== to && !folders.some(f => f.name === w) && await mergeClient(w, to).catch(() => false)) ren++;
@@ -4040,7 +4074,7 @@ const FC = (() => {
     p.stolen = all.filter(c => c.status === 'stolen').length;
     if (all.length && pic.thumb && !p.thumb && !p.th) { p.thumb = pic.thumb; const pr = splitPic(p); if (pr) await pics.putMany([pr]); }
     await DB.put('photos', p);
-    if (client) { client.lastSearched = now; await DB.put('clients', client); }
+    if (client) await clientPut(client.name, c => c && { ...c, lastSearched: now });
     // Keep today's tally for the side panel and Home.
     await tallyLock(async () => {
       const day = new Date().toDateString();
@@ -4621,12 +4655,7 @@ const FC = (() => {
     return undo;
   }
   async function setClients(names, ch) {
-    for (const n of names) {
-      const c = await DB.get('clients', n);
-      if (!c) continue;
-      Object.assign(c, ch);
-      await DB.put('clients', c);
-    }
+    for (const n of names) await clientPut(n, c => c && { ...c, ...ch });
     queueDirty(); backupSoon(); touch('clients');
   }
 
@@ -5325,7 +5354,7 @@ const FC = (() => {
     }
   }
 
-  return { TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, paperPhoto, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { starPicks, starChange, TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, paperPhoto, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, crossDoubles, xOwnerSet, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine, mixGood, yearRates, goodYears, pauseSay, useState, AWAY_SEC,

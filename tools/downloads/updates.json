@@ -1,6 +1,16 @@
 {
- "latest": "4.169.0",
+ "latest": "4.169.1",
  "versions": [
+  {
+   "v": "4.169.1",
+   "day": "23 Dec 2026",
+   "items": [
+    [
+     "Priority clients keep their ★",
+     "Saving Client folders (or going through setup) could take the ★ off every priority client, and a ★ given while PageProof was reading your photo folders could be undone. Both are fixed: only a ★ you click yourself changes. On/off, approved sites, where a client sells and its big shoots choice are also kept when they change during a read."
+    ]
+   ]
+  },
   {
    "v": "4.169.0",
    "day": "23 Dec 2026",
@@ -456,16 +466,6 @@
     [
      "Edge cut off picture keeps its shape",
      "The \"Edge cut off\" picture in a copy's details now shows the left or right strip of your client's photo at its real shape, instead of stretched across the whole panel."
-    ]
-   ]
-  },
-  {
-   "v": "4.151.0",
-   "day": "16 Dec 2026",
-   "items": [
-    [
-     "Make all 3 for me, a title card on Compare videos, and photos filed under two clients",
-     "When you press Stolen, \"Make all 3 for me\" saves the full page capture, makes the evidence report and records the Compare video one after another, then marks the copy Stolen (if one fails it stops and says why). Every Compare video now opens with a 3-second title card (the client's photo and their copy, the client, registration, their page and the time) and keeps a thin caption bar with the same facts. Clients and photos now spots the same photo filed under two clients and asks whose it is; the other copy is left out of searching and its copies say whose photo it is."
     ]
    ]
   }
