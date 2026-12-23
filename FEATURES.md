@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.167.1** (23 Dec 2026).
+Last updated: version **4.168.0** (23 Dec 2026).
 
 ---
 
@@ -220,6 +220,11 @@ Last updated: version **4.167.1** (23 Dec 2026).
 - **Years that find copies.** A chart of the photo years that find copies, and 2 of every 3 first searches go to them. (4.164)
 - **What is around a logo counts.** When only a logo or lettering lines up and the scene around it in your client's photo is missing, the match is Different (or at most a Maybe when it could be a real crop of just the logo). (4.164.1)
 - **Blocked news pages in a quiet tab.** One try per page, 3 a day per website, 40 a day in all. Robot checks are never answered: the tab closes and the site rests. (4.165)
+- **Google follows the years that find copies.** Every first Google search follows that setting (it was 1 in 3 before). Keep searching › Progress shows what you asked for next to what was searched in the last 7 days. (4.168)
+- **Photos with a Stolen copy are searched again.** 1 in 10 Google searches goes to photos that had a Stolen copy, Popular and Published photos, every 7 days each, with their own ring on Progress. (4.168)
+- **Search with their version too.** When you mark a copy Stolen, their picture is searched once on each search site. Every find is checked against your client's own photo and waits for your answer. The row says how it was found. (4.168)
+- **Four kinds of second try.** When Google finds nothing, 1 in 10 of those photos gets one more try: the middle, the photo with the name from its file name, left and right swapped, or the busiest part. The kind that finds the most gets more turns. (4.168)
+- **Look back for published photos.** For Breaking News clients, their papers are searched month by month back to 3 years ago. Photos that were in the paper get the tag Published and are searched first. (4.168)
 
 ## 5. Review the copies found
 
@@ -850,3 +855,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.166 | 23 Dec | Names from Google's public list of ad sellers; Archive URL line fixed |
 | 4.167 | 23 Dec | All copies: a Signs column, your photo and the site's name said once, Group: When found, one line per answered copy |
 | 4.167.1 | 23 Dec | Fix: Quicker All copies, no stutter after an answer, Keep searching no longer freezes other PageProof pages |
+| 4.168 | 23 Dec | Searches follow the years that find copies, stolen versions are searched too, look back 3 years in the papers |
