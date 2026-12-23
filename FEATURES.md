@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.168.4** (23 Dec 2026).
+Last updated: version **4.169.0** (23 Dec 2026).
 
 ---
 
@@ -514,6 +514,7 @@ Last updated: version **4.168.4** (23 Dec 2026).
 - **"No matches" is not a blank page.** When Google Lens says it has no matches for a photo, Google keeps going and that photo is asked once more later. Only 4 different photos in a row with that answer rest Google Lens. (4.163.1)
 - **Google's ad list is checked before it is used.** A cut off or far too small download is refused and the last good list kept; Health warns when downloads keep failing, and Stats counts how many sites got a name. (4.166)
 - **Quicker pages and answers.** The list is read again once after you stop answering, not after every answer. Big jobs in Keep searching pause many times a second so the page you are on keeps working. The support details and the stats file say how quick pages and answers really are. (4.167.1)
+- **One status light.** The top right of every page says "All working", or names what needs you with its button. Press it for Google Drive, Keep searching and Search sites. (4.169)
 
 ---
 
@@ -861,3 +862,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.168.2 | 23 Dec | Fix: Test this client answers for the whole shoot |
 | 4.168.3 | 23 Dec | Fix: Google Drive starting slowly no longer shows an error or holds up the background jobs |
 | 4.168.4 | 23 Dec | Fix: Glass look easier to read (rows beside an open copy, zero tiles, paused clients, client letters) |
+| 4.169 | 23 Dec | Find copies on the drop screen, one status light instead of three |

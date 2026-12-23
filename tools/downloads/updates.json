@@ -1,6 +1,16 @@
 {
- "latest": "4.168.4",
+ "latest": "4.169.0",
  "versions": [
+  {
+   "v": "4.169.0",
+   "day": "23 Dec 2026",
+   "items": [
+    [
+     "Drop a photo to find its copies, and one status light",
+     "Drag a photo over almost any PageProof page and drop it on \"Find copies\": New search opens with the photo in it, and you press Search when you are ready. At the top right, one light says \"All working\" instead of three. When something needs you it says what, with the button to fix it. Press the light to see all three. On team laptops the drop screen is also easier to read."
+    ]
+   ]
+  },
   {
    "v": "4.168.4",
    "day": "23 Dec 2026",
@@ -456,16 +466,6 @@
     [
      "Make all 3 for me, a title card on Compare videos, and photos filed under two clients",
      "When you press Stolen, \"Make all 3 for me\" saves the full page capture, makes the evidence report and records the Compare video one after another, then marks the copy Stolen (if one fails it stops and says why). Every Compare video now opens with a 3-second title card (the client's photo and their copy, the client, registration, their page and the time) and keeps a thin caption bar with the same facts. Clients and photos now spots the same photo filed under two clients and asks whose it is; the other copy is left out of searching and its copies say whose photo it is."
-    ]
-   ]
-  },
-  {
-   "v": "4.150.0",
-   "day": "16 Dec 2026",
-   "items": [
-    [
-     "Stolen asks 3 quick questions, then it's done",
-     "Pressing Stolen now asks three things before the copy moves to Stolen: is the full page evidence captured (Yes, or Capture it now), is the PageProof evidence report on the case (Yes, or Make the report), and is the Compare video on the case (Yes, or Make the video, which lines the pictures up and saves the video by itself). After the last Yes it moves to Stolen and the next copy opens. There is no \"To send to legal\" tab or \"Mark sent to legal\" button any more: marking Stolen means it has gone to legal. Cancel leaves the copy where it was."
     ]
    ]
   }
