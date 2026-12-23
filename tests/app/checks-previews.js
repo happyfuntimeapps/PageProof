@@ -26,7 +26,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   const d = await page.evaluate(() => [...document.querySelectorAll('#drawer .pair img')].map(i => i.src.slice(0, 15)));
   console.log(d); ok(d.every(s => s.startsWith('data:image/jpe') || s.startsWith('blob:')), 'details panel shows both pictures');
   await page.goto(url('app.html#photos')); await page.waitForTimeout(1200);
-  const ph = await page.evaluate(() => ({ n: document.querySelectorAll('.pcard img').length, real: [...document.querySelectorAll('.pcard img')].filter(i => i.src.startsWith('data:image/jpeg')).length }));
+  const ph = await page.evaluate(() => { const l = [...document.querySelectorAll('.pcard img')]; return { n: l.length, real: l.filter(i => /^(data:image\/jpeg|blob:)/.test(i.src) && i.naturalWidth > 0).length, blank: l.filter(i => !i.naturalWidth).length }; });
   console.log(JSON.stringify(ph)); ok(ph.real > 0, 'Photos page shows stored previews');
   // ingest new copy with data thumb
   const ing = await page.evaluate(async () => {
