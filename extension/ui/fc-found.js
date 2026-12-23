@@ -118,8 +118,9 @@ async function readFC() {
   (await FC.DB.getMany('photos', idList)).forEach((p, i) => { if (p) photos.set(idList[i], p); });
   const facts = new Map(sites.filter(f => !f.partial).map(f => [f.site, f]));   // partial = only the country was read (4.56.1)
   const ccOf = new Map(sites.filter(f => f.cc).map(f => [f.site, f]));
-  const regs = (await FC.meta.get('regs')) || {};
+  const regs = (await FC.meta.get('regs')) || {}, breathe = FC.breather();
   for (const c of copies) {
+    await breathe();
     if (PEND.has(c.id)) c.status = PEND.get(c.id);   // answered a moment ago, still being saved
     if (!STATUS[c.status]) c.status = 'new';     // a line edited by hand in found-copies.txt
     c.risk = FC.riskOf(c, facts.get(c.site));
@@ -171,7 +172,7 @@ async function readFC() {
   }
   // 4.24: spam blog farms (random addresses on throwaway sites). Tagged, and hidden until you show them.
   await FC.goneLoad();
-  const spam = FC.spamMarks(copies);
+  const spam = await FC.spamReady(copies);
   for (const c of copies) c.spam = spam.get(c.id) || null;
   // Websites of new copies not checked yet: does the site still exist? Checked once each, in the background.
   FC.checkGone(copies).then(n => { if (n) { FCD_STALE = true; if (state.shown === 'found') renderAuto(); } }).catch(() => {});
@@ -181,6 +182,7 @@ async function readFC() {
   pageSweepSoon();
   // 2026-12-10: X posts from a suspended account, or deleted: hidden (new) or tagged (answered).
   xSweep(copies).then(n => { if (n) { FCD_STALE = true; if (state.shown === 'found') renderAuto(); } }).catch(() => {});
+  await FC.hiddenReady(copies, RS_LISTS.hidden);   // so drawing the list only looks the answers up
   let unhid = [];
   try { unhid = (await (globalThis.browser || chrome).storage.local.get('ppSocialUnhid')).ppSocialUnhid || []; } catch (e) { /* none */ }
   return { unhid, copies, photos, clients: new Map(clients.map(c => [c.name, c])), countries, pursue, facts, owners: ownerList, ownerOf, ...soc };
