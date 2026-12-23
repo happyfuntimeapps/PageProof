@@ -3,16 +3,16 @@
    The window's size comes from the screen alone, never from the copy, so the answer buttons
    stand in the same place from one copy to the next. The pictures take the height that the
    words leave over. ui/fc-copypop.js draws it.
-     --cp-w   width: 900px and 23% of the screen (58.5% on very wide ones), less when it is short
+     --cp-w   width: what two photos of that height need, up to 84% of the screen
+     --cp-h   height: the whole screen but a small edge
      --cp-c   the height of everything that is not a picture
      --cp-m   the room kept free above and below together
    ===================================================================================== */
-:root{--cp-c:474px;--cp-m:64px;--cp-p:24px;--cp-min:1080px;
-  --cp-w:min(100vw - 32px,max(var(--cp-min),min(3*(100vh - var(--cp-m) - var(--cp-c)) + 12px + 2*var(--cp-p),max(900px + 23vw,58.5vw))));
-  --cp-h:min(100vh - var(--cp-m),var(--cp-c) + (var(--cp-w) - 2*var(--cp-p) - 12px)/3)}
-@media (max-height:799px){:root{--cp-c:398px;--cp-m:20px}}
-@media (min-height:1100px){:root{--cp-c:556px;--cp-p:32px;--cp-min:1300px}}
-@media (max-width:1050px){:root{--cp-h:calc(100vh - var(--cp-m))}}
+:root{--cp-c:425px;--cp-m:40px;--cp-p:24px;
+  --cp-h:calc(100vh - var(--cp-m));
+  --cp-w:min(100vw - 48px,max(900px + 23vw,min(84vw,3*(var(--cp-h) - var(--cp-c)) + 12px + 2*var(--cp-p))))}
+@media (max-height:799px){:root{--cp-c:380px;--cp-m:20px}}
+@media (min-height:1100px){:root{--cp-c:560px;--cp-m:56px;--cp-p:32px}}
 
 .cpop{position:fixed;inset:0;z-index:38;display:grid;place-items:center;background:rgba(30,38,58,.42)}
 #view>.cpop{animation:none}
@@ -86,11 +86,11 @@ html.glass-blur[data-theme="dark"] .cp-glow{opacity:.42}
 .cpwin .dview>.postcard{flex:0 1 auto;width:min(760px,100%);margin:auto;padding:24px;gap:12px;border-radius:16px;background:var(--tn);overflow:auto}
 
 /* ---------- the line under the pictures ---------- */
-.cp-v{display:flex;align-items:center;gap:calc(var(--g)*1.2);padding:var(--g) var(--pr) calc(var(--g)*.9) var(--p)}
+.cp-v{display:flex;flex-wrap:wrap;align-items:center;gap:12px 22px;padding:var(--g) var(--pr) calc(var(--g)*.9) var(--p)}
 .cp-go{flex:none;display:inline-flex;align-items:center;gap:10px;height:var(--ab);padding:0 20px;border-radius:999px;font:600 var(--t2)/1 var(--f-body);color:#fff;background:linear-gradient(140deg,#2563EB,#0A74C2);box-shadow:0 8px 24px rgba(20,110,230,.35);text-decoration:none;white-space:nowrap}
 .cp-go:hover{color:#fff;filter:brightness(1.1);text-decoration:none}
 .cp-go.off{background:var(--tn);color:var(--muted);box-shadow:none;filter:none}
-.cp-match{display:flex;align-items:center;gap:13px;min-width:0;line-height:1.3;--rc:var(--gr)}
+.cp-match{flex:none;display:flex;align-items:center;gap:13px;min-width:0;line-height:1.3;--rc:var(--gr)}
 .cp-match.maybe{--rc:var(--am)}
 .cp-match>div{min-width:0}.cp-match>div>b{font-size:var(--t0,20px)}
 .cp-match small,.cp-look small{display:block;font-size:var(--t3);color:var(--muted)}
@@ -99,23 +99,38 @@ html.glass-blur[data-theme="dark"] .cp-glow{opacity:.42}
 .cp-cl,.cp-look .it>button,.cp-add button{flex:none;display:inline-flex;align-items:center;gap:8px;height:var(--b);padding:0 14px;border:0;border-radius:999px;background:var(--tn);color:var(--ink);font:600 var(--t3)/1 var(--f-body);cursor:pointer;white-space:nowrap}
 .cp-add button{height:26px;padding:0 12px;color:#fff;background:#2563EB}
 :is(.cp-cl,.cp-look .it>button):hover{background:var(--tn2)}
-/* what to look at: one thing stands on the line, two or more get a row of their own */
-.cp-look{display:flex;flex-wrap:wrap;gap:12px 28px;padding:0 var(--pr) var(--g) var(--p)}
-.cp-look.one{padding:0;flex-wrap:nowrap;min-width:0}
-.cp-look .it{display:flex;align-items:center;gap:12px;line-height:1.3;min-width:0;max-width:440px;border-radius:12px}
-.cp-look .it>div{min-width:0}
-.cp-look small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* what to look at stands on the line, between how much lines up and Compare closely, or in a row of
+   its own under it (.many .mid .some, see fc-copypop.js). Names are never cut, reasons may be */
+.cp-match:has(+.cp-look){max-width:340px}
+.cp-look{flex:1 1 0;display:flex;gap:12px 28px;min-width:min-content;padding-left:22px;border-left:1px solid var(--hl)}
+.cp-look.many{order:9;flex:1 0 100%;flex-wrap:wrap;padding:0;border:0}
+.cp-cl{margin-left:auto}
+.cp-look .it{position:relative;display:flex;align-items:center;gap:12px;line-height:1.3;border-radius:12px}
+.cp-look b{display:block;white-space:nowrap}
+:is(.cp-look,.cp-match) small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;word-break:break-all}
+.cp-look small{max-width:290px}
+@media (min-width:1700px) and (max-width:2199px){
+  .cp-look.mid{order:9;flex:1 0 100%;flex-wrap:wrap;padding:0;border:0}
+}
+@media (max-width:1699px){
+  .cp-look{gap:10px 20px}.cp-match:has(+.cp-look>.it:nth-child(2)){max-width:250px}
+  .cp-look.some{order:9;flex:1 0 100%;flex-wrap:wrap;padding:0;border:0}
+  .cp-look .it{gap:9px}.cp-look .it:has(button){cursor:pointer}
+  .cp-look :is(small,.it>button){display:none}
+  /* nothing to open: a click shows the reason above the name */
+  .cp-look .it:not(:has(button)):focus small{display:block;position:absolute;left:0;bottom:calc(100% + 8px);z-index:4;width:max-content;max-width:360px;padding:10px 14px;word-break:normal;border-radius:12px;color:var(--ink);background:var(--wb);box-shadow:0 0 0 1px var(--hl),0 10px 34px rgba(0,0,0,.35)}
+}
 .cp-look .ico{--c:var(--am);width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none;color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent)}
 .cp-look .ico.bad{--c:var(--rd)}.cp-look .ico.copy{--c:var(--vi)}.cp-look .ico.grey{--c:var(--muted)}
 
 /* ---------- three columns ---------- */
 .cp-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 var(--pr) 0 var(--p);border-top:1px solid var(--hl);padding:var(--g) 0}
-.cp-c{--c:var(--te);display:flex;flex-direction:column;min-width:0;padding:0 var(--g);border-left:1px solid var(--hl)}
+.cp-c{--c:var(--te);display:grid;grid-template:auto 1fr auto/minmax(0,1fr) auto;min-width:0;padding:0 var(--g);border-left:1px solid var(--hl)}
 .cp-c.their{--c:var(--accent)}.cp-c.site{--c:var(--vi)}
 .cp-c:first-child{padding-left:0;border:0}.cp-c:last-child{padding-right:0}
-.cp-c h3{margin:0 0 10px;font:650 var(--t2)/1.45 var(--f-body);color:var(--strong);display:flex;align-items:center;gap:9px}
+.cp-c h3{margin:0;min-width:0;white-space:nowrap;font:650 var(--t2)/1.45 var(--f-body);color:var(--strong);display:flex;align-items:center;gap:9px}
 .cp-c h3 svg{color:var(--c);flex:none}
-.cp-c dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 18px;margin:0}
+.cp-c dl{grid-column:1/-1;align-content:start;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 18px;margin:10px 0 0}
 .cp-c dt{color:var(--muted);line-height:22px}
 .cp-c dd{margin:0;color:var(--ink);display:flex;align-items:center;gap:8px;min-width:0;height:22px;white-space:nowrap}
 .cp-c dd>.cp-t,.cp-c dd>.cp-num{min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -129,15 +144,26 @@ html.glass-blur[data-theme="dark"] .cp-glow{opacity:.42}
 .cp-i{color:var(--faint)}.cp-ok{color:var(--gr)}.cp-bad{color:var(--rd)}.cp-warn{color:var(--am)}
 .cp-add{display:flex;gap:6px;flex:1;min-width:0}
 .cp-add input{flex:1;min-width:0;height:26px;min-height:0;padding:0 8px;font:inherit;border:1px solid var(--accent);border-radius:8px;background:var(--surface);color:var(--ink)}
-.cp-b{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:14px}
+.cp-b{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;padding-top:14px}
 .cp-b :is(button,a){display:inline-flex;align-items:center;height:28px;min-height:0;margin:0;padding:0 12px;border:0;border-radius:999px;background:var(--tn);color:var(--link,var(--accent));font:600 13px/1 var(--f-body);white-space:nowrap;text-decoration:none;cursor:pointer}
-.cp-b .lg{white-space:pre}
+.cp-b .lg{white-space:pre}.cp-b .sm{display:none}
 .cp-b :is(button,a):hover{background:var(--tn2);text-decoration:none}
 .cp-b .cp-kept{display:contents}.cp-b .csep{display:none}
-.cp-more{margin-left:auto;display:inline-flex;align-items:center;height:24px;padding:0 10px;border:0;border-radius:999px;background:none;color:var(--muted);font:600 13px/1 var(--f-body);cursor:pointer}
+.cp-more{align-self:center;display:inline-flex;align-items:center;height:24px;padding:0 10px;border:0;border-radius:999px;background:none;color:var(--muted);font:600 13px/1 var(--f-body);cursor:pointer}
 .cp-more:hover,.cp-more.on{background:var(--tn);color:var(--ink)}
 .cp-more::after{content:"";width:6px;height:6px;margin:-3px 0 0 8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .cp-more.on::after{margin-top:3px;transform:rotate(225deg)}
+.cp-num1{flex:none;height:22px;padding:0 10px;border:0;border-radius:999px;background:var(--tn);color:var(--link,var(--accent));font:600 13px/1 var(--f-body);white-space:nowrap;cursor:pointer}
+.cp-num1:hover{background:var(--tn2)}.cp-num1 .sm{display:none}
+@media (max-width:1699px){.cp-c dd{gap:6px}.cp-num1 .lg{display:none}.cp-num1 .sm{display:inline}}
+/* a big screen: the small buttons stand beside the column's name, and the pictures get their row */
+@media (min-width:1700px) and (min-height:850px){
+  .cp-c{grid-template:auto 1fr/minmax(0,1fr) auto auto;column-gap:4px}
+  .cp-b{grid-area:1/2;flex-wrap:nowrap;padding:0}.cp-more{grid-area:1/3}
+}
+@media (min-width:1700px) and (max-width:2199px) and (min-height:850px){
+  .cp-b .lg{display:none}.cp-b .sm{display:inline}.cp-b :is(button,a){padding:0 10px}.cp-more{padding:0 6px}
+}
 
 /* ---------- More: everything else about one part ---------- */
 .cpwin .dscroll>:not(.cp-fold){margin:0 var(--pr) var(--g) var(--p)}
@@ -186,9 +212,9 @@ html.glass-blur[data-theme="dark"] .cp-glow{opacity:.42}
   .cpwin{--g:12px}
   .cpwin .dhead{padding-top:10px;padding-bottom:10px}.cp-fav{width:36px;height:36px;font-size:16px}
   .cp-match>div>b{font-size:16px}.cp-ring{width:46px;height:46px;font-size:12px}.cp-look .ico{width:34px;height:34px}
-  .cp-c h3{margin-bottom:6px}.cp-c dl{row-gap:2px}.cp-b{padding-top:8px}
+  .cp-c dl{row-gap:2px;margin-top:6px}.cp-b{padding-top:8px}
   .cpwin .dview .lab{left:8px;top:8px;padding:2px 11px}.cpwin .dview .lab.r{right:8px}
-  :is(.cp-rep,.cp-b) .lg{display:none}.cp-rep .sm{display:inline}
+  :is(.cp-rep,.cp-b) .lg{display:none}:is(.cp-rep,.cp-b) .sm{display:inline}
   .cpwin .dhead{grid-template-columns:minmax(0,1.4fr) auto minmax(0,1fr)}
   .cp-cols{grid-template-columns:minmax(0,1.16fr) minmax(0,1fr) minmax(0,1fr)}.cp-b{gap:5px}.cp-b :is(button,a){padding:0 9px}
   .cp-fold.page .dview{height:calc(100cqh - 72px)}
@@ -198,7 +224,8 @@ html.glass-blur[data-theme="dark"] .cp-glow{opacity:.42}
 @media (max-width:1050px){
   .cpwin{border-radius:16px}
   .cpwin .dhead{grid-template-columns:minmax(0,1fr) auto;row-gap:8px}.cp-seg{grid-row:2;grid-column:1/-1;justify-self:start}
-  .cp-v{flex-wrap:wrap}.cp-cols{grid-template-columns:1fr;gap:var(--g)}.cp-c,.cp-c:last-child{padding:0;border:0}
+  .cp-look{order:9;flex:1 0 100%;flex-wrap:wrap;padding:0;border:0}
+  .cp-cols{grid-template-columns:1fr;gap:var(--g)}.cp-c,.cp-c:last-child{padding:0;border:0}
   .cp-p{grid-template-columns:minmax(0,1fr)}
   .cpwin .dview{flex-basis:300px}
   .cpwin .dfoot,.cpwin .dans{flex-wrap:wrap}.cpwin .sugfoot{margin:0}
@@ -208,13 +235,10 @@ html.glass-blur[data-theme="dark"] .cp-glow{opacity:.42}
 html.cp-open body .side{z-index:30}   /* the folded menu stays under the dimmed backdrop */
 html.cp-open{overflow:hidden;scrollbar-gutter:stable}
 html.cp-open :is(.bulk.float,.hovcard,.gl-rail){display:none!important}
-/* "Answered" notes: under the window on a tall screen, else just above the answer buttons, at the
-   right end, so every button stays free */
-html.cp-open .toast{top:calc(50vh + var(--cp-h)/2 + 10px);bottom:auto}
-@media (max-height:1099px){
-  html.cp-open .toast{top:auto;bottom:calc(50vh - var(--cp-h)/2 + 78px);left:auto;right:calc(50vw - var(--cp-w)/2 + 16px);max-width:min(520px,44vw);transform:translateY(20px)}
-  html.cp-open .toast.show{transform:none}
-}
+/* "Answered" notes: just above the answer buttons, at the right end, so every button stays free */
+html.cp-open .toast{top:auto;bottom:calc(50vh - var(--cp-h)/2 + 78px);left:auto;right:calc(50vw - var(--cp-w)/2 + 16px);max-width:min(520px,44vw);transform:translateY(20px)}
+html.cp-open .toast.show{transform:none}
+@media (min-height:1100px){html.cp-open .toast{bottom:calc(50vh - var(--cp-h)/2 + 96px)}}
 /* Who's behind this site: a sheet over the right half of the window */
 html.cp-open .gl-peek{z-index:39;top:calc(50vh - var(--cp-h)/2 + 12px);bottom:calc(50vh - var(--cp-h)/2 + 12px);right:calc(50vw - var(--cp-w)/2 + 12px);width:min(640px,calc(var(--cp-w) - 24px))}
 @media (prefers-reduced-motion:no-preference){

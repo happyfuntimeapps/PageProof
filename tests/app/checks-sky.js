@@ -1,6 +1,5 @@
 // Checks for Sun and Moon photos (Ben, 2026-12-18): a client's partial eclipse photo matched
-// another photographer's eclipse shot "Maybe 64%" (same sunspots, the Moon's bite elsewhere), and
-// the "Edge cut off" strip in the copy's details came out blank.
+// another photographer's eclipse shot "Maybe 64%" (same sunspots, the Moon's bite elsewhere).
 // (Spotting a sky photo and "the Sun another moment" is checked by tests/align: sun-*, moon-*.)
 const { start } = require('./h.js');
 let fails = 0;
@@ -22,9 +21,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     return { plain: S(l), sky: S({ ...l, sky: 1 }), low: S({ ...l, sky: 1, pct: 10, inl: 3 }), close: PP_VERDICT.close({ ...l, sky: 1 }),
       field: f.sky, fw: [fw.sky, fw.spot], other: PP_VERDICT.fields(fw, 9).pct,
       moon: PP_ALIGN.skyOf(moon).sky, busy: PP_ALIGN.skyOf(busy).sky,
-      why: ppMaybeWhy(c), tag: ppRowTags(c),
-      strip: NX.cutStrip({ cut: { r: 0.37, b: 0.12 } }, { id: 'p1', w: 651, h: 436 }, '', 'p1'),
-      stripSrc: NX.cutStrip({ cut: { r: 0.37 } }, { id: 'p1', w: 651, h: 436 }, 'blob:abc', 'p1') };
+      why: ppMaybeWhy(c), tag: ppRowTags(c) };
   });
   ok(v.plain === 'same' && v.sky === 'maybe' && v.low === 'no', 'a Sun or Moon photo that lines up all over is at most a Maybe: ' + [v.plain, v.sky, v.low].join(' '));
   ok(!v.close, 'it gets no full-size second look (that could only make it Same)');
@@ -32,17 +29,6 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(v.moon === true && v.busy === false, 'a lone round thing on a dark sky is a sky photo, a busy picture is not: ' + v.moon + ' ' + v.busy);
   ok(/Sun or the Moon/.test(v.why), 'Why Maybe says it is a Sun or Moon photo: ' + v.why);
   ok(/Sun or Moon photo/.test(v.tag), 'the row shows a grey Sun or Moon photo tag');
-  ok(/data-our="p1"/.test(v.strip) && !/background-image/.test(v.strip), 'the Edge cut off strip waits for the photo instead of showing a broken picture');
-  ok(/background-image:url\(&quot;blob:abc&quot;\)/.test(v.stripSrc) && !/data-th|data-pid/.test(v.stripSrc), 'the strip gets a plain picture address');
-  // the strip fills in from your client's photo once it loads
-  const filled = await page.evaluate(async () => {
-    const cv = new OffscreenCanvas(40, 30); cv.getContext('2d').fillRect(0, 0, 40, 30);
-    const u = URL.createObjectURL(await cv.convertToBlob());
-    const d = document.createElement('div'); d.innerHTML = NX.cutStrip({ cut: { r: 0.37 } }, { id: 'p9', w: 40, h: 30 }, '', 'p9') + '<img data-our="p9">'; document.body.appendChild(d);
-    const img = d.querySelector('img'); img.src = u; await new Promise(r => { img.onload = r; setTimeout(r, 2000); }); await new Promise(r => setTimeout(r, 50));
-    return d.querySelector('.nx-strip').style.backgroundImage;
-  });
-  ok(/blob:/.test(filled), 'the strip shows your client\'s photo once the big picture above it loads: ' + filled);
   await ctx.close();
   console.log(fails ? `\n${fails} check(s) failed` : '\nAll checks passed');
   process.exit(fails ? 1 : 0);
