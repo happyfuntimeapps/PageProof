@@ -410,7 +410,8 @@ V.photos = async () => {
   // Waits a moment so the page opens first, skips when the background sort ran in the last 15 minutes,
   // and only redraws when a frame really changed.
   if (cl && !PH_SORTED.has(cl.name)) { PH_SORTED.add(cl.name); const nm = cl.name; setTimeout(async () => { try { const m = await FC.meta.get('bigShoots'); if (m && Date.now() - (m.at || 0) < 15 * 60000) return; const r = await FC.sortShoots(); if (r && r.changed && state.shown === 'photos' && state.phClient === nm) { PH = null; render(true); } } catch (e) { console.warn('PageProof big shoots:', e); } }, 4000); }
-  if (!PH || PH.client !== state.phClient) PH = { client: state.phClient, list: (await FC.DB.by('photos', 'client', state.phClient)).filter(p => !p.gone) };
+  if (!PH || PH.client !== state.phClient) PH = await phRead(state.phClient);
+  else if (PH.old) phFresh();
   const all = PH.list, regs = (await FC.meta.get('regs')) || {}, rg = p => regSync(p, regs);
   if (state.phStop) { state.phFilter = 'stopped'; state.phStop = false; }   // the old "Show them" switch
   const q = state.phQ.toLowerCase(), fy = state.phYear || '';
@@ -432,7 +433,8 @@ V.photos = async () => {
   const doubles = all.filter(p => p.doubleOf).length, stopped = all.filter(p => p.stopped).length, withCopies = all.filter(p => p.copies > 0), noNum = withCopies.filter(p => !(rg(p) || {}).va).length;
   const copies = cl ? (await FC.DB.by('copies', 'client', cl.name).catch(() => [])).filter(c => c.status !== 'removed') : [];
   const nNew = copies.filter(c => c.status === 'new').length;
-  const F1 = ((await FC.coverage().catch(() => null)) || {}).first || {}, [d1, t1] = (F1.clients || {})[state.phClient] || [0, 0];
+  // The last numbers at once (2026-12-23): counting every photo again took seconds, and this page waited for it.
+  const F1 = ((await FC.coverageSoft(() => { if (state.shown === 'photos') renderAuto(); }, true).catch(() => null)) || {}).first || {}, [d1, t1] = (F1.clients || {})[state.phClient] || [0, 0];
   let by = '';
   try { const rate = firstPerDay(await FC.keep(), await ppHardware(), F1.week || 0, await FC.speed(), (await api.storage.local.get('fcLadder')).fcLadder || null); const r = firstClientRows(F1).find(x => x.name === state.phClient); by = r ? (r.left <= 0 ? 'All searched' : ((d => d ? 'All done ' + String(d).replace('~ ', 'by about ') : 'Speed shows after a day')(firstDoneBy(r.need, rate)))) : ''; } catch (e) { /* no speed yet */ }
   const thisYear = all.filter(p => String(p.year) === String(new Date().getFullYear())).length;

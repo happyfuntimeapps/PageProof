@@ -43,14 +43,96 @@ const FC = (() => {
       t.onabort = () => reject(t.error);
     });
   }
+  // ---- big library jobs beside the page (heavy-worker.js, 2026-12-23) ----
+  // Only for a library big enough to be felt: a small one is quicker without starting a worker.
+  // Anything that goes wrong there (no workers, a crash, no answer) and the page does the job itself.
+  const HEAVY_FROM = 15000, HEAVY_WAIT = 10 * 60000;
+  // The Keep searching tab asks for a photo every few minutes, so there the search line is kept longer.
+  const HEAVY_IDLE = typeof location !== 'undefined' && /runner\.html$/.test(location.pathname) ? 12 * 60000 : 2 * 60000;
+  const inHeavy = !!globalThis.PP_HEAVY_IN;
+  let HEAVY = null, HEAVY_BAD = 0, HEAVY_BIG = null, heavyN = 0;
+  async function heavyOn() {
+    if (inHeavy || typeof Worker === 'undefined' || typeof document === 'undefined' || HEAVY_BAD > 2) return false;
+    if (HEAVY) return true;
+    if (!HEAVY_BIG || Date.now() - HEAVY_BIG.at > 5 * 60000) {
+      const n = (await DB.all('clients')).reduce((a, c) => a + (c.removed ? 0 : c.photos || 0), 0);
+      HEAVY_BIG = { at: Date.now(), n };
+    }
+    return HEAVY_BIG.n >= (globalThis.PP_HEAVY_FROM ?? HEAVY_FROM);
+  }
+  // Changes the jobs need to hear about. The two long lists are only named, not copied over.
+  const HEAVY_HEARS = ['fcChanged', 'fcQueueDirty', 'ppGoneSites', 'ppSocialSites', 'rsHidden', 'rsStolen'];
+  function heavyHear(ch) {
+    if (!HEAVY) return;
+    const out = {};
+    for (const k of HEAVY_HEARS) if (ch[k]) out[k] = k === 'rsHidden' || k === 'rsStolen' ? {} : { newValue: ch[k].newValue };
+    if (Object.keys(out).length) HEAVY.w.postMessage({ t: 'changed', ch: out });
+  }
+  function heavyStop(why) {
+    const h = HEAVY; if (!h) return;
+    HEAVY = null; clearTimeout(h.idle); h.w.terminate();
+    try { api.storage.onChanged.removeListener(heavyHear); } catch (e) { /* no storage events here */ }
+    for (const p of h.waits.values()) { clearTimeout(p.t); p.rej(new Error(why || 'stopped')); }
+  }
+  function heavyStart() {
+    const h = { w: new Worker('heavy-worker.js'), waits: new Map(), idle: 0 };
+    h.w.onmessage = e => {
+      const m = e.data;
+      if (m.t === 'store') {
+        Promise.resolve().then(() => api.storage.local[m.fn](m.arg)).then(v => h.w.postMessage({ t: 're', id: m.id, v }), x => h.w.postMessage({ t: 're', id: m.id, err: String(x && x.message || x) || 'failed' }));
+        return;
+      }
+      const p = h.waits.get(m.id); if (!p) return;
+      h.waits.delete(m.id); clearTimeout(p.t);
+      if (m.err) p.rej(new Error(m.err)); else { HEAVY_BAD = 0; p.res(m.v); }
+      if (!h.waits.size) { clearTimeout(h.idle); h.idle = setTimeout(() => { if (HEAVY === h && !h.waits.size) heavyStop(); }, HEAVY_IDLE); }
+    };
+    h.w.onerror = e => { if (e.preventDefault) e.preventDefault(); if (HEAVY === h) { HEAVY_BAD++; heavyStop('the library worker stopped: ' + (e.message || 'unknown')); } };
+    h.w.postMessage({ t: 'start', manifest: { version: api.runtime.getManifest().version } });
+    try { api.storage.onChanged.addListener(heavyHear); } catch (e) { /* no storage events here */ }
+    return HEAVY = h;
+  }
+  function heavyDo(fn, args) {
+    const h = HEAVY || heavyStart(), id = ++heavyN;
+    clearTimeout(h.idle);
+    return new Promise((res, rej) => {
+      const t = setTimeout(() => { if (HEAVY === h) { HEAVY_BAD++; heavyStop('the library worker did not answer'); } }, HEAVY_WAIT);
+      h.waits.set(id, { res, rej, t });
+      h.w.postMessage({ t: 'do', id, fn, args });
+    });
+  }
+  const heavyTell = (fn, ...args) => { if (HEAVY) HEAVY.w.postMessage({ t: 'tell', fn, args }); };
+  // heavy(name, args, here): the job in the worker, or here() when that isn't possible.
+  async function heavy(fn, args, here) {
+    if (await heavyOn().catch(() => false)) {
+      try { return await heavyDo(fn, args); }
+      catch (e) { console.warn('PageProof library worker, done in the page instead:', e); }
+    }
+    return here();
+  }
+  // The worker rests between parts while someone is at the computer, longer on a smaller one, so a
+  // big read never takes a whole core or the whole disk line from the page being opened.
+  let RESTS = false, REST = { at: 0, share: 0 };
+  function heavyRests(on) { RESTS = on; }
+  async function restAfter(ms) {
+    if (!RESTS) return breath();
+    if (Date.now() - REST.at > 30000) {
+      REST.at = Date.now();
+      try {
+        const g = (await api.storage.local.get('ppWhileUsing')).ppWhileUsing || 'gentle', cores = (globalThis.navigator || {}).hardwareConcurrency || 4;
+        REST.share = g === 'full' ? 0 : cores >= 12 ? 0.25 : cores >= 8 ? 0.5 : 1;
+      } catch (e) { REST.share = 0.5; }
+    }
+    return REST.share ? new Promise(r => setTimeout(r, Math.min(400, ms * REST.share))) : breath();
+  }
   // A pause so clicks and drawing (in every PageProof tab: they share one process) get their turn.
   const breath = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
   // await breathe() inside a long loop: pauses only when 12 ms went by since the last pause.
   const breather = (ms = 12) => { let at = performance.now(); return async () => { if (performance.now() - at < ms) return; await breath(); at = performance.now(); }; };
   const DB = {
     get: (s, k) => tx(s, 'readonly', o => o.get(k)),
-    put: (s, v, k) => { stale(s); return tx(s, 'readwrite', o => (k === undefined ? o.put(v) : o.put(v, k))); },
-    del: (s, k) => { stale(s); return tx(s, 'readwrite', o => o.delete(k)); },
+    put: (s, v, k) => wrote(s, [v && v.id], () => tx(s, 'readwrite', o => (k === undefined ? o.put(v) : o.put(v, k)))),
+    del: (s, k) => wrote(s, [k], () => tx(s, 'readwrite', o => o.delete(k))),
     all: s => tx(s, 'readonly', o => o.getAll()),
     // Every record a test lets through, read in parts (see each): only the kept ones stay in memory.
     async allThat(s, keep) { const out = []; await DB.each(s, part => { for (const v of part) if (keep(v)) out.push(v); }); return out; },
@@ -62,11 +144,11 @@ const FC = (() => {
       const keyOf = { photos: 'id', copies: 'id', clients: 'name', sites: 'site' }[s];
       let from = null;
       for (;;) {
-        const part = await tx(s, 'readonly', o => o.getAll(from === null ? null : IDBKeyRange.lowerBound(from, true), size));
+        const t0 = Date.now(), part = await tx(s, 'readonly', o => o.getAll(from === null ? null : IDBKeyRange.lowerBound(from, true), size));
         if (part.length) await fn(part);
         if (part.length < size) return;
         from = part[part.length - 1][keyOf];
-        await breath();
+        await restAfter(Date.now() - t0);
       }
     },
     count: s => tx(s, 'readonly', o => o.count()),
@@ -85,25 +167,33 @@ const FC = (() => {
     prefix: (s, p) => tx(s, 'readonly', o => o.getAll(IDBKeyRange.bound(p, p + '\uffff'))),
     async putMany(s, list) {
       if (!list.length) return;
-      stale(s);
       const db = await open();
-      await new Promise((resolve, reject) => {
+      await wrote(s, list.map(v => v.id), () => new Promise((resolve, reject) => {
         const t = db.transaction(s, 'readwrite'), o = t.objectStore(s);
         for (const v of list) o.put(v);
         t.oncomplete = resolve; t.onerror = () => reject(t.error); t.onabort = () => reject(t.error || new Error('The browser could not save (is the disk full?)'));
-      });
+      }));
     },
     async delMany(s, keys) {
       if (!keys.length) return;
-      stale(s);
       const db = await open();
-      await new Promise((resolve, reject) => {
+      await wrote(s, keys, () => new Promise((resolve, reject) => {
         const t = db.transaction(s, 'readwrite'), o = t.objectStore(s);
         for (const k of keys) o.delete(k);
         t.oncomplete = resolve; t.onerror = () => reject(t.error); t.onabort = () => reject(t.error || new Error('The browser could not save'));
-      });
+      }));
     },
   };
+  // One write. A copy is marked as changed before and after it: a read of the list that starts
+  // while the write is still on its way may see the old copy, so it is read once more.
+  function wrote(s, ids, run) {
+    stale(s, ids);
+    const p = run();
+    if (s !== 'copies') return p;
+    const done = () => stale(s, ids);
+    p.then(done, done);
+    return p;
+  }
   const meta = { get: k => DB.get('meta', k), set: (k, v) => DB.put('meta', v, k), del: k => DB.del('meta', k) };
   // 2026-12-23: one client's record read and saved in one step, so a ★, a switch or an approved
   // site saved a moment earlier (another page, or during a long folder read) is never put back.
@@ -353,21 +443,46 @@ const FC = (() => {
   // Speed (2026-12-17): when this page last saved a copy. A change note sent more than 10 seconds
   // after that says "no copy changed" (c: 0), so the other pages keep their copies list.
   let COPY_W_AT = 0;
-  function stale(store) {
-    if (store === 'copies') { COPIES = null; COPIES_GEN++; COPIES_LAST = null; COPY_W_AT = Date.now(); }   // changed on this page: no old list
+  // Speed (2026-12-23, Ben: tabs still open slowly while Keep searching runs): one new copy used to make
+  // every open page read all the copies again (7,000 of them, 36,000 times a day). Now each change
+  // says which copies it was about, and only those are read again, into a new list (allCopies).
+  //   COPY_BASE  = the last full list and when it was read · COPY_DIRTY = ids changed since (null = any)
+  //   COPY_READS = changes seen while a list is being read · COPY_SAY = ids to put in the next note
+  const COPY_MANY = 400, COPY_FULL = 3600000, PAGE_ID = Math.random().toString(36).slice(2);
+  let COPY_BASE = null, COPY_DIRTY = null, COPY_READS = new Set(), COPY_SAY = new Set();
+  const addIds = (set, ids) => { if (!set || !ids) return null; for (const id of ids) set.add(id); return set.size > COPY_MANY ? null : set; };
+  function copiesChanged(ids) {
+    COPIES = null; COPIES_GEN++;
+    COPY_DIRTY = addIds(COPY_DIRTY, ids);
+    for (const r of COPY_READS) r.since = addIds(r.since, ids);
+  }
+  function stale(store, ids) {
+    if (store === 'copies') { copiesChanged(ids); COPIES_LAST = null; COPY_W_AT = Date.now(); COPY_SAY = addIds(COPY_SAY, ids); }   // changed on this page: no old list
     if (store === 'photos' || store === 'clients') { COVER = null; COVER_DIRTY = true; }
   }
   try {
     api.storage.onChanged.addListener(ch => {
       // Most notes from Keep searching are "a photo was searched, nothing found": the copies are the
       // same, so the list in memory stays (reading 6,000 copies again froze every open page a moment).
-      // Any note without the mark (a restore, the team lists, an older page) drops the list as before.
-      if (ch.fcChanged) { const v = ch.fcChanged.newValue; if (!(v && v.c === 0)) { COPIES = null; COPIES_GEN++; } COVER = null; }
+      // A note with ids names the copies that changed. Any note without either (a restore, the team
+      // lists, an older page) drops the list as before. This page's own notes tell it nothing new.
+      if (ch.fcChanged) {
+        const v = ch.fcChanged.newValue, ids = v && Array.isArray(v.ids) ? v.ids : null;
+        if (!(v && v.c === 0) && !(ids && (!ids.length || v.by === PAGE_ID))) copiesChanged(ids);
+        COVER = null;
+      }
       if (ch.fcQueueDirty) COVER = null;
     });
   } catch (e) { /* no storage events here */ }
   // Tell every open PageProof page that something changed (they redraw).
-  const touch = what => api.storage.local.set({ fcChanged: { what, at: Date.now(), c: Date.now() - COPY_W_AT < 10000 ? 1 : 0 } }).catch(() => {});
+  const touch = what => {
+    const ids = COPY_SAY; COPY_SAY = new Set();
+    return api.storage.local.set({ fcChanged: { what, at: Date.now(), by: PAGE_ID, c: !ids || ids.size || Date.now() - COPY_W_AT < 10000 ? 1 : 0, ...(ids ? { ids: [...ids] } : {}) } })
+      .catch(() => { COPY_SAY = addIds(COPY_SAY, ids); });
+  };
+  // A note that changes nothing on a list of copies: a photo was searched, or a list elsewhere changed.
+  const NOT_COPIES = new Set(['copies', 'skipped', 'shoots', 'firstNotes', 'credit', 'watch']);
+  const notCopies = v => !!(v && Array.isArray(v.ids) && !v.ids.length && NOT_COPIES.has(v.what));
 
   // ---------------------------------------------------------------- settings
   const KEEP_DEFAULT = { on: false, pace: 'Faster', hours: 'work', from: 8, to: 18, weekdays: true, fiftyTime: '09:00', fiftyAuto: false, perDay: 50, firstShare: 3, fiftyWhich: 'next', ladder: true, ladderTop: 40, bigFrom: 100, softRest: true };
@@ -1740,7 +1855,11 @@ const FC = (() => {
     const c = new OffscreenCanvas(72, 64), x = c.getContext('2d');
     x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
     x.drawImage(b, 0, 0, 72, 64);
-    const px = x.getImageData(0, 0, 72, 64).data, d = new Float64Array(72);
+    return lookOfPixels(x.getImageData(0, 0, 72, 64).data);
+  }
+  // The same, from the 72 by 64 pixels (pic-worker.js draws them beside the page).
+  function lookOfPixels(px) {
+    const d = new Float64Array(72);
     for (let y = 0; y < 64; y++) for (let i = 0; i < 72; i++) { const a = (y * 72 + i) * 4; d[(y >> 3) * 9 + (i >> 3)] += px[a] * 3 + px[a + 1] * 6 + px[a + 2]; }
     let bits = '';
     for (let y = 0; y < 8; y++) for (let i = 0; i < 8; i++) bits += d[y * 9 + i] > d[y * 9 + i + 1] ? '1' : '0';
@@ -1848,6 +1967,12 @@ const FC = (() => {
   // Photos still without a look (newest first). Read again every 6 hours and when used up.
   async function libTodo() {
     if (LIB_TODO && LIB_TODO.list.length && Date.now() - LIB_TODO.at < 6 * 3600000) return LIB_TODO;
+    return LIB_TODO = await heavy('libTodoRead', [], libTodoRead);
+  }
+  // Only the first few thousand are handed over; more = how many wait behind them.
+  const TODO_PART = 5000;
+  const todoPart = list => { list.sort((a, b) => b.o - a.o); return { at: Date.now(), list: list.slice(0, TODO_PART).map(x => x.id), more: Math.max(0, list.length - TODO_PART) }; };
+  async function libTodoRead() {
     let have = 0, total = 0, none = 0;
     const list = [];
     await DB.each('photos', part => { for (const p of part) {
@@ -1861,10 +1986,8 @@ const FC = (() => {
       else if (IMAGE.test(p.name || p.rel || '') && jpg) list.push({ id: p.id, o: p.order || 0 });
       else none++;
     } });
-    list.sort((a, b) => b.o - a.o);
-    LIB_TODO = { at: Date.now(), list: list.map(x => x.id) };
     await meta.set('libLooks', { full: ((await meta.get('libLooks')) || {}).full || 0, have, none, total, left: list.length, at: Date.now() });
-    return LIB_TODO;
+    return todoPart(list);
   }
   // Fingerprint up to n photos. Stops early when Drive is slow (a read over 8 seconds), so it
   // never holds anything up. Returns { done, slow, left }.
@@ -1892,12 +2015,13 @@ const FC = (() => {
       if (Date.now() - t0 > 8000) { slow = true; break; }
     }
     if (put.length) await DB.putMany('photos', put);
+    const left = todo.list.length + (todo.more || 0);
     const m = (await meta.get('libLooks')) || {};
-    await meta.set('libLooks', { ...m, have: (m.have || 0) + done, none: (m.none || 0) + none, left: todo.list.length, at: Date.now() });
+    await meta.set('libLooks', { ...m, have: (m.have || 0) + done, none: (m.none || 0) + none, left, at: Date.now() });
     if (done) { stat('lib.looks', done); LIB_LIST = null; }
     if (none) stat('lib.noPreview', none);
     if (slow) stat('lib.slowDrive');
-    return { done, none, slow, left: todo.list.length };
+    return { done, none, slow, left };
   }
   // Photos with no small preview inside (improvement pick 10, 2026-12-22): about half of Ben's. They
   // are opened in full, one at a time and only read, while nobody uses the computer (runner.js
@@ -1908,11 +2032,12 @@ const FC = (() => {
   const fullToday = async () => { const s = (await api.storage.local.get('fcLibFull')).fcLibFull || {}; return s.day === new Date().toDateString() ? s.n || 0 : 0; };
   async function libFullTodo() {
     if (FULL_TODO && FULL_TODO.list.length && Date.now() - FULL_TODO.at < 6 * 3600000) return FULL_TODO;
+    return FULL_TODO = await heavy('libFullRead', [], libFullRead);
+  }
+  async function libFullRead() {
     const on = new Set((await DB.all('clients')).filter(c => c.searching === true).map(c => c.name)), list = [];
     await DB.each('photos', part => { for (const p of part) if (p.lookTry === 'nothumb' && !p.look && !p.gone && !p.doubleOf && !p.stopped && on.has(p.client) && !cantSearch(p)) list.push({ id: p.id, o: p.order || 0 }); });
-    list.sort((a, b) => b.o - a.o);
-    FULL_TODO = { at: Date.now(), list: list.map(x => x.id) };
-    return FULL_TODO;
+    return todoPart(list);
   }
   // Reads up to n of them. ok() is asked before each one (still away, not paused).
   async function libFullStep(n = 5, ok = async () => true) {
@@ -1943,27 +2068,41 @@ const FC = (() => {
       stat('lib.full', done); LIB_LIST = null;
     }
     if (slow) stat('lib.slowDrive');
-    return { done, slow, left: todo.list.length, full: today >= LIB_FULL_DAY };
+    return { done, slow, left: todo.list.length + (todo.more || 0), full: today >= LIB_FULL_DAY };
   }
   // Every look in the library as two 32-bit numbers (fast to compare), with its shoot.
   let LIB_LIST = null;
   // Speed check round 4: every photo search page read EVERY photo once to build this list (about a
   // second and a lot of memory per photo searched on a big library). The list is now kept in the
-  // library itself and shared by every page, made again when new looks were added or after an hour.
+  // library itself and shared by every page, made again after an hour, or 15 minutes after new looks
+  // were added (2026-12-23: the library check adds some every few seconds, so every search page made
+  // its own list again). Kept as numbers and one long text, which any page reads at once.
+  const LOOK_NEW = 15 * 60000;
   async function libLooks() {
-    if (LIB_LIST && Date.now() - LIB_LIST.at < 15 * 60000) return LIB_LIST;
-    const have = ((await meta.get('libLooks').catch(() => null)) || {}).have || 0;
-    const kept = await meta.get('libLookList').catch(() => null);
-    if (kept && kept.v === 1 && kept.have === have && Date.now() - kept.at < 3600000 && kept.a instanceof Uint32Array) {
-      LIB_LIST = { at: Date.now(), a: kept.a, b: kept.b, ids: kept.ids, shoot: kept.shoot };
-      return LIB_LIST;
-    }
-    const ps = await DB.allThat('photos', p => p.look && p.look.length === 16 && !p.gone && !plainLook(p.look));
-    const a = new Uint32Array(ps.length), b = new Uint32Array(ps.length);
-    ps.forEach((p, i) => { a[i] = parseInt(p.look.slice(0, 8), 16) >>> 0; b[i] = parseInt(p.look.slice(8), 16) >>> 0; });
-    LIB_LIST = { at: Date.now(), a, b, ids: ps.map(p => p.id), shoot: ps.map(p => shootKey(p)) };
-    meta.set('libLookList', { v: 1, at: LIB_LIST.at, have, a, b, ids: LIB_LIST.ids, shoot: LIB_LIST.shoot }).catch(() => {});
+    if (LIB_LIST && Date.now() - LIB_LIST.at < LOOK_NEW) return LIB_LIST;
+    const read = async () => {
+      const kept = await meta.get('libLookList').catch(() => null);
+      if (!kept || kept.v !== 2 || !(kept.a instanceof Uint32Array) || Date.now() - kept.at > 3600000) return null;
+      if (Date.now() - kept.at > LOOK_NEW && kept.have !== (((await meta.get('libLooks').catch(() => null)) || {}).have || 0)) return null;
+      return kept;
+    };
+    const make = async () => (await read()) || (await heavy('libLooksMake', [], libLooksMake), await meta.get('libLookList'));
+    const kept = (await read()) || (globalThis.navigator && navigator.locks ? await navigator.locks.request('pp-lib-looks', make) : await make());
+    LIB_LIST = { at: Date.now(), n: kept.a.length, a: kept.a, b: kept.b, shoot: kept.shoot, id: i => kept.ids.slice(kept.off[i], kept.off[i + 1]) };
     return LIB_LIST;
+  }
+  const textNum = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return h >>> 0; };
+  async function libLooksMake() {
+    const have = ((await meta.get('libLooks').catch(() => null)) || {}).have || 0;
+    const a = [], b = [], shoot = [], off = [0], ids = [];
+    let end = 0;
+    await DB.each('photos', part => { for (const p of part) {
+      if (!p.look || p.look.length !== 16 || p.gone || plainLook(p.look)) continue;
+      a.push(parseInt(p.look.slice(0, 8), 16) >>> 0); b.push(parseInt(p.look.slice(8), 16) >>> 0); shoot.push(textNum(shootKey(p)));
+      ids.push(p.id); off.push(end += p.id.length);
+    } });
+    const u = l => Uint32Array.from(l);
+    await meta.set('libLookList', { v: 2, at: Date.now(), have, a: u(a), b: u(b), shoot: u(shoot), off: u(off), ids: ids.join('') });
   }
   const bitsOf = v => { v -= (v >>> 1) & 0x55555555; v = (v & 0x33333333) + ((v >>> 2) & 0x33333333); return (((v + (v >>> 4)) & 0x0F0F0F0F) * 0x01010101) >>> 24; };
   const LIB_CLOSE = 5;                       // stricter than the 7 used for one client's own photos
@@ -1972,13 +2111,13 @@ const FC = (() => {
     if (!look || look.length !== 16 || plainLook(look)) return null;
     const L = await libLooks();
     const a = parseInt(look.slice(0, 8), 16) >>> 0, b = parseInt(look.slice(8), 16) >>> 0;
-    const notShoot = notId ? shootKey({ id: notId, name: notId.split('/').pop() }) : '';
+    const notShoot = notId ? textNum(shootKey({ id: notId, name: notId.split('/').pop() })) : -1;
     let best = -1, bd = 99;
-    for (let i = 0; i < L.ids.length; i++) {
+    for (let i = 0; i < L.n; i++) {
       const d = bitsOf((L.a[i] ^ a) >>> 0) + bitsOf((L.b[i] ^ b) >>> 0);
-      if (d < bd && L.ids[i] !== notId && L.shoot[i] !== notShoot) { bd = d; best = i; if (!d) break; }
+      if (d < bd && L.shoot[i] !== notShoot && L.id(i) !== notId) { bd = d; best = i; if (!d) break; }
     }
-    return best >= 0 && bd <= LIB_CLOSE ? { photo: L.ids[best], dist: bd } : null;
+    return best >= 0 && bd <= LIB_CLOSE ? { photo: L.id(best), dist: bd } : null;
   }
   const hamming = (a, b) => { let n = 0; for (let i = 0; i < 16; i += 8) { let v = (parseInt(a.slice(i, i + 8), 16) ^ parseInt(b.slice(i, i + 8), 16)) >>> 0; while (v) { n += v & 1; v >>>= 1; } } return n; };
   // 2026-12-23 (after Ben's manta rays, library and Sun photos counted as one photo): the small look
@@ -1988,7 +2127,8 @@ const FC = (() => {
   // A pair that only looks alike waits in "dblPend" for doublesStep below, and both photos stay in
   // line to be searched meanwhile. That also puts back every double the look alone had made.
   const DBL_TRIES = 4;                       // look-alikes checked for one photo before it counts as its own
-  async function findDoubles() {
+  const findDoubles = () => heavy('findDoublesHere', [], findDoublesHere);
+  async function findDoublesHere() {
     // Photos get their "look" together with their fingerprint, so the fingerprint list holds
     // every photo that can be compared (a small part of a big library).
     const all = (await tx('photos', 'readonly', o => o.index('hash').getAll())).filter(p => p.look && p.look.length === 16 && !p.gone);
@@ -2128,10 +2268,10 @@ const FC = (() => {
   // quiet = only this page's list. Otherwise every page rebuilds its list (flags, clients or
   // folders changed).
   function queueDirty(quiet) {
-    if (quiet) { if (QUEUE && !QUEUE_SOFT) QUEUE_SOFT = Date.now(); return; }
-    QUEUE = null; api.storage.local.set({ fcQueueDirty: Date.now() }).catch(() => {});
+    if (quiet) { if (QUEUE && !QUEUE_SOFT) QUEUE_SOFT = Date.now(); heavyTell('queueDirty', true); return; }
+    QUEUE = null; heavyTell('resetQueue'); api.storage.local.set({ fcQueueDirty: Date.now() }).catch(() => {});
   }
-  function resetQueue() { QUEUE = null; }
+  function resetQueue() { QUEUE = null; heavyTell('resetQueue'); }
   const queueOld = () => !QUEUE || Date.now() - QUEUE_AT > 3600000 || (QUEUE_SOFT && Date.now() - QUEUE_SOFT > QUEUE_SOFT_MS);
   // Searched at least once (a photo that could not be opened does not count).
   const searchedOnce = p => (p.searches || 0) > 0 || (!!p.lastSearched && !p.unreadable);
@@ -2142,25 +2282,39 @@ const FC = (() => {
     QUEUE_SOFT = 0;
     try { BN_SOON = new Set(Object.keys((await api.storage.local.get('bnSoon')).bnSoon || {})); } catch (e) { /* none */ }
     const clients = new Map((await DB.all('clients')).map(c => [c.name, c]));
-    // Speed (2026-12-23): read and gone through in parts, so no PageProof tab freezes meanwhile.
+    // Speed (2026-12-23): read and gone through in parts, so no PageProof tab freezes meanwhile, and
+    // only the photos that can be in the line stay in memory, without their long texts (folder,
+    // file info, fingerprint). A 550,000-photo library took over half a gigabyte here.
     const photos = [], breathe = breather();
-    await DB.each('photos', part => { for (const p of part) photos.push(p); });
     const out = [], fresh = new Map(), waitBurst = [], quicked = new Set(), restQ = [], parkQ = [];
     const k = await keep();
-    // Search fewer photos: the first photos of each shoot, and the photos that wait until the end.
-    const few = await fewSort(photos, clients, k).catch(e => { console.warn('PageProof search fewer photos:', e); return null; });
     // Every shoot gets a first look (big batch #1): how many photos of each shoot had a search.
     const shotIn = new Map();
-    let nth = 0;
-    for (const p of photos) { if (!(++nth % 500)) await breathe(); if (!p.gone && searchedOnce(p)) { const k = shootKey(p); shotIn.set(k, (shotIn.get(k) || 0) + 1); } }
-    for (const p of photos) {
-      if (!(++nth % 500)) await breathe();
-      if (p.gone || p.doubleOf) continue;
-      const c = clients.get(p.client);
-      if (!c || c.searching !== true) continue;
+    // Shoots looked at (big batch #1), for the Progress tab: shoots of searched clients with at
+    // least one photo searched once.
+    const allShoots = new Set(), looked = new Set();
+    let nth = 0, nAll = 0;
+    await DB.each('photos', part => { nAll += part.length; for (const p of part) {
+      if (p.gone) continue;
+      const once = searchedOnce(p), c = clients.get(p.client), on = !!c && c.searching === true && !p.doubleOf;
+      if (!once && !on) continue;
+      const sk = shootKey(p);
+      if (once) shotIn.set(sk, (shotIn.get(sk) || 0) + 1);
+      if (!on) continue;
+      const cant = cantSearch(p);
+      if (!cant) { allShoots.add(sk); if (once) looked.add(sk); }
       if (p.stopped) continue;
       // Smart big shoots: a resting frame never joins the lines; once a year it gets a quick look.
-      if (resting(p, c, k)) { const pr = plan(p, c); if (pr.yearly && !cantSearch(p)) restQ.push(p.id); continue; }
+      if (resting(p, c, k)) { if (!cant && plan(p, c).yearly) restQ.push(p.id); continue; }
+      const { rel, folder, look, info, hash, thumb, th, extra, w, h, size, cam, lookV, infoV, lookFrom, lum, sharp, setN, ...slim } = p;
+      slim.client = c.name;                            // one shared text instead of one per photo
+      photos.push(slim);
+    } });
+    // Search fewer photos: the first photos of each shoot, and the photos that wait until the end.
+    const few = await fewSort(photos, clients, k).catch(e => { console.warn('PageProof search fewer photos:', e); return null; });
+    for (const p of photos) {
+      if (!(++nth % 500)) await breathe();
+      const c = clients.get(p.client);
       // Never searched yet: the "every photo once" line (4.10).
       // 4.42 bursts: a frame that looks almost the same as one already searched (with nothing found)
       // waits until every other photo has had its first search.
@@ -2185,14 +2339,8 @@ const FC = (() => {
     BY_YEARS = !!(good && good.size);
     FIRST = firstLine(fresh, clients, shotIn, few ? few.early : undefined, good).concat([waitBurst, parkQ].flatMap(l => l.sort((a, b) => (b.order || 0) - (a.order || 0)).map(p => p.id)));
     QUICKED = quicked; REST_Q = restQ;
-    // Shoots looked at (big batch #1), for the Progress tab: shoots of searched clients with at
-    // least one photo searched once.
-    try {
-      const all = new Set(), looked = new Set();
-      for (const p of photos) { if (!(++nth % 500)) await breathe(); if (p.gone || p.doubleOf || cantSearch(p)) continue; const c = clients.get(p.client); if (!c || c.searching !== true) continue; const k = shootKey(p); all.add(k); if (searchedOnce(p)) looked.add(k); }
-      api.storage.local.set({ fcShoots: { at: Date.now(), total: all.size, looked: looked.size } }).catch(() => {});
-    } catch (e) { /* counted next time */ }
-    perf('searchLine', Date.now() - t0, photos.length);
+    api.storage.local.set({ fcShoots: { at: Date.now(), total: allShoots.size, looked: looked.size } }).catch(() => {});
+    perf('searchLine', Date.now() - t0, nAll);
     return out;
   }
   // The never-searched line: ★ priority clients first, then the clients take turns (one photo
@@ -2463,8 +2611,9 @@ const FC = (() => {
     CLAIM = { at: Date.now(), ids };
     return ids;
   }
-  function claimReset() { CLAIM = null; }
-  async function next(n = 1, skip = new Set(), opts = {}) {
+  function claimReset() { CLAIM = null; heavyTell('claimReset'); }
+  function next(n = 1, skip = new Set(), opts = {}) { return heavy('nextHere', [n, new Set(skip), opts], () => nextHere(n, skip, opts)); }
+  async function nextHere(n = 1, skip = new Set(), opts = {}) {
     const used = new Set([...skip, ...STALE]);
     for (const id of await claimed()) used.add(id);
     for (const id of await laterIds()) used.add(id);   // Skipped for now (Keep searching › Now)
@@ -2542,7 +2691,7 @@ const FC = (() => {
   let COVER_P = null, COVER_LAST = null;
   function coverage() {
     if (COVER && Date.now() - COVER.at < 600000) return Promise.resolve(COVER.v);
-    if (!COVER_P) COVER_P = coverRead().finally(() => { COVER_P = null; });
+    if (!COVER_P) COVER_P = coverAsk().finally(() => { COVER_P = null; });
     return COVER_P;
   }
   // 2026-11-30 (Keep searching was slow to open): Keep searching changes a photo every minute or
@@ -2562,6 +2711,13 @@ const FC = (() => {
     if (COVER_P || !last || COVER_DIRTY || Date.now() - last.at > 90000) coverage().then(v => { if (onFresh) onFresh(v); }).catch(() => {});
     return last ? last.v : null;
   }
+  async function coverAsk() {
+    COVER_DIRTY = false;
+    let mine = false;
+    const v = await heavy('coverRead', [], () => { mine = true; return coverRead(); });
+    if (!mine) COVER = COVER_LAST = { at: Date.now(), v };
+    return v;
+  }
   async function coverRead() {
     COVER_DIRTY = false;
     const clients = new Map((await DB.all('clients')).map(c => [c.name, c]));
@@ -2571,7 +2727,9 @@ const FC = (() => {
     const first = { done: 0, total: 0, stopped: 0, cant: 0, pool: 0, broken: 0, week: 0, quick: 0, clients: {} };
     const weekAgo = new Date(Date.now() - 7 * DAY).toISOString();
     // Photo years (pick 9): [looked at, of those with a real copy, never searched].
-    const years = {}, hitIds = new Set((await allCopies().catch(() => [])).filter(realCopy).map(c => c.photo));
+    const years = {}, hitIds = new Set();
+    if (inHeavy) await DB.each('copies', part => { for (const c of part) if (realCopy(c)) hitIds.add(c.photo); });
+    else for (const c of await allCopies().catch(() => [])) if (realCopy(c)) hitIds.add(c.photo);
     await DB.each('photos', part => { for (const p of part) {
       if (p.gone) continue;
       if (p.doubleOf) { doubles++; continue; }
@@ -2742,7 +2900,7 @@ const FC = (() => {
   // Sort every big shoot into look-alike sets, pick lead frames and work out likely frames.
   // Only photo fields that changed are written. Returns the summary kept for the Progress page.
   let SORT_P = null;
-  function sortShoots(force) { if (!SORT_P) SORT_P = sortShootsNow(force).finally(() => { SORT_P = null; }); return SORT_P; }
+  function sortShoots(force) { if (!SORT_P) SORT_P = heavy('sortShootsNow', [force], () => sortShootsNow(force)).then(v => { if (v && v.changed) QUEUE = null; return v; }).finally(() => { SORT_P = null; }); return SORT_P; }
   // One shoot: likely frames, soft frames and look-alike sets with their lead frames. Changes the
   // frames given. Also used by the Big shoots test on photos that are not client photos.
   // Extra lead frames (2026-12-04, Big shoots test what-if, Ben's pick 14): with 2 or 3 leads per set,
@@ -2881,9 +3039,19 @@ const FC = (() => {
     const bigFrom = [50, 100, 200].includes(+k.bigFrom) ? +k.bigFrom : 100;
     const wl = bigWords(k.likelyWords, BIG_WORDS_LIKELY), wr = bigWords(k.restWords, BIG_WORDS_REST);
     const clients = new Map((await DB.all('clients')).map(c => [c.name, c]));
-    const photos = await DB.allThat('photos', p => !p.gone);
     const shoots = new Map();
-    for (const p of photos) { const key = (p.client || '') + '|' + shootKey(p); if (!shoots.has(key)) shoots.set(key, []); shoots.get(key).push(p); }
+    let nAll = 0;
+    // Only what the sorting looks at stays in memory (its marks are saved onto the full record).
+    await DB.each('photos', part => { for (const q of part) {
+      if (q.gone) continue;
+      nAll++;
+      const { rel, folder, hash, thumb, th, lastSearched, firstAt, order, year, quarter, day, extra, ...p } = q;
+      if (q.day) p.day = q.day;
+      if (q.lastSearched) p.lastSearched = q.lastSearched;
+      const key = (p.client || '') + '|' + shootKey(p);
+      if (!shoots.has(key)) shoots.set(key, []);
+      shoots.get(key).push(p);
+    } });
     const put = [], summary = [];
     const sig = p => JSON.stringify([p.bigSet || '', p.setN || 0, p.likelyWhy || [], p.soft || 0, p.restWord || '', p.lead2 || 0, p.keepOn || '']);
     const nLeads = [2, 3].includes(+k.bigLeads) ? +k.bigLeads : 1;
@@ -2905,8 +3073,8 @@ const FC = (() => {
     summary.sort((a, b) => b.rest - a.rest);
     const v = { at: Date.now(), bigFrom, bigLeads: nLeads, bigSets: setMode, shoots: summary, rest: summary.reduce((a, s) => a + s.rest, 0), leads: summary.reduce((a, s) => a + s.leads, 0), likely: summary.reduce((a, s) => a + s.likely, 0) };
     await meta.set('bigShoots', v);
-    if (put.length) touch('photos');
-    perf('sortShoots', Date.now() - t0, photos.length);
+    if (put.length) touch('shoots');
+    perf('sortShoots', Date.now() - t0, nAll);
     return Object.assign({}, v, { changed: put.length });
   }
   // A shoot's name for people: its folder (and day, when the folder has several days).
@@ -3742,14 +3910,28 @@ const FC = (() => {
     if (COPIES_P && COPIES_P_GEN === COPIES_GEN) return COPIES_P;
     const gen = COPIES_P_GEN = COPIES_GEN;
     const p = COPIES_P = (async () => {
-      const t0 = Date.now(), list = await DB.all('copies');
-      if (gen === COPIES_GEN) COPIES = list;      // nothing changed while reading
-      if (gen === COPIES_GEN) COPIES_LAST = list;
-      perf('readCopies', Date.now() - t0, list.length);
-      return list;
+      const t0 = Date.now(), base = COPY_BASE && COPY_DIRTY && t0 - COPY_BASE.at < COPY_FULL ? COPY_BASE : null, read = { since: new Set() };
+      COPY_READS.add(read);
+      try {
+        const list = base ? await patchCopies(base.list, [...COPY_DIRTY]) : await DB.all('copies');
+        // Changes that came in while reading stay marked for the next look.
+        if (read.since && COPIES_P === p) { COPY_BASE = { at: base ? base.at : t0, list }; COPY_DIRTY = read.since; }
+        if (gen === COPIES_GEN) COPIES = COPIES_LAST = list;      // nothing changed while reading
+        perf(base ? 'readSomeCopies' : 'readCopies', Date.now() - t0, base ? undefined : list.length);
+        return list;
+      } finally { COPY_READS.delete(read); }
     })();
     p.finally(() => { if (COPIES_P === p) COPIES_P = null; }).catch(() => {});
     return p;
+  }
+  // The list with only these copies read again: a new list, in the same order as a full read (by id).
+  async function patchCopies(list, ids) {
+    if (!ids.length) return list.slice();
+    const now = await DB.getMany('copies', ids), fresh = new Map(ids.map((id, i) => [id, now[i]])), out = [];
+    for (const c of list) { if (!fresh.has(c.id)) { out.push(c); continue; } const f = fresh.get(c.id); if (f) out.push(f); fresh.delete(c.id); }
+    const add = [...fresh.values()].filter(Boolean);
+    if (add.length) { out.push(...add); out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)); }
+    return out;
   }
   // For counts that can be a minute old (Keep searching's Watching row, the rule suggestions):
   // the last list at once, with a fresh read started in the background.
@@ -5496,7 +5678,7 @@ const FC = (() => {
 
   return { packAll, dirsOf, moveDirs, removeClients, putBackClients, skippedShown, starPicks, starChange, TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, paperPhoto, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
-    regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesStep, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
+    regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, notCopies, lookOfPixels, findDoublesHere, doublesStep, doublesOf, plan, next, nextHere, sortShootsNow, coverRead, libTodoRead, libFullRead, libLooksMake, heavyRests, heavyLive: () => !!HEAVY, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine, mixGood, yearRates, goodYears, pauseSay, useState, AWAY_SEC,
     isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, embedFrom, picHost, ownHosting, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, ADULT_WHY, WALL_WHY, LIST_ADULT_WHY, LIST_GAMBLE_WHY, X_SUSP_WHY, X_DEL_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners, entsIn, siteCompany, siteAdName, readAdsTxt, coSure, cleanFacts, fixSiteNames, readSiteFacebook, ENT_V,
     countDrive, otherKind, backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };

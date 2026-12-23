@@ -1,0 +1,132 @@
+const { start } = require('./h.js');
+process.env.NP = 6000; process.env.NC = 1500;
+const { seed } = require('./seed.js');
+let fails = 0;
+const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
+// Slow tabs while Keep searching runs (2026-12-23). The jobs that read every photo run in a worker beside
+// the page (heavy-worker.js) and must give the same answers there. A changed copy is read again on its
+// own, and the list must equal a full read. The moving line at the top always stops, and a tab
+// in the background doesn't redraw itself.
+(async () => {
+  const { ctx, url } = await start();
+  const page = await ctx.newPage();
+  page.on('pageerror', e => { fails++; console.log('PAGEERROR', String(e).slice(0, 300)); });
+  await page.goto(url('app.html#help')); await page.waitForTimeout(800);
+  await seed(page);
+  await page.goto(url('app.html#found')); await page.reload(); await page.bringToFront();
+  await page.waitForSelector('.frow.crow');
+
+  // 1. The same answers beside the page and on it.
+  const same = await page.evaluate(async () => {
+    const ps = await FC.DB.all('photos');
+    ps.slice(0, 900).forEach((p, i) => { p.look = ((i * 2654435761) >>> 0).toString(16).padStart(8, '0') + ((i * 40503 + 77777) >>> 0).toString(16).padStart(8, '5'); p.lookV = 2; });
+    await FC.DB.putMany('photos', ps.slice(0, 900));
+    const run = async from => {
+      globalThis.PP_HEAVY_FROM = from;
+      const o = {};
+      await FC.meta.del('libLookList');
+      await FC.libLooksMake();
+      const s = await FC.sortShoots(true); delete s.at; delete s.changed; o.sort = JSON.stringify(s);
+      FC.queueDirty(); await new Promise(r => setTimeout(r, 200));
+      o.cover = JSON.stringify(await FC.coverage());
+      o.again = JSON.stringify((await FC.next(20, new Set(), { repeat: true })).map(p => p.id));
+      o.next = (await FC.next(12, new Set(), { solo: false })).length;
+      const L = await FC.libLooks(); o.looks = L.n + ' ' + L.id(0) + ' ' + L.id(L.n - 1) + ' ' + L.a[5];
+      o.hit = JSON.stringify(await FC.libMatch(ps[40].look, 'nobody'));
+      o.doubles = await FC.findDoubles();
+      return o;
+    };
+    const here = await run(Infinity), live0 = FC.heavyLive(), beside = await run(0);
+    return { here, beside, live0, live1: FC.heavyLive() };
+  });
+  ok(!same.live0 && same.live1, 'a small library works on the page, a big one beside it');
+  for (const k of Object.keys(same.here)) ok(same.here[k] === same.beside[k], 'the same answer beside the page: ' + k + ' (' + String(same.beside[k]).slice(0, 60) + ')');
+
+  // 2. The search line there hears about changes: skipped photos, a searched photo, a changed client.
+  const line = await page.evaluate(async () => {
+    const [a] = await FC.next(1, new Set(), { solo: false }), [b] = await FC.next(1, new Set([a.id]), { solo: false });
+    const none = await FC.next(3, new Set(), { solo: false });
+    for (const c of await FC.DB.all('clients')) { c.searching = false; await FC.DB.put('clients', c); }
+    FC.queueDirty(); await new Promise(r => setTimeout(r, 300));
+    const off = await FC.next(3, new Set(), { solo: false });
+    for (const c of await FC.DB.all('clients')) { c.searching = true; await FC.DB.put('clients', c); }
+    FC.queueDirty(); await new Promise(r => setTimeout(r, 300));
+    return { ab: a.id !== b.id, none: none.length, off: off.length, on: (await FC.next(3, new Set(), { solo: false })).length };
+  });
+  ok(line.ab && line.none === 3 && line.off === 0 && line.on === 3, 'the search line beside the page follows every change (' + JSON.stringify(line) + ')');
+  // A worker that can't run: the page does the job.
+  const p3 = await ctx.newPage();
+  await p3.addInitScript(() => { globalThis.Worker = function () { throw new Error('no workers today'); }; globalThis.PP_HEAVY_FROM = 0; });
+  await p3.goto(url('app.html#help')); await p3.waitForTimeout(500);
+  ok((await p3.evaluate(async () => (await FC.next(3, new Set(), { solo: false })).length)) === 3, 'without the worker the page does the job itself');
+
+  // 3. Changed copies are read on their own, and the list equals a full read, in both tabs.
+  for (const p of [page, p3]) await p.evaluate(async () => { await FC.allCopies(); globalThis.FULL = 0; const a = FC.DB.all; FC.DB.all = s => { if (s === 'copies') FULL++; return a(s); }; });
+  const w = await page.evaluate(async () => {
+    const l = await FC.allCopies(), a = { ...l[3], title: 'changed here' }, n = { ...l[5], id: l[5].id + '-new', title: 'added' };
+    await FC.DB.put('copies', a); await FC.DB.putMany('copies', [n]); await FC.DB.del('copies', l[9].id); await FC.touch('copies');
+    // One more while the list is being read.
+    const p = FC.allCopies(); await FC.DB.put('copies', { ...l[20], title: 'while reading' }); await p; await FC.touch('copies');
+    return { a: a.id, n: n.id, d: l[9].id };
+  });
+  await page.waitForTimeout(500);
+  for (const [p, name] of [[page, 'this tab'], [p3, 'another tab']]) {
+    const r = await p.evaluate(async w => {
+      const mine = await FC.allCopies(), full = FULL, real = await FC.DB.allThat('copies', () => true);
+      const key = c => c.id + '|' + (c.title || '') + '|' + (c.lastSeen || '');
+      return { full, same: mine.length === real.length && mine.every((c, i) => key(c) === key(real[i])), a: mine.find(c => c.id === w.a).title, n: mine.some(c => c.id === w.n), d: mine.some(c => c.id === w.d) };
+    }, w);
+    ok(r.full === 0 && r.same && r.a === 'changed here' && r.n && !r.d, name + ' reads only the changed copies and has the right list (' + JSON.stringify(r) + ')');
+  }
+  const whole = await p3.evaluate(async () => { const f = FULL; await chrome.storage.local.set({ fcChanged: { what: 'restore', at: Date.now() } }); await new Promise(r => setTimeout(r, 300)); await FC.allCopies(); return FULL - f; });
+  ok(whole === 1, 'after a restore every copy is read again');
+
+  // 4. The line at the top stops, also when a background redraw takes over from a click.
+  const bar = await page.evaluate(async () => {
+    const real = V.found; const slow = async (...a) => { await new Promise(r => setTimeout(r, 500)); return real(...a); };
+    V.found = Object.assign(slow, real);
+    render(true); await new Promise(r => setTimeout(r, 300));
+    const on = document.body.classList.contains('ppbusy');
+    renderAuto(); await RENDER_P; await new Promise(r => setTimeout(r, 900));
+    V.found = real;
+    return { on, left: document.body.classList.contains('ppbusy') };
+  });
+  ok(bar.on && !bar.left, 'the loading line shows for a slow click and always stops (' + JSON.stringify(bar) + ')');
+
+  // 5. No redraw for nothing: a tab in the background, or a searched photo with no new copy.
+  const quiet = await page.evaluate(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms)); await wait(4000);
+    let n = 0; const d = render1; render1 = (...a) => { n++; return d(...a); };
+    await FC.touch('copies'); await wait(2500); const nothing = n;
+    PP_AUTO_MS = 0; let hid = true; Object.defineProperty(document, 'hidden', { configurable: true, get: () => hid });
+    const c = (await FC.allCopies())[2]; await FC.DB.put('copies', { ...c }); await FC.touch('copies'); await wait(4000); const hidden = n;
+    hid = false; document.dispatchEvent(new Event('visibilitychange')); await wait(800);
+    render1 = d; delete document.hidden;
+    return { nothing, hidden, back: n };
+  });
+  ok(quiet.nothing === 0, 'All copies is not drawn again when a search found nothing new');
+  ok(quiet.hidden === 0 && quiet.back === 1, 'a tab in the background waits, and redraws once when you come back (' + JSON.stringify(quiet) + ')');
+
+  // 5b. A client's photos page opens with the list it has, and the fresh one follows.
+  const ph = await page.evaluate(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    location.hash = 'photos'; for (let i = 0; i < 50 && !(state.shown === 'photos' && PH && PH.list.length); i++) await wait(100);
+    const p = PH.list[0], n = PH.list.length; await FC.DB.put('photos', { ...p, name: 'renamed-just-now.jpg' }); await FC.touch('photos'); await wait(300);
+    const kept = !!PH && PH.list.length === n && PH.list.find(x => x.id === p.id).name === p.name;
+    for (let i = 0; i < 80 && PH.list.find(x => x.id === p.id).name === p.name; i++) await wait(100);
+    return { n, kept, fresh: PH.list.find(x => x.id === p.id).name };
+  });
+  ok(ph.kept && ph.fresh === 'renamed-just-now.jpg', 'a change elsewhere keeps the photos page as it is until the fresh list is in (' + JSON.stringify(ph) + ')');
+
+  // 6. Pictures shrunk beside the page come out the same.
+  const pic = await page.evaluate(async () => {
+    const c = new OffscreenCanvas(1500, 900), x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 1500, 900); g.addColorStop(0, '#123'); g.addColorStop(0.5, '#fa3'); g.addColorStop(1, '#28f'); x.fillStyle = g; x.fillRect(0, 0, 1500, 900); x.fillStyle = '#fff'; x.fillRect(200, 100, 300, 500);
+    const blob = await c.convertToBlob({ type: 'image/png' }), w = new Worker('pic-worker.js');
+    const ask = b => new Promise(r => { w.onmessage = e => r(e.data); w.postMessage({ id: 1, blob: b, max: 640 }); });
+    const r = await ask(blob), bad = await ask(new Blob(['not a picture'])); w.terminate();
+    return { w: r.w, h: r.h, bw: r.bmp.width, same: FC.lookOfPixels(r.px) === FC.lookOfBitmap(r.bmp), bad: !!bad.bad };
+  });
+  ok(pic.w === 1500 && pic.h === 900 && pic.bw === 640 && pic.same && pic.bad, 'a found picture shrunk beside the page is the same picture (' + JSON.stringify(pic) + ')');
+  await ctx.close();
+  console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

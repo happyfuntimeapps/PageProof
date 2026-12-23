@@ -12,7 +12,7 @@ let FCD = null;          // what's loaded from the copies database (cleared when
 // next draw reads it again, but a click in between still finds its copy. (Clearing it outright
 // made a button press do nothing until the page was drawn again, 4.6.4.)
 let FCD_STALE = false;
-api.storage.onChanged.addListener(ch => { if (ch.fcChanged || ch.rsHidden || ch.rsAllowed || ch.rsStolen || ch.fcShownCountries || ch.fcPursueSites || ch.ppSocialSites) FCD_STALE = true; });
+api.storage.onChanged.addListener(ch => { if ((ch.fcChanged && !FC.notCopies(ch.fcChanged.newValue)) || ch.rsHidden || ch.rsAllowed || ch.rsStolen || ch.fcShownCountries || ch.fcPursueSites || ch.ppSocialSites) FCD_STALE = true; });
 
 const STATUS = { new: ['New', 'copy'], later: ['Check later', 'blue'], stolen: ['Stolen', 'bad'], licensed: ['Licensed', 'ok'], removed: ['Removed', 'grey'] };
 const RISK = { ok: ['Looks normal', ''], watch: ['Worth a look', 'warn'], sus: ['Suspicious', 'bad'] };
