@@ -18,13 +18,15 @@ const RCLOCK = (() => {
   let w = null, n = 0;
   const cbs = new Map();
   try { w = new Worker('timer-worker.js'); w.onmessage = e => { const c = cbs.get(e.data.id); if (c) { if (c.once) cbs.delete(e.data.id); c.fn(); } }; } catch (e) { w = null; }
+  // The worker could not start: everything waiting on it goes to the page's own timers instead.
+  if (w) w.onerror = () => { w = null; for (const [id, c] of cbs) { if (c.once) setTimeout(() => { if (cbs.delete(id)) c.fn(); }, c.ms); else { const t = setInterval(() => { if (cbs.has(id)) c.fn(); else clearInterval(t); }, c.ms); } } };
   return {
-    after(ms, fn) { if (!w) return setTimeout(fn, ms); const id = 'w' + (++n); cbs.set(id, { fn, once: true }); w.postMessage({ type: 'after', id, ms }); return id; },
-    every(ms, fn) { if (!w) return setInterval(fn, ms); const id = 'w' + (++n); cbs.set(id, { fn }); w.postMessage({ type: 'every', id, ms }); return id; },
-    cancel(id) { if (typeof id === 'string' && w) { cbs.delete(id); w.postMessage({ type: 'cancel', id }); } else { clearTimeout(id); clearInterval(id); } },
+    after(ms, fn) { if (!w) return setTimeout(fn, ms); const id = 'w' + (++n); cbs.set(id, { fn, once: true, ms }); w.postMessage({ type: 'after', id, ms }); return id; },
+    every(ms, fn) { if (!w) return setInterval(fn, ms); const id = 'w' + (++n); cbs.set(id, { fn, ms }); w.postMessage({ type: 'every', id, ms }); return id; },
+    cancel(id) { if (typeof id === 'string') { cbs.delete(id); if (w) w.postMessage({ type: 'cancel', id }); } else { clearTimeout(id); clearInterval(id); } },
   };
 })();
-const S = { me: null, jobs: [], lastG: 0, lastF: 0, bgSkip: new Set(), skip: new Set(), win: null, cpu: null, busyTicks: 0, ticking: false, allowAsked: 0, driveWait: 0 };
+const S = { me: null, jobs: [], lastG: 0, lastF: 0, bgSkip: new Set(), skip: new Set(), win: null, cpu: null, busyTicks: 0, ticking: false, allowAsked: 0, driveWait: 0, stepMs: 0, idleMs: 0, bgMs: 0, reading: false };
 const NAMES = { google: 'Google', yandex: 'Yandex', bing: 'Bing' };
 const MY_VER = api.runtime.getManifest().version;
 // Is this tab running old code? After an update (or Reload) this page can keep the old version, or
@@ -66,7 +68,7 @@ async function status(state, text, extra = {}) {
     if (PAUSES.includes(state)) PP_STATS.add('keep.pause.' + state);
     S.statState = state;
   }
-  S.lastText = text; S.lastExtra = extra;
+  S.lastText = text; S.lastExtra = extra; S.stepMs = 0;
   if (state !== 'paused' && state !== 'off') text += acctLine();
   // 4.64: for 10 minutes after an update, say that it carried on by itself.
   if (S.picked && Date.now() - S.picked < 10 * 60000 && state !== 'off') text = (state === 'paused' ? 'PageProof was updated and stays paused, as you left it. ' : 'Picked up after the update. ') + text;
@@ -166,7 +168,7 @@ async function bgHold() {
   $('big').hidden = true;
   try {
     const all = await FC.storedLike('rsTabL:');
-    for (const [k, v] of Object.entries(all)) if (k.startsWith('rsTabL:') && v === id) { await api.tabs.remove(+k.slice(7)).catch(() => {}); await api.storage.local.remove(k); }
+    for (const [k, v] of Object.entries(all)) if (k.startsWith('rsTabL:') && v === id) { await ppTabsFree(() => api.tabs.remove(+k.slice(7))).catch(() => {}); await api.storage.local.remove(k); }
   } catch (e) { /* nothing marked */ }
   S.held = { id, text };
   await api.storage.local.set({ fcFifty: { id, beat: 0, running: false } }).catch(() => {});
@@ -187,14 +189,25 @@ async function stopJob(why, only) {
   S.jobs = S.jobs.filter(j => !list.includes(j));
   if (list.some(j => j.id === S.cropG)) S.cropG = null;
   for (const j of list) {
-    if (j.tab) { try { await api.tabs.remove(j.tab); } catch (e) { /* closed */ } }
+    if (j.tab) { try { await ppTabsFree(() => api.tabs.remove(j.tab)); } catch (e) { /* closed */ } }
     // Its search site tabs too (closing the photo's page does not close them).
     try {
       const all = await FC.storedLike('rsTabL:');
-      for (const [k, v] of Object.entries(all)) if (k.startsWith('rsTabL:') && v === j.id) { await api.tabs.remove(+k.slice(7)).catch(() => {}); await api.storage.local.remove(k); }
+      for (const [k, v] of Object.entries(all)) if (k.startsWith('rsTabL:') && v === j.id) { await ppTabsFree(() => api.tabs.remove(+k.slice(7))).catch(() => {}); await api.storage.local.remove(k); }
     } catch (e) { /* nothing marked */ }
   }
   if (why && list.length) console.info('PageProof Keep searching:', why);
+}
+// Opens the page that searches one photo. When the browser can't open a tab (someone is dragging
+// one, or it is closing), the photo leaves the running list again: it used to stay there as
+// "being searched" with nothing searching it, and held its search sites for 12 minutes.
+async function openJobTab(j) {
+  try { j.tab = (await ppOpenSearchTab(api.runtime.getURL('revsearch.html?job=' + j.id), S.win)).id; return true; } catch (e) {
+    S.jobs = S.jobs.filter(x => x !== j);
+    await RS_DB.del('jobs', j.id).catch(() => {});
+    PP_GUARD.note('Keep searching, opening a search tab', e);
+    return false;
+  }
 }
 const firstCurrent = () => (S.jobs[0] && S.jobs[0].current) || null;
 // 2026-12-10 (Ben's picks 1-6): Keep searching › Now shows Google Lens and Yandex + Bing in two
@@ -257,10 +270,12 @@ async function chores() {
       if (since !== m.fullStart) await FC.meta.set('chores', { ...m, fullStart: since });
       ch.fullStart = since;
       await status('running', 'Reading every folder in Google Drive for new photos (weekly check' + (since < now ? ', carrying on where it stopped' : '') + ')…');
-      const r = await FC.scan({ full: true, background: true, since: since < now ? since : 0 }); if (r.why) driveHiccup(r.why); if (!r.busy && !r.state) { ch.full = now; delete ch.fullStart; } else ch.fullStart = since;
+      S.reading = true;
+      const r = await FC.scan({ full: true, background: true, since: since < now ? since : 0 }).finally(() => { S.reading = false; }); if (r.why) driveHiccup(r.why); if (!r.busy && !r.state) { ch.full = now; delete ch.fullStart; } else ch.fullStart = since;
       await FC.applyPendingFlags();
     } else if (now - (m.quick || 0) > 3600000) {
-      const r = await FC.scan({ full: false, background: true }); if (r.why) driveHiccup(r.why); if (!r.busy && !r.state) ch.quick = now;
+      S.reading = true;
+      const r = await FC.scan({ full: false, background: true }).finally(() => { S.reading = false; }); if (r.why) driveHiccup(r.why); if (!r.busy && !r.state) ch.quick = now;
     }
   });
   // 4.42: new client folders (the top two levels of folder names only), once a week.
@@ -324,9 +339,36 @@ async function tick() {
   // A Pause or Resume that comes in while a step is running is not lost: one more step runs after it.
   if (S.ticking) { S.again = true; return; }
   if (await stale()) return;
-  S.ticking = true;
+  if (S.ticking) { S.again = true; return; }          // another step started while this one looked at the version
+  S.ticking = true; S.stepMs = S.idleMs = 0;
   try { await step(); } catch (e) { console.warn('PageProof Keep searching', e); await status('waiting', 'Something went wrong. Trying again in a minute.'); } finally { S.ticking = false; S.gClaim = false; }
   if (S.again) { S.again = false; tick(); }
+}
+// Stability (2026-12-23): a step that waits for an answer that never comes (a page of the browser,
+// Drive or a search site that went silent) used to stop Keep searching for the rest of the day. It
+// still looked "running", because the "still here" note below is written on its own. Now that note
+// (every 30 seconds) also counts how long a step has gone without a sign of life:
+//  - 15 minutes (3 hours while the photo folders are read, which can really take long): written
+//    in PageProof's own diary, and this tab loads itself again and carries on.
+//  - An hour of getting the next big search ready (the daily batch reads its photos first): the same.
+//  - No step at all for 3 minutes (the timer died): the next step is started from here.
+// Only time the computer was awake counts, so a night asleep is never taken for a stuck step.
+const STUCK_MS = 15 * 60000, STUCK_READ_MS = 3 * 3600000, STUCK_BIG_MS = 60 * 60000, NO_STEP_MS = 3 * 60000;
+async function stuckCheck(ms) {
+  if (reloading) return;
+  S.bgMs = bgBusy ? S.bgMs + ms : 0;
+  if (S.bgMs >= STUCK_BIG_MS) return startOver('Getting a big search ready', S.bgMs);
+  if (!S.ticking) { S.idleMs += ms; if (S.idleMs >= NO_STEP_MS) { S.idleMs = 0; tick(); if (BG.id) bgShow(); else bgNext(); } return; }
+  S.stepMs += ms;
+  if (S.stepMs >= (S.reading ? STUCK_READ_MS : STUCK_MS)) return startOver('A step', S.stepMs);
+}
+async function startOver(what, ms) {
+  reloading = true;
+  PP_GUARD.note('Keep searching', what + ' got no answer for ' + Math.round(ms / 60000) + ' minutes, so the tab started again (' + ((S.lastSt && S.lastSt.state) || '') + ')');
+  if (typeof PP_STATS !== 'undefined') PP_STATS.add('keep.stuck');
+  await RS_LATE(stopJob('a step got no answer').catch(() => {}), 10000, null);
+  await RS_LATE(Promise.all([PP_GUARD.diary(1), typeof PP_STATS !== 'undefined' ? PP_STATS.flush() : null]).catch(() => {}), 5000, null);   // both are written down before the page goes
+  location.reload();
 }
 async function step() {
   const k = await FC.keep();
@@ -548,8 +590,11 @@ async function step() {
   if (typeof PP_STATS !== 'undefined') PP_STATS.add('keep.lane.' + (their ? 'their' : lane === 'fast' ? (firstTime ? 'quick' : 'fast') : job.engines.length > 1 ? 'all' : 'google'));
   // Pinned: a small icon at the left of the tab bar instead of a full tab.
   try { S.win = (await api.tabs.getCurrent()).windowId; } catch (e) { /* not in a tab */ }   // the tab may have been dragged to another window
-  const t = await ppOpenSearchTab(api.runtime.getURL('revsearch.html?job=' + job.id), S.win);   // searching window (4.57)
-  j.tab = t.id;
+  if (!(await openJobTab(j))) {                      // searching window (4.57)
+    if (their) await FC.theirStarted(their.copy.id, true).catch(() => {}); else S.skip.delete(p.id);
+    RCLOCK.after(20000, tick);
+    return status(S.jobs.length ? 'running' : 'waiting', S.jobs.length ? runningText(tally) : 'The browser could not open a search tab just now. Trying again in a moment. ' + tally + '.', { current: firstCurrent() });
+  }
   if ((await api.storage.local.get('fcPause')).fcPause) { await stopJob('paused'); return; }
   await status('running', runningText(tally), { current: firstCurrent(), ...ladExtra });
   // The other lane may be free straight away (Google busy, Yandex and Bing due). It starts 8
@@ -578,7 +623,7 @@ const SELFTEST_WARMUP = 5 * 60000;
 async function selfTestStart(engines, tally) {
   let blob = null;
   for (const u of SELFTEST_PICS) {
-    try { const r = await fetch(u, { cache: 'no-store' }); if (r.ok && /^image\//.test(r.headers.get('content-type') || '')) { blob = await r.blob(); break; } } catch (e) { /* try the next */ }
+    try { const r = await fetch(u, { cache: 'no-store', signal: AbortSignal.timeout(30000) }); if (r.ok && /^image\//.test(r.headers.get('content-type') || '')) { blob = await r.blob(); break; } } catch (e) { /* try the next */ }
   }
   const old = (await api.storage.local.get('ppSelfTest')).ppSelfTest || {};
   if (!blob) { await api.storage.local.set({ ppSelfTest: { ...old, tryAt: Date.now() + 3600000 } }); return false; }
@@ -600,8 +645,7 @@ async function selfTestStart(engines, tally) {
   if (job.engines.includes('google')) S.lastG = Date.now();
   if (job.engines.some(e => e !== 'google')) S.lastF = Date.now();
   try { S.win = (await api.tabs.getCurrent()).windowId; } catch (e) { /* not in a tab */ }
-  const t = await ppOpenSearchTab(api.runtime.getURL('revsearch.html?job=' + job.id), S.win);
-  j.tab = t.id;
+  if (!(await openJobTab(j))) { await api.storage.local.set({ ppSelfTest: { ...old, tryAt: Date.now() + 10 * 60000 } }); return false; }
   await status('running', runningText(tally), { current: firstCurrent() });
   return true;
 }
@@ -612,11 +656,11 @@ async function selfTestStart(engines, tally) {
 // the page you started them from can be closed. All searches shows how far each one is.
 const BG = { id: null, frame: null, since: 0, text: '', bt: '' };
 async function bgList() { return (await api.storage.local.get('fcBgJobs')).fcBgJobs || []; }
-async function bgDrop(id) { const q = (await bgList()).filter(x => x !== id); await api.storage.local.set({ fcBgJobs: q }); }
+const bgDrop = id => RS_JOB.line(q => q.filter(x => x !== id));
 function bgDone() {
   if (BG.frame) BG.frame.remove();
   const id = BG.id;
-  Object.assign(BG, { id: null, frame: null, text: '', bt: '' });
+  Object.assign(BG, { id: null, frame: null, text: '', bt: '', sign: '', still: 0 });
   S.bgSkip = new Set();
   btTold(id).catch(e => console.warn('PageProof big shoots test notice:', e));
   fewTold(id).catch(e => console.warn('PageProof client test notice:', e));
@@ -670,8 +714,7 @@ async function restRetryDue() {
     if (!n) continue;
     delete job.finished; job.started = false; job.restRetry = (job.restRetry || 0) + 1;
     await RS_DB.put('jobs', job.id, job);
-    const q = await bgList();
-    if (!q.includes(job.id)) await api.storage.local.set({ fcBgJobs: [...q, job.id] });
+    await RS_JOB.line(q => (q.includes(job.id) ? q : [...q, job.id]));
     if (typeof PP_STATS !== 'undefined') PP_STATS.add('big.restRetry', n);
   }
   await api.storage.local.set({ fcRestRetry: keep });
@@ -715,6 +758,7 @@ async function bgShow(job) {
   $('big').hidden = false;
   $('bigText').textContent = (job.kind === 'fifty' ? 'Today\'s ' + job.pics.length : 'A search of ' + job.pics.length + (job.pics.length === 1 ? ' photo' : ' photos')) + ': ' + BG.text + (check ? '. A search site wants a quick check (see the notice, or All searches).' : '.');
   $('bigBar').style.width = Math.round(done / Math.max(1, job.pics.length) * 100) + '%';
+  if (await bgStuck(job)) return;
   // A search that finished but never said so (for example its last photo could not be added):
   // after 10 minutes it is let go, so the line never gets stuck. A search you stopped is let go
   // after 3 minutes (his next search sat "waiting for the pinned tab" behind a stopped one
@@ -722,6 +766,33 @@ async function bgShow(job) {
   // Another search waiting in line is let through after 3 minutes too.
   const hold = job.stoppedAt || (job.finished && (await bgList()).some(x => x !== job.id)) ? 3 : 10;
   if (job.finished && Date.now() - Date.parse(job.finished) > hold * 60000) bgDone();
+}
+// Stability (2026-12-23): a big search whose hidden page broke, or waits for something that never comes,
+// held up the whole line for good and kept Keep searching at half speed. Now, when nothing at all
+// has changed in it for 20 minutes (looked at every 10 seconds; not while it waits for you at a robot
+// check, for a resting site or for the internet), its page is opened again and carries on with what is
+// left. When that did not help twice, the search is let go: what it found is kept, the photos it did
+// not get to say so (All searches can search them again), and the next one in line starts.
+const BG_STILL = 120;                               // looks of 10 seconds
+async function bgStuck(job) {
+  if (job.finished || job.stoppedAt) return false;
+  const runs = job.pics.flatMap(p => Object.values(p.runs));
+  const sign = runs.map(r => r.state + (r.at || '')).join() + '|' + job.pics.reduce((n, p) => n + p.links.length, 0) + '|' + job.pics.reduce((n, p) => n + p.links.filter(l => l.sv).length + p.links.filter(l => l.pv || l.ev).length, 0) + '|' + job.pics.filter(p => p.ingested).length;
+  if (sign !== BG.sign || runs.some(r => r.state === 'captcha')) { BG.sign = sign; BG.still = 0; return false; }
+  BG.still = (BG.still || 0) + 1;
+  if (BG.still < BG_STILL) return false;
+  if (await ppNetDown()) { BG.still = 0; return false; }
+  BG.still = 0;
+  const id = BG.id, tries = (BG.tries = BG.tries && BG.tries.id === id ? BG.tries : { id, n: 0 });
+  PP_GUARD.note('Big search', 'Nothing moved for 20 minutes, ' + (tries.n < 2 ? 'so its page was opened again' : 'so it was let go'));
+  if (typeof PP_STATS !== 'undefined') PP_STATS.add('big.stuck');
+  if (tries.n++ < 2) { const f = BG.frame, src = f && f.src; if (f) { f.src = 'about:blank'; setTimeout(() => { if (BG.frame === f) f.src = src; }, 500); } return true; }
+  if (BG.frame) { BG.frame.remove(); BG.frame = null; }
+  for (const r of runs) if (['wait', 'go'].includes(r.state)) { r.state = 'fail'; r.why = 'The search got stuck here. Search it again.'; }
+  job.finished = new Date().toISOString();
+  await RS_DB.put('jobs', job.id, job);
+  bgDone();
+  return true;
 }
 // Keep searching switched off and no big search left: this tab is not needed.
 async function closeIfIdle() {
@@ -872,7 +943,8 @@ $('open').onclick = e => { e.preventDefault(); api.tabs.create({ url: api.runtim
   // "Still here", every 30 seconds, even in the middle of a long job (the weekly read of every
   // folder can take many minutes). Without it the background thought this window had closed and
   // kept opening a new one, which closed itself again straight away, about once a minute.
-  setInterval(() => { if (S.lastSt) api.storage.local.set({ fcStatus: { ...S.lastSt, beat: Date.now() } }).catch(() => {}); }, 30000);
+  let beatAt = Date.now();
+  setInterval(() => { const ms = Math.min(90000, Date.now() - beatAt); beatAt = Date.now(); stuckCheck(ms).catch(() => {}); if (S.lastSt) api.storage.local.set({ fcStatus: { ...S.lastSt, beat: Date.now() } }).catch(() => {}); }, 30000);
   // One minute at a time, what Keep searching was doing (How PageProof is doing › Keep searching).
   setInterval(() => { if (S.lastSt && !reloading) PP_STATS.minute(S.lastSt.state); }, 60000);
   // The weekly stats file (Friday at 5:30 PM, or the next time this tab runs after that).

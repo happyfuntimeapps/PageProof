@@ -30,7 +30,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const run = fs.readFileSync(path.join(__dirname, '../../extension/runner.js'), 'utf8');
   const bg = fs.readFileSync(path.join(__dirname, '../../extension/background.js'), 'utf8');
   ok(/status\('starting', 'Starting the search window…'\)/.test(run), 'The Keep searching tab says Starting before its first round');
-  ok(/async function swCloseRestored\(\) \{[^\n]*ppRunnerQuit/.test(bg) && /swCloseRestored\(\)\.then\(\(\) => keepAlive\(false, true\)\)/.test(bg), 'After a browser start the old searching window is closed quietly, then a new one opens straight away');
+  ok(/async function swCloseRestored\(\) \{[^\n]*ppRunnerQuit/.test(bg) && /swCloseRestored\(\)[^\n]*\.then\(\(\) => keepAlive\(false, true\)\)/.test(bg), 'After a browser start the old searching window is closed quietly, then a new one opens straight away');
   await ctx.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
   process.exit(fails ? 1 : 0);

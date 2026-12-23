@@ -49,7 +49,7 @@ const PP_GUARD = (() => {
       try {
         const r = indexedDB.open('pp-guard', 1);
         r.onupgradeneeded = () => r.result.createObjectStore('kv');
-        r.onsuccess = () => res(r.result);
+        r.onsuccess = () => { r.result.onclose = () => { dbp = null; }; res(r.result); };
         r.onerror = () => rej(r.error);
       } catch (e) { rej(e); }
     });

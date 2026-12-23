@@ -270,8 +270,7 @@ const PP_BIGTEST = (() => {
   const jobIds = t => [...(t.jobs ? t.jobs[1] || [] : []), ...(t.jobs ? t.jobs[2] || [] : [])];
   async function stopJobs(t) {
     const ids = new Set(jobIds(t));
-    const q = ((await api.storage.local.get('fcBgJobs')).fcBgJobs || []).filter(id => !ids.has(id));
-    await api.storage.local.set({ fcBgJobs: q });
+    await RS_JOB.line(q => q.filter(id => !ids.has(id)));
     for (const id of ids) { const j = await RS_DB.get('jobs', id).catch(() => null); if (j && !j.finished) { j.stoppedAt = new Date().toISOString(); j.finished = j.stoppedAt; await RS_DB.put('jobs', id, j); } }
   }
   // A link the search kept as a copy (Same or Maybe), the way the search results page counts it.

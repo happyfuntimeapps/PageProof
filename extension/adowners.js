@@ -22,7 +22,7 @@ const PP_ADS = (() => {
     if (!dbP) dbP = new Promise((ok, no) => {
       const r = indexedDB.open('pageproof-ads', 1);
       r.onupgradeneeded = () => r.result.createObjectStore('kv');
-      r.onsuccess = () => ok(r.result); r.onerror = () => { dbP = null; no(r.error); };
+      r.onsuccess = () => { r.result.onclose = () => { dbP = null; }; ok(r.result); }; r.onerror = () => { dbP = null; no(r.error); };
     });
     return dbP;
   }
