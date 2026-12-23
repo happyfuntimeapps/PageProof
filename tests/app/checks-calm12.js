@@ -61,7 +61,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => undoLast()); await wait(1000);
   await page.click('#clientList .clr2 input[data-act="cpick"]'); await page.click('#clientList .clr2:nth-of-type(3) input[data-act="cpick"]'); await wait(600);
   const bulk = await page.$$eval('#clientBulk .clcb', b => b.map(x => x.textContent.trim()));
-  ok(/^2 picked/.test(await T('#clientBulk')) && bulk.join('|') === 'Start searching|Stop searching|Make priority|Make normal|Keep in touch|Clear', 'ticking clients shows the floating bar: ' + bulk.join(' | '));
+  ok(/^2 picked/.test(await T('#clientBulk')) && bulk.join('|') === 'Start searching|Stop searching|Make priority|Make normal|Keep in touch|Remove|Clear', 'ticking clients shows the floating bar: ' + bulk.join(' | '));
   await page.click('#clientBulk [data-v="clear"]'); await wait(600);
   ok(!(await page.$('#clientBulk')), 'Clear puts the bar away');
 

@@ -25,12 +25,13 @@ const C = 'Client Photos/15. Group R-S/Rita Stone - Ben';
     await RS_DB.put('handles', 'fcRoot', top);
   }, C);
   await page.reload(); await page.waitForTimeout(1000);
-  const sc = await page.evaluate(async () => { const r = await FC.scan({ full: true }); const c = (await FC.DB.all('clients'))[0]; return { r, dirs: c.dirs }; });
+  const sc = await page.evaluate(async () => { const r = await FC.scan({ full: true }); const c = (await FC.DB.all('clients'))[0]; return { r, dirs: await FC.dirsOf(c.name), inRec: 'dirs' in c, n: c.nDirs }; });
   ok(sc.r.photos === 10, 'The read finds 10 photos (5 + 3 + 2; Image not to use is skipped)');
   const d26 = sc.dirs[C + '/Registered images/2026/VA 2-222-222 Q1'];
   ok(d26 && d26.n === 5 && d26.o && d26.o.raw === 2 && d26.o.psd === 1 && !d26.o.xlsx && !d26.o.ini, 'Each folder read is written down with its photos and other files (2 RAW, 1 .psd; spreadsheets and desktop.ini not counted)');
   ok((sc.dirs[C + '/Registered images/2025/VA 2-111-111 Q4/Image not to use'] || {}).s === 'aside', 'A set-aside folder is written down as skipped, with why');
   ok((sc.dirs[C + '/Registered images/2026/Q2'] || {}).n === 0, 'An empty folder is written down with 0 photos');
+  ok(!sc.inRec && sc.n === Object.values(sc.dirs).filter(d => !d.s).length, 'The folder list is kept beside the client, not in the record every page reads');
   // A photo that won't open, and a folder Drive can't open.
   await page.evaluate(async C => {
     const p = (await FC.DB.prefix('photos', 'd:' + C + '/')).find(x => /Need original/.test(x.folder)); p.skip = 'broken'; await FC.DB.put('photos', p);

@@ -51,7 +51,7 @@ async function csBody(s, nav) {
     const root = await FC.rootHandle();
     if (root && st === 'granted' && !state.csPick) {
       // Coming back to this step: show what was ticked before, with its folders opened.
-      state.csPick = new Set((await FC.picked()) || []);
+      state.csPick = new Set((await FC.picked()) || []); state.csPickWas = new Set(state.csPick);
       state.csUnpick = new Set(await FC.unpicked());
       state.csForce = new Set(await FC.forced());
       state.csStarWas = await FC.starPicks(); state.csStar = new Set(state.csStarWas);
@@ -399,7 +399,7 @@ Object.assign(ACTS, {
     // Folders you didn't tick: forgotten if nothing was found for them, otherwise kept (not searched).
     const copies = await FC.allCopies();
     for (const c of await FC.DB.all('clients')) {
-      if (names.has(c.name) || (c.from && names.has(c.from))) continue;
+      if (names.has(c.name) || (c.from && names.has(c.from)) || c.removed) continue;
       if (!copies.some(x => x.client === c.name)) {
         const ps = await FC.DB.by('photos', 'client', c.name);
         await FC.DB.delMany('photos', ps.map(p => p.id));
@@ -407,7 +407,12 @@ Object.assign(ACTS, {
       } else if (c.searching === true) { c.searching = false; await FC.DB.put('clients', c); }
     }
     // star: only a ★ changed on the folder list is saved; every other client keeps its own.
-    for (const { star, ...c } of list) { const old = (await FC.DB.get('clients', c.name)) || {}; await FC.DB.put('clients', { ...old, ...c, priority: star === undefined ? !!old.priority : star }); }
+    for (const { star, ...c } of list) {
+      let old = (await FC.DB.get('clients', c.name)) || {};
+      // Removed on Clients and photos: ticking its folder again puts it back.
+      if (old.removed) { if (c.extra || (c.pick && state.csPickWas && state.csPickWas.has(c.pick))) continue; await FC.putBackClients([c.name]); old = (await FC.DB.get('clients', c.name)) || {}; }
+      await FC.DB.put('clients', { ...old, ...c, priority: star === undefined ? !!old.priority : star });
+    }
     FC.queueDirty();
     await FC.setDrive({ done: true });
     await FC.setKeep({ on: true });
@@ -444,6 +449,7 @@ Object.assign(ACTS, {
   cbulk: async v => {
     const names = state.cPicked.slice();
     if (v === 'clear') { state.cPicked = []; return render(true); }
+    if (v === 'remove') return ACTS.crm(names.join('\n'));
     state.cPicked = [];
     const ch = { start: { searching: true }, stop: { searching: false }, pri: { priority: true, searching: true }, norm: { priority: false } }[v];
     const lab = { start: 'Searching', stop: 'Stopped searching', pri: 'Made priority:', norm: 'Made normal:' }[v];

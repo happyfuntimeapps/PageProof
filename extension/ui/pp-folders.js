@@ -53,8 +53,13 @@ function fdDraw() { if (state.shown !== 'folders' || fdDrawT) return; fdDrawT = 
 async function fdStart() {
   const s = fdS();
   if (s.saved) {
-    // A ★ given somewhere else (Clients and photos) shows here too, unless you are changing things here.
-    if (!fdDirty()) { const st = await FC.starPicks(); if (!fdDirty()) { s.saved.star = st; s.star = new Set(st); } }
+    // A ★ given, or a client removed or put back, somewhere else (Clients and photos) shows here too.
+    if (s.busy) return;
+    const now = { pick: fdSet(await FC.picked()), unpick: fdSet(await FC.unpicked()), force: fdSet(await FC.forced()), star: await FC.starPicks() };
+    if (s.busy) return;
+    if (!fdDirty()) { s.saved = now; for (const k of Object.keys(now)) s[k] = new Set(now[k]); }
+    // While you are changing things here they stay; only a folder unticked somewhere else goes.
+    else for (const p of [...s.saved.pick]) if (!now.pick.has(p)) { s.saved.pick.delete(p); s.pick.delete(p); }
     return;
   }
   const saved = { pick: fdSet(await FC.picked()), unpick: fdSet(await FC.unpicked()), force: fdSet(await FC.forced()), star: await FC.starPicks() };
@@ -477,7 +482,7 @@ Object.assign(ACTS, {
       // Clients you unticked: forgotten if nothing was found for them, otherwise kept (not searched).
       const copies = await FC.allCopies();
       for (const c of await FC.DB.all('clients')) {
-        if (names.has(c.name) || (c.from && names.has(c.from)) || c.extra) continue;
+        if (names.has(c.name) || (c.from && names.has(c.from)) || c.extra || c.removed) continue;     // removed on Clients and photos: kept, so Put back works
         if (!copies.some(x => x.client === c.name)) {
           const ps = await FC.DB.by('photos', 'client', c.name);
           await FC.DB.delMany('photos', ps.map(p => p.id));
@@ -486,8 +491,10 @@ Object.assign(ACTS, {
       }
       for (const c of list) {
         if (c.extra) continue;
-        const old = (await FC.DB.get('clients', c.name)) || {};
+        let old = (await FC.DB.get('clients', c.name)) || {};
         const isNew = !old.pick || !s.saved.pick.has(old.pick);
+        // Removed on Clients and photos: ticking its folder again puts it back.
+        if (old.removed) { if (!isNew) continue; await FC.putBackClients([c.name]); old = (await FC.DB.get('clients', c.name)) || {}; }
         // New clients start searching; ones you had already keep their on/off from Clients and photos.
         const searching = isNew ? true : old.searching === false ? false : picks.includes(c.pick) ? true : old.searching;
         // Only a ★ you changed on this page is saved; every other client keeps its own.
@@ -523,6 +530,7 @@ async function fdcLoad(rel, force) {
   FDC.loading.add(rel);
   try {
     const c = await fdcRecord(rel);
+    if (c) c.dirs = (await FC.dirsOf(c.name)) || {};
     const photos = (await FC.DB.prefix('photos', 'd:' + rel + '/')).filter(p => !p.gone).map(p => ({ f: p.folder || '', skip: !!p.skip }));
     FDC.data[rel] = { c: c || null, photos, at: Date.now() };
   } catch (e) { FDC.data[rel] = { c: null, photos: [], err: String((e && e.message) || e), at: Date.now() }; }
@@ -734,7 +742,7 @@ async function fdcBasketCounts() {
   for (const c of await FC.DB.all('clients')) {
     if (c.extra || !c.folder) continue;
     const ds = Object.entries(c.dirs || {});
-    by[c.folder] = { photos: c.photos || 0, folders: ds.length ? ds.filter(([, d]) => !d.s).length : null, bad: (c.badDirs || []).length };
+    by[c.folder] = { photos: c.photos || 0, folders: c.nDirs != null ? c.nDirs : ds.length ? ds.filter(([, d]) => !d.s).length : null, bad: (c.badDirs || []).length };
   }
   return by;
 }

@@ -55,7 +55,7 @@ async function wkAll(key) {
   const prevR = allR.filter(r => { const d = lday(r.at); return d >= prevKey && d < key; }).length;
   const weeks = []; let s = new Date(w.start);
   for (let i = 0; i < 8; i++) { const k = FC.weekKey(s); weeks.unshift({ key: k, start: new Date(k + 'T00:00:00'), w: (await FC.week(k)) || {} }); s = new Date(s.getTime() - 7 * WK_DAY); }
-  const names = (await FC.DB.all('clients').catch(() => [])).map(c => c.name), none = names.filter(n => !w.clients[n]).sort((a, b) => a.localeCompare(b));
+  const names = (await FC.DB.all('clients').catch(() => [])).filter(c => !c.removed).map(c => c.name), none = names.filter(n => !w.clients[n]).sort((a, b) => a.localeCompare(b));
   const tiles = [['blue', 'search', w.searched, pw.searched, 'Photos searched'], ['purple', 'copies', w.found, pw.found, 'New copies found'], ['red', 'stolen', w.stolen, pw.stolen, 'Marked stolen', 'bad'], ['green', 'ok', w.licensed, pw.licensed, 'Licensed', 'ok'], ['grey', 'gone', w.removed, pw.removed, 'Removed'], ['teal', 'pack', reps.length, prevR, 'Evidence reports']];
   // The glass look (pick 35): two weeks, day by day, ending with this week's last day (or today).
   const lines = await wkLines(running ? new Date() : new Date(w.start.getTime() + 6.5 * WK_DAY), allR, lday).catch(() => []);

@@ -66,12 +66,20 @@ const PP_TOUCH = (() => {
 
   // One client's numbers, from the photos PageProof keeps (cached for 2 minutes).
   const MEMO = new Map();
+  let KEEP = Promise.resolve();
   async function stats(name, c, set) {
     // Worked out again after each look for new photos in Drive (or after 2 minutes).
     const scan = (await FC.meta.get('scan').catch(() => null)) || {};
     const key = name + '|' + (c.since || '') + '|' + set.nodate + '|' + (scan.at || '');
     const m = MEMO.get(key);
     if (m && Date.now() - m.t < 120000) return m.v;
+    // Speed (2026-12-23): these numbers only change with a new look in the folders or a new day, so
+    // they are kept in the browser too. Reading every photo of every watched client held up Home and
+    // Clients and photos for seconds on a big library.
+    const today = new Date().toDateString();
+    await KEEP;
+    const had = ((await FC.meta.get('ktStats').catch(() => null)) || {})[name];
+    if (had && had.key === key && had.day === today) { MEMO.set(key, { t: Date.now(), v: had.v }); return had.v; }
     const ps = (await FC.DB.by('photos', 'client', name).catch(() => [])).filter(p => !p.gone);
     const since = Date.parse(c.since || '') || 0, now = Date.now(), yearAgo = now - 365 * DAY;
     let best = null, bestP = null, bestFrom = '';
@@ -102,6 +110,7 @@ const PP_TOUCH = (() => {
     const v = { n: ps.length, newest: best ? best.getTime() : 0, photo: bestP, from: bestFrom, usual, shoots: sd.length, noDate, recent: recent.length,
       strip: months.map(x => ({ label: x.label, y: x.y, photos: x.photos, days: x.days.size })) };
     MEMO.set(key, { t: Date.now(), v });
+    KEEP = KEEP.then(async () => { const all = (await FC.meta.get('ktStats')) || {}; all[name] = { key, day: today, v }; await FC.meta.set('ktStats', all); }).catch(() => {});   // one at a time
     return v;
   }
 
@@ -114,7 +123,7 @@ const PP_TOUCH = (() => {
   async function all() {
     const D = await load();
     const names = Object.entries(D.clients).filter(([, v]) => v && v.on).map(([n]) => n);
-    const known = new Set((await FC.DB.all('clients').catch(() => [])).map(c => c.name));
+    const known = new Set((await FC.DB.all('clients').catch(() => [])).filter(c => !c.removed).map(c => c.name));
     const rows = [], ci = checkinNow(D.set.day);
     for (const name of names) {
       if (known.size && !known.has(name)) continue;
@@ -370,11 +379,14 @@ const PP_TOUCH = (() => {
   }
 
   // ---------------------------------------------------------------- Clients list
+  const NOT_WATCHED = '<span class="ktnw kfaint">Not watched</span>';
+  const listUse = L => ({ w: L.w, on: n => n in L.rows, quiet: n => !!(L.rows[n] && L.rows[n].q), cell: n => (L.rows[n] || { cell: NOT_WATCHED }).cell, bell: n => n in L.rows ? `<span class="kt-bell" title="Keep in touch is on">${ICON}</span>` : '' });
   async function listInfo() {
     const A = await all();
     const by = new Map(A.rows.map(r => [r.name, r]));
-    const cell = name => { const r = by.get(name); if (!r) return '<span class="ktnw kfaint">Not watched</span>'; return `<span class="ktnw">${r.st.newest && r.st.from !== 'first seen' ? `<span class="d">${esc(md(r.st.newest))}</span>` : ''}${r.quiet && r.hold ? `<span class="kt-pill g" title="${r.hold.kind === 'reached' ? 'Reached out' : 'Snoozed'} until ${md(r.hold.until)}">Snoozed</span>` : pill(r)}</span>`; };
-    return { w: A.rows.length, on: n => by.has(n), quiet: n => { const r = by.get(n); return !!(r && r.quiet && !r.hold); }, nQuiet: A.quiet.length, cell, bell: n => by.has(n) ? `<span class="kt-bell" title="Keep in touch is on">${ICON}</span>` : '' };
+    const cell = name => { const r = by.get(name); if (!r) return NOT_WATCHED; return `<span class="ktnw">${r.st.newest && r.st.from !== 'first seen' ? `<span class="d">${esc(md(r.st.newest))}</span>` : ''}${r.quiet && r.hold ? `<span class="kt-pill g" title="${r.hold.kind === 'reached' ? 'Reached out' : 'Snoozed'} until ${md(r.hold.until)}">Snoozed</span>` : pill(r)}</span>`; };
+    // Plain data, so Clients and photos can keep it and draw at once the next time (listUse gives it its functions).
+    return { w: A.rows.length, rows: Object.fromEntries(A.rows.map(r => [r.name, { q: !!(r.quiet && !r.hold), cell: cell(r.name) }])) };
   }
 
   // ---------------------------------------------------------------- Settings › General
@@ -464,5 +476,5 @@ const PP_TOUCH = (() => {
   if (typeof SX !== 'undefined') SX.INDEX.push(['Keep in touch: quiet after', 'clients quiet reach out check in month', 'settings', 'sxKtDays'], ['Keep in touch: monthly reminder', 'check-in day month clients', 'settings', 'sxKtDay'],
     ['Keep in touch: files with no date', 'no date first seen', 'settings', 'sxKtNoDate'], ['Keep in touch: check in even when they send work', 'talk spoken monthly reminder', 'settings', 'sxKtTalk'], ['Keep in touch: twice their usual gap', 'rhythm often', 'settings', 'sxKtRhythm'], ['Keep in touch: check-in message', 'email text wording', 'settings', 'sxKtMsg']);
 
-  return { forget: () => MEMO.clear(), load, all, stats, homeJob, sinceItems, listInfo, settingsGroup, watch, addCheck, nextCheckin, checkinNow, MSG, ICON };
+  return { forget: () => { MEMO.clear(); KEEP = KEEP.then(() => FC.meta.set('ktStats', {})).catch(() => {}); }, load, all, stats, homeJob, sinceItems, listInfo, listUse, settingsGroup, watch, addCheck, nextCheckin, checkinNow, MSG, ICON };
 })();

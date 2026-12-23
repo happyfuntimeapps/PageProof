@@ -223,7 +223,7 @@ const PP_SYNC = (() => {
     if (Object.keys(keepSame).length) await set(keepSame);
     if (oldClients.size) {
       const cs = await FC.DB.all('clients');
-      await FC.DB.putMany('clients', cs.map(c => { const o = oldClients.get(c.name); return o ? { ...o, ...c, photos: o.photos, scanned: o.scanned, folder: o.folder, rel: o.rel, pick: o.pick, from: o.from } : c; }));
+      await FC.DB.putMany('clients', cs.map(c => { const o = oldClients.get(c.name); return o ? { ...o, ...c, photos: o.photos, scanned: o.scanned, folder: o.folder, rel: o.rel, pick: o.pick, from: o.from, removed: c.removed } : c; }));
     }
     // Copies found: replaced by the backup's.
     const copies = (Array.isArray(j.copies) ? j.copies : []).filter(c => c && typeof c.id === 'string' && typeof c.photo === 'string' && /^https?:\/\//.test(c.url || ''));

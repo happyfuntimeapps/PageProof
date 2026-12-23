@@ -59,7 +59,7 @@ function skPanel(x) {
     <div class="skpb">${o.b ? `<button class="btn kbtn primary" data-act="skretry" data-v="${esc(x[0])}">${SKI.retry}Try again now</button>` : ''}<button class="btn kbtn" data-act="skpath" data-v="${esc(x[0])}">${SKI.copy}Copy folder path</button><button class="btn kbtn" data-act="skoff" data-v="${esc(x[0])}">${SKI.hide}Take off this list</button></div></aside>`;
 }
 V.skipped = async () => {
-  const all = (await FC.skipped()).filter(x => SK_KIND[x[3]]);
+  const all = (await FC.skippedShown()).filter(x => SK_KIND[x[3]]);
   if (!routeArg('client')) state.skArg = '';
   if (routeArg('client') && state.skArg !== routeArg('client')) { state.skArg = state.skClient = routeArg('client'); state.skF = ''; state.skQ = ''; }
   const kinds = {}; for (const x of all) kinds[x[3]] = (kinds[x[3]] || 0) + 1;
