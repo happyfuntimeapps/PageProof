@@ -38,7 +38,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(end.st.every(s => s === 'removed') && end.mem.every(s => s === 'removed') && !end.stale && end.left === 0, 'the answers are saved, the fresh list has them, and no row came back');
 
   // 2. The panel: a second answer right after the first still only draws the panel.
-  await page.locator('.crow[data-act="openrow"]').nth(2).click(); await page.waitForSelector('#drawer');
+  await page.locator('.crow[data-act="openrow"]').nth(2).locator('.cpair').click(); await page.waitForSelector('#drawer');
   await page.keyboard.press('n'); await page.waitForTimeout(250);
   const fast = await page.evaluate(async () => { const p = panelFast(); if (p) await p; return { fast: !!p, stale: FCD_STALE }; });
   ok(fast.fast, 'the panel can be drawn on its own straight after an answer');

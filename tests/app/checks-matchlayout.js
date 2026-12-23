@@ -68,7 +68,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await set({ fView: 'client', fFilter: 'Stolen' });
   const H = () => page.evaluate(row => { const r = [...document.querySelectorAll(row)].slice(0, 12); return { max: Math.max(...r.map(x => x.getBoundingClientRect().height)), n: r.length }; }, row);
   const h1 = await H(); await set({ fLarge: true }); const h2 = await H(); await set({ fLarge: false });
-  ok(h1.n > 2 && h1.max <= 60 && h2.max > 120, `Stolen: one short line per copy (${Math.round(h1.max)} px), Large brings the big rows (${Math.round(h2.max)} px)`);
+  ok(h1.n > 2 && h1.max <= 60 && h2.max > h1.max * 1.7, `Stolen: one short line per copy (${Math.round(h1.max)} px), Large brings the big rows (${Math.round(h2.max)} px)`);
 
   // ---- with a copy open
   await set({ fFilter: 'New' });

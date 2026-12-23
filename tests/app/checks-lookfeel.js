@@ -29,11 +29,14 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   const g = await page.evaluate(() => { const m = document.querySelector('.mbox'); m.className = 'mbox same'; const ink = getComputedStyle(m.querySelector('.mpill')).color; const p = document.createElement('i'); p.style.color = 'var(--ok)'; m.append(p); return ink === getComputedStyle(p).color; });
   ok(g, 'One at a time: Same photo is green, like All copies');
   // 3 the menu: one line per name and no scroll bar of its own
+  // (kept open with its pin: since 2026-12-23 it folds to a strip of icons)
+  await page.evaluate(() => localStorage.setItem('ppSidePin', '1'));
   for (const r of ['found', 'tools', 'settings']) {
     await open(r, 1536, 730, '.side .subs a');
     const m = await page.evaluate(() => { const s = document.querySelector('.side'); return { over: s.scrollHeight - s.clientHeight, two: [...s.querySelectorAll('.nav .t b, .subs a')].filter(e => { const x = document.createRange(); x.selectNodeContents(e); return new Set([...x.getClientRects()].map(q => Math.round(q.top / 12))).size > 2 || e.scrollWidth > e.clientWidth + 1; }).map(e => e.textContent) }; });
     ok(m.over <= 0 && !m.two.length, `The menu fits at 730 px tall on ${r}${m.two.length ? ', too long: ' + m.two : ''}`);
   }
+  await page.evaluate(() => localStorage.setItem('ppSidePin', '0'));
   // 4 a short page doesn't scroll, and the files page has no second scroll bar
   await open('tools', 2533, 1272, '.tn-tile'); ok(await over() <= 0, 'Tools: no scroll bar when everything fits');
   await open('files', 2533, 1272, 'iframe.tool'); await page.waitForFunction(() => { const f = document.querySelector('iframe.tool'), d = f && f.contentDocument; return d && d.readyState === 'complete' && d.documentElement.scrollHeight <= f.clientHeight; }, null, { timeout: 10000 }).catch(() => {});
