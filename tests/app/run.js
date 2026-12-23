@@ -61,6 +61,7 @@ FILES.push('checks-copypop.js'); TIMES['checks-copypop.js'] = 35;
 FILES.push('checks-stars.js'); TIMES['checks-stars.js'] = 35;
 FILES.push('checks-removeclient.js'); TIMES['checks-removeclient.js'] = 45;
 FILES.push('checks-doubles.js'); TIMES['checks-doubles.js'] = 35;
+FILES.push('checks-heavy.js'); TIMES['checks-heavy.js'] = 40;
 FILES.push('checks-stability.js'); TIMES['checks-stability.js'] = 75;
 const RUN = pick();
 let bad = 0;

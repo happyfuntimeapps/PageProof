@@ -473,7 +473,28 @@ Object.assign(ACTS, {
 // A client can have tens of thousands of photos, so the list is read once and kept while you
 // tick, flag and scroll. It is read again when another page or a search changes the photos.
 let PH = null;
-api.storage.onChanged.addListener(ch => { if (ch.fcChanged || ch.fcQueueDirty) PH = null; });
+// 2026-12-23: a change elsewhere (Keep searching, every minute or so) only marks the list old. The page opens with
+// it at once and the fresh one follows; reading a big client's photos again held up every opening.
+api.storage.onChanged.addListener(ch => { if (PH && (ch.fcChanged || ch.fcQueueDirty)) PH.old = true; });
+async function phRead(client) {
+  const t0 = Date.now(), list = (await FC.DB.by('photos', 'client', client)).filter(p => !p.gone);
+  return { client, list, at: Date.now(), ms: Date.now() - t0 };
+}
+// The fresh list, a while after the last read: at most a tenth of the time goes to reading.
+function phFresh() {
+  const was = PH;
+  if (was.timer) return;
+  was.timer = setTimeout(async () => {
+    if (PH !== was || state.shown !== 'photos' || document.hidden) { was.timer = 0; return; }
+    was.old = false;
+    const now = await phRead(was.client).catch(() => null);
+    was.timer = 0;
+    if (!now || PH !== was) return;
+    now.old = was.old;             // changed again while it was being read
+    PH = now;
+    if (state.shown === 'photos') renderAuto();
+  }, Math.max(0, was.at + Math.max(3000, was.ms * 10) - Date.now()));
+}
 const phFolder = p => String(p.year || 'No year') + ' ' + (p.quarter ? 'Q' + p.quarter : 'Other');
 // One client's page (V.photos) is drawn in ui/pp-clients.js (calm look).
 // Rest the mouse on a photo for a moment: a bigger preview pops up beside it.

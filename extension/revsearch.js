@@ -1015,7 +1015,34 @@ async function decodeTurn(fn) {
   DECODE.busy++;
   try { return await fn(); } finally { DECODE.busy--; const n = DECODE.wait.shift(); if (n) n(); }
 }
+// 2026-12-23: opened and shrunk in a worker of this page's own (pic-worker.js), so it never holds up a
+// click in another PageProof tab. No worker, or no answer in 20 seconds: done here, as before.
+const PICW = { w: null, n: 0, waits: new Map(), off: typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' };
+function picWorkerStop() {
+  PICW.off = true;
+  try { PICW.w && PICW.w.terminate(); } catch (e) { /* gone */ }
+  PICW.w = null;
+  for (const f of [...PICW.waits.values()]) f(undefined);
+}
+function shrinkBeside(b, max) {
+  if (PICW.off) return Promise.resolve(undefined);
+  try {
+    if (!PICW.w) {
+      PICW.w = new Worker('pic-worker.js');
+      PICW.w.onmessage = e => { const f = PICW.waits.get(e.data.id); if (f) f(e.data); else if (e.data.bmp) e.data.bmp.close(); };
+      PICW.w.onerror = e => { if (e.preventDefault) e.preventDefault(); picWorkerStop(); };
+    }
+    const id = ++PICW.n;
+    return new Promise(res => {
+      const t = setTimeout(picWorkerStop, 20000);
+      PICW.waits.set(id, v => { clearTimeout(t); PICW.waits.delete(id); res(v); });
+      PICW.w.postMessage({ id, blob: b, max });
+    });
+  } catch (e) { picWorkerStop(); return Promise.resolve(undefined); }
+}
 async function shrinkPicture(b, max = 640) {
+  const r = await shrinkBeside(b, max);
+  if (r) return r.bad ? null : { bmp: r.bmp, w: r.w, h: r.h, px: r.px };
   try {
     // Shrink straight away and free the full-size copy: a big photo takes 50-100 MB of memory
     // once opened, and the check only ever looks at it 640 pixels wide.
@@ -1259,7 +1286,7 @@ async function scoreLinkNow(p, l) {
 // that is clearly another of your photos (not the one searched, not from its shoot) is added to
 // that photo's copies as a Maybe, "Found while searching another photo". Off with the switch on
 // Keep searching › Settings.
-const libSee = (seen, pic) => { try { if (pic && Math.min(pic.w, pic.h) >= 120 && typeof FC !== 'undefined' && FC.lookOfBitmap) seen.push(FC.lookOfBitmap(pic.bmp)); } catch (e) { /* not drawable */ } };
+const libSee = (seen, pic) => { try { if (pic && Math.min(pic.w, pic.h) >= 120 && typeof FC !== 'undefined' && FC.lookOfBitmap) seen.push(pic.px ? FC.lookOfPixels(pic.px) : FC.lookOfBitmap(pic.bmp)); } catch (e) { /* not drawable */ } };
 let LIB_ON = null;
 async function libSpot(p, l, seen) {
   if (!seen.length || !p.fcId || !l.url || typeof FC_RULES === 'undefined') return;
@@ -2755,7 +2782,7 @@ async function initResults() {
     else { p.runs[e].state = 'fail'; p.runs[e].why = 'The results window was closed or reloaded during this search.'; }
   }
   if (!job.auto && !BG) await docsBanner(renderResults);
-  renderResults();
+  if (offScreen()) renderSoon(); else renderResults();   // a search tab in the background draws when you look at it
   scoreAll();
   for (const p of job.pics) maybeIngest(p);
   if (unfinished) PP_STATS.add('strain.resumed');        // the page was reloaded or crashed mid-search

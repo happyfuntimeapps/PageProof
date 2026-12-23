@@ -109,7 +109,7 @@ async function libFullTick(k) {
   try {
     const r = await FC.libFullStep(8, away);
     S.fullNext = Date.now() + (r.slow ? 15 * 60000 : r.full || !r.left ? 3600000 : 20000);
-    if (r.done) S.sortAt = 0;                       // big shoots are sorted again with the new looks
+    if (r.done) S.sortNew = true;                   // big shoots are sorted again with the new looks
   } catch (e) { S.fullNext = Date.now() + 15 * 60000; console.warn('PageProof whole library check (full read):', e); }
   finally { S.fullBusy = false; }
 }
@@ -138,7 +138,13 @@ async function libTick(k) {
     const r = await FC.libStep(gentle ? 5 : 20);
     S.libNext = Date.now() + (r.slow ? 10 * 60000 : !r.left ? 6 * 3600000 : gentle ? 60000 : 20000);
     // Smart big shoots: sort shoots into look-alike sets with the new looks (every 10 minutes at most).
-    if (Date.now() - (S.sortAt || 0) > (r.done || r.none ? 10 : 60) * 60000) { S.sortAt = Date.now(); await FC.sortShoots().catch(e => console.warn('PageProof big shoots:', e)); }
+    // It reads every photo, so a sort that took long (a big library, a smaller computer) comes back
+    // later: at most a hundredth of the time goes to it (2026-12-23), up to every 3 hours.
+    if (Date.now() - (S.sortAt || 0) > Math.max((r.done || r.none || S.sortNew ? 10 : 60) * 60000, Math.min(3 * 3600000, (S.sortMs || 0) * 100))) {
+      const t0 = S.sortAt = Date.now(); S.sortNew = false;
+      await FC.sortShoots().catch(e => console.warn('PageProof big shoots:', e));
+      S.sortMs = Date.now() - t0;
+    }
   } catch (e) { S.libNext = Date.now() + 10 * 60000; console.warn('PageProof whole library check:', e); }
   finally { S.libBusy = false; }
 }

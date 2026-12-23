@@ -2189,8 +2189,8 @@ body.framed #view > iframe.tool{flex:1 1 auto;height:auto;min-height:0;backgroun
 /* A click on a page already showing: a thin moving line along the top of the window. */
 body.ppbusy{cursor:progress}
 body.ppbusy::before{content:"";position:fixed;left:0;top:0;height:3px;width:30%;background:var(--accent);z-index:9999;animation:ppbar 1s ease-in-out infinite}
-@keyframes ppbar{0%{left:-30%}100%{left:100%}}
-@media (prefers-reduced-motion:reduce){.ppspin{animation-duration:2.4s}body.ppbusy::before{animation:none;left:0;width:100%;opacity:.6}}
+@keyframes ppbar{0%{transform:translateX(-100%)}100%{transform:translateX(334%)}}
+@media (prefers-reduced-motion:reduce){.ppspin{animation-duration:2.4s}body.ppbusy::before{animation:none;width:100%;opacity:.6}}
 /* 4.94: Tools › Post date finder (beside Opened lately) */
 .tn-side{display:flex;flex-direction:column;gap:20px;min-width:0}
 .pdt{padding:20px 24px;display:flex;flex-direction:column;gap:8px;min-width:0}

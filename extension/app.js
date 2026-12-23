@@ -66,12 +66,22 @@ let RENDER_N = 0, RENDER_P = null;
 let PP_HOLD = false, PP_HELD_REDRAW = false;
 function ppHoldStart() { PP_HOLD = true; }
 function ppHoldEnd() { PP_HOLD = false; if (PP_HELD_REDRAW) { PP_HELD_REDRAW = false; render(true, true); } }
+// 2026-12-23 (Ben: tabs still open slowly while Keep searching runs): every PageProof tab shares one main
+// thread, so a tab nobody is looking at that redraws itself holds up the one being clicked. A tab in the
+// background now redraws once, when you come back to it.
+let PP_BACK_REDRAW = false;
+document.addEventListener('visibilitychange', () => { if (!document.hidden && PP_BACK_REDRAW) { PP_BACK_REDRAW = false; setTimeout(renderAuto, 50); } });
+// How long the last background redraw took. A slow page or computer gets more rest between them.
+let PP_AUTO_MS = 0, PP_AUTO_AT = 0;
+const ppAutoRest = () => Math.max(0, PP_AUTO_AT + Math.min(20000, PP_AUTO_MS * 10) - Date.now());
 function render(keep, auto) {
   if (auto && PP_HOLD) { PP_HELD_REDRAW = true; return RENDER_P || Promise.resolve(); }
+  if (auto && document.hidden) { PP_BACK_REDRAW = true; return RENDER_P || Promise.resolve(); }
   const me = ++RENDER_N;
   const stop = auto ? null : ppLoading(me, !!keep);
   const t0 = performance.now(), p = render1(keep, me, !!auto);
   RENDER_P = p;
+  if (auto) p.then(() => { PP_AUTO_MS = performance.now() - t0; PP_AUTO_AT = Date.now(); }, () => {});
   if (!keep && !auto) p.then(() => { if (me === RENDER_N && !FRAMES[route()] && document.visibilityState === 'visible') requestAnimationFrame(() => setTimeout(() => { try { FC.perf(state.shown === 'found' ? 'openAllCopies' : 'openPage', performance.now() - t0); } catch (e) { /* not important */ } }, 0)); }, () => {});
   // the glass look's helpers (ui/glass-extras.js): client chip, jump rail, panel slide-in
   p.then(() => { if (me === RENDER_N && typeof PP_GLASS !== 'undefined') PP_GLASS.after(); }, () => {});
@@ -82,12 +92,13 @@ function render(keep, auto) {
 // never looks frozen. Opening a page: after a fifth of a second its title shows with "Opening…"
 // and a spinner. A click on a page already showing: a thin moving line at the top. Background
 // redraws show nothing.
+let PP_BUSY = 0;   // the redraw the moving line belongs to
 function ppLoading(me, keep) {
   const timer = setTimeout(() => {
     if (me !== RENDER_N) return;
     const r = route();
     if (FRAMES[r]) return;
-    document.body.classList.add('ppbusy');
+    PP_BUSY = me; document.body.classList.add('ppbusy');
     if (keep) return;
     const name = String(PP_CRUMBS[r] || 'the page').split(' › ').pop().replace(/^All copies found$/, 'All copies');
     view.classList.remove('still');
@@ -96,7 +107,9 @@ function ppLoading(me, keep) {
     // Still going after 4 seconds: say why, so nobody presses again.
     setTimeout(() => { const w = document.getElementById('ppLoadWhy'); if (w && me === RENDER_N) w.textContent = 'A big library takes a few seconds the first time. Next time it opens straight away.'; }, 4000);
   }, 200);
-  return () => { clearTimeout(timer); if (me === RENDER_N) document.body.classList.remove('ppbusy'); };
+  // The line goes when the redraw it belongs to is done, also when a newer one took over from it. (A
+  // background redraw taking over used to leave it moving for good: All copies always looked busy.)
+  return () => { clearTimeout(timer); if (PP_BUSY === me) { PP_BUSY = 0; document.body.classList.remove('ppbusy'); } };
 }
 const renderAuto = () => render(true, true);
 // Speed numbers for "Copy details for support" and the stats file (2026-12-23): how long until a
@@ -312,6 +325,8 @@ api.storage.onChanged.addListener(ch => {
   if (!ch.fcChanged && !ch.fcStatus) return;
   if (!ch.fcChanged && statusLook(ch.fcStatus.oldValue) === statusLook(ch.fcStatus.newValue)) return;
   if (ch.fcStatus && !['keep', 'home'].includes(state.shown)) return;
+  // All copies: a photo was searched and no copy changed, so there is nothing new to draw.
+  if (state.shown === 'found' && ch.fcChanged && FC.notCopies(ch.fcChanged.newValue)) return;
   // Don't redraw under someone typing. A ticked checkbox or a pressed button keeps focus too, but
   // must not stop the page from showing what changed (4.6.1).
   const fe = document.activeElement;
@@ -319,7 +334,7 @@ api.storage.onChanged.addListener(ch => {
   if (document.querySelector('dialog[open]')) return;
   clearTimeout(redrawT);
   // state.shown, not route(): a guard can show another page (setup) under this address (see 4.0.10).
-  redrawT = setTimeout(() => { const s = state.shown || route(); if (!FRAMES[route()] && V[s] && !V[s].noAutoRedraw) renderAuto(); }, ch.fcStatus ? 400 : Math.max(1500, typeof ppOwnWait === 'function' ? ppOwnWait() + 50 : 0));
+  redrawT = setTimeout(() => { const s = state.shown || route(); if (!FRAMES[route()] && V[s] && !V[s].noAutoRedraw) renderAuto(); }, Math.max(ppAutoRest(), ch.fcStatus ? 400 : Math.max(1500, typeof ppOwnWait === 'function' ? ppOwnWait() + 50 : 0)));
 });
 document.getElementById('themeBtn').onclick = () => ppTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 document.getElementById('menuBtn').onclick = () => document.getElementById('side').classList.toggle('open');

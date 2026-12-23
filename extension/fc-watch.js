@@ -45,7 +45,7 @@ const PP_WATCH = (() => {
     }
     if (LOOKS && Date.now() - LOOKS.at < 10 * 60000) return LOOKS.list;
     let list;
-    try { const L = await FC.libLooks(); list = { lib: true, a: L.a, b: L.b, ids: L.ids }; } catch (e) { list = toList(await FC.DB.all('photos')); }
+    try { const L = await FC.libLooks(); list = { lib: true, a: L.a, b: L.b, n: L.n, id: L.id }; } catch (e) { list = toList(await FC.DB.all('photos')); }
     LOOKS = { at: Date.now(), list };
     return list;
   }
@@ -56,8 +56,8 @@ const PP_WATCH = (() => {
     let best = null, bd = 99;
     if (list && list.lib) {          // the whole library's kept fingerprint list (no client filter needed)
       let bi = -1;
-      for (let i = 0; i < list.ids.length; i++) { const d = bits((list.a[i] ^ a) >>> 0) + bits((list.b[i] ^ b) >>> 0); if (d < bd) { bd = d; bi = i; if (!d) break; } }
-      return bi >= 0 && bd <= CLOSE ? { photo: list.ids[bi], dist: bd } : null;
+      for (let i = 0; i < list.n; i++) { const d = bits((list.a[i] ^ a) >>> 0) + bits((list.b[i] ^ b) >>> 0); if (d < bd) { bd = d; bi = i; if (!d) break; } }
+      return bi >= 0 && bd <= CLOSE ? { photo: list.id(bi), dist: bd } : null;
     }
     for (const p of list) {
       if (client && p.client !== client) continue;
@@ -74,7 +74,7 @@ const PP_WATCH = (() => {
       let i = out.length; while (i && out[i - 1].dist > dist) i--;
       out.splice(i, 0, { photo, dist }); if (out.length > k) out.pop();
     };
-    if (list && list.lib) for (let i = 0; i < list.ids.length; i++) see(list.ids[i], bits((list.a[i] ^ a) >>> 0) + bits((list.b[i] ^ b) >>> 0));
+    if (list && list.lib) for (let i = 0; i < list.n; i++) { const d = bits((list.a[i] ^ a) >>> 0) + bits((list.b[i] ^ b) >>> 0); if (d <= CLOSE) see(list.id(i), d); }
     else for (const p of list) if (!client || p.client === client) see(p.id, bits((p.a ^ a) >>> 0) + bits((p.b ^ b) >>> 0));
     return out;
   }
