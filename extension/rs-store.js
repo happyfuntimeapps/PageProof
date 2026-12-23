@@ -4,27 +4,15 @@
 //  - Hidden and allowed sites are ALSO kept as plain text files in Documents\PageProof,
 //    so they survive a reinstall and can be edited in Notepad. The files are the master copy.
 const RS_DB = {
-  open() {
-    if (RS_DB._p) return RS_DB._p;
-    RS_DB._p = new Promise((resolve, reject) => {
-      const req = indexedDB.open('pageproof-rs', 1);
-      req.onupgradeneeded = () => {
-        const db = req.result;
-        for (const s of ['jobs', 'seen', 'folder', 'handles']) db.createObjectStore(s);
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-    return RS_DB._p;
-  },
-  async run(store, mode, fn) {
-    const db = await RS_DB.open();
-    return new Promise((resolve, reject) => {
+  _db: PP_IDB('pageproof-rs', 1, db => { for (const s of ['jobs', 'seen', 'folder', 'handles']) db.createObjectStore(s); }),   // db.js
+  open: () => RS_DB._db.open(),
+  run(store, mode, fn) {
+    return RS_DB._db.use(db => new Promise((resolve, reject) => {
       const tx = db.transaction(store, mode);
       const req = fn(tx.objectStore(store));
       tx.oncomplete = () => resolve(req && req.result);
-      tx.onerror = () => reject(tx.error);
-    });
+      tx.onerror = tx.onabort = () => reject(PP_IDB.stopped(tx));
+    }));
   },
   get: (store, key) => RS_DB.run(store, 'readonly', s => s.get(key)),
   put: (store, key, val) => RS_DB.run(store, 'readwrite', s => s.put(val, key)),
@@ -269,13 +257,21 @@ const RS_DOCS = {
   async readText(name) {
     const d = await RS_DOCS.dir();
     if (!d) return null;
-    // null = the file is not there; undefined = the folder did not answer in time (leave the file alone).
+    // null = the file is not there (or is empty, see below); undefined = the folder did not answer,
+    // or the file could not be read just now (leave the file alone).
     if (Date.now() < RS_DOCS._slowUntil) return undefined;
     try {
       const t = await RS_LATE((async () => (await (await d.getFileHandle(name)).getFile()).text())(), 8000, undefined);
       if (t === undefined) RS_DOCS._slowUntil = Date.now() + 120000;   // skip the folder for 2 minutes
-      return t;
-    } catch (e) { return null; }
+      // Stability (2026-12-23): a file being made when the tab closes is left behind empty (0 letters).
+      // PageProof's own files are never empty, so that counts as "not there" and it is written again.
+      // Before, an empty list file emptied the list in the browser too.
+      return t !== undefined && !t.trim() ? null : t;
+    } catch (e) {
+      // Only "not found" means the file is not there. A file that is locked or can't be read for a
+      // moment used to count as missing too, and was then written over with the browser's copy.
+      return e && e.name === 'NotFoundError' ? null : undefined;
+    }
   },
   async writeText(name, text) {
     const d = await RS_DOCS.dir();
@@ -285,6 +281,77 @@ const RS_DOCS = {
       await w.write(text); await w.close();
       return true;
     })(), 15000, false);
+  },
+};
+
+// ---------- changes to the list files that are never lost ----------
+// Stability (2026-12-23). The text files are the master copy of your lists, but a change can only go
+// into its file while the Documents folder is allowed and answers. A Hide, Approve or Remove made while it was not
+// was saved in the browser only, and the next time the file could be read it was taken back without a
+// word. Now each change waits in the browser (rsOwe:…: what was added and taken out) until it is really
+// in the file, and is put on top of the file's list when that is read again. Two PageProof pages
+// that change a list in the same moment also no longer write over each other's change.
+// A list is described by: key (its name in the browser), stamp (changes with every save), file, id
+// (what makes two lines the same), parse and text.
+const RS_OWE = {
+  api: () => (globalThis.browser || globalThis.chrome).storage.local,
+  lock: (name, fn) => (globalThis.navigator && navigator.locks ? navigator.locks.request('pp-list ' + name, fn) : fn()),
+  name: L => 'rsOwe:' + L.key,
+  diff(L, was, now) {
+    const a = new Set(was.map(L.id)), b = new Set(now.map(L.id));
+    return { add: now.filter(x => !a.has(L.id(x))), del: was.filter(x => !b.has(L.id(x))) };
+  },
+  put(L, list, d) {
+    if (!d || !(d.add.length + d.del.length)) return list;
+    const gone = new Set(d.del.map(L.id)), out = list.filter(x => !gone.has(L.id(x))), have = new Set(out.map(L.id));
+    for (const x of d.add) if (!have.has(L.id(x))) { have.add(L.id(x)); out.push(x); }
+    return out;
+  },
+  join(L, a, b) {                                // b happened after a
+    if (!a) return b;
+    const undone = new Set(b.del.map(L.id)), back = new Set(b.add.map(L.id));
+    return { add: a.add.filter(x => !undone.has(L.id(x))).concat(b.add), del: a.del.filter(x => !back.has(L.id(x))).concat(b.del) };
+  },
+  // Lists as they are in this page (now) and as it last read or saved them (was). Gives back the
+  // lists as saved: with anything another page changed in between.
+  async save(items) {
+    const S = RS_OWE.api(), out = [];
+    await RS_OWE.lock('lists', async () => {
+      const st = await S.get(items.flatMap(({ L }) => [L.key, RS_OWE.name(L)])), set = {}, at = Date.now() + Math.random();
+      for (const { L, was, now } of items) {
+        const cur = st[L.key] || [], d = RS_OWE.diff(L, was, now), o = st[RS_OWE.name(L)];
+        const same = cur.length === was.length && cur.every((x, i) => L.id(x) === L.id(was[i]));
+        const list = same ? now : RS_OWE.put(L, cur, d);
+        out.push(list); set[L.key] = list; set[L.stamp] = at;
+        if (o || d.add.length + d.del.length) set[RS_OWE.name(L)] = { ...RS_OWE.join(L, o, d), at, late: !!o };
+      }
+      await S.set(set);
+    });
+    return out;
+  },
+  // The browser's list into its file. Says what was written, or false: then the change stays owed.
+  // Whenever a change has waited, it is put on top of the file's own list: the file may hold more
+  // than the browser does (after a reinstall, or a line you added in Notepad).
+  async write(L, waited) {
+    const S = RS_OWE.api(), n = RS_OWE.name(L);
+    if ((await RS_DOCS.state()) !== 'granted') return false;
+    return RS_OWE.lock(L.file, async () => {
+      const st = await S.get([L.key, n]), o = st[n];
+      const mix = !!o && (o.late || waited);
+      let list = st[L.key] || [];
+      if (mix) {
+        const t = await RS_DOCS.readText(L.file);
+        if (t === undefined) return false;
+        if (t !== null) list = RS_OWE.put(L, L.parse(t), o);
+      }
+      const text = L.text(list);
+      if (!(await RS_DOCS.writeText(L.file, text))) return false;
+      return RS_OWE.lock('lists', async () => {
+        const now = await S.get([L.key, n]), again = (now[n] || {}).at !== (o || {}).at;      // changed once more while writing
+        if (!again) { if (mix) await S.set({ [L.key]: list, [L.stamp]: Date.now() + Math.random() }); await S.remove(n); }
+        return again ? false : { text, list };
+      });
+    });
   },
 };
 
@@ -344,26 +411,31 @@ const RS_SEEN = {
 
 // ---------- hidden and allowed sites ----------
 const RS_LISTS = {
-  hidden: [], allowed: [], fileState: 'none', _seen: {},
+  hidden: [], allowed: [], fileState: 'none', _seen: {}, _was: { hidden: [], allowed: [] },
   FILES: { hidden: 'hidden-sites.txt', allowed: 'allowed-sites.txt' },
   HEAD: {
     hidden: '# PageProof hidden sites, one per line.\n# Links from these sites never show in reverse search results.\n# Start a line with a dot to hide a whole ending, for example .gov or .edu\n# Add a part after the site to hide only that part, for example x.com/examplesports or example.com/forum\n# Lines starting with # are notes and are ignored.\n',
     allowed: '# PageProof allowed sites, one per line (your own site, licensees...).\n# Links from these sites still show, with a green "Allowed" label.\n# Lines starting with # are notes and are ignored.\n',
   },
   parse(text) { return [...new Set(String(text || '').split(/\r?\n/).map(RS_SITE.tidy).filter(Boolean))]; },
-  text(kind) { return RS_LISTS.HEAD[kind] + RS_LISTS[kind].join('\n') + '\n'; },
+  text(kind, list) { return RS_LISTS.HEAD[kind] + (list || RS_LISTS[kind]).join('\n') + '\n'; },
+  _L: kind => ({ key: kind === 'hidden' ? 'rsHidden' : 'rsAllowed', stamp: 'rsListsSaved', file: RS_LISTS.FILES[kind], id: x => x, parse: RS_LISTS.parse, text: list => RS_LISTS.text(kind, list) }),   // see RS_OWE
+  _note() { for (const kind of ['hidden', 'allowed']) RS_LISTS._was[kind] = RS_LISTS[kind].slice(); },   // the lists as this page last read or saved them
   // Read the lists: from the text files when they can be reached, otherwise the browser's copy.
   async load() {
     const api = globalThis.browser || globalThis.chrome;
-    const st = await api.storage.local.get(['rsHidden', 'rsAllowed', 'rsSeenHidden', 'rsSeenAllowed']);
+    const st = await api.storage.local.get(['rsHidden', 'rsAllowed', 'rsSeenHidden', 'rsSeenAllowed', 'rsOwe:rsHidden', 'rsOwe:rsAllowed', 'rsListsSaved']);
     RS_LISTS.hidden = st.rsHidden || [];
     RS_LISTS.allowed = st.rsAllowed || [];
     RS_LISTS.fileState = await RS_DOCS.state();
     let known = false;                           // the hidden list is one that was fully read and checked before
     if (RS_LISTS.fileState === 'granted') {
       let wrote = false, fresh = false;
-      const marks = {};
+      const marks = {}, late = [];
       for (const kind of ['hidden', 'allowed']) {
+        // A change that never got into the file: put on top of the file's list and written now.
+        const L = RS_LISTS._L(kind);
+        if (st[RS_OWE.name(L)]) { late.push(kind); continue; }
         const t = await RS_DOCS.readText(RS_LISTS.FILES[kind]);
         if (t === undefined) continue;                              // folder too slow: keep the browser's copy
         // the file wins (4.22.1: an unchanged file is not read again, so a long list stays quick)
@@ -388,10 +460,16 @@ const RS_LISTS = {
       // 4.22.1: only copied into the browser when something changed (a big list made every page slow).
       // (2026-12-16: "changed" is now checked entry by entry. Before, every newly opened page wrote
       // both lists again, which also made every other open PageProof page read its lists again.)
-      if (fresh) await api.storage.local.set({ rsHidden: RS_LISTS.hidden, rsAllowed: RS_LISTS.allowed, ...marks });
-      else if (Object.keys(marks).length) await api.storage.local.set(marks);
+      // (2026-12-23: and only when no other page saved a change while the files were being read.)
+      if (fresh || Object.keys(marks).length) await RS_OWE.lock('lists', async () => {
+        const now = await api.storage.local.get(['rsHidden', 'rsAllowed', 'rsListsSaved']);
+        if (now.rsListsSaved !== st.rsListsSaved) { RS_LISTS.hidden = now.rsHidden || []; RS_LISTS.allowed = now.rsAllowed || []; RS_LISTS._seen = {}; known = false; }
+        else await api.storage.local.set(fresh ? { rsHidden: RS_LISTS.hidden, rsAllowed: RS_LISTS.allowed, ...marks } : marks);
+      });
+      for (const kind of late) { const w = await RS_LISTS._write(kind, true); if (w) RS_LISTS[kind] = w.list; }
       RS_LISTS.wrote = wrote;
     }
+    RS_LISTS._note();
     // 4.9.4: social sites hidden whole before are shown again (only accounts can be hidden now).
     // (A list already checked by this version holds none, so it is not gone through again.)
     const whole = known ? [] : RS_LISTS.hidden.filter(d => RS_LISTS.wholeSocial(d));
@@ -414,12 +492,20 @@ const RS_LISTS = {
   },
   async save() {
     const api = globalThis.browser || globalThis.chrome;
-    await api.storage.local.set({ rsHidden: RS_LISTS.hidden, rsAllowed: RS_LISTS.allowed, rsListsSaved: Date.now() });
+    const kinds = ['hidden', 'allowed'];
+    const now = await RS_OWE.save(kinds.map(k => ({ L: RS_LISTS._L(k), was: RS_LISTS._was[k], now: RS_LISTS[k].slice() })));
+    kinds.forEach((k, i) => { RS_LISTS[k] = now[i]; });
+    RS_LISTS._note();
     await api.storage.local.remove(['rsSeenHidden', 'rsSeenAllowed']).catch(() => {});   // the next page that opens reads the files in full once
     if ((await RS_DOCS.state()) === 'granted') {
-      for (const kind of ['hidden', 'allowed']) { const t = RS_LISTS.text(kind); await RS_DOCS.writeText(RS_LISTS.FILES[kind], t); RS_LISTS._seen[kind] = { t, a: RS_LISTS[kind], stored: true }; }
+      for (const kind of kinds) { const mine = RS_LISTS[kind], w = await RS_LISTS._write(kind); if (w && RS_LISTS[kind] === mine) { RS_LISTS[kind] = w.list; RS_LISTS._was[kind] = w.list.slice(); } }
       RS_LISTS.fileState = 'granted';
     }
+  },
+  async _write(kind, waited) {
+    const w = await RS_OWE.write(RS_LISTS._L(kind), waited);
+    if (w) RS_LISTS._seen[kind] = { t: w.text, a: w.list, stored: true }; else delete RS_LISTS._seen[kind];
+    return w;
   },
   // 4.9.4: a whole social site (x.com, instagram.com...) can never be hidden, only its accounts.
   wholeSocial(entry) {
@@ -454,7 +540,7 @@ const RS_LISTS = {
 // A copy found on one of these exact pages gets a red "Stolen before" tag in Copies found, and the
 // site (or the social account) counts as a repeat offender. Nothing is answered by itself.
 const RS_STOLEN = {
-  items: [], FILE: 'stolen-links.txt',
+  items: [], _was: [], FILE: 'stolen-links.txt',
   HEAD: '# PageProof links stolen before, one per line.\n# Copies found on these exact pages get a "Stolen before" tag and stay out of New, and their sites count as repeat offenders.\n# Lines starting with # are notes.\n',
   parse(text) {
     const out = new Set();
@@ -466,30 +552,38 @@ const RS_STOLEN = {
     }
     return [...out];
   },
-  text() { return RS_STOLEN.HEAD + RS_STOLEN.items.join('\n') + '\n'; },
+  text(list) { return RS_STOLEN.HEAD + (list || RS_STOLEN.items).join('\n') + '\n'; },
+  _L: { key: 'rsStolen', stamp: 'rsStolenSaved', file: 'stolen-links.txt', id: x => x, parse: t => RS_STOLEN.parse(t), text: list => RS_STOLEN.text(list) },   // see RS_OWE
   async load() {
     const api = globalThis.browser || globalThis.chrome;
     const old = RS_STOLEN.items;
     const granted = (await RS_DOCS.state()) === 'granted';
     const t = granted ? await RS_DOCS.readText(RS_STOLEN.FILE) : undefined;
-    if (t != null && t === RS_STOLEN._t) { RS_STOLEN.items = RS_STOLEN._a; await RS_STOLEN.warm(); return RS_STOLEN; }   // unchanged: nothing to do
-    const st = await api.storage.local.get(['rsStolen', 'rsSeenStolen']);
+    const owed = (await api.storage.local.get('rsOwe:rsStolen'))['rsOwe:rsStolen'];
+    if (!owed && t != null && t === RS_STOLEN._t) { RS_STOLEN.items = RS_STOLEN._a; RS_STOLEN._was = RS_STOLEN.items.slice(); await RS_STOLEN.warm(); return RS_STOLEN; }   // unchanged: nothing to do
+    const st = await api.storage.local.get(['rsStolen', 'rsSeenStolen', 'rsStolenSaved']);
     RS_STOLEN.items = st.rsStolen || [];
-    if (granted) {
+    if (granted && owed) { const w = await RS_OWE.write(RS_STOLEN._L, true); if (w) { RS_STOLEN.items = RS_STOLEN._a = w.list; RS_STOLEN._t = w.text; } }
+    else if (granted) {
       if (t === undefined) { /* folder too slow: keep the browser's copy */ }
       else if (t !== null) {
-        const h = RS_SEEN.hash(t);
+        const h = RS_SEEN.hash(t); let stale = false;
         // Speed (2026-12-16): the same text this version already read: the browser's copy is that
         // list, so tens of thousands of links are not read one by one and written again.
         if (!RS_SEEN.ok(st.rsSeenStolen, h, RS_STOLEN.items)) {
           const a = RS_STOLEN.parse(t), mark = { rsSeenStolen: { h, n: a.length, v: RS_SEEN.ver(), soc: true } };
           if (RS_SEEN.same(a, RS_STOLEN.items)) await api.storage.local.set(mark);
-          else { RS_STOLEN.items = a; await api.storage.local.set({ rsStolen: a, ...mark }); }
+          else await RS_OWE.lock('lists', async () => {
+            const now = await api.storage.local.get(['rsStolen', 'rsStolenSaved']);
+            if (now.rsStolenSaved !== st.rsStolenSaved) { RS_STOLEN.items = now.rsStolen || []; stale = true; return; }   // another page saved a change meanwhile
+            RS_STOLEN.items = a; await api.storage.local.set({ rsStolen: a, ...mark });
+          });
         }
-        RS_STOLEN._a = RS_STOLEN.items; RS_STOLEN._t = t;
+        RS_STOLEN._a = RS_STOLEN.items; RS_STOLEN._t = stale ? null : t;
       }
       else if (RS_STOLEN.items.length) await RS_DOCS.writeText(RS_STOLEN.FILE, RS_STOLEN.text());
     }
+    RS_STOLEN._was = RS_STOLEN.items.slice();
     if (old.length !== RS_STOLEN.items.length || old.some((x, i) => x !== RS_STOLEN.items[i])) RS_STOLEN._ix = null;
     await RS_STOLEN.warm();
     return RS_STOLEN;
@@ -503,10 +597,12 @@ const RS_STOLEN = {
   },
   async save() {
     const api = globalThis.browser || globalThis.chrome;
-    await api.storage.local.set({ rsStolen: RS_STOLEN.items });
+    [RS_STOLEN.items] = await RS_OWE.save([{ L: RS_STOLEN._L, was: RS_STOLEN._was, now: RS_STOLEN.items.slice() }]);
+    RS_STOLEN._was = RS_STOLEN.items.slice();
     await api.storage.local.remove('rsSeenStolen').catch(() => {});
     RS_STOLEN._pk = null;
-    if ((await RS_DOCS.state()) === 'granted') { const t = RS_STOLEN.text(); await RS_DOCS.writeText(RS_STOLEN.FILE, t); RS_STOLEN._t = t; RS_STOLEN._a = RS_STOLEN.items; }
+    const mine = RS_STOLEN.items, w = await RS_OWE.write(RS_STOLEN._L);
+    if (w && RS_STOLEN.items === mine) { RS_STOLEN.items = RS_STOLEN._a = w.list; RS_STOLEN._was = w.list.slice(); RS_STOLEN._t = w.text; } else RS_STOLEN._t = null;
     RS_STOLEN._ix = null;
   },
   // pages: exact pages (same page key Copies found uses). sites: links per website.
@@ -596,7 +692,7 @@ const RS_IMPORTS = {
 // One line per link you have looked at and ruled out: "link | picture name".
 // Kept in rejected-links.txt next to the site lists, so it survives updates too.
 const RS_REJECT = {
-  items: [], FILE: 'rejected-links.txt',
+  items: [], _was: [], FILE: 'rejected-links.txt',
   HEAD: '# PageProof rejected links, one per line: link | picture name | reason\n# Reason "not a match" = you said it is a different photo (it moves to Different photo).\n# No reason = you do not want it (it never shows again for that picture).\n# Leave the picture name empty to apply to every picture.\n# Delete a line to bring a link back. Lines starting with # are notes.\n',
   parse(text) {
     const out = [];
@@ -608,24 +704,37 @@ const RS_REJECT = {
     }
     return out;
   },
-  text() { return RS_REJECT.HEAD + RS_REJECT.items.map(r => r.url + ' | ' + (r.pic || '') + (r.why === 'nomatch' ? ' | not a match' : '')).join('\n') + '\n'; },
+  _L: { key: 'rsRejected', stamp: 'rsRejectSaved', file: 'rejected-links.txt', id: r => r.url + '\n' + (r.pic || '') + '\n' + (r.why || ''), parse: t => RS_REJECT.parse(t), text: list => RS_REJECT.text(list) },   // see RS_OWE
+  text(list) { return RS_REJECT.HEAD + (list || RS_REJECT.items).map(r => r.url + ' | ' + (r.pic || '') + (r.why === 'nomatch' ? ' | not a match' : '')).join('\n') + '\n'; },
   async load() {
     const api = globalThis.browser || globalThis.chrome;
-    RS_REJECT.items = (await api.storage.local.get('rsRejected')).rsRejected || [];
+    const st = await api.storage.local.get(['rsRejected', 'rsOwe:rsRejected', 'rsRejectSaved']);
+    RS_REJECT.items = st.rsRejected || [];
     if ((await RS_DOCS.state()) === 'granted') {
-      const t = await RS_DOCS.readText(RS_REJECT.FILE);
-      if (t === undefined) { /* folder too slow: keep the browser's copy */ }
-      else if (t !== null) RS_REJECT.items = RS_REJECT.parse(t);
-      else await RS_DOCS.writeText(RS_REJECT.FILE, RS_REJECT.text());
-      await api.storage.local.set({ rsRejected: RS_REJECT.items });
+      if (st['rsOwe:rsRejected']) { const w = await RS_OWE.write(RS_REJECT._L, true); if (w) RS_REJECT.items = w.list; }
+      else {
+        const t = await RS_DOCS.readText(RS_REJECT.FILE);
+        if (t === undefined) { /* folder too slow: keep the browser's copy */ }
+        else if (t !== null) {
+          const a = RS_REJECT.parse(t);
+          await RS_OWE.lock('lists', async () => {
+            const now = await api.storage.local.get(['rsRejected', 'rsRejectSaved']);
+            if (now.rsRejectSaved !== st.rsRejectSaved) { RS_REJECT.items = now.rsRejected || []; return; }   // another page saved a change meanwhile
+            RS_REJECT.items = a; await api.storage.local.set({ rsRejected: a });
+          });
+        } else await RS_DOCS.writeText(RS_REJECT.FILE, RS_REJECT.text());
+      }
     }
+    RS_REJECT._was = RS_REJECT.items.slice();
     RS_REJECT._keys = null;
   },
   async save() {
-    const api = globalThis.browser || globalThis.chrome;
     RS_REJECT._keys = null;
-    await api.storage.local.set({ rsRejected: RS_REJECT.items });
-    if ((await RS_DOCS.state()) === 'granted') await RS_DOCS.writeText(RS_REJECT.FILE, RS_REJECT.text());
+    [RS_REJECT.items] = await RS_OWE.save([{ L: RS_REJECT._L, was: RS_REJECT._was, now: RS_REJECT.items.slice() }]);
+    RS_REJECT._was = RS_REJECT.items.slice();
+    RS_REJECT._keys = null;
+    const mine = RS_REJECT.items, w = await RS_OWE.write(RS_REJECT._L);
+    if (w && w.list !== mine && RS_REJECT.items === mine) { RS_REJECT.items = w.list; RS_REJECT._was = w.list.slice(); RS_REJECT._keys = null; }
   },
   // why: '' = trash (do not want it), 'nomatch' = not the same photo.
   // The list grows with every "Remove", and this is asked for every link each time a results
@@ -667,7 +776,8 @@ const RS_MEM = {
   async dir() {
     const d = await RS_DOCS.dir();
     if (!d) return null;
-    try { return await d.getDirectoryHandle('Memory', { create: true }); } catch (e) { return null; }
+    if (Date.now() < RS_DOCS._slowUntil) return null;
+    try { return await RS_LATE(d.getDirectoryHandle('Memory', { create: true }), 8000, null); } catch (e) { return null; }
   },
   async get(hash) {
     let rec = null;
@@ -676,7 +786,7 @@ const RS_MEM = {
     try {                                                   // not in the browser (reinstalled?): read the file
       const d = await RS_MEM.dir();
       if (!d) return null;
-      rec = JSON.parse(await (await (await d.getFileHandle(hash.slice(0, 32) + '.json')).getFile()).text());
+      rec = JSON.parse(await RS_LATE((async () => (await (await d.getFileHandle(hash.slice(0, 32) + '.json')).getFile()).text())(), 8000, 'null'));
       if (rec && rec.urls) { await RS_DB.put('seen', hash, rec); return rec; }
     } catch (e) { /* no file */ }
     return null;
@@ -686,8 +796,10 @@ const RS_MEM = {
     try {
       const d = await RS_MEM.dir();
       if (!d) return;
-      const w = await (await d.getFileHandle(hash.slice(0, 32) + '.json', { create: true })).createWritable();
-      await w.write(JSON.stringify(rec)); await w.close();
+      await RS_LATE((async () => {
+        const w = await (await d.getFileHandle(hash.slice(0, 32) + '.json', { create: true })).createWritable();
+        await w.write(JSON.stringify(rec)); await w.close();
+      })(), 15000, null);
     } catch (e) { /* file copy is a backup only */ }
   },
 };

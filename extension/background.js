@@ -119,9 +119,7 @@ async function serverCheck(url) {
 }
 
 async function addLog(entry) {
-  const { log = [] } = await api.storage.local.get('log');
-  log.push(entry);
-  await api.storage.local.set({ log });
+  await PP_LOG(log => { log.push(entry); });
 }
 
 // Every date the page holds for its own post (postdate.js), as one answer. null when none.
@@ -938,6 +936,21 @@ async function fiftySchedule() {
   if (when.getTime() <= Date.now()) when.setDate(when.getDate() + 1);
   api.alarms.create('fcFifty', { when: when.getTime(), periodInMinutes: 1440 });
 }
+// Stability (2026-12-23): with the browser closed at the picked time, the daily batch of that day never
+// came: the timer was simply set for tomorrow. Now it starts when the browser opens later that day
+// (work days, before 6 PM, and only if no daily batch was started that day yet), as Breaking News does.
+async function fiftyLate() {
+  const k = (await api.storage.local.get('fcKeep')).fcKeep, now = new Date(), day = now.toDateString();
+  if (!k || !k.fiftyAuto || now.getDay() === 0 || now.getDay() === 6 || now.getHours() >= 18) return false;
+  const [hh, mm] = String(k.fiftyTime || '09:00').split(':').map(Number);
+  const when = new Date(); when.setHours(hh || 0, mm || 0, 0, 0);
+  const st = await api.storage.local.get(['fcFiftyDay', 'fcFiftyWant']);
+  if (when.getTime() > now.getTime() || st.fcFiftyDay === day || st.fcFiftyWant) return false;
+  const jobs = await RS_DB.since('jobs', new Date(day).getTime()).catch(() => []);
+  if (jobs.some(j => j.kind === 'fifty')) return false;
+  await api.storage.local.set({ fcFiftyWant: Date.now(), fcFiftyDay: day });
+  return true;
+}
 // The number of new copies on the toolbar icon (when no capture is running).
 async function newBadge() {
   if (busy) return;
@@ -1172,7 +1185,9 @@ async function driveNudge(notify) {
   }
 }
 if (api.alarms) {
-  api.alarms.create('fcKeep', { periodInMinutes: 1 });
+  // Only made when it isn't there: making it again with every start of this background page put its
+  // next minute off each time, so on a busy day Keep searching could go unwatched for long.
+  api.alarms.get('fcKeep').then(a => { if (!a) api.alarms.create('fcKeep', { periodInMinutes: 1 }); }).catch(() => {});
   api.alarms.onAlarm.addListener(async a => {
     if (a.name === 'fcKeep') {
       newBadge(); driveNudge(false);
@@ -1185,7 +1200,7 @@ if (api.alarms) {
       const d = new Date().getDay();
       if (d === 0 || d === 6) return;
       // The pinned Keep searching tab gets the photos ready and runs them (4.11): no page opens.
-      await api.storage.local.set({ fcFiftyWant: Date.now() });
+      await api.storage.local.set({ fcFiftyWant: Date.now(), fcFiftyDay: new Date().toDateString() });
       keepAlive(false, true);
     }
   });
@@ -1242,7 +1257,7 @@ api.storage.onChanged.addListener(ch => {
   if (ch.fcChanged || ch.rsHidden || ch.fcShownCountries || ch.fcPursueSites || ch.ppShowGov) { clearTimeout(badgeT); badgeT = setTimeout(newBadge, 2000); }
 });
 let badgeT = null;
-api.runtime.onStartup.addListener(() => { api.storage.local.set({ ppStartedAt: Date.now() }).catch(() => {}); forgetSearchTabs(); fiftySchedule(); bnSchedule(); bnRetrySchedule().catch(() => {}); swCloseRestored().then(() => keepAlive(false, true)); newBadge(); driveNudge(true); });
+api.runtime.onStartup.addListener(() => { api.storage.local.set({ ppStartedAt: Date.now() }).catch(() => {}); forgetSearchTabs(); fiftySchedule(); bnSchedule(); bnRetrySchedule().catch(() => {}); Promise.all([swCloseRestored(), fiftyLate().catch(e => console.warn('PageProof daily batch:', e))]).then(() => keepAlive(false, true)); newBadge(); driveNudge(true); });
 api.runtime.onInstalled.addListener(d => {
   fiftySchedule(); bnSchedule(); newBadge();
   if (d.reason === 'update') { api.storage.local.set({ ppUpdatedAt: Date.now() }).catch(() => {}); freshStart(); }

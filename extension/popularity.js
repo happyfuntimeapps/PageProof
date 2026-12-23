@@ -25,12 +25,12 @@ const PP_POP = (() => {
     if (!dbP) dbP = new Promise((ok, no) => {
       const r = indexedDB.open('pageproof-pop', 1);
       r.onupgradeneeded = () => r.result.createObjectStore('kv');
-      r.onsuccess = () => ok(r.result); r.onerror = () => { dbP = null; no(r.error); };
+      r.onsuccess = () => { r.result.onclose = () => { dbP = null; }; ok(r.result); }; r.onerror = () => { dbP = null; no(r.error); };
     });
     return dbP;
   }
   async function get(k) { const d = await db(); return new Promise((ok, no) => { const q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); }
-  async function put(k, v) { const d = await db(); return new Promise((ok, no) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => ok(); t.onerror = () => no(t.error); }); }
+  async function put(k, v) { const d = await db(); return new Promise((ok, no) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => ok(); t.onerror = t.onabort = () => no(t.error); }); }
   const local = () => (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) || null;
   async function info() { const s = local(); return s ? ((await s.get('ppPop').catch(() => ({}))).ppPop || {}) : {}; }
   async function setInfo(x) { const s = local(); if (s) await s.set({ ppPop: Object.assign(await info(), x) }).catch(() => {}); }
@@ -161,7 +161,7 @@ const PP_POP = (() => {
       if (!force && i.tried && Date.now() - i.tried < RETRY && !cut) return { waiting: true };
       await setInfo({ tried: Date.now() });
       try {
-        const r = await fetch(URL_ZIP, { credentials: 'omit', cache: 'no-store' });
+        const r = await fetch(URL_ZIP, { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(600000) });
         if (!r.ok) throw new Error('The list site answered ' + r.status + '.');
         const files = await ppUnzip(new Uint8Array(await r.arrayBuffer()));
         const csv = [...files.entries()].find(([n]) => /\.csv$/i.test(n));

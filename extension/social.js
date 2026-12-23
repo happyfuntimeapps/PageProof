@@ -553,7 +553,7 @@ const PP_SOCIAL = (() => {
     });
     return tab;
   }
-  const closeQuiet = tab => { if (tab) { QUIET.delete(tab.id); api.tabs.remove(tab.id).catch(() => {}); } };
+  const closeQuiet = tab => { if (tab) { QUIET.delete(tab.id); ppTabsFree(() => api.tabs.remove(tab.id)).catch(() => {}); } };
   // 4.30.2 : Pause or Off closes every quiet tab straight away, and a read in progress stops
   // (it is not counted as a failed read, so it is simply done again after Resume).
   const QUIET = new Set();
@@ -910,6 +910,16 @@ async function ppSearchWindow() { return (await ppSearchPlaces()).sw; }
 // said "Could not open a tab": the searching window had just closed (or was being made again), so
 // the page went to the fallback. Now it asks for the searching window once more (it is made again
 // if needed) before falling back, and the fallback tries your window, then any window.
+// While you drag a tab, the browser refuses every change to tabs ("Tabs cannot be edited right
+// now"). That passes the moment you let go, so it is asked again for up to 15 seconds (2026-12-23).
+async function ppTabsFree(fn) {
+  for (let n = 0; ; n++) {
+    try { return await fn(); } catch (e) {
+      if (n >= 30 || !/cannot be edited right now|dragging a tab/i.test(String((e && e.message) || e))) throw e;
+      await new Promise(r => setTimeout(r, 500));
+    }
+  }
+}
 async function ppOpenSearchTab(url, fallbackWin, again) {
   const api = typeof browser !== 'undefined' ? browser : chrome;
   const { sw, own } = await ppSearchPlaces();
@@ -917,7 +927,7 @@ async function ppOpenSearchTab(url, fallbackWin, again) {
     // Not being looked at (minimized, or left open behind your work): keep it minimized.
     let wasMin = false; try { const w0 = await api.windows.get(sw); wasMin = w0.state === 'minimized' || !w0.focused; } catch (e) { /* gone */ }
     try {
-      const t = await api.tabs.create({ windowId: sw, url, active: false });
+      const t = await ppTabsFree(() => api.tabs.create({ windowId: sw, url, active: false }));
       if (wasMin) {
         // The browser can pop it open a moment later, so look again shortly after.
         const fix = async () => {
@@ -946,7 +956,7 @@ async function ppOpenSearchTab(url, fallbackWin, again) {
   let last = null;
   for (const win of tries) {
     const opts = { url, active: false, ...(win != null ? { windowId: win } : {}) };
-    try { return await api.tabs.create({ ...opts, pinned: true }); } catch (e) { last = e; }
+    try { return await ppTabsFree(() => api.tabs.create({ ...opts, pinned: true })); } catch (e) { last = e; }
     try { return await api.tabs.create(opts); } catch (e) { last = e; }
   }
   throw last || new Error('Could not open a tab');

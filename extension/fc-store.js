@@ -11,38 +11,23 @@ const FC = (() => {
   const FRESH_MAX = 300;   // 4.42: more new photos than this at once is a bulk upload, not the fast lane
 
   // ---------------------------------------------------------------- database
-  let dbp = null;
-  function open() {
-    if (dbp) return dbp;
-    dbp = new Promise((resolve, reject) => {
-      const req = indexedDB.open('pageproof-fc', 1);
-      req.onupgradeneeded = () => {
-        const db = req.result;
-        const ph = db.createObjectStore('photos', { keyPath: 'id' });
-        ph.createIndex('client', 'client');
-        ph.createIndex('hash', 'hash');
-        const cp = db.createObjectStore('copies', { keyPath: 'id' });
-        cp.createIndex('photo', 'photo');
-        cp.createIndex('status', 'status');
-        db.createObjectStore('clients', { keyPath: 'name' });
-        db.createObjectStore('sites', { keyPath: 'site' });
-        db.createObjectStore('meta');
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-    return dbp;
-  }
-  async function tx(store, mode, fn) {
-    const db = await open();
-    return new Promise((resolve, reject) => {
-      const t = db.transaction(store, mode);
-      const r = fn(t.objectStore(store));
-      t.oncomplete = () => resolve(r && 'result' in r ? r.result : undefined);
-      t.onerror = () => reject(t.error);
-      t.onabort = () => reject(t.error);
-    });
-  }
+  const FCDB = PP_IDB('pageproof-fc', 1, db => {        // db.js
+    const ph = db.createObjectStore('photos', { keyPath: 'id' });
+    ph.createIndex('client', 'client');
+    ph.createIndex('hash', 'hash');
+    const cp = db.createObjectStore('copies', { keyPath: 'id' });
+    cp.createIndex('photo', 'photo');
+    cp.createIndex('status', 'status');
+    db.createObjectStore('clients', { keyPath: 'name' });
+    db.createObjectStore('sites', { keyPath: 'site' });
+    db.createObjectStore('meta');
+  });
+  const tx = (store, mode, fn) => FCDB.use(db => new Promise((resolve, reject) => {
+    const t = db.transaction(store, mode);
+    const r = fn(t.objectStore(store));
+    t.oncomplete = () => resolve(r && 'result' in r ? r.result : undefined);
+    t.onerror = t.onabort = () => reject(PP_IDB.stopped(t));
+  }));
   // A pause so clicks and drawing (in every PageProof tab: they share one process) get their turn.
   const breath = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
   // await breathe() inside a long loop: pauses only when 12 ms went by since the last pause.
@@ -75,33 +60,30 @@ const FC = (() => {
     countBy: (s, index, v) => tx(s, 'readonly', o => o.index(index).count(v)),
     async getMany(s, keys) {
       if (!keys.length) return [];
-      const db = await open();
-      return new Promise((resolve, reject) => {
+      return FCDB.use(db => new Promise((resolve, reject) => {
         const t = db.transaction(s, 'readonly'), o = t.objectStore(s), out = new Array(keys.length);
         keys.forEach((k, i) => { o.get(k).onsuccess = e => { out[i] = e.target.result; }; });
-        t.oncomplete = () => resolve(out); t.onerror = () => reject(t.error); t.onabort = () => reject(t.error);
-      });
+        t.oncomplete = () => resolve(out); t.onerror = t.onabort = () => reject(PP_IDB.stopped(t));
+      }));
     },
     prefix: (s, p) => tx(s, 'readonly', o => o.getAll(IDBKeyRange.bound(p, p + '\uffff'))),
     async putMany(s, list) {
       if (!list.length) return;
       stale(s);
-      const db = await open();
-      await new Promise((resolve, reject) => {
+      await FCDB.use(db => new Promise((resolve, reject) => {
         const t = db.transaction(s, 'readwrite'), o = t.objectStore(s);
         for (const v of list) o.put(v);
-        t.oncomplete = resolve; t.onerror = () => reject(t.error); t.onabort = () => reject(t.error || new Error('The browser could not save (is the disk full?)'));
-      });
+        t.oncomplete = resolve; t.onerror = t.onabort = () => reject(PP_IDB.stopped(t));
+      }));
     },
     async delMany(s, keys) {
       if (!keys.length) return;
       stale(s);
-      const db = await open();
-      await new Promise((resolve, reject) => {
+      await FCDB.use(db => new Promise((resolve, reject) => {
         const t = db.transaction(s, 'readwrite'), o = t.objectStore(s);
         for (const k of keys) o.delete(k);
-        t.oncomplete = resolve; t.onerror = () => reject(t.error); t.onabort = () => reject(t.error || new Error('The browser could not save'));
-      });
+        t.oncomplete = resolve; t.onerror = t.onabort = () => reject(PP_IDB.stopped(t));
+      }));
     },
   };
   const meta = { get: k => DB.get('meta', k), set: (k, v) => DB.put('meta', v, k), del: k => DB.del('meta', k) };
@@ -110,12 +92,11 @@ const FC = (() => {
   // fn gets the record as it is right now and returns the new one (nothing = leave it).
   async function clientPut(name, fn) {
     stale('clients');
-    const db = await open();
-    await new Promise((resolve, reject) => {
+    await FCDB.use(db => new Promise((resolve, reject) => {
       const t = db.transaction('clients', 'readwrite'), o = t.objectStore('clients');
       o.get(name).onsuccess = e => { const v = fn(e.target.result); if (v) o.put(v); };
-      t.oncomplete = resolve; t.onerror = () => reject(t.error); t.onabort = () => reject(t.error || new Error('The browser could not save'));
-    });
+      t.oncomplete = resolve; t.onerror = t.onabort = () => reject(PP_IDB.stopped(t));
+    }));
   }
   // What a folder read may change on a client. Everything else (★, on/off, approved sites, where
   // they sell, big shoots) belongs to the person and stays as it is now.
@@ -156,19 +137,9 @@ const FC = (() => {
   // ---------------------------------------------------------------- small preview pictures
   // Preview pictures are kept in their own small database ("pageproof-fc-pics"), one per copy or
   // photo, so lists of thousands of copies load without them. A record that has one says th: 1.
-  let picsP = null;
-  function picsOpen() {
-    if (picsP) return picsP;
-    picsP = new Promise((resolve, reject) => {
-      // Version 2 adds two more drawers: "kept" (their copy of the photo, exactly as downloaded
-      // the moment it was found) and "pages" (a small picture of their page).
-      const req = indexedDB.open('pageproof-fc-pics', 2);
-      req.onupgradeneeded = () => { for (const n of ['p', 'kept', 'pages']) if (!req.result.objectStoreNames.contains(n)) req.result.createObjectStore(n); };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => { picsP = null; reject(req.error); };
-    });
-    return picsP;
-  }
+  // Version 2 added two more drawers: "kept" (their copy of the photo, exactly as downloaded
+  // the moment it was found) and "pages" (a small picture of their page).
+  const PICDB = PP_IDB('pageproof-fc-pics', 2, db => { for (const n of ['p', 'kept', 'pages']) if (!db.objectStoreNames.contains(n)) db.createObjectStore(n); });
   const PICMEM = new Map();                    // the last few hundred shown, so a redraw doesn't flicker
   // Speed check round 3: a redraw put each remembered picture into the page as its full text
   // (about 10 KB each, 5 MB for Copies found), and the browser had to read all that text again
@@ -201,12 +172,11 @@ const FC = (() => {
     async getMany(ids) {
       const need = ids.filter(id => !PICMEM.has(id));
       if (need.length) {
-        const db = await picsOpen();
-        await new Promise((resolve, reject) => {
+        await PICDB.use(db => new Promise((resolve, reject) => {
           const t = db.transaction('p', 'readonly'), o = t.objectStore('p');
           need.forEach(id => { o.get(id).onsuccess = e => { if (e.target.result) { remember(id, e.target.result); makeUrl(id, e.target.result); } }; });
-          t.oncomplete = resolve; t.onerror = () => reject(t.error); t.onabort = () => reject(t.error);
-        });
+          t.oncomplete = resolve; t.onerror = t.onabort = () => reject(PP_IDB.stopped(t));
+        }));
       }
       return ids.map(id => PICMEM.get(id) || '');
     },
@@ -216,22 +186,21 @@ const FC = (() => {
     async fresh(id) { PICMEM.delete(id); forget(id); await pics.getMany([id]); return PICMEM.get(id) || ''; },
     async putMany(list) {                      // [[id, dataUrl], …]
       if (!list.length) return;
-      const db = await picsOpen();
-      await new Promise((resolve, reject) => {
+      await PICDB.use(db => new Promise((resolve, reject) => {
         const t = db.transaction('p', 'readwrite'), o = t.objectStore('p');
         for (const [id, v] of list) { o.put(v, id); if (PICMEM.has(id)) remember(id, v); }
-        t.oncomplete = resolve; t.onerror = () => reject(t.error); t.onabort = () => reject(t.error || new Error('The browser could not save a preview picture'));
-      });
+        t.oncomplete = resolve; t.onerror = t.onabort = () => reject(PP_IDB.stopped(t));
+      }));
     },
-    async count() { const db = await picsOpen(); return new Promise((res, rej) => { const r = db.transaction('p', 'readonly').objectStore('p').count(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },    // How many previews there are and roughly how much room they take (for the storage meter).
+    count: () => PICDB.use(db => new Promise((res, rej) => { const r = db.transaction('p', 'readonly').objectStore('p').count(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })),
+    // How many previews there are and roughly how much room they take (for the storage meter).
     async stats() {
-      const db = await picsOpen();
-      return new Promise((res, rej) => {
+      return PICDB.use(db => new Promise((res, rej) => {
         let n = 0, bytes = 0;
         const r = db.transaction('p', 'readonly').objectStore('p').openCursor();
         r.onsuccess = () => { const c = r.result; if (!c) return res({ n, bytes }); n++; bytes += typeof c.value === 'string' ? Math.round(c.value.length * 0.75) : 0; c.continue(); };
         r.onerror = () => rej(r.error);
-      });
+      }));
     },
   };
   // ---------------------------------------------------------------- their copy and their page, kept
@@ -240,19 +209,18 @@ const FC = (() => {
   // page, taken the first time you look at the copy. { pic (a small JPEG), at }.
   const KEEP_MAX = 4 * 1024 * 1024;            // a bigger file than this is not kept (the preview still is)
   const box = name => ({
-    async get(id) { const db = await picsOpen(); return new Promise((res, rej) => { const r = db.transaction(name, 'readonly').objectStore(name).get(id); r.onsuccess = () => res(r.result || null); r.onerror = () => rej(r.error); }); },
-    async put(id, v) { const db = await picsOpen(); return new Promise((res, rej) => { const t = db.transaction(name, 'readwrite'); t.objectStore(name).put(v, id); t.oncomplete = () => res(); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); },
-    async del(ids) { const db = await picsOpen(); return new Promise((res, rej) => { const t = db.transaction(name, 'readwrite'), o = t.objectStore(name); [].concat(ids).forEach(id => o.delete(id)); t.oncomplete = () => res(); t.onerror = () => rej(t.error); }); },
+    get: id => PICDB.use(db => new Promise((res, rej) => { const r = db.transaction(name, 'readonly').objectStore(name).get(id); r.onsuccess = () => res(r.result || null); r.onerror = () => rej(r.error); })),
+    put: (id, v) => PICDB.use(db => new Promise((res, rej) => { const t = db.transaction(name, 'readwrite'); t.objectStore(name).put(v, id); t.oncomplete = () => res(); t.onerror = t.onabort = () => rej(PP_IDB.stopped(t)); })),
+    del: ids => PICDB.use(db => new Promise((res, rej) => { const t = db.transaction(name, 'readwrite'), o = t.objectStore(name); [].concat(ids).forEach(id => o.delete(id)); t.oncomplete = () => res(); t.onerror = t.onabort = () => rej(PP_IDB.stopped(t)); })),
     async stats() {                            // how many, and how much room they take
-      const db = await picsOpen();
-      return new Promise((res, rej) => {
+      return PICDB.use(db => new Promise((res, rej) => {
         let n = 0, bytes = 0; const ids = [], each = [];
         const r = db.transaction(name, 'readonly').objectStore(name).openCursor();
         r.onsuccess = () => { const c = r.result; if (!c) return res({ n, bytes, ids, each }); n++; ids.push(c.key); const v = c.value || {}; const b = v.size || (v.pic ? Math.round(v.pic.length * 0.75) : 0); bytes += b; each.push([c.key, b, v.at || '']); c.continue(); };
         r.onerror = () => rej(r.error);
-      });
+      }));
     },
-    async clear() { const db = await picsOpen(); return new Promise((res, rej) => { const t = db.transaction(name, 'readwrite'); t.objectStore(name).clear(); t.oncomplete = () => res(); t.onerror = () => rej(t.error); }); },
+    clear: () => PICDB.use(db => new Promise((res, rej) => { const t = db.transaction(name, 'readwrite'); t.objectStore(name).clear(); t.oncomplete = () => res(); t.onerror = t.onabort = () => rej(PP_IDB.stopped(t)); })),
   });
   const kept = box('kept'), pages = box('pages');
   async function shaHex(buf) { const d = await crypto.subtle.digest('SHA-256', buf); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join(''); }
@@ -3977,7 +3945,8 @@ const FC = (() => {
       const e = ix[c.site] || (ix[c.site] = [0, 0, c.id]);
       e[0]++; if (c.status === 'stolen') e[1] = 1;
     }
-    await api.storage.local.set({ fcSiteIx: ix });
+    // Written only when it changed (every write wakes every open PageProof page).
+    if (JSON.stringify((await api.storage.local.get('fcSiteIx')).fcSiteIx) !== JSON.stringify(ix)) await api.storage.local.set({ fcSiteIx: ix });
   }
 
   // Add what one photo's search found. links = the search's links for that photo, with their
@@ -4696,16 +4665,15 @@ const FC = (() => {
   const awayKeys = name => { const k = name ? awayKey(name) : 'away\n'; return tx('meta', 'readonly', o => o.getAllKeys(IDBKeyRange.bound(k, k + '\uffff'))); };
   const awayLock = fn => (globalThis.navigator && navigator.locks ? navigator.locks.request('pp-away', fn) : fn());
   async function packAway(name, at) {
-    const db = await open();
     const keep = new Set((await allCopies()).map(c => c.photo));
-    const ids = (await new Promise((res, rej) => { const q = db.transaction('photos').objectStore('photos').index('client').getAllKeys(name); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); })).filter(id => !keep.has(id));
+    const ids = (await FCDB.use(db => new Promise((res, rej) => { const q = db.transaction('photos').objectStore('photos').index('client').getAllKeys(name); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }))).filter(id => !keep.has(id));
     let n = 0;
     for (let i = 0; i < ids.length; i += 1000) {
       const part = ids.slice(i, i + 1000);
       const more = await awayLock(async () => {
         const c = await DB.get('clients', name);
         if (!c || !c.removed || c.removed.at !== at) return false;      // put back meanwhile
-        await new Promise((res, rej) => {
+        await FCDB.use(db => new Promise((res, rej) => {
           const t = db.transaction(['photos', 'meta'], 'readwrite'), o = t.objectStore('photos'), got = [];
           let left = part.length;
           for (const id of part) o.get(id).onsuccess = e => {
@@ -4713,8 +4681,8 @@ const FC = (() => {
             if (p && p.client === name && !MARKED(p)) { got.push(p); o.delete(id); }
             if (!--left && got.length) t.objectStore('meta').put(got, awayKey(name) + Date.now() + '-' + String(i).padStart(8, '0'));
           };
-          t.oncomplete = () => { n += got.length; res(); }; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('The browser could not save'));
-        });
+          t.oncomplete = () => { n += got.length; res(); }; t.onerror = t.onabort = () => rej(PP_IDB.stopped(t));
+        }));
         return true;
       });
       if (!more) return n;
@@ -4738,17 +4706,17 @@ const FC = (() => {
   }
   // The photos back in the list. A record made again in the meantime only stays if it is newer.
   async function unpack(name) {
-    const db = await open(), keys = await awayKeys(name);
-    const here = new Set(keys.length ? await new Promise((res, rej) => { const q = db.transaction('photos').objectStore('photos').index('client').getAllKeys(name); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }) : []);
+    const keys = await awayKeys(name);
+    const here = new Set(keys.length ? await FCDB.use(db => new Promise((res, rej) => { const q = db.transaction('photos').objectStore('photos').index('client').getAllKeys(name); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); })) : []);
     for (const k of keys) {
-      await new Promise((res, rej) => {
+      await FCDB.use(db => new Promise((res, rej) => {
         const t = db.transaction(['photos', 'meta'], 'readwrite'), o = t.objectStore('photos'), m = t.objectStore('meta');
         m.get(k).onsuccess = e => {
           for (const p of e.target.result || []) if (!here.has(p.id)) o.put(p); else o.get(p.id).onsuccess = x => { const now = x.target.result; if (!now || String(now.lastSearched || '') <= String(p.lastSearched || '')) o.put(p); };
           m.delete(k);
         };
-        t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('The browser could not save'));
-      });
+        t.oncomplete = res; t.onerror = t.onabort = () => rej(PP_IDB.stopped(t));
+      }));
       await breath();
     }
     if (keys.length) { stale('photos'); touch('photos'); }
@@ -5320,7 +5288,11 @@ const FC = (() => {
   // ---------------------------------------------------------------- text copies in Documents\PageProof
   // found-copies.txt: one line per copy. pageproof-settings.json: everything you set.
   let copiesT = null, settingsT = null;
-  function backupCopiesSoon() { clearTimeout(copiesT); copiesT = setTimeout(writeCopies, 5000); }
+  // The Keep searching tab asks for this after every photo: there at most once a minute. After your own
+  // answer (the other pages) it is written 5 seconds later, as before.
+  let copiesAt = 0;
+  const MINUTE_TAB = typeof location !== 'undefined' && /\/runner\.html$/.test(location.pathname);
+  function backupCopiesSoon() { clearTimeout(copiesT); copiesT = setTimeout(() => { copiesAt = Date.now(); writeCopies(); }, Math.max(5000, MINUTE_TAB ? copiesAt + 60000 - Date.now() : 0)); }
   async function writeCopies() {
     try {
       const all = await allCopies();
@@ -5331,6 +5303,7 @@ const FC = (() => {
       const upNames = new Map((await DB.getMany('photos', up)).map((p, i) => [up[i], p && p.name]));
       const nameOf = c => (String(c.photo).startsWith('d:') ? String(c.photo).slice(2).replace(/^\+/, '') : upNames.get(c.photo) || c.photoName || c.photo);
       const lines = all.map(c => [c.status, c.online, c.client || '', nameOf(c), c.url, c.pct == null ? '' : c.pct, (c.firstSeen || '').slice(0, 10), (c.lastSeen || '').slice(0, 10), c.photo, /^https?:/i.test(c.img || '') ? c.img : ''].map(v => String(v).replace(/[\t\r\n]+/g, ' ')).join('\t'));
+      if (!(await keepOlder('found-copies.txt', lines.length, t => t.split('\n').filter(l => l && !l.startsWith('#')).length, 50))) return;
       await RS_DOCS.writeText('found-copies.txt', '# PageProof copies found, one per line (tab separated):\n# status\tonline\tclient\tphoto\tpage\tlines up %\tfirst seen\tlast seen\tphoto id\ttheir picture\n' + lines.join('\n') + '\n');
     } catch (e) { /* folder not set up */ }
   }
@@ -5398,8 +5371,32 @@ const FC = (() => {
       watch: Object.values(((await meta.get('watch')) || {}).items || {}).filter(i => i.by === 'hand' || i.off).map(i => ({ key: i.key, kind: i.kind, base: i.base || '', url: i.url || '', label: i.label || '', plat: i.plat || '', by: i.by, off: !!i.off })),
       watchStolenList: ((await meta.get('watch')) || {}).list === true, fewer: (await meta.get('fewer')) || null };
   }
+  // (2026-12-23) "Saved" is only noted when the file was really written: Health said the backup was
+  // fine while the folder was not allowed or did not answer.
   async function writeSettings() {
-    try { await RS_DOCS.writeText('pageproof-settings.json', JSON.stringify(await settingsSnapshot(), null, 1)); await api.storage.local.set({ ppBackupAt: new Date().toISOString() }); } catch (e) { /* folder not set up */ }
+    try {
+      const j = await settingsSnapshot();
+      if (!(await keepOlder('pageproof-settings.json', j.clients.length, t => (JSON.parse(t).clients || []).length, 1))) return;
+      if (await RS_DOCS.writeText('pageproof-settings.json', JSON.stringify(j, null, 1))) await api.storage.local.set({ ppBackupAt: new Date().toISOString() });
+    } catch (e) { /* folder not set up */ }
+  }
+  // Stability (2026-12-23): after a reinstall or a wiped browser, PageProof starts empty while the
+  // backup in Documents still holds everything. The first small save wrote over it, before anyone had
+  // brought it back. Now, when a file holds far more than what is about to be written (and this
+  // browser did not write it itself), it is first kept as "... before <day>". False = not safe to write now.
+  async function keepOlder(name, n, count, least) {
+    const key = 'ppWrote:' + name, was = (await api.storage.local.get(key))[key];
+    if (was == null || n < was / 2) {
+      const t = await RS_DOCS.readText(name);
+      if (t === undefined) return false;             // can't look just now: the next save tries again
+      let old = 0; try { old = t ? count(t) : 0; } catch (e) { old = 0; }
+      if (old >= least && n < old / 2) {
+        const dot = name.lastIndexOf('.');
+        if (!(await RS_DOCS.writeText(name.slice(0, dot) + ' before ' + RS_UTIL.today() + name.slice(dot), t))) return false;
+      }
+    }
+    if (was !== n) await api.storage.local.set({ [key]: n });
+    return true;
   }
   async function readBackup() {
     try { const t = await RS_DOCS.readText('pageproof-settings.json'); const j = t && JSON.parse(t); return j && j.app === 'PageProof' ? j : null; } catch (e) { return null; }
@@ -5494,7 +5491,7 @@ const FC = (() => {
     }
   }
 
-  return { packAll, dirsOf, moveDirs, removeClients, putBackClients, skippedShown, starPicks, starChange, TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, paperPhoto, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { packAll, dirsOf, moveDirs, removeClients, putBackClients, skippedShown, starPicks, starChange, TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, paperPhoto, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesStep, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine, mixGood, yearRates, goodYears, pauseSay, useState, AWAY_SEC,
