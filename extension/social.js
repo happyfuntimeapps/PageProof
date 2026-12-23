@@ -406,7 +406,18 @@ const PP_SOCIAL = (() => {
     // Wait for it, up to 8 seconds, and keep the header's own count.
     let ytSubs = '';
     if (/(^|\.)youtube\.com$/.test(location.hostname)) {
-      const subs = () => { const h = document.querySelector('yt-page-header-renderer, #page-header, ytd-c4-tabbed-header-renderer, #channel-header'); const m = /([\d][\d.,]*\s?[KMB]?)\s*subscribers?\b/i.exec(String((h && h.innerText) || '').replace(/[\u200e\u200f\u2066-\u2069]/g, '')); return m ? m[1] : ''; };
+      const RX = /([\d][\d.,]*)\s?(K|M|B|thousand|million|billion)?\s*subscribers?\b/i;
+      const subs = () => {
+        const h = document.querySelector('yt-page-header-renderer, #page-header, ytd-c4-tabbed-header-renderer, #channel-header');
+        if (!h) return '';
+        // 2026-12-23: YouTube now often shows a small icon in place of the word ("15.2M", then "6.2K"),
+        // and says "15.2 million subscribers, 6.2K videos" only in the label for screen readers.
+        for (const t of [h.innerText, ...[...h.querySelectorAll('[aria-label*="subscriber" i]')].map(e => e.getAttribute('aria-label'))]) {
+          const m = RX.exec(String(t || '').replace(/[\u200e\u200f\u2066-\u2069]/g, ''));
+          if (m) return m[1] + (m[2] || '').charAt(0).toUpperCase();
+        }
+        return '';
+      };
       for (let k = 0; k < 16 && !(ytSubs = subs()); k++) await wait(500);
     }
     const html = document.documentElement.innerHTML.slice(0, 3e6);
