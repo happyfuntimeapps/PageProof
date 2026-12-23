@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.171.0** (23 Dec 2026).
+Last updated: version **4.172.0** (23 Dec 2026).
 
 ---
 
@@ -224,6 +224,7 @@ Last updated: version **4.171.0** (23 Dec 2026).
 - **Four kinds of second try.** When Google finds nothing, 1 in 10 of those photos gets one more try: the middle, the photo with the name from its file name, left and right swapped, or the busiest part. The kind that finds the most gets more turns. (4.168)
 - **Look back for published photos.** For Breaking News clients, their papers are searched month by month back to 3 years ago. Photos that were in the paper get the tag Published and are searched first. (4.168)
 - **Test this client, better.** 10 shoots with 15 photos from all over each, the answer counts for the whole shoot, and 10 more shoots can be added. Any client can be tested. (4.168.2)
+- **Remove a client.** Clients and photos: the bin on a row, or tick several and press Remove. Stolen and Licensed copies, captures and photo history stay, unanswered copies leave Copies found, and the Removed tab puts everything back. (4.172)
 
 ## 5. Review the copies found
 
@@ -513,6 +514,7 @@ Last updated: version **4.171.0** (23 Dec 2026).
 - **Quicker pages and answers.** The list is read again once after you stop answering, not after every answer. Big jobs in Keep searching pause many times a second so the page you are on keeps working. The support details and the stats file say how quick pages and answers really are. (4.167.1)
 - **One status light.** The top right of every page says "All working", or names what needs you with its button. Press it for Google Drive, Keep searching and Search sites. (4.169)
 - **Look-alikes get the full photo check.** A photo only counts as a double, and Credit search and Watching only add a copy, after the full photo check. A page that can't be checked because Google Drive is away is tried once more. (4.170.1)
+- **Clients and photos opens at once.** The list shows first with last time's numbers, and fresh ones are filled in when they are counted, also with 500,000 photos. (4.172)
 
 ---
 
@@ -867,3 +869,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.170 | 23 Dec | Copy details in a window in the middle, with a magnifier on both photos |
 | 4.170.1 | 23 Dec | Fix: Doubles, Credit search and Watching use the full photo check; wrongly skipped photos are back in line |
 | 4.171 | 23 Dec | All copies simpler (one Filter, one View, a box per site, new order), the menu on the left folds away |
+| 4.172 | 23 Dec | Remove and put back clients; Clients and photos opens at once |

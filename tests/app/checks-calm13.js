@@ -111,6 +111,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---- idea 12: chip on Clients and photos
   await page.goto(url('app.html#clients')); await page.waitForSelector('#clientList .clr2', { timeout: 60000 });
+  // The list shows first, the numbers (and this chip) are filled in right after (2026-12-23).
+  await page.waitForFunction(n => [...document.querySelectorAll('#clientList .clr2')].some(x => x.dataset.name === n && x.querySelector('.skchip')), S.top[0], { timeout: 20000 }).catch(() => {});
   const chip = await page.evaluate(n => { const r = [...document.querySelectorAll('#clientList .clr2')].find(x => x.dataset.name === n); const c = r && r.querySelector('.skchip'); return c ? c.textContent : ''; }, S.top[0]);
   ok(/\d+ skipped ›/.test(chip), 'Clients and photos shows "N skipped ›" on a client with skipped photos: ' + chip);
   await page.evaluate(n => [...document.querySelectorAll('#clientList .clr2')].find(x => x.dataset.name === n).querySelector('.skchip').click(), S.top[0]);

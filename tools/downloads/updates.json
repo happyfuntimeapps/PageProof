@@ -1,6 +1,16 @@
 {
- "latest": "4.171.0",
+ "latest": "4.172.0",
  "versions": [
+  {
+   "v": "4.172.0",
+   "day": "23 Dec 2026",
+   "items": [
+    [
+     "Remove clients, and a Clients page that opens at once",
+     "On Clients and photos, point at a client and press the bin (or tick several and press Remove). It leaves the list, is not searched any more, and its photos stop slowing the other pages down. Its Stolen and Licensed copies and captures stay, and the Removed tab puts it back any time. The page now shows your clients at once and fills in the slower numbers after, which helps most with very big photo libraries."
+    ]
+   ]
+  },
   {
    "v": "4.171.0",
    "day": "23 Dec 2026",
@@ -460,16 +470,6 @@
     [
      "Bug check: 6 small fixes",
      "A bug hunt through today's updates fixed six things. Pressing Enter right after Stolen no longer cancels the three questions (the keys now start on the button, not on Cancel). The update bar on a Mac names the Mac update file. Spreadsheets and case binders saved in the evening are named for today, not tomorrow. A photo you said belongs to another client is searched again if that client's copy is later removed. Account details and other quiet work no longer stay on hold after the internet comes back, and the Schedules list no longer goes red while the internet is down."
-    ]
-   ]
-  },
-  {
-   "v": "4.153.3",
-   "day": "16 Dec 2026",
-   "items": [
-    [
-     "Every page opens and redraws quicker with long lists",
-     "With a long Stolen before links list or hidden sites list, PageProof went through both lists again every time a page opened, and read the Stolen before list again on every click. It now remembers them until they change, so every page opens and answers quicker. Nothing looks or works differently."
     ]
    ]
   }
