@@ -34,10 +34,10 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     location.hash = '#found'; await new Promise(r => setTimeout(r, 800)); FCD = null; await loadFC(); state.fTab = 'web'; state.fView = 'list'; state.exp = []; state.open = ''; render(true);
     await new Promise(r => setTimeout(r, 600));
     const head = document.querySelector('.ghead.weakhead');
-    const shownSites = [...document.querySelectorAll('.crow')].map(r => r.textContent);
+    const shownSites = [...document.querySelectorAll('.crow')].map(r => (r.closest('.sbox') || r).textContent);
     const before = { head: head ? head.textContent : '', weakShown: shownSites.some(t => /weak1|weak2/.test(t)), strong: shownSites.some(t => /strong\.example/.test(t)), mid: shownSites.some(t => /mid\.example/.test(t)) };
     head && head.click(); await new Promise(r => setTimeout(r, 600));
-    const after = [...document.querySelectorAll('.crow')].map(r => r.textContent).filter(t => /weak1|weak2/.test(t)).length;
+    const after = [...document.querySelectorAll('.crow')].map(r => (r.closest('.sbox') || r).textContent).filter(t => /weak1|weak2/.test(t)).length;
     return { before, after, last: LIST[LIST.length - 1] };
   });
   ok(/Weak Maybes/.test(w.before.head) && /2 copies/.test(w.before.head) && !w.before.weakShown && w.before.strong && w.before.mid, 'website Maybes under 60% fold into "Weak Maybes" at the bottom, closed (' + w.before.head.replace(/\s+/g, ' ').trim() + ')');

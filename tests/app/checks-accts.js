@@ -119,11 +119,13 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(info.all['tiktok.com/@quickclips'] && !info.all['tiktok.com/@quickclips'].ok && info.all['tiktok.com/@quickclips'].failAt, 'A profile that didn\'t show is marked to try again later');
 
   await page.evaluate(() => { FCD = null; return render(true); }); await page.waitForTimeout(700);
-  const rows = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.crow')].map(r => [r.dataset.v, r.textContent.replace(/\s+/g, ' ')])));
+  const rows = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.crow')].map(r => [r.dataset.v, (r.closest('.sbox') || r).textContent.replace(/\s+/g, ' ')])));
   ok(/Meta check/.test(rows.a1 || '') && /Business/.test(rows.a1) && /52k followers/.test(rows.a1) && /Harbor Light Outfitters LLC/.test(rows.a1), 'A row shows the check mark, type, followers and company (' + (rows.a1 || '').slice(0, 160) + ')');
   ok(/Verified organisation/.test(rows.a4 || '') && /1\.4M followers/.test(rows.a4), 'X organisation row: gold check and followers');
-  const dds = await page.evaluate(() => [...document.querySelectorAll('.acctfilters summary')].map(s => s.textContent.replace(/\s+/g, ' ').trim()));
-  ok(dds.length === 4 && /^Verified/.test(dds[0]) && /^Followers/.test(dds[1]) && /^Account type/.test(dds[2]) && /^Country/.test(dds[3]), 'Four account filters on the Social media tab (' + dds.join(' | ') + ')');
+  await page.click('.fltb'); await page.waitForTimeout(400);
+  const dds = await page.evaluate(() => ['fVer', 'fFol', 'fType', 'fCountry'].map(k => document.querySelector(`.fwin select[data-v="${k}"]`)).filter(Boolean).map(s => s.closest('.frw').textContent.replace(/\s+/g, ' ').trim()));
+  await page.keyboard.press('Escape');
+  ok(dds.length === 4 && /^Verified/.test(dds[0]) && /^Followers/.test(dds[1]) && /^Account type/.test(dds[2]) && /^Country/.test(dds[3]), 'Four account filters in the Filter window on the Social media tab');
   await shot('410-social');
 
   const pick = async (k, v) => { await page.evaluate(([k, v]) => { state[k] = v; return render(true); }, [k, v]); await page.waitForTimeout(400); return page.evaluate(() => LIST.filter(id => /^a\d$/.test(id)).sort().join(',')); };
@@ -139,14 +141,15 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok((await pick('fFol', '4')) === 'a4', 'Followers over 1M');
   await pick('fFol', 'Any');
   ok((await pick('fCountry', 'Canada')) === 'a4', 'Country: Canada');
-  const chip = await page.evaluate(() => [...document.querySelectorAll('.showing .stag')].map(b => b.textContent.trim()).join(' | '));
+  const chip = await page.evaluate(() => [...document.querySelectorAll('.fpills .stag')].map(b => b.textContent.trim()).join(' | '));
   ok(/Country: Canada/.test(chip), 'The filter shows as a chip you can clear (' + chip + ')');
-  await page.click('.showing [data-act="unfilter"][data-v="fCountry"]'); await page.waitForTimeout(400);
+  await page.click('.fpills [data-act="unfilter"][data-v="fCountry"]'); await page.waitForTimeout(400);
   ok(await page.evaluate(() => state.fCountry === 'Any'), 'Clearing the chip clears the filter');
   // Websites tab: no account filters, and its copies aren't filtered by them.
   await page.evaluate(() => { state.fType = 'Business'; return render(true); }); await page.waitForTimeout(300);
   await page.click('.bigtabs [data-v="web"]'); await page.waitForTimeout(500);
-  ok(await page.evaluate(() => !document.querySelector('.acctfilters') && state.fType === 'Any'), 'The Websites tab has no account filters');
+  await page.click('.fltb'); await page.waitForTimeout(400);
+  ok(await page.evaluate(() => !!document.querySelector('.fwin select[data-v="fUse"]') && !document.querySelector('.fwin select[data-v="fVer"]') && state.fType === 'Any'), 'The Websites tab has no account filters');
   await page.click('.bigtabs [data-v="social"]'); await page.waitForTimeout(500);
   await page.evaluate(() => { state.fType = 'Any'; state.fSort = 'fol'; state.fFilter = 'All'; state.fView = 'list'; return render(true); }); await page.waitForTimeout(400);
   const order = await page.evaluate(() => LIST.filter(id => /^a\d$/.test(id)).join(','));

@@ -176,7 +176,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(legal && legal[0] === false && /not found yet/.test(legal[1]), 'Ready for legal asks for the company on a site with none yet');
   await page.evaluate(async () => { const all = await FC.meta.get('entities'); all['watched-example.com'] = { status: 'Not a viable entity' }; await FC.meta.set('entities', all); await entsLoad(); });
   await page.goto(url('app.html#help')); await page.waitForTimeout(500); await page.goto(url('app.html#found?filter=All')); await page.waitForTimeout(3000);
-  const order = await page.evaluate(() => [...document.querySelectorAll('.crow .l1 b')].map(b => b.textContent));
+  const order = await page.evaluate(() => [...document.querySelectorAll('.sbox .ssn')].map(b => b.textContent));
   ok(order.length && order[order.length - 1] === 'watched-example.com', 'copies on a "Not a viable entity" site go to the bottom: ' + order.join(', '));
 
   // ---- 4 Legal portal card: the firm's Add Infringement form, in its order (Ben's screenshot, 2026-11-25)

@@ -1,0 +1,262 @@
+/* =====================================================================================
+   All copies, simpler, and the folding menu (2026-12-23, Ben's picks). Loaded after glass.css.
+   1 the menu on the left is a strip of icons until you point at it (ui/shell.js)
+   2 one Filter window, one View window, four tabs, one "left out" note (ui/fc-boxes.js)
+   3 each site stands in one box: a slim column with its name, its copies beside it
+   ===================================================================================== */
+
+/* ---------- 1 the folding menu ---------- */
+.sidepin{display:none}
+@media (min-width:901px){
+  body:not(.side-pinned) .app{grid-template-columns:68px minmax(0,1fr)}
+  .side{transition:width .16s ease-out}
+  body:not(.side-pinned) .side{width:60px;padding-left:8px;padding-right:8px;overflow:visible;z-index:40}
+  body:not(.side-pinned,.side-over) .side .brand{padding-left:4px;padding-right:0}
+  body:not(.side-pinned,.side-over) .side :is(.brand b,.nav .t,.subs){display:none}
+  body:not(.side-pinned,.side-over) .side .nav{justify-content:center;padding-left:0;padding-right:0;min-height:42px}
+  /* the count of new copies, short, on the icon's corner */
+  body:not(.side-pinned,.side-over) .side .nav .pill-n{position:absolute;top:-5px;right:-7px;margin:0;font-size:0;line-height:1.35;padding:0 5px;min-width:0;height:auto}
+  body:not(.side-pinned,.side-over) .side .nav .pill-n::after{content:attr(data-short);font-size:12px}
+  /* open over the page: solid, so nothing shows through */
+  body.side-over:not(.side-pinned) .side{width:224px;padding-left:12px;padding-right:12px;overflow:hidden auto;background:var(--gl-head,var(--surface));border:1px solid var(--line);box-shadow:0 12px 40px rgba(0,0,0,.28)}
+  body:is(.side-over,.side-pinned) .side .sidepin{position:absolute;top:18px;right:10px;width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:var(--r-ctl);background:transparent;color:var(--muted);cursor:pointer}
+  .side .sidepin:hover{background:var(--hover);color:var(--ink)}
+  .side .sidepin[aria-pressed="true"]{color:var(--accent);background:var(--selbg)}
+}
+@media (min-width:901px) and (max-height:760px){body:is(.side-over,.side-pinned) .side .sidepin{top:10px}}
+@media (prefers-reduced-motion:reduce){.side{transition:none}}
+
+/* ---------- small windows: the title is only "All copies" ---------- */
+@media (max-width:1700px){.foundhead :is(.bc,.bcs){display:none}}
+
+/* ---------- 2 the line above the list ---------- */
+.found-card .toolbar.tidy{position:relative;gap:4px 8px}
+.toolbar.tidy .tbgap{flex:1 1 0}
+.toolbar.tidy .moretab>summary{list-style:none;cursor:pointer;display:block;padding:8px 2px 12px;font-size:16px;color:var(--muted);position:relative;border-radius:var(--r-ctl);white-space:nowrap}
+.toolbar.tidy .moretab>summary:hover,.toolbar.tidy .moretab[open]>summary{color:var(--strong)}
+.toolbar.tidy .moretab>summary span{font-size:13px;color:var(--faint);margin-left:4px;font-weight:400}
+.toolbar.tidy .moretab>summary .caret{font-style:normal;font-size:12px;color:var(--faint)}
+.toolbar.tidy .moretab>summary.on{color:var(--strong);font-weight:600}
+.toolbar.tidy .moretab>summary.on::after{content:"";position:absolute;left:50%;bottom:4px;width:16px;height:3px;margin-left:-8px;border-radius:2px;background:var(--accent)}
+.toolbar.tidy .tabs.ansbar .moretabs{min-width:236px;padding:6px}
+.toolbar.tidy .tabs.ansbar .moretabs button{display:flex;flex-direction:row;align-items:center;gap:18px;width:100%;min-height:36px;padding:0 12px;border-radius:var(--r-ctl);font-size:14px}
+.toolbar.tidy .tabs.ansbar .moretabs button b{font-weight:400}
+.toolbar.tidy .tabs.ansbar .moretabs button span{margin-left:auto;font-size:14px}
+.toolbar.tidy .tabs.ansbar .moretabs button:hover{background:var(--hover)}
+.toolbar.tidy .tabs.ansbar .moretabs button.on{background:var(--selbg)}
+.toolbar.tidy .tabs.ansbar .moretabs button.on b{font-weight:600}
+.toolbar.tidy .tabs.ansbar .moretabs button.on::after{display:none}
+
+.toolbar.tidy .showing{margin:0;padding:0 6px;border:0;background:none;color:var(--muted);white-space:nowrap}
+.toolbar.tidy .showing b{color:var(--ink);font-weight:600}
+.fpills{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
+.fpills .stag{min-height:32px;padding:0 12px;border:0;border-radius:var(--r-ctl);background:var(--accent-soft);font-size:14px;font-weight:400;gap:8px;max-width:300px;white-space:nowrap}
+.fpills .stag:hover{background:var(--hover)}
+.fpills .sclear{padding:0 6px;font-size:14px}
+.outw>.outsum{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;border-radius:var(--r-ctl);color:var(--muted);font-size:14px;cursor:pointer;white-space:nowrap}
+.outw>.outsum:hover,.outw[open]>.outsum{background:var(--hover)}
+.outw>.outsum b{font-weight:600;color:var(--ink)}
+.outw>.outsum u{text-decoration:none;color:var(--link);font-weight:600}
+.outw .outm{width:min(460px,90vw);padding:10px 8px 12px}
+.outrow{display:flex;align-items:center;gap:12px;min-height:36px;padding:0 10px;font-size:14px}
+.outrow>span{flex:1 1 auto;min-width:0}
+.outrow b{font-weight:600}
+.outrow .linkbtn{flex:none;min-width:112px;text-align:right;display:block;padding:6px 0;color:var(--link);font-weight:600}
+.ddm.outm .linkbtn:hover{background:none;text-decoration:underline}
+.outm .outfoot{margin:8px 10px 0;padding-top:10px;border-top:1px solid var(--line);font-size:13px;color:var(--faint)}
+.outm .justhid{padding:6px 10px;font-size:14px}
+.outm .justhid summary{cursor:pointer}
+.hidchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;max-height:220px;overflow:auto}
+.found-card .hidchips .chip{display:inline-flex;flex-direction:row;align-items:center;gap:6px;min-height:28px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface);font-size:13px;color:var(--ink)}
+
+/* the two buttons on the right have a thin edge, so they read as buttons */
+.toolbar.tidy :is(.fltw,.vieww) .ddb.cmd{border-color:var(--line);background:var(--surface);min-height:32px;padding:0 12px}
+.toolbar.tidy :is(.fltw>.ddb.cmd.on,.vieww[open]>.ddb.cmd,.fltw>.ddb.cmd:hover,.vieww>.ddb.cmd:hover){background:var(--hover);border-color:var(--line)}
+.toolbar.tidy .fltw>.ddb.cmd.chosen{background:var(--accent-soft)}
+
+/* the Filter window */
+.toolbar.tidy .fltw>.ddb .fln{background:var(--accent);color:var(--accent-ink,#fff);border-radius:99px;padding:0 7px;font-size:12px;line-height:18px}
+.toolbar.tidy :is(.fltw,.vieww) .ddb>b:not(.fln){font-weight:600}
+.fwin{position:absolute;top:calc(100% + 4px);right:0;z-index:30;width:min(900px,100%);max-height:max(320px,calc(100vh - var(--fw-top,220px) - 16px));overflow:auto;overscroll-behavior:contain;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--pop);font-size:14px;color:var(--ink)}
+html.glass .fwin{--surface:var(--gl-solid);--sunk:#EDEDED}
+html.glass[data-theme="dark"] .fwin{--sunk:#323232}
+html.glass.glass-blur .fwin{background:var(--gl-acr);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);border-color:var(--gl-edge);box-shadow:inset 0 1px 0 var(--gl-hi),0 16px 48px rgba(24,44,84,.18)}
+.fwg{display:grid;grid-template-columns:1.1fr 1fr 1fr;padding:16px 10px 12px}
+.fwc{padding:0 8px;min-width:0}
+.fwc+.fwc{border-left:1px solid var(--line)}
+.fwc h3{font-size:13px;font-weight:600;color:var(--muted);margin:0 0 6px;padding:0 10px}
+.fwc>*+h3{margin-top:16px}
+.frw{display:flex;align-items:center;gap:10px;min-height:34px;padding:0 10px;border-radius:var(--r-ctl);color:var(--ink);font:inherit;font-size:14px;width:100%;border:0;background:none;text-align:left;text-decoration:none;box-sizing:border-box}
+.frw:hover{background:var(--hover)}
+.frw>label{display:flex;align-items:center;gap:10px;flex:1 1 auto;min-width:0;min-height:34px;cursor:pointer}
+.frw input{width:16px;height:16px;margin:0;accent-color:var(--accent);flex:none}
+.frw .n{margin-left:auto;color:var(--faint);white-space:nowrap}
+.frw .l{color:var(--muted);flex:none;white-space:nowrap}
+.frw .caret{font-style:normal;font-size:12px;color:var(--faint)}
+.flk{cursor:pointer}
+.flk.on{background:var(--selbg)}
+.fonly{border:0;background:none;color:var(--link);font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:4px 6px;border-radius:var(--r-ctl);opacity:0}
+.frw:hover .fonly,.fonly:focus-visible,.fonly.on{opacity:1}
+.fonly.on{background:var(--accent-soft)}
+@media (hover:none){.fonly{opacity:1}}
+.frw select,html .frw select:not([multiple]):not([size]){margin-left:auto;border:0;background:transparent;box-shadow:none;color:var(--ink);font:inherit;font-size:14px;font-weight:600;min-height:32px;max-width:100%;min-width:0;padding:0 2px 0 8px;overflow:hidden;text-overflow:ellipsis;justify-content:flex-end}
+.frw select.on{color:var(--accent)}
+.fwc>.faint{margin:4px 0;padding:0 10px;font-size:13px}
+.fwset{border-top:1px solid var(--line);padding:14px 26px;display:grid;gap:10px}
+.fwset>b{font-size:14px;font-weight:600}
+.fwset .row{gap:8px;flex-wrap:wrap;align-items:center}
+.fwset>.faint{font-size:13px}
+.fwset .chip{min-height:32px}
+.fwtags{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:2px 12px}
+.fwtags label,.fwkeep{display:flex;align-items:center;gap:8px;min-height:32px;cursor:pointer;min-width:0}
+.fwtags input,.fwkeep input{width:16px;height:16px;margin:0;accent-color:var(--accent);flex:none}
+.fwset .key{margin:0;padding:0;border:0;background:none}
+.fwf{position:sticky;bottom:0;display:flex;align-items:center;gap:18px;border-top:1px solid var(--line);padding:10px 18px;color:var(--muted);background:var(--surface);flex-wrap:wrap}
+html.glass.glass-blur .fwf{background:var(--gl-solid)}
+.fwf b{color:var(--ink)}
+.fwf>span{margin-right:auto}
+
+/* the View window */
+.vieww .vwin{width:min(430px,92vw);padding:12px 8px 10px}
+.toolbar.tidy :is(.vwin,.outm){max-height:max(320px,calc(100vh - 224px));overflow:auto;overscroll-behavior:contain}
+.vwin .ddh{padding:10px 10px 6px;letter-spacing:0;text-transform:none;font-size:13px}
+.vwin .ddh:first-child{padding-top:2px}
+.vseg{display:flex;flex-wrap:wrap;gap:6px;padding:0 10px 2px}
+.ddm .vseg button{display:inline-flex;flex-direction:row;align-items:center;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:var(--r-ctl);min-height:32px;padding:0 12px;font-size:14px;white-space:nowrap}
+.ddm .vseg button:hover{background:var(--hover)}
+.ddm .vseg button.on{background:var(--sel);color:var(--sel-ink);border-color:var(--sel);font-weight:600}
+.vcols{display:grid;grid-template-columns:1fr 1fr}
+@media (max-height:800px){.vwin .ddh{padding-top:6px;padding-bottom:4px}.ddm.vwin label{padding-top:3px;padding-bottom:3px}.ddm .vseg button{min-height:28px}}
+
+/* ---------- 3 one box per site ---------- */
+.found-card .cbody{--sw:200px}
+.found-card .clist.boxed{display:flex;flex-direction:column;gap:8px;border:0}
+.sbox{display:grid;grid-template-columns:var(--sw) minmax(0,1fr);border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);overflow:clip;min-width:0;position:relative}
+html.glass .sbox{--surface:var(--gl-solid);--sunk:#EDEDED;background:var(--gl-solid);border-color:transparent;box-shadow:0 1px 3px rgba(20,30,50,.07)}
+html.glass[data-theme="dark"] .sbox{--sunk:#323232}
+.sbox.story{display:block}
+.sbox.bigsite::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--warn);z-index:1}
+.scol{min-width:0;background:color-mix(in srgb,var(--ink) 3%,transparent);border-right:1px solid var(--line)}
+/* the name stays in sight while you scroll through a site with many copies */
+.ssite{position:sticky;top:var(--stk,calc(var(--top-h,61px) + 90px));padding:12px 6px 8px 14px;display:grid;gap:5px;align-content:start;min-width:0}
+.ssn{border:0;background:none;padding:0;margin:0;font:inherit;font-size:14px;line-height:1.35;color:var(--strong);text-align:left;cursor:pointer;min-width:0;overflow-wrap:anywhere}
+.ssn b,.ssn .ahandle{font-weight:600;font-size:14px;white-space:normal;overflow-wrap:anywhere}
+.ssn:hover b{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.ssite .stg{display:flex;flex-wrap:wrap;gap:5px;min-width:0}
+.ssite .stg .sig{display:contents}
+.ssite .stg>*,.ssite .stg .tag{max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ssite .stg .tag{display:inline-block}
+.ssite .stg .tag svg{vertical-align:-2px;margin-right:4px}
+.ssite .sbt{display:flex;align-items:center;gap:4px;min-width:0;min-height:28px}
+.ssite .sbt small{flex:1 1 auto;min-width:0;font-size:13px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn.sm.icon.bxdots{flex:none;width:32px;min-height:28px;height:28px;padding:0;background:transparent;border-color:transparent;box-shadow:none;color:var(--muted)}
+.btn.sm.icon.bxdots:hover,.btn.sm.icon.bxdots:focus-visible{background:var(--hover);color:var(--ink)}
+.ghead .bxdots{margin-left:auto}
+.ghead .bxdots+.gfold{margin-left:0}
+.srest{width:100%;min-height:44px;border:0;background:none;color:var(--link);font:inherit;font-size:14px;text-align:left;padding:0 18px;cursor:pointer}
+.srest:hover{background:var(--hover)}
+.sbox.shut .ssite .stg{display:none}
+
+/* short rows (Stolen, Licensed, Removed, and Compact): ••• beside the name, so the column is no taller than one row */
+.cbody:is(.oneline,.dense) .ssite{grid-template-columns:minmax(0,1fr) auto;padding-top:6px;padding-bottom:4px;gap:2px 4px;align-items:start}
+.cbody:is(.oneline,.dense) .ssite .stg{grid-column:1/-1;grid-row:2;flex-wrap:nowrap}
+.cbody:is(.oneline,.dense) .ssite .sbt{grid-column:2;grid-row:1;min-height:0}
+.cbody:is(.oneline,.dense) .ssite .sbt small{display:none}
+.cbody:is(.oneline,.dense) .ssite .bxdots{min-height:28px;height:28px;margin:-4px 0}
+
+/* the copies in a box: one flat list with thin lines, close together */
+.srows{min-width:0}
+html .found-card .sbox .frow.crow{border:0;border-radius:0;margin:0;box-shadow:none;background:transparent}
+html .found-card .srows .frow.crow+.frow.crow,html .found-card .sbox.story .frow.crow+.frow.crow{border-top:1px solid var(--line)}
+html .found-card .sbox .frow.crow:hover{background:var(--hover)}
+html .found-card .sbox .frow.crow:is(.on,.cur){background:color-mix(in srgb,var(--surface) 90%,var(--accent));box-shadow:inset 3px 0 0 var(--accent)}
+.found-card .cbody:not(.oneline) .sbox .frow.crow:not(.calmhdr,.grow){padding-top:5px;padding-bottom:5px;min-height:0}
+.srows>.crow,.sbox.story>.crow{content-visibility:auto;contain-intrinsic-size:auto 101px}   /* (without the row's own padding) */
+.cbody.dense .srows>.crow{contain-intrinsic-size:auto 65px}
+.cbody.oneline .srows>.crow{contain-intrinsic-size:auto 41px}
+
+/* several of your photos on one page: one thin line with the headline, the link and the answers for all */
+.pgline{display:flex;align-items:center;gap:6px 14px;min-width:0;min-height:44px;padding:5px 18px 5px 14px;background:color-mix(in srgb,var(--ink) 3%,transparent)}
+.srows>.crow+.pgline,.srows>.pgline+.pgline,html .found-card .srows .pgline+.frow.crow{border-top:1px solid var(--line)}
+.pgline .pgn{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:32px;border:0;background:none;padding:0;font:inherit;font-size:14px;font-weight:600;color:var(--ink);cursor:pointer;white-space:nowrap}
+.pgline .pgn:hover{text-decoration:underline;text-underline-offset:3px}
+.pgpics{display:flex;gap:4px;flex:none}
+.pgpics img{width:44px;height:32px;object-fit:contain;border-radius:4px}
+.pgt{flex:1 1 0;display:flex;align-items:center;gap:14px;min-width:0}
+.pgt .ttl{flex:0 1 auto;font-size:14px}
+.pgt .curl{flex:0 1 auto;display:flex;min-width:60px;max-width:100%;overflow:hidden}
+.pgt .ttl+.curl{max-width:45%}
+html .pgt .curl,html .pgt .curl span{font-size:14px;font-family:var(--f-body)}
+.pgline .acts{flex:none;display:flex;gap:8px;margin-left:auto}
+.found-card .cbody:not(.oneline) .crow.inpage>.cinfo{grid-template-rows:repeat(3,auto);align-content:center}
+.pname{font-size:14px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:100%}
+@container pg (max-width:999px){.pgline{flex-wrap:wrap}.pgt{flex-basis:100%;order:1}.pgline .acts{margin-left:0}}
+
+/* headline first, the address under it, then your photo's name */
+.ttl{font-size:16px;font-weight:600;color:var(--strong);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:100%}
+.fl{display:flex;flex-direction:column;gap:3px;min-width:0;max-width:100%;overflow:hidden}
+.fl .curl,.l1n>.curl{display:flex;min-width:0;max-width:100%;overflow:hidden}
+html .fl .curl,html .fl .curl span{font-size:14px}
+.fl .altn{align-self:flex-start}
+.fl .l3{margin:0;min-width:0;max-width:100%}
+.found-card .boxed .cinfo{min-width:0;gap:3px}
+.found-card .boxed .l1n{min-width:0}
+/* the words of the row's signs: two lines at most, all of it when you point at them */
+.boxed .crow .l4s{max-width:100%;overflow:hidden}
+
+/* Large: the headline may take two lines */
+.cbody.large .srows .ttl{white-space:normal;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+
+/* Compact: the signs stand after the headline, not on a line of their own */
+@container pg (max-width:1799px){
+  .cbody.dense .boxed .crow:not(.grow)>.cinfo>.l1{display:flex;flex-wrap:nowrap;align-items:center;gap:10px}
+  .cbody.dense .boxed .crow:not(.grow) .l1n{flex:0 1 auto}
+  .cbody.dense .boxed .crow:not(.grow) .l1t{flex:none;display:flex;flex-wrap:nowrap;max-width:60%;overflow:hidden}
+}
+
+@container pg (min-width:1450px){
+  /* one line per copy: headline, address, signs, your photo's name */
+  html .cbody.oneline .boxed .crow:not(.grow)>.cinfo{grid-template-columns:minmax(0,6fr) minmax(0,5fr) minmax(0,4fr)}
+  .cbody.oneline .boxed .crow:not(.grow)>.cinfo>.fl{grid-column:2;grid-row:1;align-self:center}
+}
+
+/* the title line of the list starts after the slim column */
+.crow.calmhdr .hsite{display:none}
+.cbody.boxes .crow.calmhdr{padding-left:calc(var(--sw) + 23px)}
+.cbody.boxes .crow.calmhdr .hsite{display:block;position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:13px;font-weight:600;color:var(--muted)}
+
+/* 7 the answers are plain coloured words until you point at the row */
+.found-card :is(.frow.crow,.pgline):not(:hover,:focus-within) .acts .btn{background:transparent;border-color:transparent;box-shadow:none}
+
+/* laptops: the same page, only slimmer */
+@media (max-width:1799px){
+  .found-card .cbody{--sw:160px}
+  .ssite{padding:7px 4px 6px 12px;gap:3px}
+  .ssn,.ssn b,.ssn .ahandle{font-size:13px;line-height:1.3}
+  .ssite .sbt{min-height:28px}
+  .ssite .sbt small{font-size:12px}
+  .ssite .stg .tag{font-size:12px;padding:1px 7px}
+  .cbody.boxes .crow.calmhdr .hsite{left:12px}
+  .boxed .crow .mwhy{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+@media (min-width:1450px) and (max-width:1799px){
+  /* your photo's name stands beside the address */
+  .fl{flex-direction:row;align-items:baseline;gap:14px}
+  .fl .curl{flex:0 1 auto}
+  .fl .l3{flex:0 0 auto;max-width:45%}
+}
+/* narrow pages: the name goes on top of its copies */
+@container pg (max-width:999px){
+  .sbox{grid-template-columns:minmax(0,1fr)}
+  .scol{border-right:0;border-bottom:1px solid var(--line)}
+  .ssite{position:static;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:6px 8px 6px 14px}
+  .ssite .sbt{margin-left:auto}
+  .cbody.boxes .crow.calmhdr{padding-left:18px}
+  .cbody.boxes .crow.calmhdr .hsite{display:none}
+  .fwg{grid-template-columns:minmax(0,1fr);gap:14px}
+  .fwc+.fwc{border-left:0;border-top:1px solid var(--line);padding-top:14px}
+}
+
+/* the ••• menus */
+#rowMenu .mstolen{color:var(--bad)}
+#rowMenu .mlicensed{color:var(--ok)}

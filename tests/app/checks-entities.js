@@ -118,9 +118,10 @@ const PAGES = {
   const tx = await page.evaluate(() => document.body.innerText);
   if (process.env.DBG) { console.log(await page.evaluate(id => { const e = document.querySelector('.frow[data-v="' + CSS.escape(id) + '"]'); return e ? e.outerHTML.slice(0, 1500) : 'no row'; }, cc.id)); }
   ok(/Company: Harborline Media Group LLC/.test(tx), 'the copy\'s row has a Company: tag');
-  const qf = await page.$('.qf[data-v="co"]');
+  await page.click('.fltb'); await page.waitForTimeout(500);
+  const qf = await page.$('.fwin .frw:has([data-v="co"])');
   ok(!!qf && /Company named\s*1/.test(await qf.innerText()), 'a Company named quick filter counts it');
-  if (qf) { await qf.click(); await page.waitForTimeout(1500); }
+  if (qf) { await page.click('.fwin [data-v="co"]'); await page.waitForTimeout(1500); }
   const rows = await page.evaluate(() => [...document.querySelectorAll('.frow')].filter(e => e.offsetParent && /Company:/.test(e.innerText)).length);
   ok(rows >= 1 && /Company named/.test(await page.evaluate(() => document.body.innerText)), 'the filter shows the copy with a company');
 

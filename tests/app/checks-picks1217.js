@@ -23,7 +23,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   });
   const nums = () => page.evaluate(async () => {
     const a = document.querySelector('a.nav[href="#found"]'), tab = document.querySelector('.bigtabs button[data-v="web"] .n');
-    return { badge: +[...a.querySelectorAll('span')].pop().textContent.replace(/\D/g, ''), tab: +tab.textContent.replace(/\D/g, ''), count: await FC.countNew(), rows: FCD.copies.filter(c => c.status === 'new' && !isSoc(c) && visible(c) && !ruleHidden(c) && !tagOut(c)).length, line: (document.querySelector('.htline') || {}).textContent || '' };
+    return { badge: +[...a.querySelectorAll('span')].pop().textContent.replace(/\D/g, ''), tab: +tab.textContent.replace(/\D/g, ''), count: await FC.countNew(), rows: FCD.copies.filter(c => c.status === 'new' && !isSoc(c) && visible(c) && !ruleHidden(c) && !tagOut(c)).length, line: (document.querySelector('.outrow[data-k="tags"]') || {}).textContent || '' };
   });
   const open = async () => { await page.goto(url('app.html#found')); await page.reload(); await page.waitForTimeout(2500); };
 
@@ -33,7 +33,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.evaluate(() => chrome.storage.local.set({ fcHideTags: { keep: true, web: ['Embed'], social: [] } }));
   await open(); await page.waitForTimeout(1200);
   const hid = await nums();
-  const n = +(hid.line.match(/Hiding ([\d,]+)/) || [0, '0'])[1].replace(/,/g, '');
+  const n = +(hid.line.match(/([\d,]+)/) || [0, '0'])[1].replace(/,/g, '');
   ok(n > 0 && hid.rows === before.rows - n, 'hiding Embed takes ' + n + ' copies off the list');
   ok(hid.tab === hid.rows, 'the Websites tab counts what the list shows (' + hid.tab + ', was ' + before.tab + ')');
   ok(hid.count === before.count - n, 'FC.countNew (pop-up, Home, tab icon) leaves them out too (' + hid.count + ', was ' + before.count + ')');
@@ -42,7 +42,8 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.evaluate(() => chrome.storage.local.set({ fcHideTags: { keep: true, web: ['Photo of a screen'], social: [] } }));
   await open(); await page.waitForTimeout(1200);
   const none = await nums();
-  ok(!none.line && await page.locator('.htw summary.chosen').count() === 1, 'a ticked tag that hides nothing: no "Hiding 0 copies" line, the button still shows it');
+  await page.click('.fltb'); await page.waitForTimeout(400);
+  ok(!none.line && /Other tags\s*1 left out/.test(await page.textContent('.fwin')), 'a ticked tag that hides nothing: no line about it, the Filter window still shows it');
   ok(none.count === before.count && none.badge === none.count, 'and every New copy counts again (' + none.count + ')');
   await page.evaluate(() => chrome.storage.local.remove('fcHideTags'));
 

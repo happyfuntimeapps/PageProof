@@ -22,7 +22,8 @@ const alpha = c => { const m = /rgba?\(([^)]+)\)/.exec(c || ''); if (!m) return 
   const looks = await page.evaluate(() => {
     const bg = s => { const e = document.querySelector(s); return e ? getComputedStyle(e).backgroundColor : null; };
     window.scrollTo(0, 900);
-    return { top: bg('.top'), row: bg('.frow.crow'), hdr: bg('.crow.calmhdr'), body: getComputedStyle(document.body).backgroundImage.includes('radial-gradient'),
+    return { top: bg('.top'), row: bg('.sbox'),   /* (since 2026-12-23 the solid part is the site's box around its rows) */
+      hdr: bg('.crow.calmhdr'), body: getComputedStyle(document.body).backgroundImage.includes('radial-gradient'),
       backdrop: [...document.querySelectorAll('*')].filter(e => { const b = getComputedStyle(e).backdropFilter; return b && b !== 'none'; }).length };
   });
   ok(looks.body, 'the page sits on the wallpaper');
@@ -41,8 +42,8 @@ const alpha = c => { const m = /rgba?\(([^)]+)\)/.exec(c || ''); if (!m) return 
   await page.evaluate(() => chrome.storage.local.set({ ppGlass: 'full' })); await page.waitForTimeout(400);
   c = await cls(); ok(c.glass && c.blur && c.lv === 'full', 'Full turns the blur on at once (' + JSON.stringify(c) + ')');
   await page.goto(url('app.html#found')); await page.waitForTimeout(3000);
-  await page.locator('details[data-dd="fView"] summary').first().click(); await page.waitForTimeout(300);
-  const menu = await page.evaluate(() => { const m = document.querySelector('details[data-dd="fView"][open] .ddm'); return m ? getComputedStyle(m).backdropFilter : 'none'; });
+  await page.locator('details[data-dd="view"] summary').first().click(); await page.waitForTimeout(300);
+  const menu = await page.evaluate(() => { const m = document.querySelector('details[data-dd="view"][open] .ddm'); return m ? getComputedStyle(m).backdropFilter : 'none'; });
   ok(/blur/.test(menu), 'Full: an open dropdown is frosted (' + menu + ')');
   const cardBlur = await page.evaluate(() => [...document.querySelectorAll('.card,.hcard,.frow.crow')].filter(e => getComputedStyle(e).backdropFilter !== 'none').length);
   ok(cardBlur === 0, 'Full: cards and rows never blur (' + cardBlur + ')');

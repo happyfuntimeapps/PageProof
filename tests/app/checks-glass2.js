@@ -30,7 +30,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(200);
 
   // 33 open a copy: the window eases in once, the rail steps aside
-  await page.locator('.frow[data-act="openrow"]').nth(1).click({ position: { x: 600, y: 20 } }); await page.waitForTimeout(150);
+  await page.locator('.frow[data-act="openrow"]').nth(1).locator('.cpair').click(); await page.waitForTimeout(150);
   const open = await page.evaluate(() => ({ enter: !!document.querySelector('#drawer.gl-enter'),
     rail: getComputedStyle(document.getElementById('glRail')).display }));
   ok(!open.enter, 'with Windows animations off the panel does not slide');
@@ -98,7 +98,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // 33 with animations allowed, the panel slides in the first time only
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await go('found');
-  await page.locator('.frow[data-act="openrow"]').nth(1).click({ position: { x: 600, y: 20 } }); await page.waitForTimeout(120);
+  await page.locator('.frow[data-act="openrow"]').nth(1).locator('.cpair').click(); await page.waitForTimeout(120);
   const e1 = await page.evaluate(() => !!document.querySelector('#drawer.gl-enter'));
   await page.waitForTimeout(600);
   await page.click('#drawer [data-act="dstep"][data-v="1"]'); await page.waitForTimeout(120);

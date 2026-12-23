@@ -38,7 +38,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
 
   // ---- Copies found: rows
   await go('found'); await shot('found');
-  const f0 = await page.evaluate(() => ({ tab: state.fFilter, rows: document.querySelectorAll('.frow.crow').length, links: document.querySelectorAll('.crow a.curl[href^="https://"]').length, btns: document.querySelectorAll('.crow [data-act="rowans"]').length, more: document.querySelectorAll('.morerow').length }));
+  const f0 = await page.evaluate(() => ({ tab: state.fFilter, rows: document.querySelectorAll('.frow.crow').length, links: document.querySelectorAll('.crow a.curl[href^="https://"]').length, btns: document.querySelectorAll('.crow [data-act="rowans"]').length, boxes: document.querySelectorAll('.sbox').length }));
   console.log(JSON.stringify(f0));
   ok(f0.tab === 'New' && f0.rows > 0 && f0.links === f0.rows && f0.btns >= f0.rows * 3, 'Copies found opens on New; each row has its link and answer buttons');
   // a row answer, no panel needed
@@ -73,26 +73,27 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   // ---- filters
   const cnt = () => page.evaluate(() => LIST.length);
   const all = await cnt();
-  await page.click('[data-act="qtoggle"][data-v="sus"]'); await page.waitForTimeout(500);
+  await page.click('.fltb'); await page.waitForTimeout(400);
+  await page.click('.fwin [data-act="qtoggle"][data-v="sus"]'); await page.waitForTimeout(500);
   const sus = await page.evaluate(() => ({ n: LIST.length, okAll: LIST.every(id => FCD.copies.find(c => c.id === id).risk.level === 'sus') }));
-  ok(sus.n > 0 && sus.n < all && sus.okAll, 'Quick filter "Suspicious sites" shows only those (' + sus.n + ' of ' + all + ')');
+  ok(sus.n > 0 && sus.n < all && sus.okAll, 'Filter › Show only › Suspicious sites shows only those (' + sus.n + ' of ' + all + ')');
   await shot('found-chip');
-  await page.click('[data-act="qtoggle"][data-v="sus"]'); await page.waitForTimeout(400);
-  ok(await cnt() === all, 'Clicking the chip again takes the filter off');
-  await page.evaluate(() => { state.showFilters = true; return render(true); }); await page.waitForTimeout(400);   // calm look: Found and Match live in Filters
+  await page.click('.fwin [data-act="qtoggle"][data-v="sus"]'); await page.waitForTimeout(400);
+  ok(await cnt() === all, 'Clicking it again takes the filter off');
   for (const [k, v, test, name] of [
     ['fWhen', 'week', `c => Date.now() - new Date(c.firstSeen) < 7 * 864e5 + 6e4`, 'Found: this week'],
     ['fMatch', 'exact', `c => matchKind(c) === 'exact'`, 'Match: Exact'],
   ]) {
-    await page.click(`[data-dd="${k}"] > summary`); await page.click(`[data-act="fset"][data-v="${k}|${v}"]`); await page.waitForTimeout(500);
+    await page.selectOption(`.fwin select[data-v="${k}"]`, v); await page.waitForTimeout(500);
     const r = await page.evaluate(t => ({ n: LIST.length, good: LIST.every(id => (0, eval)('(' + t + ')')(FCD.copies.find(c => c.id === id))) }), test).catch(async () => page.evaluate(() => ({ n: LIST.length, good: null })));
     ok(r.n > 0 && r.n < all && r.good !== false, name + ' narrows the list (' + r.n + ')');
     await page.evaluate(k => { state[k] = 'any'; render(true); }, k); await page.waitForTimeout(400);
   }
+  await page.keyboard.press('Escape');
   for (const g of ['photo', 'site', 'owner', 'list', 'client']) {
     const has = await page.evaluate(g => !!document.querySelector(`[data-act="fset"][data-v="fView|${g}"]`), g);
     if (!has) continue;
-    await page.click('[data-dd="fView"] > summary'); await page.click(`[data-act="fset"][data-v="fView|${g}"]`); await page.waitForTimeout(600);
+    await page.click('[data-dd="view"] > summary'); await page.click(`[data-act="fset"][data-v="fView|${g}"]`); await page.waitForTimeout(600);
     const r = await page.evaluate(() => ({ heads: document.querySelectorAll('.ghead:not(.weakhead)').length, rows: document.querySelectorAll('.crow').length }));
     ok(r.rows > 0 && (g === 'list' ? r.heads === 0 : r.heads > 0), 'Group by ' + g + ': ' + r.heads + ' groups, ' + r.rows + ' rows');
     if (g === 'photo') await shot('found-by-photo');
@@ -112,17 +113,16 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     for (const [i, n] of news.entries()) { const r = await FC.DB.get('copies', n.id); r.site = 'bigblog.example'; r.country = ''; r.match = 'same'; r.pct = 92; r.url = 'https://bigblog.example/post/' + i; r.key = 'bigblog.example/post/' + i; await FC.DB.put('copies', r); }
     FCD = null; await loadFC(); state.open = ''; state.exp = []; state.fView = 'list'; state.fq = 'bigblog.example'; state.fFilter = 'New'; render(true);
     await new Promise(r => setTimeout(r, 700));
-    return { ids: news.map(n => n.id), rows: news.filter(n => document.querySelector('.crow[data-v="' + CSS.escape(n.id) + '"]')).length, more: (document.querySelector('.morerow') || {}).textContent || '' };
+    return { ids: news.map(n => n.id), rows: news.filter(n => document.querySelector('.crow[data-v="' + CSS.escape(n.id) + '"]')).length, more: (document.querySelector('.sbox .scol') || {}).textContent || '' };
   });
   console.log(JSON.stringify({ rows: fold.rows, more: fold.more.slice(0, 80) }));
-  // Ben (2026-12-01): normal matches never fold by themselves; the bar folds them on a click.
-  ok(fold.rows === 6 && /Fold the copies from bigblog/i.test(fold.more), 'Six copies on one site all show, with one bar to fold or answer them');
-  // Ben (2026-12-02): the bar is the group's header, above its copies, not under them.
-  ok(await page.evaluate(ids => { const bar = document.querySelector('.morerow'), rows = ids.map(id => document.querySelector('.crow[data-v="' + CSS.escape(id) + '"]')).filter(Boolean); return !!bar && rows.length > 0 && rows.every(r => bar.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING); }, fold.ids), 'The site bar (Fold, All stolen, All licensed, Remove all) sits above its copies');
-  const fc = await page.evaluate(async ids => { const n = () => ids.filter(id => document.querySelector('.crow[data-v="' + CSS.escape(id) + '"]')).length; document.querySelector('.morerow').click(); await new Promise(r => setTimeout(r, 500)); const a = n(), t = document.querySelector('.morerow').textContent; document.querySelector('.morerow').click(); await new Promise(r => setTimeout(r, 500)); return a + ' / ' + t.replace(/[\s▸]+/g, ' ').trim().slice(0, 40) + ' / ' + n(); }, fold.ids);
-  ok(/^1 \/ Show 5 more from bigblog.* \/ 6$/.test(fc), 'A click on the bar folds them to one row, a second click opens them again (' + fc + ')');
+  // Ben (2026-12-01): normal matches never fold by themselves; a click on the site's name folds them.
+  ok(fold.rows === 6 && /bigblog\.example\s*6 copies/i.test(fold.more), 'Six copies on one site all show in one box, with its name once');
+  ok(await page.evaluate(ids => { const box = document.querySelector('.sbox'); return !!box.querySelector('[data-act="boxmenu"]') && ids.every(id => box.querySelector('.crow[data-v="' + CSS.escape(id) + '"]')); }, fold.ids), 'The box has one ••• button for the whole site');
+  const fc = await page.evaluate(async ids => { const n = () => ids.filter(id => document.querySelector('.crow[data-v="' + CSS.escape(id) + '"]')).length; document.querySelector('.sbox .ssn').click(); await new Promise(r => setTimeout(r, 500)); const a = n(), t = document.querySelector('.sbox .srest').textContent; document.querySelector('.sbox .srest').click(); await new Promise(r => setTimeout(r, 500)); return a + ' / ' + t.trim() + ' / ' + n(); }, fold.ids);
+  ok(fc === '0 / Folded. Show the 6 copies / 6', 'A click on the name folds the box, a second click opens it again (' + fc + ')');
   await shot('found-fold');
-  await page.click('.morerow [data-act="siteall"][data-v^="stolen"]'); await page.waitForTimeout(1200);
+  await page.click('.sbox [data-act="boxmenu"]'); await page.waitForTimeout(300); await page.click('#rowMenu .mstolen'); await page.waitForTimeout(1200);
   const fs = await page.evaluate(async ids => (await Promise.all(ids.map(i => FC.DB.get('copies', i)))).map(c => c.status), fold.ids);
   ok(fs.every(s => s === 'stolen'), 'One click answers every copy from that site (' + fs.filter(s => s === 'stolen').length + ' of 6)');
   await page.keyboard.press('u'); await page.waitForTimeout(1000);
@@ -132,12 +132,12 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   // ---- top search box
   await page.evaluate(() => { state.fq = ''; render(true); });
   await page.fill('#ppSearch', 'bigblog'); await page.waitForTimeout(800);
-  ok(await page.evaluate(() => LIST.length >= 1 && LIST.every(id => FCD.copies.find(c => c.id === id).site === 'bigblog.example') && /Fold the copies from bigblog/.test(document.querySelector('.morerow').textContent)), 'The search box at the top finds copies by site');
+  ok(await page.evaluate(() => LIST.length >= 1 && LIST.every(id => FCD.copies.find(c => c.id === id).site === 'bigblog.example') && /bigblog\.example/.test(document.querySelector('.sbox .ssn').textContent)), 'The search box at the top finds copies by site');
   await page.fill('#ppSearch', ''); await page.waitForTimeout(600);
   // ---- group by site: each site gets its strip
   await page.evaluate(() => { state.fView = 'site'; state.fFilter = 'New'; render(true); }); await page.waitForTimeout(700);
-  const strip = await page.evaluate(() => ({ n: document.querySelectorAll('.ghead .strip').length, txt: (document.querySelector('.ghead .strip') || {}).textContent || '', btn: !!document.querySelector('.ghead [data-act="stripok"]') }));
-  ok(strip.n > 0 && strip.btn, 'Group by site: each site has its strip with Approve site (' + strip.txt.replace(/\s+/g, ' ').slice(0, 70) + ')');
+  const strip = await page.evaluate(() => ({ n: document.querySelectorAll('.ghead .strip').length, txt: (document.querySelector('.ghead .strip') || {}).textContent || '', btn: !!document.querySelector('.ghead [data-act="boxmenu"]') }));
+  ok(strip.n > 0 && strip.btn, 'Group by site: each site has its strip with its ••• button (' + strip.txt.replace(/\s+/g, ' ').slice(0, 70) + ')');
   // Ben (2026-12-01): a site with many copies starts open too; a click folds it.
   const sf = await page.evaluate(async () => { const h = () => document.querySelector('.ghead.fold[data-v="s:bigblog.example"]'); const before = h() && h().getAttribute('aria-expanded'); ACTS.gtoggle('s:bigblog.example'); await new Promise(r => setTimeout(r, 400)); const after = h() && h().getAttribute('aria-expanded'); ACTS.gtoggle('s:bigblog.example'); await new Promise(r => setTimeout(r, 400)); return before + '/' + after; });
   ok(sf === 'true/false', 'Group by site: a big site starts open and folds on a click (' + sf + ')');

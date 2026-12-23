@@ -40,7 +40,7 @@ const TAB_START = { web: { fView: 'client' }, social: { fView: 'account' } };
 function switchTab(t) {
   if (t === state.fTab) return;
   state.tabSaved[state.fTab] = Object.fromEntries(TAB_KEYS.map(k => [k, Array.isArray(state[k]) ? state[k].slice() : state[k]]));
-  const base = { fFilter: 'New', fq: '', fWhen: 'any', fMatch: 'any', fYear: 'Any', fQuarter: 'Any', fPhoto: '', fSort: 'act', fClient: 'Any', fUse: 'Any', fRisk: 'Any', fCredit: 'Any', fShop: false, fCo: false, fRepeat: false, fKnown: '', fOwner: '', fFresh: false, fPlat: 'Any', fAcct: '', more: 250, exp: [], sView: 'copies', fVer: 'Any', fFol: 'Any', fType: 'Any', fCountry: 'Any' };
+  const base = { fFilter: 'New', fq: '', fWhen: 'any', fMatch: 'any', fYear: 'Any', fQuarter: 'Any', fPhoto: '', fSort: 'norm', fClient: 'Any', fUse: 'Any', fRisk: 'Any', fCredit: 'Any', fShop: false, fCo: false, fRepeat: false, fKnown: '', fOwner: '', fFresh: false, fPlat: 'Any', fAcct: '', more: 250, exp: [], sView: 'copies', fVer: 'Any', fFol: 'Any', fType: 'Any', fCountry: 'Any' };
   Object.assign(state, base, TAB_START[t], state.tabSaved[t] || {});
   state.fTab = t; state.open = ''; state.picked = [];
 }
@@ -419,29 +419,6 @@ function passAcct(c) {
 // Show reposts and shares and Show personal accounts ticks. The Social media tab number and the
 // Quick filter numbers leave them out, so a number never counts copies you can't see.
 const ruleHidden = c => !!c && isSoc(c) && ((!state.fGov && state.fType !== 'Government' && typeOf(c) === 'Government') || (!state.fRepost && !!c.rp && c.rp.state === 'repost' && !c.backIn && state.fFilter !== 'Set aside') || (!state.fPerson && state.fType !== 'Person' && typeOf(c) === 'Person' && c.status !== 'stolen'));
-// passAcct, leaving one filter out (for the numbers in its own menu).
-function passAcctBut(c, k) { const was = state[k]; state[k] = 'Any'; try { return passAcct(c); } finally { state[k] = was; } }
-function acctFilterLine(dd, xsAll) {
-  // 4.32: xsAll includes hidden reposts (for their count); the other filters count only what shows.
-  const xs = state.fRepost ? xsAll : xsAll.filter(c => !(c.rp && c.rp.state === 'repost'));
-  const n = (k, test) => xs.filter(c => passAcctBut(c, k) && test(c)).length;
-  // 2026-12 (Ben: "Person 0" next to "Show personal accounts (20 hidden)"): each type counts the
-  // copies you would see after picking it, so Person and Government count their hidden ones too.
-  const nType = t => xs.filter(c => { const was = state.fType; state.fType = t; try { return passAcct(c); } finally { state.fType = was; } }).length;
-  const countries = [...new Set(xs.map(countryOfAcct).filter(x => x !== 'nk'))].sort();
-  // Only accounts the reader will really read (a copy still waiting for an answer); answered and
-  // removed ones are read when you open a copy, so they don't count as "still being read".
-  const busy = FCD && FCD.accts ? [...FCD.accts.values()].filter(e => e.copies.some(x => x.status === 'new') && !(FCD.acctInfo || {})[e.key]).length : 0;
-  return `<div class="acctfilters" aria-label="Account filters">
-    ${dd('fVer', 'Verified', [['Any', 'Any'], ['real', 'Really verified (not bought)', n('fVer', c => REAL_V.includes(verOf(c))) + ' copies'], ['paid', 'Paid check (X blue, Meta Verified)', n('fVer', c => verOf(c) === 'paid') + ''], ['gold', 'Organisation (X gold check)', n('fVer', c => verOf(c) === 'gold') + ''], ['grey', 'Government (grey check)', n('fVer', c => verOf(c) === 'grey') + ''], ['meta', 'Instagram/Facebook check', n('fVer', c => verOf(c) === 'meta') + ''], ['yes', 'Verified by the site', n('fVer', c => verOf(c) === 'yes') + ''], ['no', 'No check', n('fVer', c => verOf(c) === 'no') + ''], ['nk', 'Not known', n('fVer', c => verOf(c) === 'nk') + '']], state.fVer, false, 'Any')}
-    ${dd('fFol', 'Followers', [['Any', 'Any'], ...PP_SOCIAL.FOL_BANDS.map(([, , l], i) => [String(i), l, n('fFol', c => PP_SOCIAL.folBand(folOf(c)) === String(i)) + '']), ['nk', 'Not known', n('fFol', c => folOf(c) == null) + '']], state.fFol, false, 'Any')}
-    ${dd('fType', 'Account type', [['Any', 'Any'], ...TYPES.map(t => [t, t, nType(t) + '']), ['nk', 'Not known', n('fType', c => typeOf(c) === 'nk') + '']], state.fType, false, 'Any')}
-    ${dd('fCountry', 'Country', [['Any', 'Any'], ...countries.map(t => [t, t, n('fCountry', c => countryOfAcct(c) === t) + '']), ['nk', 'Not known', n('fCountry', c => countryOfAcct(c) === 'nk') + '']], state.fCountry, false, 'Any')}
-    ${(() => { const g = xs.filter(c => typeOf(c) === 'Government').length; return state.fType === 'Government' ? '' : `<label class="chip" style="cursor:pointer;gap:6px" title="People and offices in government, and anyone running for office. Hidden unless you tick this."><input type="checkbox" data-act="fgov" ${state.fGov ? 'checked' : ''}> Show government${g ? ` <span class="faint">(${g} ${state.fGov ? 'shown' : 'hidden'})</span>` : ''}</label>`; })()}
-    ${(() => { const r = xsAll.filter(c => c.rp && c.rp.state === 'repost').length; return `<label class="chip" style="cursor:pointer;gap:6px" title="Posts that only share, repost or quote someone else's post. The original poster is the lead. Hidden unless you tick this."><input type="checkbox" data-act="frepost" ${state.fRepost ? 'checked' : ''}> Show reposts and shares${r ? ` <span class="faint">(${r} ${state.fRepost ? 'shown' : 'hidden'})</span>` : ''}</label>`; })()}
-    ${(() => { const g = xs.filter(c => typeOf(c) === 'Person' && c.status !== 'stolen').length; return state.fType === 'Person' ? '' : `<label class="chip" style="cursor:pointer;gap:6px" title="Someone's own account: just a person's name, with no company, website or contact details (a Facebook profile with friends, a LinkedIn /in/ profile). Hidden unless you tick this."><input type="checkbox" data-act="fperson" ${state.fPerson ? 'checked' : ''}> Show personal accounts${g ? ` <span class="faint">(${g} ${state.fPerson ? 'shown' : 'hidden'})</span>` : ''}</label>`; })()}
-    ${busy ? `<span class="faint" style="font-size:13px">${plural(busy, 'account')} still being read</span>` : ''}</div>`;
-}
 // The little badges on a row: check mark, followers, type, company.
 function acctBadges(c) {
   const k = kindOfC(c);
@@ -449,7 +426,7 @@ function acctBadges(c) {
   if ((!i0 || !i0.ok) && !k) return '';
   const i = { ...(i0 && i0.ok ? i0 : { signs: [] }), type: k ? k.type : '', typeSure: k ? k.sure : '', gov: k && k.type === 'Government' ? k.why : (i0 || {}).gov };
   const vk = verOf(c), v = vBadge(vk);
-  const t = i.type && !(i.type === 'Organisation' && vk === 'gold') && !(i.type === 'Government' && vk === 'grey') ? `<span class="atype${i.type === 'Business' || i.type === 'Organisation' ? ' biz' : i.type === 'Government' ? ' gov' : ''}${i.typeSure === 'guess' ? ' guess' : ''}" title="${esc(i.type === 'Government' && i.gov ? 'Government, going by ' + i.gov + '. Hidden unless Show government is on.' : i.type === 'Person' ? 'A person\'s own account, going by ' + (k && k.why || 'the profile') + '. Hidden unless Show personal accounts is on.' : i.typeSure === 'you' ? 'Set by hand' : i.typeSure === 'guess' ? 'A guess from: ' + (i.signs || []).join(', ') : 'Read from the profile' + (i.category ? ': ' + i.category : ''))}">${esc(i.type)}${i.typeSure === 'guess' ? ' (guess)' : ''}</span>` : '';
+  const t = i.type && !(i.type === 'Organisation' && vk === 'gold') && !(i.type === 'Government' && vk === 'grey') ? `<span class="atype${i.type === 'Business' || i.type === 'Organisation' ? ' biz' : i.type === 'Government' ? ' gov' : ''}${i.typeSure === 'guess' ? ' guess' : ''}" title="${esc(i.type === 'Government' && i.gov ? 'Government, going by ' + i.gov + '. Left out until Filter shows Government accounts.' : i.type === 'Person' ? 'A person\'s own account, going by ' + (k && k.why || 'the profile') + '. Left out until Filter shows Personal accounts.' : i.typeSure === 'you' ? 'Set by hand' : i.typeSure === 'guess' ? 'A guess from: ' + (i.signs || []).join(', ') : 'Read from the profile' + (i.category ? ': ' + i.category : ''))}">${esc(i.type)}${i.typeSure === 'guess' ? ' (guess)' : ''}</span>` : '';
   const f = i.followers != null ? `<span class="afol num" title="${esc(i.followers.toLocaleString() + ' ' + i.fw + ' on ' + shortDate(i.at))}">${PP_SOCIAL.shortNum(i.followers)} ${esc(i.fw)}</span>` : '';
   const co = i.company ? `<span class="tag ok" title="${esc(i.company)}: named on the account${/facebook/.test(c.site || '') ? ' or its Facebook Page transparency' : ''}">Company: ${esc(i.company.length > 42 ? i.company.slice(0, 40) + '…' : i.company)}</span>` : '';
   return v + t + f + co;
@@ -603,13 +580,14 @@ function readPostInTab() {
 
 // ---------------------------------------------------------------- pieces for the list and panel
 // The row's first line on the Social media tab: the account leads.
-function socLine(c) {
+// inBox: the account's name, badges and history stand once beside its rows (ui/fc-boxes.js).
+function socLine(c, inBox) {
   const a = c.acct;
   const tags = `${c.status !== 'new' && !oneLine() ? tagFor(c) : ''}${typeof clRowTag === 'function' ? clRowTag(c) : ''}${typeof limTag === 'function' ? limTag(c) : ''}${rpTags(c)}${typeof ppFrameTag === 'function' ? ppFrameTag(c) : ''}
-    ${a && c.repeat && c.status === 'new' ? `<span class="tag bad" title="You marked this account stolen before">Marked stolen ${c.repeat === 1 ? 'once' : c.repeat + ' times'} before</span>` : ''}
-    ${a ? acctBadges(c) : ''}
-    ${!a ? `<button class="btn sm ghost setacct" data-act="openacct" data-v="${esc(c.id)}">Set account</button>` : a.sure === 'likely' ? '<span class="tag warn" title="Read from the page\'s text. Check it once.">Account: likely</span>' : ''}${sigIcons(c)}${typeof rmTag === 'function' ? rmTag(c) : ''}`.trim();
-  return `<div class="l1 soc${tags ? '' : ' notag'}"><span class="l1n">${platBadge(c)}${a ? acctHtml(a) : '<b class="nofind">Account not found yet</b>'}<span class="pkind">${esc(postWord(c))}</span></span><span class="l1t">${tags}</span></div>`;
+    ${!inBox && a && c.repeat && c.status === 'new' ? `<span class="tag bad" title="You marked this account stolen before">Marked stolen ${c.repeat === 1 ? 'once' : c.repeat + ' times'} before</span>` : ''}
+    ${a && !inBox ? acctBadges(c) : ''}
+    ${!a ? inBox ? '' : `<button class="btn sm ghost setacct" data-act="openacct" data-v="${esc(c.id)}">Set account</button>` : a.sure === 'likely' ? '<span class="tag warn" title="Read from the page\'s text. Check it once.">Account: likely</span>' : ''}${sigIcons(c)}${typeof rmTag === 'function' ? rmTag(c) : ''}`.trim();
+  return `<div class="l1 soc${tags ? '' : ' notag'}"><span class="l1n">${inBox ? newSince(c) : `${platBadge(c)}${a ? acctHtml(a) : '<b class="nofind">Account not found yet</b>'}`}<span class="pkind">${esc(postWord(c))}</span></span><span class="l1t">${tags}</span></div>`;
 }
 // Websites tab: a website showing an embedded social post names the account.
 const embedTag = c => c.pf && Array.isArray(c.pf.embeds) && c.pf.embeds.length ? `<span class="tag grey" title="${esc(c.pf.embeds.map(e => e.handle).join(', '))}">Embedded post by ${esc(c.pf.embeds[0].handle)}${c.pf.embeds.length > 1 ? ' +' + (c.pf.embeds.length - 1) : ''}</span>` : '';
@@ -838,18 +816,6 @@ Object.assign(ACTS, {
     FCD_STALE = true; toastUndo(kind === 'social' ? site + ' is a social site now. Its copies are on the Social media tab.' : site + ' stays a website.'); render(true);
   },
 });
-
-// The platform chips above the Social media list: one per platform, with how many it would show.
-function passMainNoPlat(c) { const was = state.fPlat; state.fPlat = 'Any'; try { return passMain(c); } finally { state.fPlat = was; } }
-function platChips(xs) {
-  const n = new Map();
-  for (const c of xs) { const p = platOf(c); const e = n.get(p.key) || { p, n: 0, site: c.site }; e.n++; n.set(p.key, e); }
-  const list = [...n.values()].sort((a, b) => b.n - a.n);
-  if (!list.length) return '';
-  return `<div class="platchips" role="group" aria-label="Platforms"><button class="pchip${state.fPlat === 'Any' ? ' on' : ''}" data-act="fplat" data-v="Any" aria-pressed="${state.fPlat === 'Any'}">All platforms <i class="num">${xs.length}</i></button>
-    ${list.map(e => `<button class="pchip${state.fPlat === e.p.key ? ' on' : ''}" data-act="fplat" data-v="${esc(e.p.key)}" aria-pressed="${state.fPlat === e.p.key}">${platBadge({ site: e.site }, 18)}${esc(e.p.name)} <i class="num">${e.n}</i></button>`).join('')}</div>`;
-}
-function passMainNoAcct(c) { const k = ['fVer', 'fFol', 'fType', 'fCountry', 'fRepost'], was = k.map(x => state[x]), g = [state.fGov, state.fPerson]; k.forEach(x => { state[x] = x === 'fRepost' ? true : 'Any'; }); state.fGov = true; state.fPerson = true; try { return passMain(c); } finally { k.forEach((x, i) => { state[x] = was[i]; }); [state.fGov, state.fPerson] = g; } }
 
 // ---------------------------------------------------------------- reposts and shares (4.32)
 // A copy found on an account page is checked in your browser: PageProof finds the exact post, and

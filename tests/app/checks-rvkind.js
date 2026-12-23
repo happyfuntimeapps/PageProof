@@ -30,10 +30,11 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(await soc() === false, 'Websites: only website copies');
   await page.reload(); await page.waitForTimeout(1500);
   ok(/Websites/.test(await page.textContent('.rvkind .on')), 'Choice remembered after reopening');
-  // From the Copies found Social media tab, One at a time starts on Social media.
+  // From an address that names Social media, One at a time starts on Social media.
+  // (Its button there is gone since 2026-12-23, Ben: the copy details pop-up takes its place. The address still works.)
   await page.goto(url('app.html#found')); await page.waitForTimeout(1200);
   await page.locator('[data-act="ftab"][data-v="social"]').click(); await page.waitForTimeout(800);
-  await page.locator('a[href^="#review?kind"]').first().click(); await page.waitForTimeout(1500);
-  ok(/Social media/.test(await page.textContent('.rvkind .on')) && await soc() === true, 'One at a time from the Social media tab starts on Social media');
+  await page.goto(url('app.html#review?kind=social')); await page.waitForTimeout(1500);
+  ok(/Social media/.test(await page.textContent('.rvkind .on')) && await soc() === true, 'One at a time opened for Social media starts on Social media');
   await ctx.close(); console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);
 })();

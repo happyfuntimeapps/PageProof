@@ -44,22 +44,32 @@ const PP_GLASS = (() => {
   ACTS.glclient = () => { state.fClient = 'Any'; render(true); };
 
   // ------------------------------------------------------------ 28 the jump rail on All copies
-  let railT = 0, railRaf = 0;
+  // 2026-12-23 (Ben): the bar is exactly as tall as the part of the list on the screen (from the column
+  // names, or the top bar once you scroll, to the end of the list), stands clear of it, and its marks
+  // and blue part are places in the list, not in the whole page.
+  let railT = 0, railRaf = 0, railH = 0;
+  const railList = () => view.querySelector('.found-card .cbody');
   function rail() {
     let r = document.getElementById('glRail');
     const heads = state.shown === 'found' && route() === 'found' && state.fView === 'client' ? [...view.querySelectorAll('.ghead.chead')] : [];
     const H = heads.length < 3 ? 0 : document.documentElement.scrollHeight;
-    if (heads.length < 3 || H < innerHeight * 2.5) { if (r) r.remove(); return; }
+    const list = railList();
+    if (heads.length < 3 || H < innerHeight * 2.5 || !list) { if (r) r.remove(); document.body.classList.remove('has-rail'); return; }
+    document.body.classList.add('has-rail');
     if (!r) {
       r = document.createElement('nav'); r.id = 'glRail'; r.className = 'gl-rail'; r.setAttribute('aria-label', 'Jump to a client');
       r.innerHTML = '<i class="glr-thumb" aria-hidden="true"></i><div class="glr-marks"></div><div class="glr-tip" role="tooltip" hidden></div>';
       document.body.appendChild(r);
       r.addEventListener('click', e => { const m = e.target.closest('.glr-m'); if (!m) return; const h = view.querySelector(`.ghead.chead[data-v="${CSS.escape(m.dataset.k)}"]`); if (!h) return;
         const topH = parseFloat(getComputedStyle(root).getPropertyValue('--top-h')) || 64;
-        const off = () => h.getBoundingClientRect().top - topH - 8, go = behavior => window.scrollTo({ top: off() + scrollY, behavior });
+        // (the heading sticks under the column names, so its first copy says how far it still is)
+        const list = h.nextElementSibling, stick = getComputedStyle(h).position === 'sticky' ? parseFloat(getComputedStyle(h).top) || 0 : 0;
+        const off = () => stick && list ? list.getBoundingClientRect().top - h.offsetHeight - stick : h.getBoundingClientRect().top - topH - 8, go = behavior => window.scrollTo({ top: off() + scrollY, behavior });
         // Rows further down are only measured once they come on screen, so the place can shift a
         // little on the way: put right when the scroll ends (unless you scroll yourself).
-        const fix = () => { stop(); if (h.isConnected && Math.abs(off()) > 3) go('auto'); }, stop = () => { removeEventListener('scrollend', fix); removeEventListener('wheel', stop); clearTimeout(t); }, t = setTimeout(stop, 2000);
+        let again = 0;
+        const settle = () => { if (h.isConnected && Math.abs(off()) > 3 && again++ < 6) { go('auto'); requestAnimationFrame(() => requestAnimationFrame(settle)); } };
+        const fix = () => { stop(); settle(); }, stop = () => { removeEventListener('scrollend', fix); removeEventListener('wheel', stop); clearTimeout(t); }, t = setTimeout(stop, 2000);
         addEventListener('scrollend', fix); addEventListener('wheel', stop, { passive: true });
         go(motionOK() && glassOn() ? 'smooth' : 'auto'); });
       r.addEventListener('mouseover', e => { const m = e.target.closest('.glr-m'); const t = r.querySelector('.glr-tip'); if (!m) { t.hidden = true; return; }
@@ -70,9 +80,14 @@ const PP_GLASS = (() => {
     const known = typeof FCD !== 'undefined' && FCD && typeof FC_RULES !== 'undefined';
     const by = new Map(known ? FCD.copies.map(c => [c.id, c]) : []), bases = new Set(known ? FCD.copies.filter(c => c.status === 'stolen').map(c => FC.baseOf(c.site)) : []);
     const strongOf = ids => { let s = 0; for (const id of ids || []) { const c = by.get(id); if (c && FC_RULES.isStrong(c, bases)) s++; } return s; };
+    // A heading stuck to the top of the screen says where it stands now, not where its client starts,
+    // so its place is read from the copies under it.
+    const box0 = list.getBoundingClientRect(); railH = box0.height;
+    let end = box0.top;
+    const place = h => { const n = h.nextElementSibling, hh = h.offsetHeight; let y = end; if (n && n.matches('.clist')) { const b = n.getBoundingClientRect(); y = b.top - hh; end = b.bottom; } else end += hh; return Math.max(0, Math.min(1, (y - box0.top) / (railH || 1))); };
     const marks = heads.map(h => {
       const k = h.dataset.v || '', nm = k.replace(/^cc:/, ''), ids = typeof GROUP_IDS !== 'undefined' ? GROUP_IDS.get(k) : null;
-      const n = ids ? ids.length : 0, strong = strongOf(ids), y = (h.getBoundingClientRect().top + scrollY) / H;
+      const n = ids ? ids.length : 0, strong = strongOf(ids), y = place(h);
       const tip = `<b>${esc(nm)}</b> · ${n ? plural(n, 'copy', 'copies') : 'copies'}${strong ? ` · <span class="glr-s">${plural(strong, 'strong claim')}</span>` : ''}<span class="glr-k">click to jump</span>`;
       return `<button class="glr-m${strong ? ' s' : ''}" style="top:${(y * 100).toFixed(2)}%" data-k="${esc(k)}" data-tip="${esc(tip)}" aria-label="${esc(nm)}${strong ? ', ' + plural(strong, 'strong claim') : ''}"></button>`;
     }).join('');
@@ -80,9 +95,15 @@ const PP_GLASS = (() => {
     railThumb();
   }
   function railThumb() {
-    const r = document.getElementById('glRail'); if (!r) return;
-    const H = document.documentElement.scrollHeight, t = r.querySelector('.glr-thumb');
-    t.style.top = (scrollY / H * 100).toFixed(2) + '%'; t.style.height = Math.max(2, innerHeight / H * 100).toFixed(2) + '%';
+    const r = document.getElementById('glRail'), list = r && railList(); if (!list) return;
+    const b = list.getBoundingClientRect(), topBar = document.querySelector('.top');
+    const top = Math.max(b.top, topBar ? topBar.getBoundingClientRect().bottom : 0), bot = Math.min(b.bottom, innerHeight - 8);
+    r.style.top = Math.round(top) + 'px'; r.style.height = Math.max(0, Math.round(bot - top)) + 'px';
+    r.classList.toggle('off', bot - top < 80);
+    const t = r.querySelector('.glr-thumb'), H = b.height || 1, h = Math.max(2, (bot - top) / H * 100);
+    t.style.top = Math.min(100 - h, (top - b.top) / H * 100).toFixed(2) + '%'; t.style.height = h.toFixed(2) + '%';
+    // rows are measured as they come on screen, so the list's length changes a little while scrolling
+    if (Math.abs(b.height - railH) > 60) { railH = b.height; clearTimeout(railT); railT = setTimeout(rail, 200); }
   }
   addEventListener('scroll', () => { if (!railRaf) railRaf = requestAnimationFrame(() => { railRaf = 0; railThumb(); }); }, { passive: true });
   addEventListener('resize', () => { clearTimeout(railT); railT = setTimeout(rail, 200); });

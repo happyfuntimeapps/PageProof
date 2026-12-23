@@ -38,7 +38,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(end.st.every(s => s === 'removed') && end.mem.every(s => s === 'removed') && !end.stale && end.left === 0, 'the answers are saved, the fresh list has them, and no row came back');
 
   // 2. The panel: a second answer right after the first still only draws the panel.
-  await page.locator('.crow[data-act="openrow"]').nth(2).click(); await page.waitForSelector('#drawer');
+  await page.locator('.crow[data-act="openrow"]').nth(2).locator('.cpair').click(); await page.waitForSelector('#drawer');
   await page.keyboard.press('n'); await page.waitForTimeout(250);
   const fast = await page.evaluate(async () => { const p = panelFast(); if (p) await p; return { fast: !!p, stale: FCD_STALE }; });
   ok(fast.fast, 'the panel can be drawn on its own straight after an answer');
@@ -46,14 +46,14 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 
   // 3. Rows off screen are skipped, and the jump rail still lands on the client's heading.
-  const cv = await page.evaluate(() => getComputedStyle(view.querySelector('.clist>.crow')).contentVisibility);
+  const cv = await page.evaluate(() => getComputedStyle(view.querySelector('.srows>.crow')).contentVisibility);
   ok(cv === 'auto', 'rows that are not on screen are not measured or painted (' + cv + ')');
   const marks = page.locator('#glRail .glr-m');
   if (await marks.count()) {
     const m = marks.last(), k = await m.getAttribute('data-k');
     await m.evaluate(e => e.click()); await page.waitForTimeout(2500);
-    const at = await page.evaluate(k => { const h = view.querySelector(`.ghead.chead[data-v="${CSS.escape(k)}"]`).getBoundingClientRect().top, th = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--top-h')) || 64; return { h, th, end: scrollY + innerHeight >= document.documentElement.scrollHeight - 4 }; }, k);
-    ok(Math.abs(at.h - at.th - 8) < 12 || (at.end && at.h > 0 && at.h < 900), 'the jump rail lands on the heading you pressed (' + Math.round(at.h) + ')');
+    const at = await page.evaluate(k => { const e = view.querySelector(`.ghead.chead[data-v="${CSS.escape(k)}"]`), h = e.getBoundingClientRect().top, th = parseFloat(getComputedStyle(e).top) || 64; return { h, th, first: Math.round(e.nextElementSibling.getBoundingClientRect().top - e.getBoundingClientRect().bottom), end: scrollY + innerHeight >= document.documentElement.scrollHeight - 4 }; }, k);
+    ok(at.first >= -4 && (Math.abs(at.h - at.th) < 12 || (at.end && at.h > 0 && at.h < 900)), 'the jump rail lands on the heading you pressed, its first copy in full (' + Math.round(at.h) + ', ' + at.first + ')');
   } else ok(false, 'the jump rail shows');
 
   // 4. Sorting big shoots writes only its own marks: a search saved meanwhile stays.

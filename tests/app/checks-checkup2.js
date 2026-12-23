@@ -41,12 +41,13 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   // 2: quick filter numbers follow the search box.
   await page.evaluate(() => { state.fLim = false; state.fFilter = 'New'; state.fView = 'client'; return render(true); }); await page.waitForTimeout(1000);
   await page.goto(url('app.html#found')); await page.waitForTimeout(2000);
-  const qf = () => page.evaluate(() => [...document.querySelectorAll('.qfrow .qf:not([data-v="spam"]):not([data-v="known"]) .num')].map(b => +b.textContent.replace(/,/g, '')));
+  const qf = () => page.evaluate(() => [...document.querySelectorAll('.fwc[data-for="show"] .frw:not(:has([data-v="known"])) .num')].map(b => +b.textContent.replace(/,/g, '')));
+  await page.evaluate(() => { state.showFilters = true; return render(true); });
   const before = await qf();
   await page.fill('#ppSearch', 'nothing-matches-this'); await page.keyboard.press('Enter'); await page.waitForTimeout(2000);
   const after = await qf();
   ok(before.some(n => n > 0) && after.every(n => n === 0), 'quick filter numbers follow the search (' + before.join(',') + ' -> ' + after.join(',') + ')');
-  await page.evaluate(() => { state.fq = ''; render(true); }); await page.waitForTimeout(1500);
+  await page.evaluate(() => { state.fq = ''; state.showFilters = false; render(true); }); await page.waitForTimeout(1500);
 
   // 1: the client heading's numbers match its rows, and weak Maybes are named apart.
   const heads = await page.evaluate(() => [...document.querySelectorAll('.chead')].slice(0, 6).map(h => ({ t: h.innerText, weak: !!h.querySelector('.gweak'), tab: h.getAttribute('tabindex'), role: h.getAttribute('role') })));

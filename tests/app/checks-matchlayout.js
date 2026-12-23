@@ -46,8 +46,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---- Group: Site
   await set({ fView: 'site' });
   const st = await page.evaluate(() => { const hs = [...document.querySelectorAll('.ghead')], h = hs.find(x => /threecopies-example\.com/.test(x.textContent)), l = h.nextElementSibling, o = hs.find(x => /Sites with one copy/.test(x.textContent)), ol = o && o.nextElementSibling;
-    return { rows: [...l.querySelectorAll('.frow')].map(r => r.querySelector('.l1').textContent.trim() + (r.querySelector('.l1 b') ? '!' : '')), btn: !!h.querySelector('[data-act="stripok"]'), one: ol ? ol.querySelectorAll('.frow').length : 0, named: ol ? [...ol.querySelectorAll('.frow')].every(r => r.querySelector('.l1 b')) : false, solo: hs.filter(x => x.querySelector('.strip') && x.nextElementSibling.querySelectorAll('.frow').length === 1).length }; });
-  ok(st.rows.length === 3 && st.rows.every(t => /^\/2026\/story-\d/.test(t) && !/!$/.test(t)) && st.btn, 'A site with several copies says its name once; its rows lead with the page (' + st.rows.join(' | ') + ')');
+    return { rows: [...l.querySelectorAll('.frow')].map(r => r.querySelector('.l1').textContent.trim() + (r.querySelector('.ssn') ? '!' : '') + ' ' + r.querySelector('.curl').textContent), btn: !!h.querySelector('[data-act="boxmenu"]'), one: ol ? ol.querySelectorAll('.frow').length : 0, named: ol ? [...ol.querySelectorAll('.frow')].every(r => r.closest('.sbox').querySelector('.ssn').textContent) : false, solo: hs.filter(x => x.querySelector('.strip') && x.nextElementSibling.querySelectorAll('.frow').length === 1).length }; });
+  ok(st.rows.length === 3 && st.rows.every(t => /\/2026\/story-\d/.test(t) && !/!/.test(t)) && st.btn, 'A site with several copies says its name once; its rows lead with the headline and the page (' + st.rows.join(' | ') + ')');
   ok(st.one > 3 && st.named && st.solo === 0, 'Sites with one copy stand together under one heading, each with its name (' + st.one + ')');
   // steady: a site that drops to one copy while you answer keeps its heading and place
   const steady = await page.evaluate(async () => { const at = () => [...document.querySelectorAll('.ghead')].findIndex(x => /threecopies-example\.com/.test(x.textContent)); const was = at(); for (let i = 0; i < 2; i++) { const h = [...document.querySelectorAll('.ghead')][at()]; await ACTS.rowans('removed|' + h.nextElementSibling.querySelector('.frow').dataset.v); await render(true); } return { was, now: at() }; });
@@ -68,7 +68,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await set({ fView: 'client', fFilter: 'Stolen' });
   const H = () => page.evaluate(row => { const r = [...document.querySelectorAll(row)].slice(0, 12); return { max: Math.max(...r.map(x => x.getBoundingClientRect().height)), n: r.length }; }, row);
   const h1 = await H(); await set({ fLarge: true }); const h2 = await H(); await set({ fLarge: false });
-  ok(h1.n > 2 && h1.max <= 60 && h2.max > 120, `Stolen: one short line per copy (${Math.round(h1.max)} px), Large brings the big rows (${Math.round(h2.max)} px)`);
+  ok(h1.n > 2 && h1.max <= 60 && h2.max > h1.max * 1.7, `Stolen: one short line per copy (${Math.round(h1.max)} px), Large brings the big rows (${Math.round(h2.max)} px)`);
 
   // ---- with a copy open
   await set({ fFilter: 'New' });
@@ -79,7 +79,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---- a laptop: nothing runs off the side in any grouping
   await page.evaluate(() => ACTS.closedrawer()); await page.setViewportSize({ width: 1366, height: 700 });
   const lap = [];
-  for (const v of ['client', 'photo', 'site', 'found']) { await set({ fView: v }); lap.push(await page.evaluate(() => { const a = document.querySelector('.calmhdr .cinfo').getBoundingClientRect().left, b = document.querySelector('.clist .frow:not(.grow) .cinfo').getBoundingClientRect().left; return [document.documentElement.scrollWidth - innerWidth <= 0, Math.round(Math.abs(a - b))]; })); }
+  for (const v of ['client', 'photo', 'site', 'found']) { await set({ fView: v }); lap.push(await page.evaluate(() => { const a = document.querySelector('.calmhdr .cinfo').getBoundingClientRect().left, b = (document.querySelector('.cbody:not(.boxes) .clist:not(.boxed) .frow:not(.grow) .cinfo') || document.querySelector('.clist .frow:not(.grow) .cinfo')).getBoundingClientRect().left; return [document.documentElement.scrollWidth - innerWidth <= 0, Math.round(Math.abs(a - b))]; })); }
   ok(lap.every(x => x[0] && x[1] < 24), 'Laptop: all groupings fit and the titles line up (' + JSON.stringify(lap) + ')');
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); await ctx.close(); process.exit(fails ? 1 : 0);
 })();

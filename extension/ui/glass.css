@@ -177,12 +177,15 @@ html.glass-blur .gl-skel i{background:linear-gradient(100deg,var(--gl-card) 30%,
 @keyframes gl-fade{from{opacity:.55;transform:translateY(-4px)}to{opacity:1;transform:none}}
 
 /* 28 the jump rail on All copies */
-.gl-rail{position:fixed;z-index:20;right:6px;top:calc(var(--top-h,64px) + 220px);bottom:24px;width:18px;border-radius:10px;background:var(--surface);border:1px solid var(--line)}
+.gl-rail{position:fixed;z-index:20;right:6px;width:14px;box-sizing:border-box;border-radius:10px;background:var(--surface);border:1px solid var(--line)}
 html.glass .gl-rail{background:var(--gl-acr);border-color:var(--gl-edge);box-shadow:inset 0 1px 0 var(--gl-hi),0 4px 16px rgba(24,44,84,.14)}
 body:has(#drawer) .gl-rail{display:none}
-.gl-rail .glr-marks{position:absolute;inset:6px 0}
+.gl-rail.off{display:none}
+/* the page keeps a gap free for it, so it never stands on the list */
+@media (min-width:901px){.has-rail .content{padding-right:28px}}
+.gl-rail .glr-marks{position:absolute;inset:3px 0}
 .gl-rail .glr-thumb{position:absolute;left:1px;right:1px;border-radius:8px;background:color-mix(in srgb,var(--accent) 22%,transparent);border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);pointer-events:none}
-.gl-rail .glr-m{position:absolute;left:3px;right:3px;height:4px;margin-top:-2px;padding:0;border:0;border-radius:2px;background:var(--faint);opacity:.55;cursor:pointer}
+.gl-rail .glr-m{position:absolute;left:2px;right:2px;height:4px;margin-top:-2px;padding:0;border:0;border-radius:2px;background:var(--faint);opacity:.55;cursor:pointer}
 .gl-rail .glr-m::before{content:"";position:absolute;inset:-5px -3px}
 .gl-rail .glr-m.s{background:var(--bad);opacity:1;height:5px}
 .gl-rail .glr-m:hover{opacity:1;outline:2px solid var(--accent);outline-offset:1px}

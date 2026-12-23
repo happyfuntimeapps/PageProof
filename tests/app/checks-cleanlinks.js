@@ -85,9 +85,9 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(!/story-1/.test(t) && !/story-2/.test(t) && /story-3/.test(t), 'New hides the two pursued pages and shows the third page on that site: ' + t);
   const known = await page.evaluate(() => FCD.copies.filter(c => /pursued-test/.test(c.url)).map(c => !!c.known).join());
   ok(known === 'true,true,false' || known.split(',').filter(x => x === 'true').length === 2, 'Both pursued pages count as Stolen before (' + known + ')');
-  await page.click('[data-act="qtoggle"][data-v="known"]'); await page.waitForTimeout(900);
+  await page.click('.fltb'); await page.waitForTimeout(400); await page.click('.fwin input[data-v="known"]'); await page.waitForTimeout(900);
   t = await ids();
-  ok(/story-1/.test(t) && /story-2/.test(t), 'The Stolen before quick filter shows them again');
+  ok(/story-1/.test(t) && /story-2/.test(t), 'Stolen before in the Filter window shows them again');
   await ctx.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
   process.exit(fails ? 1 : 0);

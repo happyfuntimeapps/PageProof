@@ -95,19 +95,20 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(s1 === 'b4,b6', 'Social media tab hides the personal accounts, the politician and the link preview; a copy you marked Stolen stays (' + s1 + ')');
   const b5 = await page.evaluate(async () => { const c = await FC.DB.get('copies', 'b5'); return c.status + '/' + c.removedBy; });
   ok(b5 === 'removed/linkcard', 'The LinkedIn link preview match went to Removed by itself (' + b5 + ')');
-  const chips = await page.evaluate(() => [...document.querySelectorAll('.acctfilters label.chip')].map(l => l.textContent.replace(/\s+/g, ' ').trim()).join(' | '));
-  ok(/Show government \(1 hidden\)/.test(chips) && /Show personal accounts \(2 hidden\)/.test(chips), 'The Show government and Show personal accounts ticks say how many are hidden (' + chips + ')');
+  await page.click('.fltb'); await page.waitForTimeout(400);
+  const chips = await page.evaluate(() => [...document.querySelectorAll('.fwin .frw')].map(l => l.textContent.replace(/\s+/g, ' ').trim()).join(' | '));
+  ok(/Government accounts ?1/.test(chips) && /Personal accounts ?2/.test(chips), 'Leave out: Government accounts and Personal accounts say how many are hidden (' + chips + ')');
   // Ben: "Socials shows 9 matches but I see none" - the tab number and the Quick filter numbers
   // count only copies you can see (hidden government, personal and repost copies don't count).
-  const nums = await page.evaluate(() => { const t = s => (document.querySelector(s) || {}).textContent || ''; const qf = [...document.querySelectorAll('.qfrow .qf')].map(b => +(b.querySelector('.num') || {}).textContent || 0); return { tab: +t('.bigtabs [data-v="social"] .n'), fresh: +t('.tabs [data-v="New"] span'), qmax: Math.max(0, ...qf) }; });
+  const nums = await page.evaluate(() => { const t = s => (document.querySelector(s) || {}).textContent || ''; const qf = [...document.querySelectorAll('.fwc[data-for="show"] .frw')].map(b => +(b.querySelector('.num') || {}).textContent || 0); return { tab: +t('.bigtabs [data-v="social"] .n'), fresh: +t('.tabs [data-v="New"] span'), qmax: Math.max(0, ...qf) }; });
   ok(nums.tab === nums.fresh && nums.qmax <= nums.fresh, 'Social media tab number and Quick filters count only the copies that show (tab ' + nums.tab + ', New ' + nums.fresh + ', biggest Quick filter ' + nums.qmax + ')');
   await shot('435-social');
-  await page.click('[data-act="fperson"]'); await page.waitForTimeout(500);
+  await page.click('.fwin [data-act="outck"][data-v="person"]'); await page.waitForTimeout(500);
   ok((await shown()) === 'b1,b3,b4,b6', 'Show personal accounts brings them back (' + (await shown()) + ' ' + JSON.stringify(await page.evaluate(() => [state.fView, state.fFilter, state.fPerson, state.fTab, state.open])) + ')');
   ok(await page.evaluate(async () => (await api.storage.local.get('ppShowPerson')).ppShowPerson === true), 'The tick is remembered');
-  const row = await page.evaluate(() => { const r = document.querySelector('.crow[data-v="b3"]'); return r ? r.textContent.replace(/\s+/g, ' ') : ''; });
+  const row = await page.evaluate(() => { const r = document.querySelector('.sbox:has(.crow[data-v="b3"])'); return r ? r.textContent.replace(/\s+/g, ' ') : ''; });
   ok(/Person/.test(row), 'A LinkedIn person\'s post row shows the Person type before its profile is read');
-  await page.click('[data-act="fperson"]'); await page.waitForTimeout(500);
+  await page.click('.fwin [data-act="outck"][data-v="person"]'); await page.waitForTimeout(500);
 
   // ---- the type set by hand
   await page.evaluate(() => { state.fPerson = false; state.open = 'b4'; state.dTabFor = 'b4'; state.dTab = 'acct'; return render(true); }); await page.waitForTimeout(700);

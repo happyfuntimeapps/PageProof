@@ -31,8 +31,8 @@ const X = f => fs.readFileSync(path.join(__dirname, '../../extension', f), 'utf8
   });
   await open('found?filter=New');
   const tabs = await page.evaluate(() => [...document.querySelectorAll('.ansbar button')].map(b => b.textContent.replace(/\s+/g, ' ').trim()));
-  ok(/^Could not check\s*2$/.test(tabs[5] || '') && /^Set aside/.test(tabs[6]), 'A "Could not check" tab with its count, before Set aside: ' + tabs.join(' | '));
-  await page.evaluate(() => [...document.querySelectorAll('.ansbar button')][5].click()); await page.waitForSelector('.cantrow');
+  ok(/^Could not check\s*2$/.test(tabs.find(t => /^Could/.test(t)) || '') && tabs.findIndex(t => /^Set aside/.test(t)) === tabs.findIndex(t => /^Could/.test(t)) + 1, '"Could not check" sits behind More with its count, before Set aside: ' + tabs.join(' | '));
+  await page.evaluate(() => document.querySelector('.ansbar [data-v="Could not check"]').click()); await page.waitForSelector('.cantrow');
   let rows = await page.evaluate(() => [...document.querySelectorAll('.cantrow')].map(r => r.textContent.replace(/\s+/g, ' ')));
   ok(rows.length === 2 && rows.some(r => /blocked-news\.test/.test(r) && /did not answer/.test(r)) && rows.every(r => /Google said exact/.test(r) && /It is a copy/.test(r) && /Not a copy/.test(r)), 'Each line says why it could not be checked, with two answers');
   ok(!/Nothing matches/.test(await page.evaluate(() => document.querySelector('.cbody').textContent)), 'No "Nothing matches" under the list');

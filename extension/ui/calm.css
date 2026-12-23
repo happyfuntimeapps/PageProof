@@ -118,16 +118,8 @@
 .bulk.float .bb.x{color:var(--faint);border-color:transparent;background:transparent}
 .bulk.float .bsep{background:var(--line)}
 .bulk.float .bb:focus-visible{outline:2px solid var(--accent)}
-.ghead .gpick{margin-left:auto;font-size:13px;font-weight:500;color:var(--accent)}
-.ghead .gpick+.gfold{margin-left:10px}
-.ghead .gpick.on{background:var(--accent-soft,var(--hover))}
 /* pick 2: the two quiet labels when some clients are starred */
 .found-card .cbody>.gsect{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);padding:18px 4px 0}
-/* pick 1: where the Maybes start inside a client */
-.maybesep{margin:6px 0;padding:6px 12px;border-radius:var(--r-ctl);font-size:13px;font-weight:500;color:var(--warn);background:var(--warn-soft,color-mix(in srgb,var(--warn) 12%,transparent))}
-/* Ben 2026-12-03: sister sites (same owner, same client) sit together under this quiet line */
-.sisrun{margin:8px 0 2px;padding:4px 12px;border-left:3px solid var(--accent);font-size:13px;color:var(--muted)}
-.sisrun b{font-weight:600;color:var(--text,inherit)}
 
 /* --- while a copy is open: the list keeps what you need to pick the next one --- */
 

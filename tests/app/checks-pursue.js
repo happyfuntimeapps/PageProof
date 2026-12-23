@@ -37,9 +37,9 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   const rows = () => page.evaluate(() => [...document.querySelectorAll('.frow[data-act="openrow"]')].map(x => x.dataset.v).join(' '));
   let t = await rows();
   ok(/\|bg\b/.test(t) && /\|us\b/.test(t) && !/\|dm\b/.test(t) && !/\|au\b/.test(t), 'Copies found shows the Bulgarian-language .com site and hides .co.uk and .com.au');
-  await page.evaluate(() => { const b = document.querySelector('[data-act="togglefilters"]'); if (b) b.click(); }); await page.waitForTimeout(800);
+  await page.evaluate(() => { const b = document.querySelector('[data-act="togglefilters"]'); if (b) b.click(); }); await page.waitForTimeout(800); await page.click('.fwin [data-act="fsetup"][data-v="pursue"]'); await page.waitForTimeout(500);
   const chip = await page.$('.countries.pursue [data-act="pursuesite"][data-v="dailymail.co.uk"]');
-  ok(!!chip, 'The filters list dailymail.co.uk under Hidden by country with a pursue button');
+  ok(!!chip, 'Filter › Foreign sites we can pursue lists dailymail.co.uk under Left out by country with a pursue button');
   if (chip) { await chip.click(); await page.waitForTimeout(2000); }
   t = await rows();
   ok(/\|dm\b/.test(t) && !/\|au\b/.test(t), 'Pressing it shows the Daily Mail copy; the .com.au copy stays hidden');
@@ -48,6 +48,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.fill('#pursueIn', 'https://news.example.com.au/story'); await page.press('#pursueIn', 'Enter'); await page.waitForTimeout(1500);
   ok((await page.evaluate(() => FC.pursueSites())).includes('example.com.au'), 'Typing a link in the box and pressing Enter adds example.com.au');
   // Details panel says where the country came from.
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   const dm = await page.$('.frow[data-act="openrow"][data-v$="|dm"]');
   if (dm) { await dm.click(); await page.waitForTimeout(1200); }
   const panel = await page.evaluate(() => document.body.textContent);

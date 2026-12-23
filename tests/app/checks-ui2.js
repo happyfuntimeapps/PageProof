@@ -14,12 +14,12 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.evaluate(() => { state.fView = 'client'; return render(true); }); await page.waitForTimeout(700);
   const r = await page.evaluate(() => ({
     bar: !!document.querySelector('.toolbar.tidy .tabs.ansbar [data-v="Stolen"]'),
-    gear: (document.querySelector('[data-dd="cols"] > summary') || {}).getAttribute('aria-label'),
+    cols: document.querySelectorAll('[data-dd="view"] [data-act="fcol"]').length,
     pill: [...document.querySelectorAll('.crow .mpill')].map(e => e.className),
     heads: document.querySelectorAll('.ghead.chead .cav').length, chips: document.querySelectorAll('.ghead.chead .gchip').length,
   }));
   ok(r.bar, 'Answer types sit in one bar');
-  ok(r.gear === 'Columns', 'Columns is a gear button with a name');
+  ok(r.cols >= 6, 'Columns sit inside the View window');
   ok(r.pill.length > 0 && r.pill.every(c => /\b(hi|mid|lo)\b/.test(c)), 'Each row has a coloured match pill (' + r.pill.length + ')');
   ok(r.heads > 0 && r.chips >= r.heads * 2, 'Client headings have an initials badge and two count chips');
   const fold = await page.evaluate(async () => { const h = document.querySelector('.ghead.chead'), before = document.querySelectorAll('.crow').length; h.click(); await new Promise(r => setTimeout(r, 600)); const after = document.querySelectorAll('.crow').length; document.querySelector('.ghead.chead').click(); await new Promise(r => setTimeout(r, 600)); return { before, after, back: document.querySelectorAll('.crow').length }; });

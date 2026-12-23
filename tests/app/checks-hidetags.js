@@ -28,35 +28,38 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await chrome.storage.local.remove('fcHideTags');
   });
   const go = async h => { await page.goto(url('app.html#' + h)); await page.reload(); await page.waitForTimeout(2500); };
-  const rows = () => page.evaluate(() => [...document.querySelectorAll('.frow.crow:not(.calmhdr) .l1 b')].map(b => b.textContent).sort().join(','));
+  const rows = () => page.evaluate(() => [...document.querySelectorAll('.sbox .ssn')].map(b => b.textContent).sort().join(','));
   await go('found');
   await page.evaluate(() => { state.fView = 'list'; render(true); }); await page.waitForTimeout(800);
   ok(/scraperone/.test(await rows()), 'embeds show to start: ' + await rows());
   // 9: the quick filter is called Embed, with the same count as the tags (2 new embeds).
-  const q = await page.evaluate(() => [...document.querySelectorAll('.qfrow .qf')].map(b => b.textContent.replace(/\s+/g, ' ').trim()));
-  ok(q.some(t => /^Embed 2$/.test(t)), 'quick filter "Embed 2": ' + q.join(' | '));
+  await page.click('.fltb'); await page.waitForTimeout(400);
+  const q = await page.evaluate(() => [...document.querySelectorAll('.fwin .frw')].map(b => b.textContent.replace(/\s+/g, ' ').trim()));
+  ok(q.some(t => /^Embeds ?Only ?2$/.test(t)), 'Filter › Leave out has Embeds with their number and Only: ' + q.join(' | '));
   ok(!q.some(t => /Shown from another site/.test(t)), 'no "Shown from another site" quick filter');
-  ok(q.some(t => /Hide embeds 2/.test(t)), 'Hide embeds quick filter (4): ' + q.join(' | '));
-  // 1: the Hide tags button lists Embed and Selling it with counts.
-  await page.click('[data-dd="hidetags"] summary'); await page.waitForTimeout(300);
-  const menu = await page.evaluate(() => [...document.querySelectorAll('.htmenu label')].map(l => l.textContent.replace(/\s+/g, ' ').trim()));
-  ok(menu.some(t => /^Embed\s?2$/.test(t)) && menu.some(t => /^Maybe the same\s?1$/.test(t)), 'Hide tags menu: ' + menu.join(' | '));
-  await page.click('.htmenu input[data-act="htag"][data-v="Embed"]'); await page.waitForTimeout(900);
+  // 1: Leave out › Other tags lists the other tags with counts.
+  await page.click('.fwin [data-act="fsetup"][data-v="tags"]'); await page.waitForTimeout(500);
+  const menu = await page.evaluate(() => [...document.querySelectorAll('.fwset .fwtags label')].map(l => l.textContent.replace(/\s+/g, ' ').trim()));
+  ok(menu.some(t => /^Maybe the same\s?1$/.test(t)), 'Hide tags menu: ' + menu.join(' | '));
+  await page.click('.fwin input[data-act="qtoggle"][data-v="hideembed"]'); await page.waitForTimeout(900);
   let r = await rows();
   ok(!/scraperone|scrapertwo/.test(r) && /harbornews/.test(r) && /shopsite/.test(r), 'Embed ticked: embeds gone, others stay: ' + r);
-  ok(await page.evaluate(() => !!document.querySelector('[data-dd="hidetags"]').open), 'the menu stays open after a tick');
-  ok(await page.evaluate(() => document.querySelector('[data-dd="hidetags"] summary').classList.contains('chosen')), 'the button turns blue when something is hidden');
+  ok(await page.evaluate(() => !!document.getElementById('fltWin')), 'the Filter window stays open after a tick');
+  ok(await page.evaluate(() => document.querySelector('.fwin [data-v="hideembed"]').checked), 'the box is ticked when embeds are left out');
   // 2: the line.
-  const line = await page.evaluate(() => (document.querySelector('.htline') || {}).textContent || '');
-  ok(/Hiding 2 copies tagged\s*Embed/.test(line), 'hiding line: ' + line.replace(/\s+/g, ' '));
+  const line = await page.evaluate(() => (document.querySelector('.outw') || {}).textContent.replace(/\s+/g, ' '));
+  ok(/2 left out/.test(line) && /Embeds ?2/.test(line), 'the left out note counts them: ' + line);
+  await page.keyboard.press('Escape');
   // Stolen embeds still show on Stolen.
   await page.evaluate(() => { state.fFilter = 'Stolen'; render(true); }); await page.waitForTimeout(800);
   ok(/stolenembed/.test(await rows()), 'a Stolen embed never hides');
   await page.evaluate(() => { state.fFilter = 'New'; render(true); }); await page.waitForTimeout(800);
   // Show them / Hide them again.
-  await page.click('.htline [data-act="htshow"]'); await page.waitForTimeout(800);
+  await page.click('.outw > summary'); await page.click('.outrow[data-k="tags"] button'); await page.waitForTimeout(800);
   ok(/scraperone/.test(await rows()), 'Show them brings them back');
-  await page.click('.htline [data-act="htshow"]'); await page.waitForTimeout(800);
+  if (!await page.evaluate(() => document.querySelector('.outw').open)) await page.click('.outw > summary');
+  ok(/Nothing left out/.test(await page.textContent('.outsum')) && /Leave out again/.test(await page.textContent('.outrow[data-k="tags"]')), 'the note says nothing is left out and offers Leave out again');
+  await page.click('.outrow[data-k="tags"] button'); await page.waitForTimeout(800);
   ok(!/scraperone/.test(await rows()), 'Hide them again');
   // 6: One at a time skips them, with a line.
   await go('review');
@@ -70,7 +73,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // 8: Social media has its own list.
   ok(await page.evaluate(() => htList('social').length === 0 && htList('web')[0] === 'Embed'), 'Social media keeps its own list');
   // 4: the Hide embeds chip turns it off again.
-  await page.click('.qf.qfhide'); await page.waitForTimeout(800);
+  await page.click('.fltb'); await page.waitForTimeout(300); await page.click('.fwin input[data-v="hideembed"]'); await page.waitForTimeout(800); await page.keyboard.press('Escape');
   ok(/scraperone/.test(await rows()), 'Hide embeds quick filter off: embeds back');
   // 3: click the Embed tag on a row: menu, Hide every copy tagged Embed.
   await page.click('.frow .tag.tagbtn[data-v="Embed"]'); await page.waitForTimeout(300);
@@ -84,8 +87,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await page.click('#htpop [data-act="htadd"]'); await page.waitForTimeout(800);
   ok(!/scraper/.test(await rows()), 'Hide every copy tagged Embed from the row menu');
   // 7 off: not kept.
-  await page.click('[data-dd="hidetags"] summary'); await page.waitForTimeout(300);
-  await page.click('.htmenu input[data-act="htkeep"]'); await page.waitForTimeout(600);
+  await page.click('.fltb'); await page.waitForTimeout(300); await page.click('.fwin [data-act="fsetup"][data-v="tags"]'); await page.waitForTimeout(400);
+  await page.click('.fwset input[data-act="htkeep"]'); await page.waitForTimeout(600);
   await go('found');
   await page.evaluate(() => { state.fView = 'list'; render(true); }); await page.waitForTimeout(800);
   ok(/scraperone/.test(await rows()), 'with Keep hiding off, reopening shows everything');

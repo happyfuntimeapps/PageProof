@@ -70,17 +70,19 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   // ---- Social media tab
   await page.click('.bigtabs [data-v="social"]'); await page.waitForTimeout(900);
   await page.evaluate(() => { state.fView = 'list'; state.fFilter = 'All'; return render(true); }); await page.waitForTimeout(600);
-  const s0 = await page.evaluate(() => ({ dbg: state.fView + ' rows:' + [...document.querySelectorAll('.crow')].map(r => r.dataset.v).join(',') + ' more:' + [...document.querySelectorAll('.morerow')].map(r => r.textContent.trim()).join('|'), list: LIST.slice(), fClient: state.fClient, chips: [...document.querySelectorAll('.platchips .pchip')].map(b => b.textContent.replace(/\s+/g, ' ').trim()), tiles: [...document.querySelectorAll('.qf')].map(b => b.textContent.replace(/\s+/g, ' ').trim()) }));
+  await page.click('.fltb'); await page.waitForTimeout(400);
+  const s0 = await page.evaluate(() => ({ dbg: state.fView + ' rows:' + [...document.querySelectorAll('.crow')].map(r => r.dataset.v).join(',') + ' boxes:' + [...document.querySelectorAll('.sbox .ssn')].map(r => r.textContent.trim()).join('|'), list: LIST.slice(), fClient: state.fClient, chips: [...document.querySelectorAll('.fwin select[data-v="fPlat"] option')].map(b => b.textContent.replace(/\s+/g, ' ').trim()), tiles: [...document.querySelectorAll('.fwin .frw')].map(b => b.textContent.replace(/\s+/g, ' ').trim()) }));
   ok(s0.list.every(id => /^s[1-6]$/.test(id)) && s0.list.includes('s4') && !s0.list.includes('w1'), 'The Social media tab shows only social posts (' + s0.list.join(',') + ') ' + s0.dbg);
   ok(s0.fClient === 'Any', 'Each tab keeps its own filters (the Websites client filter is not on Social media)');
-  ok(s0.chips.some(t => /Instagram 4$/.test(t)) && s0.chips.some(t => /TikTok 1/.test(t)), 'Platform chips with counts (' + s0.chips.join(' | ') + ')');
+  ok(s0.chips.some(t => /Instagram \(4\)$/.test(t)) && s0.chips.some(t => /TikTok \(1\)/.test(t)), 'Filter › Platform with counts (' + s0.chips.join(' | ') + ')');
   ok(s0.tiles.some(t => /Known stolen accounts/.test(t)), 'The Social media tab counts known stolen accounts');
-  // Posts by one account fold together ("2 more from @harbor.light on Instagram"), never per platform.
-  const fold = await page.evaluate(() => [...document.querySelectorAll('.morerow')].map(r => r.textContent.replace(/\s+/g, ' ').trim()));
-  ok(fold.some(t => /Fold the copies from @harbor\.light on Instagram/.test(t)) && !fold.some(t => /instagram\.com/.test(t)), 'Posts sit together per account, not per platform, all showing (' + fold.join(' | ') + ')');
-  const s3 = await page.evaluate(() => document.querySelector('.crow[data-v="s3"] .l1').textContent.replace(/\s+/g, ' '));
-  ok(/@harbor\.light/.test(s3) && /Instagram reel/.test(s3) && /Marked stolen once before/.test(s3), 'A row leads with the account and says it was marked stolen before (' + s3.trim().slice(0, 90) + ')');
-  ok(await page.evaluate(() => !/Marked stolen/.test(document.querySelector('.crow[data-v="s4"] .l1').textContent)), 'Another account on the same platform is NOT a repeat offender');
+  await page.keyboard.press('Escape');
+  // Posts by one account stand in one box, never one box per platform.
+  const fold = await page.evaluate(() => [...document.querySelectorAll('.sbox')].map(r => r.querySelector('.ssn').textContent.replace(/\s+/g, ' ').trim() + ' ' + r.querySelectorAll('.frow').length));
+  ok(fold.some(t => /@harbor\.light [2-9]$/.test(t)) && !fold.some(t => /instagram\.com/.test(t)), 'Posts sit together per account, not per platform, all showing (' + fold.join(' | ') + ')');
+  const s3 = await page.evaluate(() => document.querySelector('.sbox:has(.crow[data-v="s3"])').textContent.replace(/\s+/g, ' '));
+  ok(/@harbor\.light/.test(s3) && /Instagram reel/.test(s3) && /Marked stolen once before/.test(s3), 'The box names the account and says it was marked stolen before (' + s3.trim().slice(0, 90) + ')');
+  ok(await page.evaluate(() => !/Marked stolen/.test(document.querySelector('.sbox:has(.crow[data-v="s4"])').textContent)), 'Another account on the same platform is NOT a repeat offender');
 
   // ---- the finder fills in the hidden accounts by itself
   await page.waitForFunction(() => FCD && ['s2', 's5', 's6'].every(id => { const c = FCD.copies.find(x => x.id === id); return c && c.acctTry; }), null, { timeout: 30000 }).catch(() => {});
@@ -90,12 +92,12 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(found.s5 === '@quickclips|short|sure', 'TikTok short link: account from its real address (' + found.s5 + ')');
   ok(found.s6 === '', 'Facebook share link: nothing invented when nothing is found');
   await page.evaluate(() => { FCD = null; return render(true); }); await page.waitForTimeout(700);
-  const s6 = await page.evaluate(() => document.querySelector('.crow[data-v="s6"] .l1').textContent.replace(/\s+/g, ' '));
+  const s6 = await page.evaluate(() => document.querySelector('.sbox:has(.crow[data-v="s6"])').textContent.replace(/\s+/g, ' '));
   ok(/Account not found yet/.test(s6) && /Set account/.test(s6), 'A post without an account says so, with Set account');
   await shot('49-social');
 
   // ---- the panel: The post instead of the live page, the Account tab, set the account by hand
-  await page.evaluate(() => { state.dView = 'page'; }); await page.click('.crow[data-v="s6"] [data-act="openacct"]'); await page.waitForTimeout(900);
+  await page.evaluate(() => { state.dView = 'page'; }); await page.click('.sbox:has(.crow[data-v="s6"]) [data-act="openacct"]'); await page.waitForTimeout(900);
   const d = await page.evaluate(() => { const d = document.getElementById('drawer'); return { tabs: [...d.querySelectorAll('.cp-c h3 > span')].map(b => b.textContent.trim()), shown: [...d.querySelectorAll('.dpane')].filter(p => !p.hidden).map(p => p.dataset.tab), post: !!d.querySelector('.dview .postcard'), live: !!d.querySelector('#pgbox'), look: d.querySelector('#lookbox').textContent }; });
   ok(d.tabs.join(',') === "Your client's photo,The post,The account" && d.shown.join() === 'acct', 'A social copy has Your client\'s photo, The post and The account; Set account opens the account');
   ok(d.post && !d.live, '"The post" shows instead of the live page');

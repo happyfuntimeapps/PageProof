@@ -9,7 +9,7 @@ const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&a
 const PP_MENU = [
   { id: 'home', label: 'Home', href: 'home' },
   { id: 'find', label: 'Copies found', href: 'found', badgeKey: 'newCopies', icon: 'copies',
-    subs: [['All copies', 'found'], ['One at a time', 'review'], ['Keep searching', 'keep'], ['New search', 'search'], ['All searches', 'searches'], ['Credit search', 'credit'], ['Watching', 'watching'], ['Breaking News', 'bn'], ['Site owners', 'owners']],
+    subs: [['All copies', 'found'], ['Keep searching', 'keep'], ['New search', 'search'], ['All searches', 'searches'], ['Credit search', 'credit'], ['Watching', 'watching'], ['Breaking News', 'bn'], ['Site owners', 'owners']],
     // 2026-12-02 page walk pick 3: three small headings so the 8 pages are easy to scan.
     heads: { found: 'Answer', keep: 'Find more', owners: 'Look up' } },
   { id: 'clients', label: 'Clients', href: 'clients', icon: 'people', subs: [['Clients and photos', 'clients'], ['Skipped photos', 'skipped']] },
@@ -23,7 +23,7 @@ const PP_MENU = [
 // 4.14: the menu went from 9 items to 5. Every older page still has its address and lights up the
 // item it now lives under.
 const PP_ROUTES = {
-  home: ['home'], search: ['find', 'search'], searches: ['find', 'searches'], results: ['find', 'searches'], found: ['find', 'found'], review: ['find', 'review'], keep: ['find', 'keep'], connect: ['find', 'found'], credit: ['find', 'credit'], watching: ['find', 'watching'], bn: ['find', 'bn'],
+  home: ['home'], search: ['find', 'search'], searches: ['find', 'searches'], results: ['find', 'searches'], found: ['find', 'found'], review: ['find', 'found'], keep: ['find', 'keep'], connect: ['find', 'found'], credit: ['find', 'credit'], watching: ['find', 'watching'], bn: ['find', 'bn'],
   clients: ['clients', 'clients'], photos: ['clients', 'clients'], owners: ['find', 'owners'], who: ['find', 'owners'], skipped: ['clients', 'skipped'], folders: ['clients', 'clients'], regs: ['clients', 'clients'],
   library: ['library', 'library'], tocapture: ['library', 'library'], capture: ['library', 'capture'], verify: ['tools', 'verify'], weekly: ['library', 'weekly'],
   tools: ['tools', 'tools'], inspect: ['tools', 'inspect'], compare: ['tools', 'compare'], markup: ['tools', 'markup'], training: ['tools', 'tools'], bigtest: ['tools', 'tools'], files: ['tools', 'files'], openfiles: ['tools', 'files'],
@@ -44,12 +44,14 @@ const PP_STATUS = { html: '', bad: false };   // the last status line drawn (4.4
 
 function ppRenderSide(route) {
   const [sec, sub] = PP_ROUTES[route] || PP_ROUTES.home;
-  let h = `<a class="brand" href="#home" style="text-decoration:none;color:inherit"><img src="icons/icon48.png" width="36" height="36" alt=""><b>PageProof</b></a>`;
+  const pinned = ppSidePinned();
+  // 2026-12-23 (Ben): the pin keeps the menu open on this computer (see "the folding menu" below).
+  let h = `<a class="brand" href="#home" style="text-decoration:none;color:inherit"><img src="icons/icon48.png" width="36" height="36" alt=""><b>PageProof</b></a><button class="sidepin" id="sidePin" type="button" aria-pressed="${pinned}" aria-label="Keep the menu open" title="${pinned ? 'Fold the menu to a strip of icons when you are not using it' : 'Keep the menu open'}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M9 3h6l-1 6 4 4v2H6v-2l4-4z"/><path d="M12 15v6"/></svg></button>`;
   for (const it of PP_MENU) {
     const on = it.id === sec, badge = it.badgeKey && PP_BADGES[it.badgeKey];
     // 4.40 (UI overhaul 1): soft blue / amber numbers; solid only when something is urgent.
     const tone = it.badgeKey === 'toCapture' ? 'amber' : 'blue', loud = PP_BADGES[it.badgeKey + 'Urgent'];
-    h += `<a class="nav${on ? ' on' : ''}" href="#${it.href}"${on ? ' aria-current="page"' : ''}>${ic(it.icon || it.id)}<span class="t"><b>${it.label}</b></span>${badge ? `<span class="pill-n ${tone}${loud ? ' loud' : ''}"${loud ? ` title="${esc(loud)}"` : ''}>${badge}</span>` : ''}</a>`;
+    h += `<a class="nav${on ? ' on' : ''}" href="#${it.href}"${on ? ' aria-current="page"' : ''}>${ic(it.icon || it.id)}<span class="t"><b>${it.label}</b></span>${badge ? `<span class="pill-n ${tone}${loud ? ' loud' : ''}"${loud ? ` title="${esc(loud)}"` : ''} data-short="${esc(Number(badge) ? ppTabShort(Number(badge)) : badge)}">${badge}</span>` : ''}</a>`;
     if (on && it.subs) h += `<div class="subs">${it.subs.map(([l, r]) => `${it.heads && it.heads[r] ? `<span class="subh" aria-hidden="true">${it.heads[r]}</span>` : ''}<a href="#${r}" class="${r === sub ? 'on' : ''}">${l}</a>`).join('')}</div>`;
   }
   // Calm look: the status (Drive, Keep searching, search sites) left the menu. It is one small pill
@@ -69,6 +71,40 @@ function ppRenderSide(route) {
   if (typeof ppSideLive === 'function') ppSideLive();
   ppPlaceStatus();
 }
+
+// ---------- the folding menu (2026-12-23, Ben's picks 17 and 18) ----------
+// On every page the menu is a strip of icons, so the page gets the room. Point at it (or reach it with
+// Tab) and it opens over the page; the short wait means passing over it on the way somewhere else
+// doesn't open it. The pin keeps it open beside the page, remembered on this computer. Windows of
+// 900 px and less keep the ☰ button.
+const ppSidePinned = () => { try { return localStorage.getItem('ppSidePin') === '1'; } catch (e) { return false; } };
+let ppSideT = 0, ppSideHeld = false;
+function ppSideOpen(on, wait = 0) {
+  clearTimeout(ppSideT);
+  const go = () => { if (on || !ppSideHeld) document.body.classList.toggle('side-over', on); };
+  if (wait) ppSideT = setTimeout(go, wait); else go();
+}
+// The tour points at the menu's names, so it holds the menu open until it ends.
+function ppSideHold(on) { if (on === ppSideHeld) return; ppSideHeld = on; ppSideOpen(on); }
+(() => {
+  const side = document.getElementById('side');
+  if (!side || !document.querySelector('.app')) return;
+  document.body.classList.toggle('side-pinned', ppSidePinned());
+  side.addEventListener('mouseenter', () => ppSideOpen(true, 140));
+  side.addEventListener('mouseleave', () => { if (!side.contains(document.activeElement) || !document.activeElement.matches(':focus-visible')) ppSideOpen(false, 220); });
+  side.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) ppSideOpen(true); });
+  side.addEventListener('focusout', e => { if (!side.contains(e.relatedTarget) && !side.matches(':hover')) ppSideOpen(false, 60); });
+  side.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('side-over')) { e.stopPropagation(); document.activeElement.blur(); ppSideOpen(false); } });
+  side.addEventListener('click', e => {
+    if (!e.target.closest('#sidePin')) return;
+    const on = !ppSidePinned();
+    try { localStorage.setItem('ppSidePin', on ? '1' : '0'); } catch (er) { /* not remembered */ }
+    document.body.classList.toggle('side-pinned', on);
+    const b = document.getElementById('sidePin');
+    b.setAttribute('aria-pressed', on); b.title = on ? 'Fold the menu to a strip of icons when you are not using it' : 'Keep the menu open';
+    dispatchEvent(new Event('resize'));   // the page got wider or narrower
+  });
+})();
 
 // ---------- the number on the tab's icon (2026-12-17, Ben picks 2a, 3 blue, 4 short) ----------
 // A pinned tab shows only its icon, so the copies waiting for an answer are drawn on it: a blue

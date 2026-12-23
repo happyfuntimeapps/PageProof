@@ -46,14 +46,14 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.goto(url('app.html#found')); await page.waitForTimeout(1500);
   const listed = () => page.evaluate(ids => LIST.filter(id => ids.includes(id)).length, pick.ids);
   ok((await listed()) === 0, 'Copies found hides them by default');
-  ok(/3 spam blog copies hidden/.test(await page.textContent('.spamline') || ''), 'The line says 3 spam blog copies hidden');
-  await page.click('[data-act="spamshow"][data-v="show"]'); await page.waitForTimeout(600);
+  ok(/Spam blogs ?3/.test((await page.textContent('.outw') || '').replace(/\s+/g, ' ')), 'The left out note says 3 spam blog copies');
+  await page.click('.outw > summary'); await page.click('.outrow[data-k="spam"] button'); await page.waitForTimeout(600);
   const shownN = await listed(); ok(shownN >= 2, 'Show them brings them back (' + shownN + ' listed; two share one site, so one folds under it)');
-  await page.click('[data-act="qtoggle"][data-v="spam"]'); await page.waitForTimeout(600);
+  await page.click('.fltb'); await page.waitForTimeout(300); await page.hover('.fwin .frw:has([data-v="spam"])'); await page.click('.fwin .fonly[data-v="spam"]'); await page.waitForTimeout(600);
   const only = await page.evaluate(() => LIST.every(id => (FCD.copies.find(c => c.id === id) || {}).spam));
-  ok(only && (await listed()) >= 2, 'The Spam blogs quick filter shows only them');
+  ok(only && (await listed()) >= 2, 'Filter › Leave out › Spam blogs › Only shows only them');
   // Hide all of those sites: the whole site goes on the hidden list.
-  await page.click('.spamline [data-act="spamhide"]'); await page.waitForTimeout(1200);
+  await page.click('.fwin [data-act="spamhide"]'); await page.waitForTimeout(1200);
   const hid = await page.evaluate(async () => (await RS_LISTS.load()).hidden);
   ok(hid.includes('madeupname.blog') && hid.includes('othername.blog'), 'Hide all hides both whole spam sites');
   ok(await page.evaluate(() => RS_LISTS.isHidden('newaddr1.madeupname.blog', 'https://newaddr1.madeupname.blog/')), 'A new made-up address on the same site is hidden too');

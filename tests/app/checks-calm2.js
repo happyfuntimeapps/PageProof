@@ -30,7 +30,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     };
   });
   ok(/All copies$/.test(h.title) && !h.lede && h.tabs, 'The title is "Copies found › All copies" with the Websites / Social media tabs beside it and no sentence under it (' + h.title + ')');
-  ok(['Group', 'Filters', 'Sort', 'Download', 'Columns'].every(n => h.cmd.includes(n)) && h.dl && !h.dlHead, 'One command bar: Group, Filters, Sort, Download, Columns (' + h.cmd.join(', ') + ')');
+  ok(h.cmd.join() === 'Filter,View' && h.dl && !h.dlHead, 'Two buttons above the list: Filter and View, with Download inside View (' + h.cmd.join(', ') + ')');
   ok(h.names.includes('Match') && !h.names.includes('Damages') && h.rowLabels === 0, 'Column names show once above the list, not on every row; Damages steps aside when no copy has a value (' + h.names.join(', ') + ')');
   ok(h.hx > 0 && Math.abs(h.hx - h.rx) <= 1 && Math.abs(h.hd - h.rd) <= 1, `The names line up with their columns (${h.hx}/${h.rx}, ${h.hd}/${h.rd})`);
   ok(h.clock === 0 && !h.keys && !h.country, 'Rows have no clock button, the keys line is gone and Country starts hidden');
@@ -40,7 +40,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const s1 = await page.evaluate(() => ({ sort: state.fSort, on: !!document.querySelector('#colHead .cc-pct .hsort.on'), pcts: LIST.slice(0, 12).map(id => { const c = FCD.copies.find(x => x.id === id); return c.pct == null ? -1 : c.pct; }) }));
   ok(s1.sort === 'pct' && s1.on && s1.pcts.every((p, i) => !i || p <= s1.pcts[i - 1]), 'Clicking Match sorts by the best match first (' + s1.pcts.slice(0, 5).join(', ') + ')');
   await page.click('#colHead .cc-pct .hsort'); await page.waitForTimeout(700);
-  ok(await page.evaluate(() => state.fSort === 'act'), 'Clicking it again goes back to Best to act on');
+  ok(await page.evaluate(() => state.fSort === 'norm'), 'Clicking it again goes back to the usual order');
 
   // The tick box above the list picks every copy showing.
   await page.click('#colHead .cpickall'); await page.waitForTimeout(600);
@@ -49,10 +49,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.click('#colHead .cpickall'); await page.waitForTimeout(600);
   ok(await page.evaluate(() => state.picked.length === 0), 'Clicking it again clears the picks');
 
-  // Filters: Found and Match live inside the Filters panel.
-  await page.click('.ddb.cmd:has-text("Filters")'); await page.waitForTimeout(500);
-  ok(await page.evaluate(() => !!document.querySelector('.fpanel [data-dd="fWhen"]') && !!document.querySelector('.fpanel [data-dd="fMatch"]')), 'Filters holds the Found and Match choices');
-  await page.click('.ddb.cmd:has-text("Filters")'); await page.waitForTimeout(400);
+  // Found and Match live in the Filter window.
+  await page.click('.fltb'); await page.waitForTimeout(500);
+  ok(await page.evaluate(() => !!document.querySelector('.fwin select[data-v="fWhen"]') && !!document.querySelector('.fwin select[data-v="fMatch"]')), 'Filter holds the Found and Match choices');
+  await page.click('.fltb'); await page.waitForTimeout(400);
 
   // The copy window (its sizes and parts: checks-copypop.js).
   await page.locator('.frow[data-act="openrow"] .l3').first().click(); await page.waitForSelector('#drawer', { timeout: 10000 }); await page.waitForTimeout(900);

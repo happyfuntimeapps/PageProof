@@ -84,13 +84,13 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.evaluate(() => { state.fFilter = 'New'; return render(true); }); await page.waitForTimeout(500);
 
   // 8. Picking a choice in a dropdown closes it.
-  await page.click('details[data-dd="fSort"] summary'); await page.waitForTimeout(150);
-  await page.click('details[data-dd="fSort"] [data-v="fSort|newest"]'); await page.waitForTimeout(600);
-  ok(!(await page.evaluate(() => { const d = document.querySelector('details[data-dd="fSort"]'); return d && d.open; })), 'Picking a sort choice closes the dropdown');
-  await page.click('details[data-dd="dl"] summary'); await page.waitForTimeout(150);
-  ok(await page.evaluate(() => document.querySelector('details[data-dd="dl"]').open), 'The Download dropdown opens');
+  await page.click('details[data-dd="view"] summary'); await page.waitForTimeout(150);
+  await page.click('details[data-dd="view"] [data-v="fSort|newest"]'); await page.waitForTimeout(600);
+  ok(!(await page.evaluate(() => { const d = document.querySelector('details[data-dd="view"]'); return d && d.open; })), 'Picking a sort choice closes the dropdown');
+  await page.click('details[data-dd="view"] summary'); await page.waitForTimeout(150);
+  ok(await page.evaluate(() => document.querySelector('details[data-dd="view"]').open), 'The View window opens again');
   await page.evaluate(() => renderAuto()); await page.waitForTimeout(500);
-  ok(await page.evaluate(() => document.querySelector('details[data-dd="dl"]').open), 'A background redraw leaves an open dropdown open');
+  ok(await page.evaluate(() => document.querySelector('details[data-dd="view"]').open), 'A background redraw leaves an open dropdown open');
 
   await page.keyboard.press('Escape').catch(() => {});
 

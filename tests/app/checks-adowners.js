@@ -101,7 +101,8 @@ const PAGES = {
   await page.goto(url('app.html#found')); await page.reload(); await page.waitForTimeout(4500);
   const tags = await page.evaluate(() => [...document.querySelectorAll('.tag')].map(t => t.textContent.trim()).filter(t => /^Ads paid to/.test(t)));
   ok(tags.includes('Ads paid to: Harbor Example Publishing') && tags.includes('Ads paid to: Jordan Sample'), 'rows say "Ads paid to: …", not "Company: …": ' + tags.join(' / '));
-  const qf = await page.$('.qf[data-v="co"]');
+  await page.click('.fltb'); await page.waitForTimeout(500);
+  const qf = await page.$('.fwin .frw:has([data-v="co"])');
   ok(!!qf && /Company named\s*1/.test(await qf.innerText()), 'Company named counts the company, not the person');
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-found.png' });
   const arch = await page.evaluate(async id => { const c = FCD.copies.find(x => x.id === id), p = FCD.photos.get(c.photo); return [(await ntPortalValues(c, p, null)).archive, (await ntPortalValues({ ...c, ia: null }, p, null)).archive]; }, id);

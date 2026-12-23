@@ -57,7 +57,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   document.addEventListener('click', e => {
     if (!e.target.closest('.undo-wrap')) undoMenu(false);
-    if (!e.target.closest('.tmenu') && !e.target.closest('[data-act="rowmenu"],[data-act="stripok"],[data-act="dmore"]')) closeRowMenu();
+    if (!e.target.closest('.tmenu') && !e.target.closest('[data-act="rowmenu"],[data-act="dmore"],[data-act="boxmenu"],[data-act="clientmenu"]')) closeRowMenu();
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { undoMenu(false); closeRowMenu(); } });
 });
@@ -91,7 +91,8 @@ function openRowMenu(el, html) {
   m.dataset.y = window.scrollY;
   document.body.appendChild(m);
   const r = el.getBoundingClientRect(), h = m.offsetHeight, w = m.offsetWidth;
-  m.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
+  // A button near the left edge (the ••• of a site) opens its menu to the right, not over the menu on the left.
+  m.style.left = Math.max(8, Math.min(r.right - w < 76 ? r.left : r.right - w, innerWidth - w - 8)) + 'px';
   m.style.top = (r.bottom + h + 8 > innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
 }
 // A real scroll closes the row menu. A scroll event with no movement since the menu opened (the

@@ -1469,6 +1469,7 @@ const TOUR = [
 ]
 function drawTour() {
   document.querySelectorAll('.tourring,.tourtip').forEach(x => x.remove());
+  ppSideHold(state.tour >= 0);
   if (state.tour < 0) return;
   const [href, t, d] = TOUR[state.tour];
   const el = document.querySelector(`#side a[href="#${href}"]`);
