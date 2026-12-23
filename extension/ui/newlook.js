@@ -282,9 +282,15 @@ document.addEventListener('DOMContentLoaded', () => setTimeout(async () => {
 // searching running, are the search sites working, is an update ready. Anything stopped turns
 // red with a Fix it button, so you never have to go looking for what is wrong.
 let STATUS_T = null, STATUS_HTML = '';
+// "Yandex is resting until 2:40 PM". The time only when every resting site is back today.
+function ppRestLine(names, until) {
+  const back = new Date(Math.max(...until)), today = back.toDateString() === new Date().toDateString();
+  return (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] + ' are' : names[0] + ' is') + ' resting' + (today ? ' until ' + back.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '');
+}
 async function ppStatusLine() {
-  // Calm look: three tiles at the top right of the page (a round sign, a name and one line).
-  // Each item: [level, name, what it says, button].
+  // One small pill at the top right (2026-12-23, Ben's pick 43): "All working" when all is well, and
+  // the problem by name with its button when not. Press it for the three tiles (a sign, a name, one line).
+  // Each item: [level, name, what it says, button, the same in one sentence for the pill].
   const el = PP_STATUS_EL;
   if (!document.getElementById('view')) return;   // the pop-up has no page frame
   ppPlaceStatus();
@@ -292,33 +298,41 @@ async function ppStatusLine() {
   try {
     const d = await FC.drive();
     const st = await api.storage.local.get(['fcStatus', 'fcPause', 'fcPauseAway', 'fcDriveOffline', 'fcToday']);
-    if (!d.done) items.push(['grey', 'Your photos', 'Photos not connected', { href: '#connect', label: 'Connect' }]);
+    if (!d.done) items.push(['grey', 'Your photos', 'Photos not connected', { href: '#connect', label: 'Connect' }, 'Photos not connected']);
     else {
       const ds = st.fcDriveOffline ? 'offline' : await RS_LATE(FC.driveStateSoft(false), 2000, 'granted');
-      if (ds === 'offline') items.push(['bad', 'Google Drive', 'Can\'t reach Google Drive', { href: '#keep', label: 'Fix it' }]);
-      else if (ds === 'prompt') items.push(['warn', 'Google Drive', 'Needs one click', { act: 'driveallow', label: 'Allow' }]);
+      if (ds === 'offline') items.push(['bad', 'Google Drive', 'Can\'t reach Google Drive', { href: '#keep', label: 'Fix it' }, 'Can\'t reach Google Drive']);
+      else if (ds === 'prompt') items.push(['warn', 'Google Drive', 'Needs one click', { act: 'driveallow', label: 'Allow' }, 'Google Drive needs one click']);
       else items.push(['ok', 'Google Drive', 'Connected']);
       const k = await FC.keep(), s = st.fcStatus;
       const alive = s && Date.now() - s.beat < 90000;
       const today = st.fcToday && st.fcToday.day === new Date().toDateString() ? st.fcToday : { searched: 0, found: 0 };
-      if (!k.on) items.push(['grey', 'Keep searching', 'Off', { href: '#keep', label: 'Turn on' }]);
-      else if (st.fcPause) items.push(['warn', 'Keep searching', st.fcPauseAway ? 'Paused while you work' : 'Paused', { href: '#keep', label: 'Open' }]);
-      else if (s && s.state === 'closed') items.push(['bad', 'Keep searching', 'Stopped', { act: 'keepshow', label: 'Fix it' }]);
-      else items.push([alive ? 'run' : 'grey', 'Keep searching', (alive && s.state !== 'starting' ? 'Searching' : 'Starting') + ` · ${today.searched} today${today.found ? ', ' + today.found + ' new' : ''}`, { href: '#keep' }]);
-      const broken = Object.keys(await FC.brokenEngines());
-      if (broken.length) items.push(['bad', 'Search sites', broken.map(e => FC.ENGINE_NAME[e]).join(', ') + ' resting', { href: '#health', label: 'Fix it' }]);
+      if (!k.on) items.push(['grey', 'Keep searching', 'Off', { href: '#keep', label: 'Turn on' }, 'Keep searching is off']);
+      else if (st.fcPause) items.push(['warn', 'Keep searching', st.fcPauseAway ? 'Paused while you work' : 'Paused', { href: '#keep', label: 'Open' }, st.fcPauseAway ? 'Searching waits while you work' : 'Keep searching is paused']);
+      else if (s && s.state === 'closed') items.push(['bad', 'Keep searching', 'Stopped', { act: 'keepshow', label: 'Fix it' }, 'Keep searching stopped']);
+      else items.push([alive ? 'run' : 'grey', 'Keep searching', (alive && s.state !== 'starting' ? 'Searching' : 'Starting') + ` · ${today.searched} today${today.found ? ', ' + today.found + ' new' : ''}`, { href: '#keep' }, 'Keep searching is starting']);
+      const rest = await FC.brokenEngines(), broken = Object.keys(rest);
+      if (broken.length) items.push(['bad', 'Search sites', broken.map(e => FC.ENGINE_NAME[e]).join(', ') + ' resting', { href: '#health', label: 'Fix it' }, ppRestLine(broken.map(e => FC.ENGINE_NAME[e]), broken.map(e => rest[e]))]);
       else items.push(['ok', 'Search sites', 'All working']);
     }
   } catch (e) { return; }
   const bad = items.some(i => i[0] === 'bad');
   const SIGN = { ok: '✓', run: '●', grey: '–', warn: '!', bad: '!' };
-  const html = items.map(([lvl, name, text, b]) => {
-    const fix = b && b.label ? (b.href ? `<a class="sfix" href="${b.href}"${b.act ? ` data-act="${b.act}"` : ''}>${b.label}</a>` : `<button class="sfix" data-act="${b.act}">${b.label}</button>`) : '';
+  const fixOf = b => b && b.label ? (b.href ? `<a class="sfix" href="${b.href}"${b.act ? ` data-act="${b.act}"` : ''}>${b.label}</a>` : `<button class="sfix" data-act="${b.act}">${b.label}</button>`) : '';
+  const tiles = items.map(([lvl, name, text, b]) => {
+    const fix = fixOf(b);
     const t = `<span class="sico" aria-hidden="true">${SIGN[lvl] || ''}</span><span class="stx"><b>${esc(name)}</b><span>${esc(text)}${fix ? ' ' + fix : ''}</span></span>`;
     return b && b.href && !b.label ? `<a class="si stile s-${lvl}" href="${b.href}">${t}</a>` : `<span class="si stile s-${lvl}">${t}</span>`;
   }).join('');
+  // The worst one leads; the rest are counted. "Searching" and "Connected" are both simply fine.
+  const RANK = { bad: 0, warn: 1, grey: 2 }, wait = items.filter(i => i[0] in RANK).sort((a, b) => RANK[a[0]] - RANK[b[0]]), top = wait[0], lvl = top ? top[0] : 'ok';
+  const html = !items.length ? '' : `<details class="ddw right spd"><summary class="spill s-${lvl}" title="Google Drive, Keep searching and the search sites"><span class="sico" aria-hidden="true">${SIGN[lvl]}</span><span class="spt">${esc(top ? top[4] : 'All working')}</span>${wait.length > 1 ? `<span class="spn">+${wait.length - 1} more</span>` : ''}</summary><div class="ddm spm">${tiles}</div></details>${top ? fixOf(top[3]) : ''}`;
   // Only redrawn when it changed: a redraw above a scrolled page nudges the page, which would close an open row menu.
-  if (html !== STATUS_HTML || (html && !el.firstChild)) { STATUS_HTML = html; el.innerHTML = html; }
+  if (html !== STATUS_HTML || (html && !el.firstChild)) {
+    const was = el.querySelector('.spd'), open = !!(was && was.open), held = !!(was && was.firstChild === document.activeElement);
+    STATUS_HTML = html; el.innerHTML = html;
+    const now = el.querySelector('.spd'); if (now && open) now.open = true; if (now && held) now.firstChild.focus({ preventScroll: true });
+  }
   PP_STATUS.html = html; PP_STATUS.bad = bad;
   el.classList.toggle('bad', bad);
   // the glass look (22): the wallpaper's top corner glows amber when something waits, red when something stopped
@@ -328,4 +342,8 @@ async function ppStatusLine() {
 function ppStatusSoon() { clearTimeout(STATUS_T); STATUS_T = setTimeout(ppStatusLine, 800); }
 api.storage.onChanged.addListener(ch => { if (ch.fcStatus || ch.fcPause || ch.fcDriveOffline || ch.fcKeep || ch.fcEngines || ch.fcNeedsAllow || ch.fcDrive || ch.fcToday) ppStatusSoon(); });
 setInterval(ppStatusLine, 30000);
+// The pill stays while pages change under it, so its list closes when you go somewhere, or on Esc.
+const ppStatusShut = () => { const d = PP_STATUS_EL.querySelector('.spd[open]'); if (d) d.open = false; return d; };
+addEventListener('hashchange', ppStatusShut);
+PP_STATUS_EL.addEventListener('keydown', e => { if (e.key !== 'Escape') return; const d = ppStatusShut(); if (d) { e.stopPropagation(); d.firstChild.focus({ preventScroll: true }); } });
 ppStatusSoon();

@@ -52,8 +52,8 @@ function ppRenderSide(route) {
     h += `<a class="nav${on ? ' on' : ''}" href="#${it.href}"${on ? ' aria-current="page"' : ''}>${ic(it.icon || it.id)}<span class="t"><b>${it.label}</b></span>${badge ? `<span class="pill-n ${tone}${loud ? ' loud' : ''}"${loud ? ` title="${esc(loud)}"` : ''}>${badge}</span>` : ''}</a>`;
     if (on && it.subs) h += `<div class="subs">${it.subs.map(([l, r]) => `${it.heads && it.heads[r] ? `<span class="subh" aria-hidden="true">${it.heads[r]}</span>` : ''}<a href="#${r}" class="${r === sub ? 'on' : ''}">${l}</a>`).join('')}</div>`;
   }
-  // Calm look: the status (Drive, Keep searching, search sites) left the menu. It is three small
-  // tiles at the top right of every page (ppPlaceStatus below).
+  // Calm look: the status (Drive, Keep searching, search sites) left the menu. It is one small pill
+  // at the top right of every page (ppPlaceStatus below).
   document.getElementById('side').innerHTML = h;
   // Check-up fix 13 (2026-11-29): the browser tab names the page, so several PageProof tabs
   // can be told apart. Copies found pages also show the new-copies number.
