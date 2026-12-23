@@ -130,64 +130,8 @@
 .sisrun b{font-weight:600;color:var(--text,inherit)}
 
 /* --- while a copy is open: the list keeps what you need to pick the next one --- */
-.content:has(> .drawer) .crow .acts .btn:not(.icon){display:none}
-.content:has(> .drawer) .crow .acts{width:auto}
-.content:has(> .drawer) .ccols>.cc-use,.content:has(> .drawer) .ccols>.cc-found,.content:has(> .drawer) .ccols>.cc-client,.content:has(> .drawer) .ccols>.cc-country{display:none!important}
 
 /* ============================== the copy panel ============================== */
-.drawer{background:var(--bg);border-left:1px solid var(--line);box-shadow:var(--pop);width:min(var(--dw,520px),100%)}
-@media (min-width:1700px){.drawer{width:min(var(--dw,620px),100%)}}
-@media (min-width:1180px){.content:has(> .drawer){padding-right:calc(var(--dwp,520px) + 34px)}}
-@media (min-width:1700px){.content:has(> .drawer){padding-right:calc(var(--dwp,620px) + 34px)}}
-.drawer .dgrip{position:absolute;left:-3px;top:0;bottom:0;width:8px;cursor:ew-resize;z-index:4}
-.drawer .dgrip::after{content:"";position:absolute;left:-2px;top:50%;width:10px;height:56px;margin-top:-28px;border-radius:6px;background:var(--surface);border:1px solid var(--line);background-image:radial-gradient(circle,var(--faint) 1.2px,transparent 1.4px);background-size:4px 8px;background-position:center}
-.drawer.calm{overflow:visible}
-.drawer.calm .dscroll{overflow-y:auto}
-.drawer.calm .dhead{padding:20px 26px 2px}
-.drawer.calm .dtitle{font-size:20px;font-weight:600;color:var(--strong)}
-.drawer.calm .dsite{padding:0 26px}
-.drawer.calm .dsite .curl,.drawer.calm .dsite .curl span{font-family:var(--f-body);font-size:14px;color:var(--faint)}
-.drawer.calm .dview{padding:16px 26px 0}
-.drawer.calm .dview .frame{border:0;outline:0;box-shadow:none;border-radius:var(--r-card);overflow:hidden}
-.drawer.calm .dview .pair .frame .lab{display:none}
-.calm-caps{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 26px 0;font-size:13px;color:var(--muted)}
-.calm-caps b{color:var(--ink);font-weight:600}
-.drawer.calm .dvbar{padding:12px 26px 0}
-.drawer.calm .dchips.factline{display:flex;flex-wrap:wrap;gap:0 6px;align-items:baseline;padding:14px 26px 0;font-size:14px;color:var(--muted)}
-.dchips.factline .fchip{border:0;background:none;padding:0;border-radius:0;font-size:14px;font-weight:400;color:var(--muted)}
-.dchips.factline .fchip+.fchip::before{content:"·";margin-right:6px;color:var(--faint)}
-.dchips.factline .fchip b{font-size:20px;font-weight:600;color:var(--strong);margin-right:2px}
-.drawer.calm .attn{margin:18px 26px 0;border:0;background:var(--ok-soft);border-radius:var(--r-card);padding:10px 16px;overflow:visible}
-.drawer.calm .attn h3{background:none;border:0;padding:0;margin:0;font-size:14px;color:var(--ok);font-weight:600;flex-wrap:wrap;gap:6px}
-.drawer.calm .attn h3 .okline{display:inline;background:none;padding:0;font-weight:400;font-size:14px;color:var(--ok)}
-.drawer.calm .attn.has{background:var(--warn-soft)}
-.drawer.calm .attn.has h3{color:var(--warn);margin-bottom:6px}
-.drawer.calm .attn .it{border:0;padding:5px 0;align-items:center}
-.drawer.calm .attn .it>div{flex-direction:row;align-items:center;gap:6px}
-.drawer.calm .attn .it .lkwhy{display:none}
-.drawer.calm .attn .it .lki{color:var(--faint);cursor:help;font-size:14px}
-.drawer.calm .attn>.okline{background:none;padding:6px 0 0;font-weight:400}
-.drawer.calm .dtabs{margin:22px 26px 0;border-bottom:0;padding:0;background:transparent;position:static}
-.drawer.calm .dtabs button{border-bottom:0;position:relative;font-size:14px;color:var(--muted)}
-.drawer.calm .dtabs button.on{font-weight:600;color:var(--strong);border-bottom:0}
-.drawer.calm .dtabs button.on::after{content:"";position:absolute;left:50%;bottom:2px;width:16px;height:3px;margin-left:-8px;border-radius:2px;background:var(--accent)}
-.drawer.calm .dpane{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);margin:12px 26px 0;padding:16px 18px;font-size:14px;line-height:1.55}
-.drawer.calm .dpane[hidden]{display:none}
-.drawer.calm dl.facts{row-gap:16px;font-size:14px}
-.drawer.calm dl.facts dt{color:var(--faint);font-weight:400}
-.drawer.calm dl.facts dd{color:var(--ink)}
-.calm-sub{display:block;margin-top:3px;font-size:13px;color:var(--faint)}
-.calm-sub br{display:none}
-.calm-sub :is(a,button.linkbtn,.btn.ghost){font:inherit;font-size:13px;color:var(--link);background:none;border:0;padding:0;min-height:0;cursor:pointer;font-weight:600;text-decoration:none;margin:0 0 0 6px}
-.calm-sub :is(a,button.linkbtn,.btn.ghost):first-child{margin-left:0}
-.calm-sub .btn.ghost svg{display:none}
-.drawer.calm .picaddr{overflow-wrap:anywhere;color:var(--ink);text-decoration:none}
-.drawer.calm .dfoot{background:var(--bg);padding:14px 26px 16px;gap:12px}
-.dans.ansstrip{border-radius:var(--r-card);overflow:hidden;border:1px solid var(--line)}
-.dans.ansstrip .btn{border-radius:0;border-top:0;border-bottom:0;min-height:48px;box-shadow:none}
-.dans.ansstrip .btn.stolen,.dans.ansstrip .btn.licensed,.dans.ansstrip .btn.later{box-shadow:none}
-.dans.ansstrip .btn b{font-weight:600}
-.drawer.calm .dfoot .kbd{display:none}
 
 /* ================= One at a time (calm look, batch 4) ================= */
 .rvhead{align-items:center;min-height:52px}
@@ -2338,7 +2282,6 @@ body.framed #view > iframe.tool{flex:1 1 auto;height:auto;min-height:0;backgroun
 
 /* Check-up fix 11 (2026-11-29): while a copy's panel is open, the status tiles and the One at a
    time button step out of the Copies found title line, so the tabs and command bar stay tidy. */
-#view:has(> aside.drawer:not([hidden])) > .head.foundhead > .headact{display:none}
 /* Check-up fix 10: no copy in the list has a Damages value, so the column steps aside. */
 .cbody.nodmg .cc-dmg{display:none}
 
@@ -2459,7 +2402,6 @@ body.ppbusy::before{content:"";position:fixed;left:0;top:0;height:3px;width:30%;
 .rvn-pics.pair .pic:hover::after{content:"Scroll to zoom · hold Z to keep the lens";position:absolute;left:12px;bottom:12px;font-size:12px;padding:3px 9px;border-radius:4px;background:rgba(0,0,0,.6);color:#fff;pointer-events:none;z-index:2}
 
 /* 2026-12-02: "Maybe the same" in the line under the pictures */
-.factline .fchip.fmaybe{color:var(--warn);font-weight:600}
 #keysBtn{display:inline-flex;align-items:center;gap:6px;padding:0 10px;font-size:13px}
 .sxfiles .ddm{min-width:240px;display:flex;flex-direction:column}.sxfiles .ddm .btn{width:100%;justify-content:flex-start;border:0;background:none;box-shadow:none}.sxfiles .ddm .btn:hover{background:var(--hover)}
 /* All copies review (2026-12-03) */
@@ -2479,7 +2421,6 @@ body.ppbusy::before{content:"";position:fixed;left:0;top:0;height:3px;width:30%;
 .dans .btn{position:relative}
 .dans .akey{position:absolute;top:3px;right:5px;font:600 12px/1 inherit;color:var(--faint);background:var(--sunk,var(--hover));border:1px solid var(--line);border-radius:3px;padding:1px 4px;pointer-events:none}
 /* pick 12: where the other copies are */
-.dnav .dweak{color:var(--warn)}
 /* pick 15: long filter lists scroll */
 .fpdd .ddm{max-height:min(420px,60vh);overflow-y:auto}
 
@@ -2494,8 +2435,8 @@ body.ppbusy::before{content:"";position:fixed;left:0;top:0;height:3px;width:30%;
 .sugfoot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;margin-top:8px}
 .sugfoot kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--surface)}
 .asidebar .hchips{margin-top:6px}
-.dans .btn.sugg,.ansstrip .btn.sugg{box-shadow:inset 0 0 0 2px var(--accent)!important}
-.dans .btn.sugg::before,.ansstrip .btn.sugg::before{content:none}
+.dans .btn.sugg{box-shadow:inset 0 0 0 2px var(--accent)!important}
+.dans .btn.sugg::before{content:none}
 /* 2026-12-10 (Ben's picks 1-6): Keep searching › Now in two boxes, Google Lens | Yandex + Bing.
    Same card height as before; each lane has its photo, Skip for now, countdown and Up next. */
 .klanes{padding:20px 22px 14px;display:flex;flex-direction:column;height:100%;box-sizing:border-box}

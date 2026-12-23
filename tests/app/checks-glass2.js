@@ -29,20 +29,18 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(after > before + 300, 'clicking a mark jumps down to that client (' + before + ' → ' + after + ')');
   await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(200);
 
-  // 21 + 33 open a copy: the panel slides in once, the other rows step back, the rail steps aside
+  // 33 open a copy: the window eases in once, the rail steps aside
   await page.locator('.frow[data-act="openrow"]').nth(1).click({ position: { x: 600, y: 20 } }); await page.waitForTimeout(150);
   const open = await page.evaluate(() => ({ enter: !!document.querySelector('#drawer.gl-enter'),
-    other: getComputedStyle([...document.querySelectorAll('.frow.crow')].find(r => !r.classList.contains('on') && !r.matches(':hover')).querySelector('.cpair')).opacity,   // since 2026-12-23 by their pictures, never their words (checks-glass5.js)
-    on: getComputedStyle(document.querySelector('.frow.crow.on .cpair')).opacity, rail: getComputedStyle(document.getElementById('glRail')).display }));
+    rail: getComputedStyle(document.getElementById('glRail')).display }));
   ok(!open.enter, 'with Windows animations off the panel does not slide');
-  ok(+open.other < 1 && +open.on === 1, 'the other rows step back while the panel is open (' + open.other + ', open row ' + open.on + ')');
   ok(open.rail === 'none', 'the jump rail steps aside for the panel');
   await page.waitForTimeout(800);
 
-  // 26 Who's behind this site peeks in beside the panel; Esc closes only the peek
+  // 26 Who's behind this site peeks in over the right half of the window; Esc closes only the peek
   await page.evaluate(() => ACTS.gowho(state.open)); await page.waitForTimeout(1800);
-  const pk = await page.evaluate(() => { const p = document.querySelector('.gl-peek'), d = document.getElementById('drawer'); return p ? { right: p.getBoundingClientRect().right, dl: d.getBoundingClientRect().left, hash: location.hash, txt: p.textContent.slice(0, 200) } : null; });
-  ok(pk && pk.right <= pk.dl && /found/.test(pk.hash), 'Who\'s behind this site opens beside the panel, without leaving the list (' + JSON.stringify(pk && { right: pk.right, dl: pk.dl, hash: pk.hash }) + ')');
+  const pk = await page.evaluate(() => { const p = document.querySelector('.gl-peek'), d = document.querySelector('#drawer .cpwin').getBoundingClientRect(), r = p && p.getBoundingClientRect(); return p ? { in: r.right <= d.right && r.left > d.left && r.top >= d.top && r.bottom <= d.bottom, front: p.contains(document.elementFromPoint(r.left + 40, r.top + 40)), hash: location.hash, txt: p.textContent.slice(0, 200) } : null; });
+  ok(pk && pk.in && pk.front && /found/.test(pk.hash), 'Who\'s behind this site opens over the right half of the window, without leaving the list (' + JSON.stringify(pk && { in: pk.in, front: pk.front, hash: pk.hash }) + ')');
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   const esc1 = await page.evaluate(() => ({ peek: !!document.querySelector('.gl-peek'), drawer: !!document.getElementById('drawer') }));
   ok(!esc1.peek && esc1.drawer, 'Esc closes the peek and keeps the panel (' + JSON.stringify(esc1) + ')');
@@ -61,8 +59,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // 30 an answered copy's panel wears its colour
   await page.evaluate(() => { state.fFilter = 'Stolen'; render(true); }); await page.waitForTimeout(2000);
   await page.locator('.frow[data-act="openrow"] .cc-pct').first().click(); await page.waitForTimeout(1500);   // (answered copies are one line: the middle of the row is the link)
-  const edge = await page.evaluate(() => { const s = getComputedStyle(document.getElementById('drawer')); return s.borderTopWidth + ' ' + s.borderTopColor; });
-  ok(/^4px rgb\(196, 43, 28\)/.test(edge), 'a Stolen copy\'s panel has a red edge (' + edge + ')');
+  const edge = await page.evaluate(() => { const s = getComputedStyle(document.querySelector('#drawer .cpwin'), '::before'); return s.height + ' ' + s.backgroundColor; });
+  ok(/^4px rgb\(201, 40, 58\)/.test(edge), 'a Stolen copy\'s panel has a red edge (' + edge + ')');
   await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   await page.evaluate(() => { state.fFilter = 'New'; render(true); }); await page.waitForTimeout(1500);
 
@@ -103,7 +101,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.locator('.frow[data-act="openrow"]').nth(1).click({ position: { x: 600, y: 20 } }); await page.waitForTimeout(120);
   const e1 = await page.evaluate(() => !!document.querySelector('#drawer.gl-enter'));
   await page.waitForTimeout(600);
-  await page.locator('.frow[data-act="openrow"]').nth(2).click({ position: { x: 600, y: 20 } }); await page.waitForTimeout(120);
+  await page.click('#drawer [data-act="dstep"][data-v="1"]'); await page.waitForTimeout(120);
   const e2 = await page.evaluate(() => !!document.querySelector('#drawer.gl-enter'));
   ok(e1 && !e2, 'the panel slides in when it opens, not again for the next copy (' + e1 + ', ' + e2 + ')');
   await ctx.close(); process.exit(fails ? 1 : 0);

@@ -220,7 +220,7 @@ async function render1(keep, me, auto) {
     // 2026-12-03: also Client folders' folder list, Your clients and the folder-by-folder table
     // (Ben: opening a folder on the left jumped the list back to the top). Matched by name, not
     // place, so a box that appears or goes away doesn't hand its scroll to another one.
-    const SCROLLERS = '.cpick, .scroll, .drawer, .pgrid, .fdtree, .fdbasket, .fdctbl';
+    const SCROLLERS = '.cpick, .scroll, .pgrid, .fdtree, .fdbasket, .fdctbl';
     const skey = list => { const n = {}; return list.map(e => { const k = e.id || String(e.className).split(' ')[0]; n[k] = (n[k] || 0) + 1; return k + '#' + n[k]; }); };
     const sy = window.scrollY, main = document.querySelector('.main'), my = main ? main.scrollTop : 0;
     const inner = {};

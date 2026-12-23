@@ -60,9 +60,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const busy = await page.waitForFunction(() => { const b = document.querySelector('.gl-peek [data-act="whoread"]'); return b && b.disabled; }, null, { timeout: 2400 }).then(() => true, () => false);
   const done = await page.waitForFunction(() => { const b = document.querySelector('.gl-peek [data-act="whoread"]'); return b && !b.disabled; }, null, { timeout: 8000 }).then(() => true, () => false);
   ok(busy && done, 'Read again in the peek shows "Reading…" there and comes back when done (' + busy + ', ' + done + ')');
-  // 37 pills can be seen: they have a line of their own round them
-  const pill = await page.evaluate(() => { const b = document.querySelector('#drawer .calm-sub :is(a,button):not(.picaddr)'), i = document.createElement('i'); i.style.color = 'var(--line)'; document.body.appendChild(i); const c = getComputedStyle(i).color; i.remove(); return getComputedStyle(b).borderTopColor === c; });
-  ok(pill, 'copy panel pills have a visible outline');
+  // 37 pills can be seen: they have a ground of their own
+  const pill = await page.evaluate(() => { const b = document.querySelector('#drawer .cp-b button'); return getComputedStyle(b).backgroundColor !== 'rgba(0, 0, 0, 0)'; });
+  ok(pill, 'the pills in the copy window can be seen');
 
   // 22 + 23 a problem still glows while one client is picked
   const glow = await page.evaluate(() => { const R = document.documentElement; R.dataset.glclient = '1'; R.style.setProperty('--gl-ctint', '#0a0'); R.dataset.glstat = ''; const a = getComputedStyle(document.body).backgroundImage; R.dataset.glstat = 'bad'; const b = getComputedStyle(document.body).backgroundImage; return a !== b && /220, 50, 40/.test(b); });

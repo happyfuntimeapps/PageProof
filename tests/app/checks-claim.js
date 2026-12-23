@@ -54,7 +54,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(await page.evaluate(async id => !!(await FC.DB.get('copies', id)).packAt, id), '"Yes, captured" with no known capture takes it off Waiting for a capture');
   // Its panel: Portal lines only, no Mark sent to legal.
   await page.evaluate(id => { state.fFilter = 'Stolen'; return ACTS.openrow(id); }, id); await page.waitForTimeout(1200);
-  const foot = await page.evaluate(() => [...document.querySelectorAll('.drawer .clfoot button')].map(b => b.textContent.trim()));
+  const foot = await page.evaluate(() => [...document.querySelectorAll('#drawer .clfoot button')].map(b => b.textContent.trim()));
   ok(foot.length === 1 && /Portal lines/.test(foot[0]), 'the Stolen copy has Portal lines and no Mark sent to legal (' + foot.join(' | ') + ')');
   await page.locator('[data-act="clportal"]').click(); await page.waitForTimeout(1500);
   ok(await page.locator('#portalcard .prow').count() > 5, 'Portal lines shows the legal portal form');

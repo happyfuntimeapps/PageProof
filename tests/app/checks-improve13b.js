@@ -49,7 +49,7 @@ const X = f => fs.readFileSync(path.join(__dirname, '../../extension', f), 'utf8
   // ---- 13: why removed
   await open('found?filter=New');
   const first = await page.evaluate(() => { const r = document.querySelector('.frow[data-act="openrow"]'); r.click(); return r.dataset.v; });
-  await page.waitForSelector('.drawer'); await page.waitForTimeout(400);
+  await page.waitForSelector('#drawer'); await page.waitForTimeout(400);
   await page.keyboard.press('n'); await page.waitForTimeout(500);
   const why = await page.evaluate(() => [...document.querySelectorAll('#toast .twhy button')].map(b => b.textContent));
   ok(why.join('|') === '1They have a license|2Not our photo|3Embed or repost|4Too small a use|5Page is gone' && /skip it/.test(await text('#toast .twhy')), 'After Remove the note asks why, with five short reasons: ' + why.join(' | '));

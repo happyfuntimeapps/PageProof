@@ -1,11 +1,13 @@
-// 4.104 One at a time: a round zoom lens over BOTH pictures at the same spot.
+// A round zoom lens over BOTH pictures at the same spot: One at a time (4.104) and the copy details
+// window (2026-12-23, Ben's pick 5).
 // Point at either picture: each gets a lens 3x bigger at the same place (counted as a share of
 // the picture, so it works when the two are different sizes). Scroll the mouse wheel to zoom
 // more or less (2x to 8x). Hold Z to keep the lenses where they are while you move away.
 (() => {
   const R = 90;                  // lens radius in px
   const L = { z: 3, hold: false, fx: -1, fy: -1, on: false };
-  const pics = () => [...document.querySelectorAll('.rvn-pics.pair .pic')];
+  const PIC = '.rvn-pics.pair .pic, #drawer .pair > .frame', PAIR = '.rvn-pics.pair, #drawer .pair';
+  const pics = () => [...document.querySelectorAll(PIC)];
   const box = img => {           // where the picture really sits inside its frame (object-fit: contain)
     const r = img.getBoundingClientRect(), nw = img.naturalWidth, nh = img.naturalHeight;
     if (!nw || !nh || !r.width || !r.height) return null;
@@ -36,9 +38,9 @@
       c.style.left = (R - L.fx * W) + 'px'; c.style.top = (R - L.fy * H) + 'px';
       d.lastChild.textContent = L.z + '×';
     }
-    document.querySelectorAll('.rvn-pics.pair').forEach(p => p.classList.toggle('lensheld', L.on && L.hold));
+    document.querySelectorAll(PAIR).forEach(p => p.classList.toggle('lensheld', L.on && L.hold));
   }
-  const at = e => { const pic = e.target.closest && e.target.closest('.rvn-pics.pair .pic'); if (!pic || e.target.closest('button,.ptag')) return null; const img = pic.querySelector(':scope > img'); return img && box(img); };
+  const at = e => { const pic = e.target.closest && e.target.closest(PIC); if (!pic || e.target.closest('button,.ptag')) return null; const img = pic.querySelector(':scope > img'); return img && box(img); };
   document.addEventListener('pointermove', e => {
     if (L.hold) return;
     const b = at(e);

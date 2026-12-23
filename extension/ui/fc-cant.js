@@ -83,15 +83,6 @@ function toastWhy(ids) {
   d.innerHTML = '<span>Why? (skip it if you like)</span>' + RM_WHY.map(([k, l], i) => `<button class="btn" data-why="${k}"><kbd>${i + 1}</kbd>${l}</button>`).join('');
   d.onclick = e => { const b = e.target.closest('[data-why]'); if (b) saveWhy(ids, b.dataset.why); };
   el.append(d); el.classList.add('why');
-  // After the redraw: beside an open copy the note moves left, so its answer buttons stay free.
-  const place = () => {
-    const dr = document.querySelector('.content > .drawer'), box = document.querySelector('.content');
-    const l = box && box.getBoundingClientRect().left, r = dr && dr.getBoundingClientRect().left;
-    if (!d.isConnected || !dr || r - l < 420) return el.classList.remove('beside');
-    el.style.setProperty('--tw-x', Math.round((l + r) / 2) + 'px'); el.style.setProperty('--tw-w', Math.round(r - l - 24) + 'px');
-    el.classList.add('beside');
-  };
-  place(); setTimeout(place, 400);
   clearTimeout(ppToastTimer);
   ppToastTimer = setTimeout(() => el.classList.remove('show'), 9000);
 }
