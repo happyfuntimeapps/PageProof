@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.168.1** (23 Dec 2026).
+Last updated: version **4.168.2** (23 Dec 2026).
 
 ---
 
@@ -225,6 +225,7 @@ Last updated: version **4.168.1** (23 Dec 2026).
 - **Search with their version too.** When you mark a copy Stolen, their picture is searched once on each search site. Every find is checked against your client's own photo and waits for your answer. The row says how it was found. (4.168)
 - **Four kinds of second try.** When Google finds nothing, 1 in 10 of those photos gets one more try: the middle, the photo with the name from its file name, left and right swapped, or the busiest part. The kind that finds the most gets more turns. (4.168)
 - **Look back for published photos.** For Breaking News clients, their papers are searched month by month back to 3 years ago. Photos that were in the paper get the tag Published and are searched first. (4.168)
+- **Test this client, better.** 10 shoots with 15 photos from all over each, the answer counts for the whole shoot, and 10 more shoots can be added. Any client can be tested. (4.168.2)
 
 ## 5. Review the copies found
 
@@ -857,3 +858,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.167.1 | 23 Dec | Fix: Quicker All copies, no stutter after an answer, Keep searching no longer freezes other PageProof pages |
 | 4.168 | 23 Dec | Searches follow the years that find copies, stolen versions are searched too, look back 3 years in the papers |
 | 4.168.1 | 23 Dec | Fix: Hover help readable on the glass look, light and dark; YouTube subscriber counts read on its new channel page |
+| 4.168.2 | 23 Dec | Fix: Test this client answers for the whole shoot |
