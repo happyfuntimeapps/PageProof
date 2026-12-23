@@ -235,6 +235,7 @@ Object.assign(ACTS, {
   cback: async v => {
     if (CLRM_BUSY) return;
     CLRM_BUSY = true;
+    toast(`Putting ${v} back. A client with very many photos can take a minute.`);
     try {
       const r = await FC.putBackClients([v]);
       HIST.push({ label: 'put back ' + v, undo: async () => { await FC.removeClients(r.names); } });

@@ -1221,6 +1221,8 @@ const FC = (() => {
   async function mergeClient(w, to) {
         const old = await DB.get('clients', w);
         if (!old) return false;
+        await awayLock(() => unpack(w));      // removed and packed away: they get the new name too
+        if (old.removed && old.removed.pack === false) old.removed.pack = true;
         const t = (await DB.get('clients', to)) || { name: to, searching: null, priority: false, photos: 0, licensed: [], ...(old.removed ? { removed: old.removed } : {}) };
         const on = [t.searching, old.searching];
         t.searching = on.includes(true) ? true : on.includes(false) ? false : null;
@@ -4627,13 +4629,14 @@ const FC = (() => {
   // I removed most large clients ... every tab loads instantly now"). Keep searching, Progress, the
   // big shoots sort and many pages go through every photo there is, so photos nobody searches slowed
   // everything down. Their records move, exactly as they are, into parts in 'meta' ("away" keys);
-  // photos that have a copy stay, because Copies found and the reports need them. Each part moves in
+  // photos that have a copy stay, because Copies found and the reports need them, and so do photos
+  // you marked by hand (flag, Stop searching), because the backup lists those. Each part moves in
   // one step (all of it or none of it), so closing PageProof half way loses nothing: it goes on the
   // next time (packAll). Not for a client whose folder is still read for another client.
   const awayKey = name => 'away\n' + name + '\n';
-  const awayRange = name => IDBKeyRange.bound(awayKey(name), awayKey(name) + '\uffff');
+  const awayKeys = name => { const k = name ? awayKey(name) : 'away\n'; return tx('meta', 'readonly', o => o.getAllKeys(IDBKeyRange.bound(k, k + '\uffff'))); };
   const awayLock = fn => (globalThis.navigator && navigator.locks ? navigator.locks.request('pp-away', fn) : fn());
-  async function packAway(name) {
+  async function packAway(name, at) {
     const db = await open();
     const keep = new Set((await allCopies()).map(c => c.photo));
     const ids = (await new Promise((res, rej) => { const q = db.transaction('photos').objectStore('photos').index('client').getAllKeys(name); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); })).filter(id => !keep.has(id));
@@ -4642,13 +4645,13 @@ const FC = (() => {
       const part = ids.slice(i, i + 1000);
       const more = await awayLock(async () => {
         const c = await DB.get('clients', name);
-        if (!c || !c.removed) return false;      // put back meanwhile
+        if (!c || !c.removed || c.removed.at !== at) return false;      // put back meanwhile
         await new Promise((res, rej) => {
           const t = db.transaction(['photos', 'meta'], 'readwrite'), o = t.objectStore('photos'), got = [];
           let left = part.length;
           for (const id of part) o.get(id).onsuccess = e => {
             const p = e.target.result;
-            if (p && p.client === name) { got.push(p); o.delete(id); }
+            if (p && p.client === name && !MARKED(p)) { got.push(p); o.delete(id); }
             if (!--left && got.length) t.objectStore('meta').put(got, awayKey(name) + Date.now() + '-' + String(i).padStart(8, '0'));
           };
           t.oncomplete = () => { n += got.length; res(); }; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('The browser could not save'));
@@ -4658,24 +4661,31 @@ const FC = (() => {
       if (!more) return n;
       await breath();
     }
-    await clientPut(name, now => now && now.removed && now.removed.pack ? { ...now, removed: { ...now.removed, pack: false } } : null);
+    await clientPut(name, now => now && now.removed && now.removed.at === at ? { ...now, removed: { ...now.removed, pack: false } } : null);
     if (n) { COVER = null; COVER_DIRTY = true; queueDirty(); touch('photos'); }
     return n;
   }
   let PACK_P = null;
   // Every removed client still to be packed away. Also run a while after a page opens (app.js).
+  // First the other way round: photos packed away for a client who is not removed (any more, by
+  // restoring an older backup) go back in the list.
   function packAll() {
-    if (!PACK_P) PACK_P = (async () => { for (const c of await DB.all('clients')) if (c.removed && c.removed.pack) await packAway(c.name); })().finally(() => { PACK_P = null; });
+    if (!PACK_P) PACK_P = (async () => {
+      for (const name of new Set((await awayKeys('')).map(k => k.split('\n')[1]))) await awayLock(async () => { const c = await DB.get('clients', name); if (!c || !c.removed) await unpack(name); });
+      const did = new Set(), next = async () => (await DB.all('clients')).find(c => c.removed && c.removed.pack && !did.has(c.name + c.removed.at));
+      for (let c; (c = await next());) { did.add(c.name + c.removed.at); await packAway(c.name, c.removed.at); }
+    })().finally(() => { PACK_P = null; });
     return PACK_P;
   }
   // The photos back in the list. A record made again in the meantime only stays if it is newer.
   async function unpack(name) {
-    const db = await open(), keys = await tx('meta', 'readonly', o => o.getAllKeys(awayRange(name)));
+    const db = await open(), keys = await awayKeys(name);
+    const here = new Set(keys.length ? await new Promise((res, rej) => { const q = db.transaction('photos').objectStore('photos').index('client').getAllKeys(name); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }) : []);
     for (const k of keys) {
       await new Promise((res, rej) => {
         const t = db.transaction(['photos', 'meta'], 'readwrite'), o = t.objectStore('photos'), m = t.objectStore('meta');
         m.get(k).onsuccess = e => {
-          for (const p of e.target.result || []) o.get(p.id).onsuccess = x => { const now = x.target.result; if (!now || String(now.lastSearched || '') <= String(p.lastSearched || '')) o.put(p); };
+          for (const p of e.target.result || []) if (!here.has(p.id)) o.put(p); else o.get(p.id).onsuccess = x => { const now = x.target.result; if (!now || String(now.lastSearched || '') <= String(p.lastSearched || '')) o.put(p); };
           m.delete(k);
         };
         t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('The browser could not save'));
@@ -5292,11 +5302,12 @@ const FC = (() => {
   // again for the backup. Otherwise the list of flagged photos from last time is reused.
   let flagsDirty = false;
   function backupSoon(flags) { if (flags) flagsDirty = true; clearTimeout(settingsT); settingsT = setTimeout(writeSettings, 3000); }
+  const MARKED = p => p.flag || p.notDouble || p.stopped || p.likelyHand || p.restHand || p.leadHand;
   async function flagList() {
     let list = flagsDirty ? null : await meta.get('flagsBackup');
     if (!Array.isArray(list)) {
       flagsDirty = false;
-      list = (await DB.allThat('photos', p => p.flag || p.notDouble || p.stopped || p.likelyHand || p.restHand || p.leadHand)).map(p => [p.id, p.flag || '', p.notDouble ? 1 : 0, p.stopped ? 1 : 0, p.likelyHand ? 'l' : p.restHand ? 'r' : p.leadHand ? 'd' : '']);
+      list = (await DB.allThat('photos', MARKED)).map(p => [p.id, p.flag || '', p.notDouble ? 1 : 0, p.stopped ? 1 : 0, p.likelyHand ? 'l' : p.restHand ? 'r' : p.leadHand ? 'd' : '']);
       await meta.set('flagsBackup', list);
     }
     return list;
@@ -5307,7 +5318,10 @@ const FC = (() => {
   async function histList() {
     const c = await meta.get('histBackup');
     if (c && Array.isArray(c.list) && Date.now() - c.at < 6 * 3600000) return c.list;
-    const list = (await DB.allThat('photos', p => p.lastSearched && !p.unreadable)).map(p => [p.id, p.lastSearched, p.searches || 0, p.empty || 0, p.firstAt || '']);
+    const line = p => [p.id, p.lastSearched, p.searches || 0, p.empty || 0, p.firstAt || ''], had = p => p.lastSearched && !p.unreadable;
+    const list = (await DB.allThat('photos', had)).map(line);
+    // Photos of removed clients, packed away: their history is in the backup too.
+    for (const k of await awayKeys('')) { for (const p of (await meta.get(k)) || []) if (had(p)) list.push(line(p)); await breath(); }
     await meta.set('histBackup', { at: Date.now(), list });
     return list;
   }
@@ -5361,7 +5375,7 @@ const FC = (() => {
     }
     await api.storage.local.set(set);
     if (Array.isArray(j.clients)) await DB.putMany('clients', j.clients.filter(c => c && typeof c.name === 'string').map(c => ({ name: tidyClient(c.name), searching: c.searching === true ? true : c.searching === false ? false : null, priority: !!c.priority, licensed: Array.isArray(c.licensed) ? c.licensed.map(str) : [], licensedAcc: Array.isArray(c.licensedAcc) ? c.licensedAcc.map(str) : [], photos: 0,
-      ...(c.removed && typeof c.removed === 'object' ? { removed: { at: str(c.removed.at), picks: Array.isArray(c.removed.picks) ? c.removed.picks.filter(x => typeof x === 'string').map(x => x.slice(0, 2000)) : [], searching: c.removed.searching === true ? true : c.removed.searching === false ? false : null, priority: !!c.removed.priority } } : {}) })));
+      ...(c.removed && typeof c.removed === 'object' ? { removed: { at: str(c.removed.at), picks: Array.isArray(c.removed.picks) ? c.removed.picks.filter(x => typeof x === 'string').map(x => x.slice(0, 2000)) : [], searching: c.removed.searching === true ? true : c.removed.searching === false ? false : null, priority: !!c.removed.priority, pack: !!(Array.isArray(c.removed.picks) && c.removed.picks.length) } } : {}) })));
     if (j.accounts && typeof j.accounts === 'object') { const a = {}; for (const [k, v] of Object.entries(j.accounts)) if (v && typeof v.key === 'string') a[str(k)] = { key: str(v.key), handle: str(v.handle), url: /^https?:\/\//.test(v.url || '') ? str(v.url) : '', plat: str(v.plat), from: v.from === 'browser' ? 'browser' : 'you' }; await meta.set('acctKept', a); }
     if (j.acctType && typeof j.acctType === 'object') { const TY = ['Business', 'Creator', 'Organisation', 'Government', 'News or media', 'Fan page', 'Group', 'Person']; await meta.set('acctType', Object.fromEntries(Object.entries(j.acctType).filter(([k, v]) => typeof k === 'string' && TY.includes(v)).map(([k, v]) => [str(k), v]))); }
     // 4.63: claim steps (sent to legal, closed, checked, skipped) per copy.

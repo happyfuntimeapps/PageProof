@@ -24,7 +24,7 @@ const G = 'Client Photos', RITA = G + '/Rita Stone', ROSS = G + '/Ross Mill', YA
     await FC.setClients(['Rita Stone'], { priority: true });
     const ps = (await FC.DB.by('photos', 'client', 'Rita Stone')), st = ['new', 'new', 'later', 'stolen', 'licensed', 'removed'];
     await FC.DB.putMany('copies', st.map((status, i) => ({ id: 'c' + i, photo: ps[i % 2].id, client: 'Rita Stone', url: 'https://site' + i + '.com/a', key: 'site' + i + '.com/a', site: 'site' + i + '.com', title: 'T' + i, engines: ['google'], match: 'same', pct: 90, status, firstSeen: new Date().toISOString() })));
-    Object.assign(ps[2], { flag: 'hi', searches: 4, lastSearched: '2026-12-01T10:00:00.000Z' }); await FC.DB.put('photos', ps[2]);
+    Object.assign(ps[2], { searches: 4, lastSearched: '2026-12-01T10:00:00.000Z' }); await FC.DB.put('photos', ps[2]);
     await FC.DB.put('meta', [[ps[0].id, 'a.jpg', 'Rita Stone', 'broken', new Date().toISOString()]], 'skipped');
     FC.touch('copies');
   }, [RITA, ROSS, YARA]);
@@ -69,6 +69,9 @@ const G = 'Client Photos', RITA = G + '/Rita Stone', ROSS = G + '/Ross Mill', YA
   await page.evaluate(() => FC.packAll());
   ok((await page.evaluate(() => FC.DB.by('photos', 'client', 'Rita Stone'))).length === 2 && !(await get('Rita Stone')).removed.pack, 'Its photos without a copy are packed away, so other pages no longer go through them');
 
+  const back = await page.evaluate(async () => { await FC.meta.set('histBackup', null); return (await FC.settingsSnapshot()).hist.some(h => h[1] === '2026-12-01T10:00:00.000Z' && h[2] === 4); });
+  ok(back, 'A backup still has the search history of the packed away photos');
+
   // 3. It stays away: a full folder read, and Save on Client folders.
   await page.evaluate(() => FC.scan({ full: true }));
   ok((await get('Rita Stone')).removed && (await page.evaluate(() => FC.DB.by('photos', 'client', 'Rita Stone'))).filter(p => !p.gone).length === 2, 'Reading every folder does not bring it back');
@@ -112,6 +115,15 @@ const G = 'Client Photos', RITA = G + '/Rita Stone', ROSS = G + '/Ross Mill', YA
   await page.evaluate(() => { location.hash = 'folders'; }); await page.waitForTimeout(2000);
   await page.evaluate(async R => { fdS().pick.add(R); await ACTS.fdsave(); }, RITA); await page.waitForTimeout(1500);
   ok(!(await get('Rita Stone')).removed && (await get('Rita Stone')).searching === true && await sts() === before, 'Ticking its folder on Client folders puts it back');
+  // 7. Packed away photos are never left behind: an older backup without the removal, or a client
+  // folder that got a new name.
+  const n = name => page.evaluate(async x => (await FC.DB.by('photos', 'client', x)).filter(p => !p.gone).length, name);
+  await page.evaluate(async () => { await FC.removeClients(['Rita Stone']); await FC.packAll(); });
+  const packed = await n('Rita Stone');
+  await page.evaluate(async () => { const c = await FC.DB.get('clients', 'Rita Stone'); delete c.removed; await FC.DB.put('clients', c); await FC.packAll(); });
+  ok(packed === 2 && await pics() === picsWas, 'Photos packed away for a client who is back through an older backup return by themselves');
+  await page.evaluate(async () => { await FC.removeClients(['Rita Stone']); await FC.packAll(); await FC.mergeClient('Rita Stone', 'Rita Stone Photo'); });
+  ok(await n('Rita Stone Photo') === 3 && (await get('Rita Stone Photo')).removed, 'A removed client whose folder got a new name keeps every photo, and stays removed');
   await ctx.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
