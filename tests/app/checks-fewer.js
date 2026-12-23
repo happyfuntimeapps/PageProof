@@ -117,6 +117,9 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   for (let i = 0; i < 5; i++) { await page.click(`#fwMiss [data-act="fwworth"][data-v^="${i ? 0 : 1}:"]`); await page.waitForTimeout(600); }
   ok(/1 of the 5 you answered are worth it/.test(await txt('#fwWorth')), 'Worth it / Not worth it counts what matters (' + (await txt('#fwWorth')).trim() + ')');
   // ---- Test this client
+  // The test draws its shoots by chance. The same draw every time here: now and then a draw gave 99%
+  // instead of 100% and the checks below failed (2026-12-23).
+  await page.evaluate(() => { let n = 7; Math.random = () => { n = (n * 16807) % 2147483647; return n / 2147483647; }; });
   await page.click('#fwClients tr[data-client="Untried"] a:has-text("Test this client")'); await page.waitForSelector('#fwGo'); await page.waitForTimeout(300);
   ok(/Test Untried/.test(await txt('#fwStart h2')) && (await page.$$('#fwStart li')).length === 10 && /15 of 40 photos/.test(await txt('#fwStart li')), 'The test picks 10 shoots by itself');
   await page.screenshot({ path: path.join(__dirname, '..', '..', '..', 'fewer-start.png'), fullPage: true }).catch(() => {});

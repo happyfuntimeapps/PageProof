@@ -155,6 +155,28 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(marks.n > 100 && marks.same && marks.shown > 0 && marks.shown === marks.again, 'spam marks worked out with pauses are the same (' + marks.n + ' marked, ' + marks.shown + ' new shown)');
   ok(/on this version: \d+, slowest/.test(marks.line) && /none on this version yet/.test(marks.old) && marks.p.runs === 41 && marks.p.vRuns === 1 && marks.p.vMax === 250 && marks.p.max === 900, 'the support details count this version on its own (' + marks.line.trim() + ')');
 
+  // 5e. Search fewer photos: the numbers worked out beside the page are the same as on it.
+  const fewer = await page.evaluate(async () => {
+    globalThis.PP_HEAVY_FROM = 0;
+    const run = async f => { const v = await f(); delete v.at; delete v.ms; return JSON.stringify(v); };
+    const asked = []; const post = Worker.prototype.postMessage; Worker.prototype.postMessage = function (m, ...r) { if (m && m.t === 'do') asked.push(m.fn); return post.call(this, m, ...r); };
+    const here = await run(PP_FEWER.scanNow), n0 = asked.length, beside = await run(PP_FEWER.scan); Worker.prototype.postMessage = post;
+    return { same: here === beside, n0, asked, played: JSON.parse(here).all[FC.FEW.ks[0]].shoots };
+  });
+  ok(fewer.same && fewer.n0 === 0 && fewer.asked.includes('fewerScan') && fewer.played > 0, 'the Search fewer photos numbers are the same beside the page (' + JSON.stringify(fewer) + ')');
+
+  // 5f. Tabs that open again after an update wait their turn while nobody looks at them.
+  const hid = await ctx.newPage();
+  await hid.addInitScript(() => { window.__hid = true; Object.defineProperty(document, 'hidden', { get: () => window.__hid }); });
+  await hid.goto(url('app.html?back=1&n=5#help')); await hid.waitForTimeout(1500);
+  const waits = await hid.evaluate(() => RENDER_N);
+  await hid.evaluate(() => { window.__hid = false; document.dispatchEvent(new Event('visibilitychange')); });
+  const shown = await hid.waitForFunction(() => state.shown === 'help', null, { timeout: 5000 }).then(() => true, () => false);
+  await hid.evaluate(() => { window.__hid = true; }); await hid.goto(url('app.html?back=1&n=0#help'));
+  const alone = await hid.waitForFunction(() => state.shown === 'help', null, { timeout: 12000 }).then(() => true, () => false);
+  await hid.close(); await page.bringToFront();
+  ok(waits === 0 && shown && alone, 'a tab opened again after an update waits its turn, starts at once when you look, and starts by itself (' + JSON.stringify({ waits, shown, alone }) + ')');
+
   // 6. Pictures shrunk beside the page come out the same.
   const pic = await page.evaluate(async () => {
     const c = new OffscreenCanvas(1500, 900), x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 1500, 900); g.addColorStop(0, '#123'); g.addColorStop(0.5, '#fa3'); g.addColorStop(1, '#28f'); x.fillStyle = g; x.fillRect(0, 0, 1500, 900); x.fillStyle = '#fff'; x.fillRect(200, 100, 300, 500);

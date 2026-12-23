@@ -17,7 +17,8 @@ globalThis.chrome = {
   storage: { local: { get: k => ask('get', k), set: v => ask('set', v), remove: k => ask('remove', k) }, onChanged: { addListener: f => HEARS.push(f), removeListener() {} } },
   runtime: { getManifest: () => MANIFEST, getURL: p => new URL(p, location.href).href, sendMessage: async () => null, onMessage: noEvent },
 };
-importScripts('db.js', 'rs-store.js', 'ui/hardware.js', 'pp-stats.js', 'fc-store.js');
+importScripts('db.js', 'rs-store.js', 'ui/hardware.js', 'pp-stats.js', 'fc-store.js', 'pp-fewer-core.js');
+FC.fewerScan = () => PP_FEWER.scanNow();
 FC.heavyRests(true);
 onmessage = async e => {
   const m = e.data;
