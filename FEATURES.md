@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.169.2** (23 Dec 2026).
+Last updated: version **4.169.3** (23 Dec 2026).
 
 ---
 
@@ -863,3 +863,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.169 | 23 Dec | Find copies on the drop screen, one status light instead of three |
 | 4.169.1 | 23 Dec | Fix: Priority clients keep their ★ after folder reads and saves |
 | 4.169.2 | 23 Dec | Fix: Remove no longer asks why |
+| 4.169.3 | 23 Dec | Fix: "In two clients' folders" box removed; photos it left out are searched again; Status menu opens on top of the page |

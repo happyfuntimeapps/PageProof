@@ -1,6 +1,20 @@
 {
- "latest": "4.169.2",
+ "latest": "4.169.3",
  "versions": [
+  {
+   "v": "4.169.3",
+   "day": "23 Dec 2026",
+   "items": [
+    [
+     "The \"photos are in two clients' folders\" box is gone",
+     "The box on Clients and photos that asked whose photo it is has been removed, because it paired photos that look nothing alike. Any photo an earlier answer left out of searching is searched again, for the client whose folder it is in. Nothing in Google Drive was changed."
+    ],
+    [
+     "The status menu opens on top of the page",
+     "Pressing \"All working\" at the top right could open its list half hidden behind the page. It now always opens on top."
+    ]
+   ]
+  },
   {
    "v": "4.169.2",
    "day": "23 Dec 2026",
@@ -456,16 +470,6 @@
     [
      "Hide copies by their tag",
      "Copies found has a Hide tags button next to Filters. Tick a tag (Embed, Suspicious site, Worth a look, Maybe the same and the rest) and those copies leave the list and One at a time, with a line saying how many are hidden. Click a tag on any row to hide it or show only it. A Hide embeds quick filter does it in one press, and the old \"Shown from another site\" quick filter is now called Embed and counts the same copies as the row tag. Websites and Social media keep their own lists, it is remembered next time (untick Keep hiding these next time to stop that), and Stolen copies always show."
-    ]
-   ]
-  },
-  {
-   "v": "4.152.0",
-   "day": "16 Dec 2026",
-   "items": [
-    [
-     "Adult sites kept out of Copies found",
-     "Copies on adult sites are now hidden with the spam blogs: PageProof looks for adult signs on their page (an \"Are you 18?\" check, the adult-site label, adult words), hides pages that only show a \"Checking your browser\" screen while the photo comes from another site, and hides sites on the adult and gambling lists. Show them brings them back. Stolen copies are never hidden."
     ]
    ]
   }
