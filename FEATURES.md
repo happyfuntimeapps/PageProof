@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.169.0** (23 Dec 2026).
+Last updated: version **4.169.1** (23 Dec 2026).
 
 ---
 
@@ -862,3 +862,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.168.3 | 23 Dec | Fix: Google Drive starting slowly no longer shows an error or holds up the background jobs |
 | 4.168.4 | 23 Dec | Fix: Glass look easier to read (rows beside an open copy, zero tiles, paused clients, client letters) |
 | 4.169 | 23 Dec | Find copies on the drop screen, one status light instead of three |
+| 4.169.1 | 23 Dec | Fix: Priority clients keep their ★ after folder reads and saves |
