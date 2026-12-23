@@ -213,6 +213,7 @@
 .fwmc.done .pp { opacity: .6; }
 .fwsht { display: grid; grid-template-columns: minmax(0, 240px) minmax(0, 1fr) 200px; gap: 14px; align-items: center; font-size: 14px; }
 @media (max-width: 900px) { .fwopts, .fwsht { grid-template-columns: minmax(0, 1fr); } }
+.fwsht .kfaint { display: block; }
 .fwdots { display: flex; flex-wrap: wrap; gap: 4px; }
 .fwdots i, .fwkey i { box-sizing: border-box; width: 24px; height: 24px; border-radius: 3px; border: 1px solid var(--line); background: var(--sunk); }
 .fwkey { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); }

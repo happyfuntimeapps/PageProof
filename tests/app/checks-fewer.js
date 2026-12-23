@@ -40,6 +40,22 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
       cam: FC.pickFirst(Array.from({ length: 30 }, (_, i) => ({ id: '' + i, name: 'DSC_' + (4000 + i) + '.jpg' })), 3).map(p => +p.id), good: R.Good.by[5], hidden: R.Hidden.by[5], vg: PP_FEWER.verdict(R.Good.by, 5), vh: PP_FEWER.verdict(R.Hidden.by, 5), vu: PP_FEWER.verdict(R.Untried.by, 5), small: fwVerdict(R.Small, 5), big: R.Untried.big, pass: v.pass, wait: v.wait[5].n, wl: v.wait[5].list.length };
   });
   console.log(JSON.stringify(core));
+  // Part of a shoot searched: the answer is for the whole shoot. Shoots of 400
+  // photos with a bunch of copies in one place; the truth from all 400, the answer from a test's 15 of each.
+  const whole = await page.evaluate(() => {
+    let seed = 5; const R = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, full = [], part = [], naive = [];
+    for (let s = 0; s < 90; s++) {
+      const ps = Array.from({ length: 400 }, (_, i) => ({ id: s + '-' + i, name: 'DSC_' + (1000 + i) + '.jpg' })), pg = new Map(), at = Math.floor(R() * 300);
+      if (s % 3) for (let i = at; i < at + 60; i++) if (R() < 0.4) pg.set(ps[i].id, ['x' + s + '-' + i]);
+      full.push({ ps, pg, total: 400 });
+      // The same shoot tested 8 times, so the check does not hang on one lucky draw.
+      for (let j = 0; j < 8; j++) { const few = ps.map(p => [R(), p]).sort((a, b) => a[0] - b[0]).slice(0, 15).map(x => x[1]), ids = new Set(few.map(p => p.id)), fpg = new Map([...pg].filter(([id]) => ids.has(id))); part.push({ ps: few, pg: fpg, total: 400 }); naive.push({ ps: few, pg: fpg }); }
+    }
+    const f = PP_FEWER.numbers(full, 5), p = PP_FEWER.numbers(part, 5, true), n = PP_FEWER.numbers(naive, 5);
+    return { full: [f.f, f.s], part: [p.f, p.s], naive: [n.f, n.s] };
+  });
+  console.log(JSON.stringify(whole));
+  ok(Math.abs(whole.full[0] - whole.part[0]) < 0.1 && Math.abs(whole.full[1] - whole.part[1]) < 0.08, 'Searching 15 of 400 photos gives the same answer as searching all 400 (' + whole.part.map(PP => Math.round(PP * 100)) + ' and ' + whole.full.map(PP => Math.round(PP * 100)) + ')');
   ok(core.subs === 4 && core.five === 5 && core.same, 'The first 5 photos of a shoot show every person in it before a second photo of anyone, and are the same each time');
   ok(core.keys === 'gala,gala,fire,20260603,06.03.26,dsc', 'A folder with no dates in its names is split into jobs by the first word (' + core.keys + ')');
   ok(core.cam[0] < 10 && core.cam[1] >= 10 && core.cam[1] < 20 && core.cam[2] >= 20, 'Camera file names: the first photos are spread over the whole shoot (' + core.cam.join() + ')');
@@ -102,22 +118,40 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(/1 of the 5 you answered are worth it/.test(await txt('#fwWorth')), 'Worth it / Not worth it counts what matters (' + (await txt('#fwWorth')).trim() + ')');
   // ---- Test this client
   await page.click('#fwClients tr[data-client="Untried"] a:has-text("Test this client")'); await page.waitForSelector('#fwGo'); await page.waitForTimeout(300);
-  ok(/Test Untried/.test(await txt('#fwStart h2')) && (await page.$$('#fwStart li')).length === 5, 'The test picks 5 shoots by itself');
+  ok(/Test Untried/.test(await txt('#fwStart h2')) && (await page.$$('#fwStart li')).length === 10 && /15 of 40 photos/.test(await txt('#fwStart li')), 'The test picks 10 shoots by itself');
   await page.screenshot({ path: path.join(__dirname, '..', '..', '..', 'fewer-start.png'), fullPage: true }).catch(() => {});
   await page.evaluate(() => { window.__open = []; RS_JOB.open = async j => { window.__open.push(j.id); }; FC.driveState = async () => 'granted'; FC.readPhoto = async p => ({ fcId: p.id, name: p.name, thumb: p.thumb }); });
   await page.click('#fwGo'); for (let i = 0; i < 40 && await page.evaluate(async () => ((await PP_FEWER.test('Untried')) || {}).state) !== 'running'; i++) await page.waitForTimeout(400);
   const t1 = await page.evaluate(async () => { const t = await PP_FEWER.test('Untried'), js = await Promise.all(t.jobs.map(id => RS_DB.get('jobs', id))); return { jobs: js.length, open: window.__open.length, pics: js.map(j => j.pics.length), ids: js.every(j => j.fewer.client === 'Untried' && j.pics.every(p => p.fcId)), first: await PP_BIGTEST.isFirst('fewer:Untried'), max: Math.max(...t.shoots.map(s => s.ids.length)) }; });
   console.log(JSON.stringify(t1));
-  ok(t1.jobs === 5 && t1.open === 5 && t1.ids && t1.max === 30 && t1.first, 'One search per shoot, up to 30 photos each, real client photos, and the test goes first');
-  // Three shoots searched: the first two full of copies, the third empty. The answer is clear, so it stops.
+  ok(t1.jobs === 10 && t1.open === 10 && t1.ids && t1.max === 15 && t1.first, 'One search per shoot, up to 15 photos each, real client photos, and the test goes first');
+  // The first shoots are full of copies, then empty ones. After 3 shoots it goes on; after 8 the answer is clear.
   const step = (n, hits) => page.evaluate(async ([n, hits]) => { const t = await PP_FEWER.test('Untried'), s = t.shoots[n], now = new Date().toISOString(), ps = await FC.DB.getMany('photos', s.ids); for (const p of ps) { p.searches = 1; p.lastSearched = p.firstAt = now; if (hits) p.copies = 1; } await FC.DB.putMany('photos', ps); if (hits) await FC.DB.putMany('copies', ps.map((p, i) => ({ id: p.id + '|t', photo: p.id, client: 'Untried', url: `https://t${n}-${i}.example/`, key: `t${n}-${i}.example/`, site: `t${n}-${i}.example`, status: 'new', match: 'same', pct: 93, firstSeen: now }))); const x = await PP_FEWER.testCheck('Untried'); return { now: x.now, why: x.t.why || '', line: PP_FEWER.testLine(x.r, x.now), sure: x.r.sure }; }, [n, hits]);
   const s0 = await step(0, true); await page.evaluate(() => render(true)); await page.waitForTimeout(700);
-  ok(!s0.now && /^So far/.test(s0.line) && /So far/.test(await txt('#fwLine')) && (await page.$$('.fwdots i.c')).length === 30, 'While it runs: the answer so far and every photo as a square (' + s0.line + ')');
+  ok(!s0.now && /^So far/.test(s0.line) && /So far/.test(await txt('#fwLine')) && (await page.$$('.fwdots i.c')).length === 15, 'While it runs: the answer so far and every photo as a square (' + s0.line + ')');
   await page.screenshot({ path: path.join(__dirname, '..', '..', '..', 'fewer-run.png'), fullPage: true }).catch(() => {});
-  const s1 = await step(1, true), s2 = await step(2, false);
-  ok(!s1.now && s2.now && s2.why === 'clear' && /finds 60 of 60 copies/.test(s2.line), 'The test stops by itself once the answer is clear (' + s2.line + ')');
+  await step(1, true); const s3 = await step(2, false); for (let i = 3; i < 7; i++) await step(i, i < 5);
+  ok(!s3.now, 'Three shoots are not enough to stop');
+  const s2 = await step(7, false);
+  ok(s2.now && s2.why === 'clear' && s2.sure === 2 && /finds about 100% of the copies/.test(s2.line), 'The test stops by itself once the answer is clear (' + s2.line + ')');
   const end = await page.evaluate(async () => { const t = await PP_FEWER.test('Untried'), js = await Promise.all(t.jobs.map(id => RS_DB.get('jobs', id))); render(true); await new Promise(r => setTimeout(r, 800)); return { stopped: js.every(j => j.stoppedAt), first: await PP_BIGTEST.isFirst('fewer:Untried') }; });
   ok(end.stopped && !end.first && await page.isVisible('#fwRun [data-act="fwon"]') && /Works well/.test(await txt('#fwRun')), 'The rest is not searched, Keep searching carries on, and the page offers to turn it on');
+  await page.screenshot({ path: path.join(__dirname, '..', '..', '..', 'fewer-end.png'), fullPage: true }).catch(() => {});
+  // Add 10 more shoots: other ones, on top of what was searched already.
+  const was = await page.evaluate(async () => (await PP_FEWER.test('Untried')).shoots.slice(0, 8).map(s => s.key));
+  await page.click('#fwRun [data-act="fwadd"]'); for (let i = 0; i < 40 && await page.evaluate(async () => (await PP_FEWER.test('Untried')).state) !== 'running'; i++) await page.waitForTimeout(400);
+  const add = await page.evaluate(async was => { const t = await PP_FEWER.test('Untried'), r = await PP_FEWER.testState(t, 5); return { n: t.shoots.length, uniq: new Set(t.shoots.map(s => s.key)).size, kept: was.every((k, i) => t.shoots[i].key === k), jobs: t.jobs.length, done: r.n, of: r.of }; }, was);
+  ok(add.n === 18 && add.uniq === 18 && add.kept && add.jobs === 10 && add.done >= 120 && add.of === 270, 'Add 10 more shoots keeps the first answer and searches 10 others (' + JSON.stringify(add) + ')');
+  await page.evaluate(async () => { await PP_FEWER.stopTest(await PP_FEWER.test('Untried')); });
+  // Any client can be tested, also one that is not being searched, and found by name in a long list.
+  await page.evaluate(async () => { const old = await FC.DB.allThat('photos', p => p.client === 'Untried'); await FC.DB.putMany('clients', Array.from({ length: 15 }, (_, i) => ({ name: 'Extra ' + i, folder: 'Extra ' + i, searching: i !== 14, priority: false, licensed: [] }))); for (let i = 0; i < 15; i++) await FC.DB.putMany('photos', old.slice(0, 20).map((p, j) => { const rel = `Extra ${i}/1/06.03.26_Show_${j}.jpg`; return { id: 'd:' + rel, client: 'Extra ' + i, rel, name: rel.split('/').pop(), folder: `Extra ${i}/1`, year: 2026, quarter: 1, day: 0, flag: '', searches: 0, lastSearched: '', firstAt: '', empty: 0, copies: 0, stolen: 0, order: 1, thumb: p.thumb }; })); await PP_FEWER.scan(); FW.scan = await PP_FEWER.last(); location.hash = 'bigtest'; });
+  await page.waitForSelector('#fwFind'); await page.waitForTimeout(600);
+  ok(!await page.isVisible('#fwClients tr[data-client="Extra 14"]'), 'A long list shows the first 12 clients');
+  await page.fill('#fwFind', 'extra 14'); await page.waitForTimeout(200);
+  ok(await page.isVisible('#fwClients tr[data-client="Extra 14"] a[href*="test="]') && !await page.isVisible('#fwClients tr[data-client="Good"]'), 'Find a client finds one that is not being searched, with its Test button');
+  await page.screenshot({ path: path.join(__dirname, '..', '..', '..', 'fewer-find.png'), fullPage: true }).catch(() => {});
+  await page.fill('#fwFind', 'good'); await page.waitForTimeout(200);
+  ok(await page.isVisible('#fwClients tr[data-client="Good"] a[href*="test="]'), 'A client that already has an answer can be tested too');
   await ctx.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASS');
   process.exit(fails ? 1 : 0);

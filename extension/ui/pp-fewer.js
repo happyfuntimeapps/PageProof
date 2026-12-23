@@ -5,7 +5,7 @@
 //  client  4 Test this client  5 its answer while it runs, stops by itself  6 turn it on for real
 //  7 checks itself (1 in 10 parked shoots)  8 the copies that would have waited  9 weeks left
 //  10 the old Big shoots test folded away under More tests and settings
-const FW = { scan: null, busy: false, asked: 0, err: '', more: false, all: false, miss: 8, parked: false, prep: null, stop: false, live: { n: -1, at: 0 }, plan: null };
+const FW = { scan: null, busy: false, asked: 0, err: '', more: false, all: false, miss: 8, parked: false, prep: null, stop: false, live: { n: -1, at: 0 }, plan: null, q: '' };
 const FW_NAME = { 8: ['Careful', 'Search 8 photos of each shoot first'], 5: ['Balanced', 'Search 5 photos of each shoot first'], 3: ['Fast', 'Search 3 photos of each shoot first'] };
 const fwN = n => Math.round(n).toLocaleString();
 const fwP = x => PP_FEWER.pct(x) + '%';
@@ -16,7 +16,7 @@ async function fwScan(force) {
   if (!FW.busy && (force || !FW.scan || Date.now() - FW.scan.at > 600000) && Date.now() - FW.asked > (force ? 0 : 60000)) {
     FW.busy = true; FW.asked = Date.now(); FW.err = '';
     PP_FEWER.scan().then(v => { FW.scan = v; }).catch(e => { FW.err = String(e && e.message || e); console.warn('PageProof search fewer photos:', e); })
-      .finally(() => { FW.busy = false; if (state.shown === 'bigtest' && !BT.open && !document.querySelector('#fwMore :is(input, select):focus')) render(true); });
+      .finally(() => { FW.busy = false; if (state.shown === 'bigtest' && !BT.open && !document.querySelector('#fwMore :is(input, select):focus, #fwFind:focus')) render(true); });
   }
   return FW.scan;
 }
@@ -34,7 +34,7 @@ function fwAnswer(v, k) {
   return `<section class="card fwans" id="fwAnswer"><h2>Search ${k} photos of each shoot first. ${!n.per2 ? 'The photos left over found no copies at all.' : times ? `The photos left over find ${times} times fewer copies.` : 'But the photos left over find almost as many copies, so this saves little.'}</h2>
     <p>If one of the ${k} has a copy, PageProof searches the rest of that shoot. If none do, the rest is parked: it is searched after everything else. You do ${fwP(n.s)} of the searches now and get ${fwP(n.f)} of the copies.</p>
     ${fwSure(n, ` Based on ${fwN(n.all)} photos from ${plural(n.shoots, 'shoot')} you already searched, with ${plural(n.pages, 'page')} that used them.${v.out ? ` One shoot with ${fwN(v.out.pages)} pages is left out, because it would have made the answer look better than it is.` : ''}`)}
-    <span class="kfaint">Keep searching already hurries shoots where a copy turned up, so past searches can look a little too good. Test this client and the 1 in 10 check do not have that problem.</span></section>`;
+    <span class="kfaint">Where only part of a shoot was searched, PageProof works out the answer for the whole shoot. Keep searching already hurries shoots where a copy turned up, so past searches can still look a little too good. Test this client and the 1 in 10 check do not have that problem.</span></section>`;
 }
 function fwOpts(v, k) {
   return `<section class="card fwcard" id="fwOpts"><div class="fwh">How careful should it be?</div><div class="fwopts" role="radiogroup" aria-label="How careful">${FC.FEW.ks.map(x => { const n = v.all[x], [nm, d] = FW_NAME[x]; return `<label class="fwopt${x === k ? ' on' : ''}"><span class="t"><input type="radio" name="fwK" value="${x}" data-act="fwk" data-v="${x}" ${x === k ? 'checked' : ''}>${nm}${x === 5 ? '<span class="tag ok">Suggested</span>' : ''}</span><span class="d">${d}</span>${n.pages ? fwBar('Searches to do now', n.s, KC.blue) + fwBar('Copies found now', n.f, KC.green) + `<span class="d">Likely between ${fwP(n.lo)} and ${fwP(n.hi)}</span>` : ''}</label>`; }).join('')}</div></section>`;
@@ -53,22 +53,22 @@ const FW_V = { good: ['Works well', KC.green], careful: ['Misses too much, use C
 function fwVerdict(r, k) { return r.photos && !r.big ? 'small' : PP_FEWER.verdict(r.by, k); }
 function fwClients(v, k, tests, few) {
   const rank = { good: 0, careful: 1, few: 2, no: 3, little: 4, small: 5 };
-  const rows = v.rows.map(r => ({ ...r, on: few.on[r.name] ? few.on[r.name].k : 0 })).map(r => ({ ...r, vd: fwVerdict(r, r.on || k), t: tests[r.name] })).filter(r => r.photos && (r.searching || r.by[k].all || r.on))
+  const rows = v.rows.map(r => ({ ...r, on: few.on[r.name] ? few.on[r.name].k : 0 })).map(r => ({ ...r, vd: fwVerdict(r, r.on || k), t: tests[r.name] })).filter(r => r.photos && (r.big || r.searching || r.by[k].all || r.on))
     .sort((a, b) => !!b.on - !!a.on || b.searching - a.searching || rank[a.vd] - rank[b.vd] || b.bigNever - a.bigNever);
   if (!rows.length) return '';
-  const good = rows.filter(r => r.vd === 'good' && !r.on && r.searching), show = FW.all ? rows : rows.slice(0, 12);
+  const good = rows.filter(r => r.vd === 'good' && !r.on && r.searching), q = FW.q.trim().toLowerCase(), shown = (r, i) => (q ? r.name.toLowerCase().includes(q) : FW.all || i < 12);
   const btn = r => {
     if (FW.prep && FW.prep.client === r.name || r.t && r.t.state !== 'done') return `<a class="btn kbtn" href="#bigtest?test=${encodeURIComponent(r.name)}">See the test</a>`;
-    const seen = r.t ? `<a class="klink" href="#bigtest?test=${encodeURIComponent(r.name)}">Last test</a>` : '';
+    const seen = r.t ? `<a class="klink" href="#bigtest?test=${encodeURIComponent(r.name)}">Last test</a>` : r.big && r.vd !== 'few' ? `<a class="klink" href="#bigtest?test=${encodeURIComponent(r.name)}">Test</a>` : '';
     if (r.on) return `${seen}<button class="btn kbtn" data-act="fwoff" data-v="${esc(r.name)}">Turn off</button>`;
     if (r.vd === 'good') return `${seen}<button class="btn kbtn" data-act="fwon" data-v="${k}:${esc(r.name)}">Turn on</button>`;
     if (r.vd === 'careful') return `${seen}<button class="btn kbtn" data-act="fwon" data-v="8:${esc(r.name)}">Turn on Careful</button>`;
     if (r.vd === 'few') return `${seen}<a class="btn kbtn" href="#bigtest?test=${encodeURIComponent(r.name)}">Test this client</a>`;
     return seen + '<span class="kfaint">Search everything</span>';
   };
-  return `<section class="card fwcard" id="fwClients"><div class="fwln"><div class="fwh">Your clients</div><span class="sp"></span>${good.length ? `<button class="btn kbtn" data-act="fwongood" data-v="${k}" id="fwOnGood">Turn on where it works well (${good.length})</button>` : ''}</div>
-    <div class="fwscroll"><table class="fwtab"><thead><tr><th>Client</th><th>Is ${k} photos first right for them?</th><th class="r">Photos checked</th><th class="r">Copies</th><th class="r">Searches now</th><th class="r">Copies now</th><th></th></tr></thead><tbody>${show.map(r => { const n = r.by[r.on || k], has = n.all > 0; return `<tr data-client="${esc(r.name)}"><td><b>${esc(r.name)}</b>${r.searching ? '' : '<span class="kfaint">Not being searched</span>'}</td><td><span class="fwvd" style="--c:${FW_V[r.vd][1]}">${FW_V[r.vd][0]}</span>${r.on ? `<span class="tag ok">On · ${FW_NAME[r.on][0]}</span>` : ''}</td><td class="r num">${fwN(n.all)}</td><td class="r num">${fwN(n.pages)}</td><td class="r num">${has ? fwP(n.s) : '–'}</td><td class="r num">${n.pages ? fwP(n.f) : '–'}</td><td class="r"><span class="fwbtns">${btn(r)}</span></td></tr>`; }).join('')}</tbody></table></div>
-    ${rows.length > show.length ? `<button class="klink" data-act="fwall">Show all ${rows.length} clients</button>` : ''}<p class="kfaint">Photos checked: the ones already searched, in shoots with 10 or more of them. Copies: pages answered Stolen or Licensed, or lining up 85% or more.</p></section>`;
+  return `<section class="card fwcard" id="fwClients"><div class="fwln"><div class="fwh">Your clients</div><span class="sp"></span>${rows.length > 12 ? `<label class="ksearch">${KI.search}<input id="fwFind" type="search" placeholder="Find a client" aria-label="Find a client" value="${esc(FW.q)}"></label>` : ''}${good.length ? `<button class="btn kbtn" data-act="fwongood" data-v="${k}" id="fwOnGood">Turn on where it works well (${good.length})</button>` : ''}</div>
+    <div class="fwscroll"><table class="fwtab"><thead><tr><th>Client</th><th>Is ${k} photos first right for them?</th><th class="r">Photos checked</th><th class="r">Copies</th><th class="r">Searches now</th><th class="r">Copies now</th><th></th></tr></thead><tbody>${rows.map((r, i) => { const n = r.by[r.on || k], has = n.all > 0; return `<tr data-client="${esc(r.name)}" ${shown(r, i) ? '' : 'hidden'}><td><b>${esc(r.name)}</b>${r.searching ? '' : '<span class="kfaint">Not being searched</span>'}</td><td><span class="fwvd" style="--c:${FW_V[r.vd][1]}">${FW_V[r.vd][0]}</span>${r.on ? `<span class="tag ok">On · ${FW_NAME[r.on][0]}</span>` : ''}</td><td class="r num">${fwN(n.all)}</td><td class="r num">${fwN(n.pages)}</td><td class="r num">${has ? fwP(n.s) : '–'}</td><td class="r num">${n.pages ? fwP(n.f) : '–'}</td><td class="r"><span class="fwbtns">${btn(r)}</span></td></tr>`; }).join('')}</tbody></table></div>
+    ${rows.length > 12 && !FW.all ? `<button class="klink" data-act="fwall">Show all ${rows.length} clients</button>` : ''}<p class="kfaint">Photos checked: the ones already searched, in shoots with 10 or more of them. Copies: pages answered Stolen or Licensed, or lining up 85% or more.</p></section>`;
 }
 // 6 + 7: what it does now, and is it still right
 function fwOn(v, few) {
@@ -122,9 +122,9 @@ async function fwTestPage(client) {
     const p = FW.plan, nm = esc(client);
     if (!p) return wrap(`<section class="card fwans"><h2>This client was not found.</h2></section>`);
     if (!p.todo) return wrap(`<section class="card fwans" id="fwStart"><h2>Nothing to test for ${nm}</h2><p>${p.big ? 'Every photo in the big shoots of this client was searched already.' : 'This client has no shoots with 10 or more photos, so every photo is searched as usual.'}</p></section>`);
-    return wrap(`<section class="card fwans" id="fwStart"><h2>Test ${nm}</h2><p>PageProof picked ${plural(p.shoots.length, 'shoot')}${p.shoots.length > 2 ? ' from different months' : ''}, takes up to 30 photos in a row from each, and searches them all. There is no folder to pick and nothing to set.</p>
+    return wrap(`<section class="card fwans" id="fwStart"><h2>Test ${nm}</h2><p>PageProof picked ${plural(p.shoots.length, 'shoot')}${p.shoots.length > 2 ? ', big ones more often than small ones' : ''}, takes up to 15 photos by chance from each, and searches them all. There is no folder to pick and nothing to set.</p>
       <div class="fwkt"><div><b class="num">${fwN(p.todo)}</b><span>photos to search at most</span></div><div><b>About ${btMin(p.ms)}</b><span>${btEta(p.ms, await btHours())}</span></div><div><b>Nothing wasted</b><span>every copy goes to Copies found</span></div></div>
-      <ul class="btul">${p.shoots.map(s => `<li>${esc(s.name)} · ${plural(s.ids.length, 'photo')}</li>`).join('')}</ul>
+      <ul class="btul">${p.shoots.map(s => `<li>${esc(s.name)} · ${fwN(s.ids.length)} of ${plural(s.size, 'photo')}</li>`).join('')}</ul>
       <div class="fwln"><button class="btn kbtn primary" data-act="fwgo" data-v="${nm}" id="fwGo">Start the test</button><a class="btn kbtn" href="#bigtest">Cancel</a><span class="kfaint">Keep searching waits until the test is done.</span></div></section>`);
   }
   const c = await PP_FEWER.testCheck(client), r = c.r, d = c.t, prep = FW.prep && FW.prep.client === client ? FW.prep : null, done = d.state === 'done', rate = (await FC.meta.get('bigTestRate').catch(() => 0)) || BT_RATE;
@@ -132,15 +132,15 @@ async function fwTestPage(client) {
   const line = done ? `<span class="tag ok">Done</span><span class="kfaint">${esc(client)} · ${fwN(r.n)} of ${fwN(r.of)} photos searched${d.why === 'clear' ? '. It stopped by itself, because more searching would not change the answer' : d.why === 'stopped' ? '. You stopped it' : ''}</span>`
     : `<span class="${stuck ? 'tag warn' : 'ktag acc'}">${stuck ? 'Stopped' : 'Testing now'}</span><span class="kfaint">${esc(client)} · ${fwN(r.n)} of ${fwN(r.of)} photos${stuck ? '' : ' · about ' + btMin((r.of - r.n) * rate) + ' left'}</span>`;
   const vd = PP_FEWER.verdict(Object.fromEntries(await Promise.all(FC.FEW.ks.map(async k => [k, k === r.k ? r.num : (await PP_FEWER.testState(d, k)).num]))), r.k), few = await FC.fewer(), on = few.on[client];
-  const act = !done ? '' : on ? `<span class="tag ok">On · ${FW_NAME[on.k][0]}</span>` : vd === 'good' ? `<button class="btn kbtn primary" data-act="fwon" data-v="${r.k}:${esc(client)}">Turn it on for this client</button>` : vd === 'careful' ? `<button class="btn kbtn primary" data-act="fwon" data-v="8:${esc(client)}">Turn on Careful for this client</button>` : '';
+  const act = !done ? '' : on ? `<span class="tag ok">On · ${FW_NAME[on.k][0]}</span>` : vd === 'good' ? `<button class="btn kbtn${r.sure < 2 ? '' : ' primary'}" data-act="fwon" data-v="${r.k}:${esc(client)}">Turn it on for this client</button>` : vd === 'careful' ? `<button class="btn kbtn${r.sure < 2 ? '' : ' primary'}" data-act="fwon" data-v="8:${esc(client)}">Turn on Careful for this client</button>` : '';
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-  return wrap(`<section class="card fwans" id="fwRun"><div class="fwln">${line}<span class="sp"></span>${done ? `<button class="btn kbtn" data-act="fwnew" data-v="${esc(client)}">Test again</button>` : stuck ? `<button class="btn kbtn primary" data-act="fwgo" data-v="${esc(client)}">Carry on</button><button class="btn kbtn" data-act="fwstop" data-v="${esc(client)}">Stop, keep the answer so far</button>` : `<button class="btn kbtn" data-act="fwstop" data-v="${esc(client)}">Stop, keep the answer so far</button>`}</div>
+  return wrap(`<section class="card fwans" id="fwRun"><div class="fwln">${line}<span class="sp"></span>${done ? '' : stuck ? `<button class="btn kbtn primary" data-act="fwgo" data-v="${esc(client)}">Carry on</button><button class="btn kbtn" data-act="fwstop" data-v="${esc(client)}">Stop, keep the answer so far</button>` : `<button class="btn kbtn" data-act="fwstop" data-v="${esc(client)}">Stop, keep the answer so far</button>`}</div>
     <h2 id="fwLine">${esc(cap(PP_FEWER.testLine(r, done)))}</h2>${done ? '' : `<div class="kbarline"><i style="width:${btPct(r.n, r.of)}%"></i></div>`}
-    ${fwSure(r.num, done ? (vd === 'few' ? ' Too few copies turned up to give a clear answer. Test again for 5 other shoots.' : '') : ' PageProof stops by itself once more searching would not change the answer.')}
+    ${fwSure(r.num, done ? (vd === 'few' ? ' Too few copies turned up to give a clear answer.' : '') + (r.sure < 2 ? ' Add 10 more shoots to be surer. What was searched already still counts.' : '') : ' PageProof stops by itself once more searching would not change the answer.')}
     ${prep ? `<p class="kfaint" id="fwPrep">Getting the photos ready from Google Drive: ${prep.n} of ${prep.of}. Keep PageProof open until this is done. The searching runs in the background.</p>` : ''}
-    ${done && vd !== 'few' ? `<p><span class="fwvd" style="--c:${FW_V[vd][1]}">${FW_V[vd][0]}</span></p>` : ''}${act ? `<div class="fwln">${act}</div>` : ''}</section>
+    ${done && vd !== 'few' ? `<p><span class="fwvd" style="--c:${FW_V[vd][1]}">${FW_V[vd][0]}</span></p>` : ''}${done ? `<div class="fwln">${act}<button class="btn kbtn${r.sure < 2 ? ' primary' : ''}" data-act="fwadd" data-v="${esc(client)}">Add 10 more shoots</button>${r.num.pages ? `<a class="btn kbtn" id="fwSee" href="#found?client=${encodeURIComponent(client)}">See this client's copies</a>` : ''}<button class="klink" data-act="fwnew" data-v="${esc(client)}">Start over with other shoots</button></div>` : ''}<p class="kfaint">From ${plural(r.num.pages, 'copy', 'copies')} in ${plural(r.num.all, 'searched photo')}.${done && r.num.pages ? ' Answer the new copies, and the ones you remove stop counting here.' : ''}</p></section>
     <section class="card fwcard" id="fwShoots"><div class="fwln"><div class="fwh">The ${plural(r.shoots.length, 'shoot')} PageProof picked</div><span class="sp"></span><div class="fwkey"><span><i class="f"></i>First ${r.k}</span><span><i class="n"></i>The rest, searched to check</span><span><i class="c"></i>Found a copy</span><span><i></i>Not searched yet</span></div></div>
-      ${r.shoots.map(s => `<div class="fwsht"><b>${esc(s.name)}</b><span class="fwdots">${s.cells.map(x => `<i class="${x.copy ? 'c' : !x.done ? '' : x.first ? 'f' : 'n'}" title="${x.copy ? 'Found a copy' : !x.done ? 'Not searched yet' : 'Searched, no copy'}"></i>`).join('')}</span><span class="kfaint">${!s.n ? 'Next' : !s.fin ? s.n + ' of ' + s.cells.length + ' searched' : s.hit ? 'Would be searched in full' : s.pages ? 'Parked, ' + plural(s.pages, 'copy', 'copies') + ' would wait' : 'Parked, nothing missed'}</span></div>`).join('')}</section>`);
+      ${r.shoots.map(s => `<div class="fwsht"><div><b>${esc(s.name)}</b><span class="kfaint">Shoot of ${plural(s.size, 'photo')}</span></div><span class="fwdots">${s.cells.map(x => `<i class="${x.copy ? 'c' : !x.done ? '' : x.first ? 'f' : 'n'}" title="${x.copy ? 'Found a copy' : !x.done ? 'Not searched yet' : 'Searched, no copy'}"></i>`).join('')}</span><span class="kfaint">${!s.n ? 'Next' : !s.fin ? s.n + ' of ' + s.cells.length + ' searched' : s.hit ? 'Would be searched in full' : s.pages ? 'Parked, ' + plural(s.pages, 'copy', 'copies') + ' would wait' : 'Parked, nothing missed'}</span></div>`).join('')}</section>`);
 }
 async function fwRun(t) {
   const of = t.shoots.filter((s, i) => !(t.ready || []).includes(i)).reduce((a, s) => a + s.ids.length, 0);
@@ -172,8 +172,16 @@ Object.assign(ACTS, {
     const st = await FC.driveState(true);
     if (st !== 'granted') return toast(st === 'offline' ? 'Can\'t reach Google Drive.' : 'Press Allow (the yellow bar at the top), then Start the test again.');
     let t = await PP_FEWER.test(v);
-    if (!t) { const p = FW.plan && FW.plan.client === v ? FW.plan : await PP_FEWER.plan(v); t = { client: v, created: new Date().toISOString(), shoots: p.shoots, jobs: [], ready: [], state: 'preparing' }; await PP_FEWER.putTest(t); FW.plan = null; }
+    if (!t) { const p = FW.plan && FW.plan.client === v ? FW.plan : await PP_FEWER.plan(v); t = { v: 2, client: v, created: new Date().toISOString(), shoots: p.shoots, jobs: [], ready: [], state: 'preparing' }; await PP_FEWER.putTest(t); FW.plan = null; }
     fwRun(t);
+  },
+  fwadd: async v => {
+    if (FW.prep) return toast('Another test is getting its photos ready. Add shoots when it is done.');
+    const st = await FC.driveState(true);
+    if (st !== 'granted') return toast(st === 'offline' ? 'Can\'t reach Google Drive.' : 'Press Allow (the yellow bar at the top), then press Add 10 more shoots again.');
+    const t = await PP_FEWER.more(v);
+    if (!t) return toast('This client has no other big shoots with photos left to search.');
+    FW.live.st = ''; fwRun(t);
   },
   fwstop: async v => {
     if (FW.prep && FW.prep.client === v) { FW.stop = true; return toast('Stopping after this photo.'); }
@@ -193,5 +201,11 @@ async function fwLive() {
   if (key === FW.live.n) return;
   FW.live.n = key; if (state.shown === 'bigtest' && routeArg('test') === c) render(true);
 }
+// Find a client: hides the other rows at once, without drawing the page again.
+document.addEventListener('input', e => {
+  if (!e.target || e.target.id !== 'fwFind') return;
+  FW.q = e.target.value; const q = FW.q.trim().toLowerCase();
+  document.querySelectorAll('#fwClients tr[data-client]').forEach((tr, i) => { tr.hidden = q ? !tr.dataset.client.toLowerCase().includes(q) : !FW.all && i >= 12; });
+});
 setInterval(() => { fwLive().catch(() => {}); }, 5000);
 window.addEventListener('beforeunload', e => { if (FW.prep) { e.preventDefault(); e.returnValue = ''; } });
