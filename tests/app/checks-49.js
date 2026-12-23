@@ -96,8 +96,8 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
 
   // ---- the panel: The post instead of the live page, the Account tab, set the account by hand
   await page.evaluate(() => { state.dView = 'page'; }); await page.click('.crow[data-v="s6"] [data-act="openacct"]'); await page.waitForTimeout(900);
-  const d = await page.evaluate(() => { const d = document.getElementById('drawer'); return { tabs: [...d.querySelectorAll('.dtabs button')].map(b => b.textContent.trim()), shown: [...d.querySelectorAll('.dpane')].filter(p => !p.hidden).map(p => p.dataset.tab), post: !!d.querySelector('.dview .postcard'), live: !!d.querySelector('#pgbox'), look: d.querySelector('#lookbox').textContent }; });
-  ok(d.tabs.join(',') === 'This copy,The post,Account' && d.shown.join() === 'acct', 'Social panel tabs: This copy, The post, Account; Set account opens the Account tab');
+  const d = await page.evaluate(() => { const d = document.getElementById('drawer'); return { tabs: [...d.querySelectorAll('.cp-c h3 > span')].map(b => b.textContent.trim()), shown: [...d.querySelectorAll('.dpane')].filter(p => !p.hidden).map(p => p.dataset.tab), post: !!d.querySelector('.dview .postcard'), live: !!d.querySelector('#pgbox'), look: d.querySelector('#lookbox').textContent }; });
+  ok(d.tabs.join(',') === "Your client's photo,The post,The account" && d.shown.join() === 'acct', 'A social copy has Your client\'s photo, The post and The account; Set account opens the account');
   ok(d.post && !d.live, '"The post" shows instead of the live page');
   ok(/Account not found yet/.test(d.look), 'Look at these says the account is not found yet');
   await page.fill('#acctIn', 'facebook.com/harborlightfans'); await page.click('[data-act="saveacct"]'); await page.waitForTimeout(900);
@@ -138,6 +138,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.evaluate(() => { FCD = null; return render(true); }); await page.waitForTimeout(700);
   const note = await page.evaluate(() => [...document.querySelectorAll('.banner')].map(b => b.textContent).join(' | '));
   ok(/x\.com shows again/.test(note) && /only its accounts/.test(note), 'Copies found says x.com shows again');
+  await page.evaluate(() => { state.open = ''; return render(true); }); await page.waitForTimeout(400);   // the copy window stands in front of the note
   await page.click('[data-act="unhidok"]'); await page.waitForTimeout(500);
   ok(!(await page.evaluate(() => [...document.querySelectorAll('.banner')].some(b => /shows again/.test(b.textContent)))), '"Got it" removes the note');
   await page.evaluate(() => undoLast()); await page.waitForTimeout(800);
@@ -155,6 +156,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   // Ben (2026-11-30): every account starts open, even one with more than 3 copies; a click folds it.
   const fo = await page.evaluate(async () => { const base = await FC.DB.get('copies', 's2'); await FC.DB.putMany('copies', [1, 2, 3, 4].map(i => ({ id: 'big' + i, photo: base.photo, client: base.client, title: '', thumb: '', img: '', engines: ['google'], pct: 91, match: 'same', w: 1080, h: 1080, firstSeen: base.firstSeen, lastSeen: base.lastSeen, times: 1, by: 'Keep searching', online: 'up', use: 'social', country: '', url: 'https://www.instagram.com/harbor.light/p/BIG' + i + '/', key: 'instagram.com/harbor.light/p/big' + i, site: 'instagram.com', status: 'new', acct: { ...PP_SOCIAL.fromUrl('https://www.instagram.com/harbor.light/p/BIG' + i + '/'), from: 'link', sure: 'sure' } }))); await api.storage.local.set({ fcChanged: Date.now() }); await new Promise(r => setTimeout(r, 300)); dropFC(); state.fz = null; await render(true); await new Promise(r => setTimeout(r, 600)); const heads = [...document.querySelectorAll('.ghead')].map(h => h.textContent.replace(/\s+/g, ' ').slice(0, 60)); const hs = [...document.querySelectorAll('.ghead.fold[data-v^="a:"]')]; const before = hs.every(h => h.getAttribute('aria-expanded') === 'true'); const k = hs[0] && hs[0].dataset.v; if (k) { ACTS.gtoggle(k); await new Promise(r => setTimeout(r, 400)); } const after = k ? document.querySelector('.ghead[data-v="' + CSS.escape(k) + '"]').getAttribute('aria-expanded') : 'false'; if (k) { ACTS.gtoggle(k); await new Promise(r => setTimeout(r, 400)); } await FC.DB.delMany('copies', ['big1', 'big2', 'big3', 'big4']); await api.storage.local.set({ fcChanged: Date.now() }); await new Promise(r => setTimeout(r, 300)); dropFC(); state.fz = null; await render(true); return { n: hs.length, before, after, heads }; });
   ok(fo.n >= 1 && fo.before && fo.after === 'false', 'Accounts start open and fold on a click (' + JSON.stringify(fo) + ')');
+  await page.evaluate(() => { state.open = ''; return render(true); }); await page.waitForTimeout(300);
   await page.click('[data-act="sview"][data-v="accounts"]'); await page.waitForTimeout(700);
   const acc = await page.evaluate(() => [...document.querySelectorAll('table.accts tbody tr')].map(r => r.textContent.replace(/\s+/g, ' ').trim()));
   ok(acc.some(r => /@harbor\.light/.test(r) && /Known stolen/.test(r)) && acc.some(r => /@quickclips/.test(r) && /Approved/.test(r)), 'Accounts list: one line per account with its status (' + acc.length + ' lines)');

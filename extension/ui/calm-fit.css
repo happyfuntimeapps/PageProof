@@ -161,8 +161,6 @@
 /* Copies found: Could not check, and the reasons after Remove (2026-12-22) */
 .content:has(#cantNote,#cantEmpty) :is(.qfrow,.ctryline,.spamline){display:none}
 .cbody .crow.cantrow::after{display:none}
-.content:has(> .drawer) .toolbar.tidy .tabs.ansbar{flex-wrap:wrap;gap:0 18px}
-@media (max-width:1700px){.content:has(> .drawer) .toolbar.tidy .tabs.ansbar{gap:0 8px}.content:has(> .drawer) .toolbar.tidy .tabs.ansbar button{font-size:14px}.content:has(> .drawer) .toolbar.tidy .tabs.ansbar button span{margin-left:2px}}
 .cantnote{padding:12px 16px;font-size:13px;color:var(--muted);border-bottom:1px solid var(--line)}
 .crow.cantrow{grid-template-columns:auto minmax(0,1fr) minmax(150px,240px) auto;cursor:default}
 .cantrow .cpair{display:flex;gap:6px}
@@ -249,18 +247,6 @@
   .cbody:not(.oneline) .crow.calmhdr .hsg{display:block;grid-column:2;grid-row:1}
   .cbody:not(.oneline,.dense) .crow:not(.calmhdr){padding-top:12px;padding-bottom:12px}
 }
-@container pg (min-width:1450px){
-  .content:has(> .drawer) .cbody:not(.oneline) .crow:not(.grow)>.cinfo{display:grid;grid-template-columns:minmax(0,9fr) minmax(0,11fr);grid-template-rows:repeat(3,auto) minmax(0,1fr);column-gap:20px;row-gap:4px;align-items:center}
-  .content:has(> .drawer) .cbody:not(.oneline) .crow>.cinfo>*{grid-column:1}
-  .content:has(> .drawer) .cbody:not(.oneline) .crow:not(.grow)>.cinfo>.l1{display:contents}
-  .content:has(> .drawer) .cbody:not(.oneline) .crow .l1n{grid-column:1;display:flex;align-items:center;gap:8px;min-width:0}
-  .content:has(> .drawer) .cbody:not(.oneline) .crow .l1t{grid-column:2;grid-row:1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
-  .content:has(> .drawer) .cbody:not(.oneline) .crow .l4s{grid-column:2;grid-row:2/5;align-self:start}
-  .content:has(> .drawer) .cbody:not(.oneline) .crow .l1.notag~.l4s{grid-row:1/5}
-  .content:has(> .drawer) .cbody:not(.oneline) .crow.calmhdr .hsg{display:block;grid-column:2;grid-row:1}
-  .content:has(> .drawer) .cbody:not(.oneline,.dense) .crow:not(.calmhdr){padding-top:12px;padding-bottom:12px}
-}
-
 @container pg (min-width:1450px){.cbody .crow.calmhdr>.cinfo{grid-template-rows:auto!important}}
 
 /* only the link's own words open the page; the empty space beside them opens the copy, like the rest of the row */
@@ -331,18 +317,7 @@ html.glass .pgrp>.ghead{background:var(--gl-head)}
 /* Group: Site. The site's name and tags are in its heading, so its rows are short */
 .strip .sname .sig{display:inline-flex}
 
-/* with a copy open: Download and Columns keep their picture only, so the bar stays on one line, and
-   the key letters stand after the answers instead of on top of them */
-.content:has(> .drawer) .toolbar .cmdw{display:none}
-.dans.ansstrip .btn{flex-direction:row;gap:6px;padding-left:6px;padding-right:6px}
-.dans.ansstrip .btn .akey{position:static}
-.drawer .dfoot2{flex-wrap:wrap;row-gap:8px}
 .cbody.dense .crow.calmhdr{gap:16px}
-.content:has(> .drawer) .toolbar.tidy .tabs.ansbar{gap:0 12px}
-.content:has(> .drawer) .toolbar.tidy:has(>.seg) .tabs.ansbar{gap:0 7px}
-.content:has(> .drawer) .toolbar.tidy .ddb.cmd,.content:has(> .drawer) .toolbar.tidy>.ddw>summary.ddb{padding:0 7px}
 /* Social media: the Posted column has its title too, so the titles stand over their columns */
 @container pg (min-width:1350px){.crow.calmhdr .ccols>.cc-posted{display:flex}}
-.content:has(> .drawer) .ccols>.cc-posted{display:none!important}
-.content:has(> .drawer) .crow.calmhdr .acts{width:32px}
 

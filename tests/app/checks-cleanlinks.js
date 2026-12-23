@@ -54,12 +54,13 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(r.urls.filter(u => /both-test/.test(u)).length === 2, 'A page answered both Stolen and Licensed is left as two rows');
   ok(r.res.cleaned === 4 && r.res.merged === 1 && r.again.cleaned === 0 && r.again.merged === 0, 'Runs once (' + JSON.stringify(r.res) + ')');
 
-  // The details panel shows the link as found.
+  // The copy window shows the link as found.
   await page.goto(url('app.html#found?filter=Stolen')); await page.waitForTimeout(1500);
   await page.fill('#ppSearch', 'mig-test'); await page.waitForTimeout(1200);
   await page.evaluate(() => { const row = document.querySelector('.frow[data-act="openrow"]'); if (row) row.click(); }); await page.waitForTimeout(1500);
+  await page.click('.cp-more[data-v="sum"]'); await page.waitForTimeout(400);   // under More of Their copy
   const panel = await page.evaluate(() => document.body.innerText);
-  ok(/Link as found/.test(panel) && /yasmartcamera/.test(panel), 'The copy panel shows "Link as found" with the original address');
+  ok(/Link as found/.test(panel) && /yasmartcamera/.test(panel), 'The copy window shows "Link as found" with the original address');
   // Stolen before links (Ben): an exact page on the list matches a found copy even with Yandex's
   // tracking tags, http vs https, www and the end slash, and that copy stays out of New and the number.
   const sb = await page.evaluate(async () => {

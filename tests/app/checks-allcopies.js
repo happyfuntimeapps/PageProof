@@ -54,9 +54,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.locator('[data-act="clearpick"]').click(); await page.waitForTimeout(500);
   // 11, 12: the panel.
   await page.locator('.clist .frow').first().click(); await page.waitForTimeout(1500);
-  const pan = await page.evaluate(() => ({ keys: [...document.querySelectorAll('.dans .akey')].map(k => k.textContent).join(''), nav: (document.querySelector('.dnav') || {}).textContent || '', weak: WEAK_OUT }));
+  const pan = await page.evaluate(() => ({ keys: [...document.querySelectorAll('.dans .akey')].map(k => k.textContent).join(''), nav: (document.querySelector('#drawer .cp-nv .num') || {}).title || '', weak: WEAK_OUT }));
   ok(pan.keys === 'YLNC→', 'The answer buttons show their keys (' + pan.keys + ')');
-  ok(pan.weak > 0 && new RegExp('then ' + pan.weak + ' weak Maybe').test(pan.nav), 'The panel count says where the weak Maybes are: ' + pan.nav.trim());
+  ok(pan.weak > 0 && new RegExp('then ' + pan.weak + ' weak Maybe').test(pan.nav), 'Pointing at the count in the window says where the weak Maybes are: ' + pan.nav.trim());
   await page.keyboard.press('Escape'); await page.waitForTimeout(500);
   // 15: the filters are one row of pill buttons.
   await page.locator('[data-act="togglefilters"]').first().click(); await page.waitForTimeout(800);

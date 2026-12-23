@@ -24,12 +24,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(hn && /^#found\?open=/.test(hn.href), 'each line opens that copy in Copies found');
   if (hn && hn.href) { await page.locator('#homeNext a.hnr').first().click(); await page.waitForTimeout(2500); ok(!!(await page.$('#drawer')), 'clicking it opens the copy panel'); }
 
-  // 37 the copy panel: fact actions are pills, the dots between them are hidden, divider lines
-  const facts = await page.evaluate(() => { const d = document.querySelector('#drawer'); if (!d) return null; const sep = d.querySelector('.calm-sub .csep'), pill = d.querySelector('.calm-sub :is(a,button):not(.picaddr)'), dt = [...d.querySelectorAll('dl.facts>dt')][1];
-    return { sep: sep ? getComputedStyle(sep).display : 'none', pill: pill ? getComputedStyle(pill).borderTopLeftRadius : '', line: dt ? getComputedStyle(dt).borderTopWidth : '' }; });
-  ok(facts && facts.sep === 'none', 'the dots between fact actions are hidden under glass');
+  // 37 the copy window: fact actions are pills
+  const facts = await page.evaluate(() => { const d = document.querySelector('#drawer'); if (!d) return null; const pill = d.querySelector('.cp-b button');
+    return { pill: pill ? getComputedStyle(pill).borderTopLeftRadius : '' }; });
   ok(facts && parseFloat(facts.pill) >= 10, 'fact actions are small pill buttons (' + (facts && facts.pill) + ')');
-  ok(facts && facts.line === '1px', 'facts have divider lines (' + (facts && facts.line) + ')');
 
   // 35 number tiles: label on top, big number, 8-week line on the Weekly summary
   await page.evaluate(() => { const o = {}; for (let i = 13; i >= 0; i--) { const d = new Date(Date.now() - i * 864e5); o[glDay(d)] = { full: 50 + i, found: 3 }; } return chrome.storage.local.set({ fcDays: o }); });

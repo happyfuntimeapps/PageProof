@@ -383,7 +383,7 @@ Everything you find is kept in this browser and also in `Documents\PageProof\fou
 
 ## 19. Before you mark Stolen: rules, their page and Ready for legal
 
-Open a copy in **Copies found** and pick the **Claim** tab in the details panel (Their page has its own tab). You'll find:
+Open a copy in **Copies found** and press **More** beside **The site** (firm rules), **Your client's photo** (dates and damages) or **Their copy** (what their page says). You'll find:
 
 - **Firm rules.** Pick what kind of site it is (PageProof guesses: a company, a nonprofit, a public university, a government site, a church, a person who isn't famous, a celebrity, a law firm, or a user-posted article). Red **Stop** lines are uses that usually can't be pursued, such as a YouTube embed or an embed from outside the U.S. Yellow **Warn** lines need a closer look. When you press **Stolen** on a copy with a red Stop line, PageProof asks first. Yellow Warn lines only show in the panel. You can **Mark Stolen anyway**, or **Remove instead**.
 - **Their page.** PageProof reads their page once (nothing on it runs) and shows the **photo credit** next to the picture, **signs it was on purpose** (a price, an Add to cart button, ads), and whether the photo is in an embedded post. Press **Read again** if the page changed.
@@ -398,15 +398,15 @@ The **Evidence report** PDF gets an **About this use** box with the same facts.
 
 Photos with `_POOL_` in their name are shared with other papers, so Keep searching never searches them. They show a **POOL, not searched** tag.
 
-## 21. The details panel and the Copies found list (4.7)
+## 21. The copy window and the Copies found list
 
-**The details panel** (click any row):
+**The copy window** (click any row). It opens in the middle of the screen and sizes itself to your screen.
 
-1. **Pictures first.** Under them, switch between **Side by side**, **Slider** (drag across to compare) and **Their page** (a live look). PageProof remembers your pick.
-2. **Small chips** show how much lines up, how it's used, the country and their size.
-3. **Look at these** lists only what needs you: a suspicious site, a removed credit, a repeat offender, back online, a firm rule, a damages date. Each has a button that jumps to the right tab. Everything fine shows as one green line.
-4. **Four tabs** hold the rest: **Summary**, **Their page**, **Claim** (Ready for legal, registration, dates and damages, firm rules, Drive path) and **Site** (who's behind it, Approve site, Hide site). A small dot marks a tab with something to check.
-5. **Stolen, Licensed, Remove, Skip** and **Undo** stay pinned at the bottom. **More** holds Approve site, every Hide site choice, Compare and more. Hiding a site opens the next copy, like any answer.
+1. **Pictures first.** Point at either picture for a magnifier on both at the same spot (scroll to zoom, hold **Z** to keep it there). At the top, switch between **Side by side**, **Slider** (drag across to compare) and **Their page** (a live look). **S** switches Side by side and Slider.
+2. **See it on their website** opens the exact page in a new tab. Beside it is how much lines up and what needs a look: a suspicious site, a removed credit, a repeat offender, a firm rule.
+3. **Three columns.** **Your client's photo**: the file, the publish date and the registration or application number (or **Not registered yet, still time**, with **Add the number**). **Their copy**: when it went up, the credit and the link of the picture itself (**Image URL**). **The site** (or **The account**): who runs it, what kind it is, **Who's behind it**, **Approve** and **Hide**. **More** beside a title opens everything else about that part.
+4. **Stolen, Licensed, Remove, Check later, Skip** stay at the bottom, always in the same place. The next copy opens by itself. **⋯** holds more choices.
+5. Close it with **✕**, **Esc** or a click beside the window.
 
 **The Copies found list:**
 

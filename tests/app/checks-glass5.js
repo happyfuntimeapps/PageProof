@@ -39,12 +39,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/^rgb\(/.test(kh), 'nothing shows through the keyboard help (' + kh + ')');
   await page.keyboard.press('Escape'); await page.waitForTimeout(200);
 
-  // A copy open: the other rows keep their words, only their pictures step back
+  // A copy open: the rows behind the window keep their full strength (the window has its own dimming)
   await page.locator('.frow.crow .l3').first().click(); await page.waitForTimeout(900);
   await page.mouse.move(5, 5);
-  const words = await fade('#view .frow.crow:not(.on) .l1n, #view .frow.crow:not(.on) .tag, #view .frow.crow:not(.on) .l3'), pics = await fade('#view .frow.crow:not(.on) .cpair');
+  const words = await fade('#view .frow.crow:not(.on) .l1n, #view .frow.crow:not(.on) .tag, #view .frow.crow:not(.on) .l3');
   ok(words.length > 5 && words.every(o => o === 1), 'with a copy open, the words of the other rows are not faded');
-  ok(pics.length > 1 && pics.every(o => o < .7), 'and their pictures still step back');
   const dot = await page.evaluate(() => { const l = document.querySelector('.ctryline'); if (!l) return null; const a = l.children[0].getBoundingClientRect(), b = l.children[1].getBoundingClientRect(); return a.right <= b.left && a.bottom <= b.bottom && a.top >= b.top - 2; });
   ok(dot !== false, 'the country line\'s dot stays beside its words');
 
