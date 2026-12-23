@@ -1,6 +1,16 @@
 {
- "latest": "4.169.1",
+ "latest": "4.169.2",
  "versions": [
+  {
+   "v": "4.169.2",
+   "day": "23 Dec 2026",
+   "items": [
+    [
+     "Remove no longer asks why",
+     "The \"Why?\" question with five reasons after Remove is gone, and so are the counts on the Removed tab. You only see the short \"removed\" note with Undo."
+    ]
+   ]
+  },
   {
    "v": "4.169.1",
    "day": "23 Dec 2026",
@@ -456,16 +466,6 @@
     [
      "Adult sites kept out of Copies found",
      "Copies on adult sites are now hidden with the spam blogs: PageProof looks for adult signs on their page (an \"Are you 18?\" check, the adult-site label, adult words), hides pages that only show a \"Checking your browser\" screen while the photo comes from another site, and hides sites on the adult and gambling lists. Show them brings them back. Stolen copies are never hidden."
-    ]
-   ]
-  },
-  {
-   "v": "4.151.1",
-   "day": "16 Dec 2026",
-   "items": [
-    [
-     "Edge cut off picture keeps its shape",
-     "The \"Edge cut off\" picture in a copy's details now shows the left or right strip of your client's photo at its real shape, instead of stretched across the whole panel."
     ]
    ]
   }
