@@ -754,6 +754,7 @@ ACTS.textsize = async v => {
 // The Settings pages themselves (General, Searching, Backups and team) are drawn in ui/pp-settings.js.
 Object.assign(ACTS, {
   popnow: async () => { const p = PP_POP.refresh(true); render(true); const r = await p; toast(r.err ? 'The popularity list could not download: ' + r.err : 'Popularity list ready: ' + (r.n || 0).toLocaleString() + ' sites.'); if (typeof dropFC === 'function') dropFC(); render(true); },
+  adsnow: async () => { const p = PP_ADS.refresh(true); render(true); const r = await p; toast(r.err ? 'Google\'s list of ad sellers could not download: ' + r.err : 'Google\'s list is ready: ' + (r.n || 0).toLocaleString() + ' names' + (r.sites ? ', checked against ' + r.sites.toLocaleString() + (r.sites === 1 ? ' site.' : ' sites.') : '.')); if (typeof dropFC === 'function') dropFC(); render(true); },
   badnow: async () => { const p = PP_BAD.refresh(true); render(true); const r = await p; toast(r.errs && r.errs.length ? 'Some lists could not download: ' + r.errs.join('; ') : 'Known bad site lists ready.'); if (typeof dropFC === 'function') dropFC(); render(true); },
 });
 
@@ -809,6 +810,8 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['Clearer copies in All copies', 'Each copy is still one row, but its signs (Suspicious site, Selling it, Why Maybe, Suggested) now stand in their own lined-up column on a wide screen. Group: Photo shows your client\'s photo once, big. Group: Site says the site\'s name once. New Group choice: When found.', '4.167.0', '2026-12-23'],
+  ['Names from Google ads: who gets the site\'s ad money', 'Google publishes a list of the accounts it pays for ads, and about 3 in 10 show a name. PageProof now looks up the ad number on each site (its pages and its ads.txt file) in that list, so a site that names nobody can still give you a company to check. Find the company has a new "Who gets the ad money" card with Use as the company, and rows in Copies found say "Ads paid to: …" when nothing else names a company. It is a name to check: it can be a company, a person, or someone who runs the ads. The list is about 107 MB and downloads by itself once a week while Keep searching runs, or press Download now in Settings › Site lists. Also fixed: the Archive URL line for the legal portal now gives the Internet Archive copy when there is one (it always said "None made").', '4.166.0', '2026-12-23'],
   ['Could not check: exact matches that were hidden', 'Copies found has a new tab, Could not check. It lists pages Google calls an exact match but PageProof could not open to compare, with the reason. Press It is a copy or Not a copy.', '4.165.0', '2026-12-22'],
   ['Helpers you haven\'t switched on', 'Settings › Health lists helpers that are built but not in use yet, each with a button. Not for us takes a line away for good.', '4.165.0', '2026-12-22'],
   ['Blocked news pages get one more try', 'When a website turns PageProof away, the page is opened once in a quiet tab and its pictures are compared. At most 40 a day. If the site asks "are you a robot?", the tab closes and that site is left alone for the day. The switch is in Keep searching › Settings.', '4.165.0', '2026-12-22'],

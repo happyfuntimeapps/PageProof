@@ -60,7 +60,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // 30 an answered copy's panel wears its colour
   await page.evaluate(() => { state.fFilter = 'Stolen'; render(true); }); await page.waitForTimeout(2000);
-  await page.locator('.frow[data-act="openrow"]').first().click({ position: { x: 600, y: 20 } }); await page.waitForTimeout(1500);
+  await page.locator('.frow[data-act="openrow"] .cc-pct').first().click(); await page.waitForTimeout(1500);   // (answered copies are one line: the middle of the row is the link)
   const edge = await page.evaluate(() => { const s = getComputedStyle(document.getElementById('drawer')); return s.borderTopWidth + ' ' + s.borderTopColor; });
   ok(/^4px rgb\(196, 43, 28\)/.test(edge), 'a Stolen copy\'s panel has a red edge (' + edge + ')');
   await page.keyboard.press('Escape'); await page.waitForTimeout(400);

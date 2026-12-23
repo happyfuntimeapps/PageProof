@@ -1963,6 +1963,7 @@ a.sx-row:hover,button.sx-row:hover,.sx-det>summary:hover{background:color-mix(in
 .sx-tiles span{font-size:13px;color:var(--muted);line-height:1.3}
 /* site lists */
 .sx-dl{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.sx-dl>.sx-row:last-child:nth-child(odd){grid-column:1/-1}
 .sx-pivot{margin-top:-4px}
 .sx-cmd{display:flex;align-items:center;gap:8px}
 .sx-cmd .sp,.sx-pivot .sp,.sx-bar .sp{flex:1}
