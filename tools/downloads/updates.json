@@ -1,6 +1,16 @@
 {
- "latest": "4.168.3",
+ "latest": "4.168.4",
  "versions": [
+  {
+   "v": "4.168.4",
+   "day": "23 Dec 2026",
+   "items": [
+    [
+     "Easier to read on the glass look",
+     "While a copy is open, the other rows step back by their pictures and buttons, and their words stay easy to read. Zero tiles, paused clients and the round client letters are easier to read too. The question after Stolen no longer shows a scroll bar, the keyboard help no longer lets the page show through, and the Hide tags menu stays off the menu on the left on laptops, and the Settings heading no longer slides over the top bar while you scroll."
+    ]
+   ]
+  },
   {
    "v": "4.168.3",
    "day": "23 Dec 2026",
@@ -456,16 +466,6 @@
     [
      "Stolen asks 3 quick questions, then it's done",
      "Pressing Stolen now asks three things before the copy moves to Stolen: is the full page evidence captured (Yes, or Capture it now), is the PageProof evidence report on the case (Yes, or Make the report), and is the Compare video on the case (Yes, or Make the video, which lines the pictures up and saves the video by itself). After the last Yes it moves to Stolen and the next copy opens. There is no \"To send to legal\" tab or \"Mark sent to legal\" button any more: marking Stolen means it has gone to legal. Cancel leaves the copy where it was."
-    ]
-   ]
-  },
-  {
-   "v": "4.149.0",
-   "day": "16 Dec 2026",
-   "items": [
-    [
-     "Update bar",
-     "When a new PageProof is out, a bar at the top of every PageProof page (and in the toolbar pop-up) says so and tells you to double-click Update-PageProof.cmd in Documents › PageProof. Show me how gives the steps, What's new lists what changed, and Later hides it until tomorrow morning. It turns yellow when you're 3 or more updates behind and red for an important fix. Once the update file has run, the bar turns green: press Finish update and PageProof restarts on the new version, with no trip to the extensions page. PageProof only reads the version number from the downloads page; it never downloads or installs anything itself."
     ]
    ]
   }
