@@ -52,6 +52,7 @@ FILES.push('checks-search1223.js'); TIMES['checks-search1223.js'] = 45;
 FILES.push('checks-lookback.js'); TIMES['checks-lookback.js'] = 40;
 FILES.push('checks-uispeed.js'); TIMES['checks-uispeed.js'] = 35;
 FILES.push('checks-adowners.js'); TIMES['checks-adowners.js'] = 30;
+FILES.push('checks-chores.js'); TIMES['checks-chores.js'] = 15;
 const RUN = pick();
 let bad = 0;
 for (const f of RUN) {

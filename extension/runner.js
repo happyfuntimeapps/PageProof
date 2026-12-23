@@ -24,7 +24,7 @@ const RCLOCK = (() => {
     cancel(id) { if (typeof id === 'string' && w) { cbs.delete(id); w.postMessage({ type: 'cancel', id }); } else { clearTimeout(id); clearInterval(id); } },
   };
 })();
-const S = { me: null, jobs: [], lastG: 0, lastF: 0, bgSkip: new Set(), skip: new Set(), win: null, cpu: null, busyTicks: 0, ticking: false, allowAsked: 0 };
+const S = { me: null, jobs: [], lastG: 0, lastF: 0, bgSkip: new Set(), skip: new Set(), win: null, cpu: null, busyTicks: 0, ticking: false, allowAsked: 0, driveWait: 0 };
 const NAMES = { google: 'Google', yandex: 'Yandex', bing: 'Bing' };
 const MY_VER = api.runtime.getManifest().version;
 // Is this tab running old code? After an update (or Reload) this page can keep the old version, or
@@ -206,14 +206,25 @@ function runningText(tally) {
 }
 
 // Housekeeping that only needs doing now and then.
+// 2026-12-23: each chore stands on its own: one that fails no longer stops the ones after it.
+// Google Drive not answering for a moment (often in the morning, while it starts up) is not an
+// error to show: it goes in PageProof's own diary, and Drive is left alone for 5 minutes.
+function driveHiccup(why) { S.driveWait = Date.now() + 5 * 60000; PP_GUARD.note('PageProof chores, Google Drive', why); }
+async function chore(name, fn) {
+  try { await fn(); } catch (e) {
+    if (e && e.name === 'DriveError') driveHiccup(e.message);
+    else console.warn('PageProof chores, ' + name + ':', e);
+  }
+}
 async function chores() {
   const m = await FC.meta.get('chores') || {};
   const now = Date.now(), d = new Date();
   const ch = { ...m };
-  try {
-    // Once a week (Monday to Friday, 8 AM to 6 PM, when the computers are on): read every folder.
-    // Otherwise every hour: this and last quarter's folders.
-    const workTime = d.getDay() >= 1 && d.getDay() <= 5 && d.getHours() >= 8 && d.getHours() < 18;
+  // Once a week (Monday to Friday, 8 AM to 6 PM, when the computers are on): read every folder.
+  // Otherwise every hour: this and last quarter's folders.
+  const workTime = d.getDay() >= 1 && d.getDay() <= 5 && d.getHours() >= 8 && d.getHours() < 18;
+  const driveOK = () => Date.now() >= (S.driveWait || 0);
+  if (driveOK()) await chore('reading the photo folders', async () => {
     // Setup has just read every folder, so the first weekly check is a week after the first run.
     if (!m.full) ch.full = now;
     else if (workTime && now - m.full > 6.5 * 86400000) {
@@ -222,20 +233,21 @@ async function chores() {
       // again from the first one. A start more than 3 days old begins again.
       const since = m.fullStart && now - m.fullStart < 3 * 86400000 ? m.fullStart : now;
       if (since !== m.fullStart) await FC.meta.set('chores', { ...m, fullStart: since });
+      ch.fullStart = since;
       await status('running', 'Reading every folder in Google Drive for new photos (weekly check' + (since < now ? ', carrying on where it stopped' : '') + ')…');
-      const r = await FC.scan({ full: true, background: true, since: since < now ? since : 0 }); if (!r.busy && !r.state) { ch.full = now; delete ch.fullStart; } else ch.fullStart = since;
+      const r = await FC.scan({ full: true, background: true, since: since < now ? since : 0 }); if (r.why) driveHiccup(r.why); if (!r.busy && !r.state) { ch.full = now; delete ch.fullStart; } else ch.fullStart = since;
       await FC.applyPendingFlags();
     } else if (now - (m.quick || 0) > 3600000) {
-      const r = await FC.scan({ full: false, background: true }); if (!r.busy && !r.state) ch.quick = now;
+      const r = await FC.scan({ full: false, background: true }); if (r.why) driveHiccup(r.why); if (!r.busy && !r.state) ch.quick = now;
     }
-    // 4.42: new client folders (the top two levels of folder names only), once a week.
-    if (workTime && now - (m.watch || 0) > 6.5 * 86400000) {
-      await FC.watchFolders(); ch.watch = now;
-    }
-    // 4.43: weak Maybes nobody answered in 30 days put themselves away (once a day).
-    if (typeof FC_RULES !== 'undefined' && now - (m.weak || 0) > 20 * 3600000) { await FC_RULES.tidyWeak(); ch.weak = now; }
-    // 2026-11-30: the sweep of Stolen sites was removed (found nothing in 30 days). Forget its old list once.
-    if (!m.sweepGone) { await FC.meta.set('sweeps', null).catch(() => {}); ch.sweepGone = 1; }
+  });
+  // 4.42: new client folders (the top two levels of folder names only), once a week.
+  if (driveOK() && workTime && now - (m.watch || 0) > 6.5 * 86400000) await chore('new client folders', async () => { await FC.watchFolders(); ch.watch = now; });
+  // 4.43: weak Maybes nobody answered in 30 days put themselves away (once a day).
+  if (typeof FC_RULES !== 'undefined' && now - (m.weak || 0) > 20 * 3600000) await chore('weak Maybes', async () => { await FC_RULES.tidyWeak(); ch.weak = now; });
+  // 2026-11-30: the sweep of Stolen sites was removed (found nothing in 30 days). Forget its old list once.
+  if (!m.sweepGone) { await FC.meta.set('sweeps', null).catch(() => {}); ch.sweepGone = 1; }
+  await chore('small steps', async () => {
     // New tools (picks): a credit line search and the watch list, one small step at a time,
     // only while Keep searching is on and in your hours. Not waited for: a slow Google page must never
     // hold up the Keep searching tab (PP_WATCH.step skips itself while the last one is still going).
@@ -244,27 +256,29 @@ async function chores() {
     if (typeof PP_CANT !== 'undefined') PP_CANT.step().catch(e => console.warn('PageProof quiet tab:', e));
     // Photos that were in the paper, month by month back (search pick 5). Not waited for either.
     if (typeof PP_BACK !== 'undefined') PP_BACK.step().catch(e => console.warn('PageProof look back:', e));
-    // Who's behind new sites: one site at a time, only sites with copies you still care about.
-    if (now - (m.owner || 0) > 120000) {
-      ch.owner = now;
-      const known = new Set((await FC.DB.all('sites')).filter(f => !f.partial).map(f => f.site));
-      const want = (await FC.allCopies()).find(c => c.status !== 'removed' && !known.has(c.site));
-      if (want) await RS_LATE(FC.lookup(want.site, want.url), 90000, null);   // a slow site never holds Keep searching
-      // 2026-12-17 (entity finder): sites read before the entity finder are read once more, slowly,
-      // the ones with copies still New or Stolen first (one site a turn, only when no new site waits).
-      else {
-        const sites = new Map((await FC.DB.all('sites')).filter(f => !f.partial).map(f => [f.site, f]));
-        const cs = (await FC.allCopies()).filter(c => (c.status === 'new' || c.status === 'stolen') && !c.acct);
-        const old = cs.find(c => sites.has(c.site) && (sites.get(c.site).ev || 0) < FC.ENT_V);
-        if (old) await RS_LATE(FC.lookup(old.site, old.url), 90000, null);
-        // Pick 7: then one site's own Facebook page (every 10 minutes at most), if you allow account reads.
-        else if (now - (m.sitefb || 0) > 600000 && (await api.storage.local.get('ppAcctRead').catch(() => ({}))).ppAcctRead !== false && !(globalThis.PP_PACE && PP_PACE.resting('https://www.facebook.com/'))) {
-          ch.sitefb = now;
-          const fbWant = cs.find(c => { const f = sites.get(c.site); return f && !f.fbAt && (f.social || []).some(u => /facebook\.com/i.test(u)); });
-          if (fbWant) RS_LATE(FC.readSiteFacebook(fbWant.site), 120000, null).catch(() => {});   // not waited for
-        }
+  });
+  // Who's behind new sites: one site at a time, only sites with copies you still care about.
+  if (now - (m.owner || 0) > 120000) await chore('site owners', async () => {
+    ch.owner = now;
+    const known = new Set((await FC.DB.all('sites')).filter(f => !f.partial).map(f => f.site));
+    const want = (await FC.allCopies()).find(c => c.status !== 'removed' && !known.has(c.site));
+    if (want) await RS_LATE(FC.lookup(want.site, want.url), 90000, null);   // a slow site never holds Keep searching
+    // 2026-12-17 (entity finder): sites read before the entity finder are read once more, slowly,
+    // the ones with copies still New or Stolen first (one site a turn, only when no new site waits).
+    else {
+      const sites = new Map((await FC.DB.all('sites')).filter(f => !f.partial).map(f => [f.site, f]));
+      const cs = (await FC.allCopies()).filter(c => (c.status === 'new' || c.status === 'stolen') && !c.acct);
+      const old = cs.find(c => sites.has(c.site) && (sites.get(c.site).ev || 0) < FC.ENT_V);
+      if (old) await RS_LATE(FC.lookup(old.site, old.url), 90000, null);
+      // Pick 7: then one site's own Facebook page (every 10 minutes at most), if you allow account reads.
+      else if (now - (m.sitefb || 0) > 600000 && (await api.storage.local.get('ppAcctRead').catch(() => ({}))).ppAcctRead !== false && !(globalThis.PP_PACE && PP_PACE.resting('https://www.facebook.com/'))) {
+        ch.sitefb = now;
+        const fbWant = cs.find(c => { const f = sites.get(c.site); return f && !f.fbAt && (f.social || []).some(u => /facebook\.com/i.test(u)); });
+        if (fbWant) RS_LATE(FC.readSiteFacebook(fbWant.site), 120000, null).catch(() => {});   // not waited for
       }
     }
+  });
+  await chore('ad accounts', async () => {
     // 2026-12-23: Google's public list of ad sellers, once a week (big, so only when quiet work is allowed),
     // and the ads.txt file of sites read before then: one every 3 minutes, New and Stolen copies only,
     // sites that name no company first. Neither is waited for. The automatic checks never download the real list.
@@ -278,9 +292,9 @@ async function chores() {
         if (go) RS_LATE(FC.readAdsTxt(go.site), 60000, null).catch(() => {});
       }
     }
-    // 4.56.1: the country of new copies on .com and other sites whose ending says nothing.
-    if (FC.fillCountries && now - (m.cc || 0) > 60000) { ch.cc = now; await FC.fillCountries(await FC.allCopies(), 6); }
-  } catch (e) { console.warn('PageProof chores', e); }
+  });
+  // 4.56.1: the country of new copies on .com and other sites whose ending says nothing.
+  if (FC.fillCountries && now - (m.cc || 0) > 60000) await chore('countries', async () => { ch.cc = now; await FC.fillCountries(await FC.allCopies(), 6); });
   await FC.meta.set('chores', ch);
 }
 
