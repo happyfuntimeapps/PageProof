@@ -1020,6 +1020,19 @@ const FC = (() => {
       return out.sort((a, b) => a[0].localeCompare(b[0]));
     })(), DRIVE_LIST_MS, 'listing a folder');
   }
+  // 2026-12-23: a ticked folder Drive opens but will not list (usually Drive for desktop still
+  // starting up) is asked twice, then the whole read waits for next time ("DriveError"). It is never
+  // skipped: without its list PageProof can't tell if it has a Registered images folder, and its
+  // photos would be saved under other addresses.
+  function driveError(e) {
+    const x = new Error('Google Drive could not list a folder (' + ((e && e.name) || 'Error') + ': ' + ((e && e.message) || e) + ')');
+    x.name = 'DriveError';
+    return x;
+  }
+  async function listDirsTwice(dir) {
+    try { return await listDirs(dir); } catch (e) { await new Promise(r => setTimeout(r, 1500)); }
+    try { return await listDirs(dir); } catch (e) { throw driveError(e); }
+  }
   // A folder inside the top folder, by its path ("Group G-H/Sample Client").
   function dirAt(rel) {
     return driveLate((async () => {
@@ -1121,7 +1134,7 @@ const FC = (() => {
         const parts = rel.split('/');
         let base = null, baseName = '', name = parts[parts.length - 1], folderRel = rel;
         if (/^registered/i.test(name) && parts.length > 1) { base = h; name = parts[parts.length - 2]; folderRel = parts.slice(0, -1).join('/'); }
-        else for (const [n2, h2] of await listDirs(h)) if (/^registered/i.test(n2)) { base = h2; baseName = n2; break; }
+        else for (const [n2, h2] of await listDirsTwice(h)) if (/^registered/i.test(n2)) { base = h2; baseName = n2; break; }
         const info = { ...(await readInfo(h)), ...(base && base !== h ? await readInfo(base) : {}) };
         name = infoName(info, name);
         // 4.97: no Registered images folder, so the whole client folder is read. Its "Case Evidence"
@@ -1361,7 +1374,8 @@ const FC = (() => {
     try {
       const st = await driveState(true);
       if (st !== 'granted') return { state: st };
-      const folders = await clientFolders();
+      let folders;
+      try { folders = await clientFolders(); } catch (e) { if (!e || e.name !== 'DriveError') throw e; return { state: 'offline', why: e.message }; }
       await joinYearClients(folders).catch(e => console.warn('PageProof joining year clients:', e));
       const driveLabel = String((await drive()).label || '');
       const alias = (await meta.get('photoAlias')) || {};
@@ -1563,7 +1577,9 @@ const FC = (() => {
   // isn't ticked (or inside a ticked one) and has no client_info_ignore.txt shows on Home.
   async function watchFolders() {
     const names = [];
-    for (const t of await subfolders('')) {
+    let tops;
+    try { tops = await subfolders(''); } catch (e) { throw driveError(e); }
+    for (const t of tops) {
       names.push(t.rel);
       try { for (const s2 of await subfolders(t.rel)) names.push(s2.rel); } catch (e) { /* that folder could not be listed */ }
     }

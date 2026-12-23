@@ -141,7 +141,9 @@ const PP_GUARD = (() => {
       const orig = console[kind].bind(console);
       console[kind] = (...a) => {
         try { const first = a[0] instanceof Error ? a[0].name : a[0]; if (!IGNORE.test(String(first))) note(placeOf(first), a.slice(a[0] instanceof Error ? 0 : 1).map(text).join(' ') || text(a[0]), kind); } catch (e) { /* fine */ }
-        return orig(...a);
+        // 2026-12-23: the browser's Extensions page shows its own kind of error as "[object DOMException]",
+        // which says nothing. Its name and message are written instead.
+        return orig(...a.map(x => (typeof DOMException !== 'undefined' && x instanceof DOMException ? x.name + ': ' + x.message : x)));
       };
     } catch (e) { /* console locked */ }
   }
