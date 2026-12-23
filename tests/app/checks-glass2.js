@@ -32,8 +32,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // 21 + 33 open a copy: the panel slides in once, the other rows step back, the rail steps aside
   await page.locator('.frow[data-act="openrow"]').nth(1).click({ position: { x: 600, y: 20 } }); await page.waitForTimeout(150);
   const open = await page.evaluate(() => ({ enter: !!document.querySelector('#drawer.gl-enter'),
-    other: getComputedStyle([...document.querySelectorAll('.frow.crow')].find(r => !r.classList.contains('on') && !r.matches(':hover'))).opacity,
-    on: getComputedStyle(document.querySelector('.frow.crow.on')).opacity, rail: getComputedStyle(document.getElementById('glRail')).display }));
+    other: getComputedStyle([...document.querySelectorAll('.frow.crow')].find(r => !r.classList.contains('on') && !r.matches(':hover')).querySelector('.cpair')).opacity,   // since 2026-12-23 by their pictures, never their words (checks-glass5.js)
+    on: getComputedStyle(document.querySelector('.frow.crow.on .cpair')).opacity, rail: getComputedStyle(document.getElementById('glRail')).display }));
   ok(!open.enter, 'with Windows animations off the panel does not slide');
   ok(+open.other < 1 && +open.on === 1, 'the other rows step back while the panel is open (' + open.other + ', open row ' + open.on + ')');
   ok(open.rail === 'none', 'the jump rail steps aside for the panel');

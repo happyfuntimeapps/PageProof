@@ -98,15 +98,15 @@ const PP_GLASS = (() => {
   new MutationObserver(drawerWatch).observe(view, { childList: true });
 
   // ------------------------------------------------------------ 29 questions beside the button
-  let lastBtn = null, lastAt = 0;
-  document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('button,a,[data-act]'); if (b) { lastBtn = b; lastAt = Date.now(); } }, true);
+  let lastBtn = null, lastAt = 0, lastBox = null;   // lastBox: where it was, in case the list is drawn again before the question opens
+  document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('button,a,[data-act]'); if (b) { lastBtn = b; lastAt = Date.now(); lastBox = b.getBoundingClientRect(); } }, true);
   document.addEventListener('keydown', e => { if (/^[yY]$/.test(e.key) && !(e.target.closest && e.target.closest('input,textarea,select,[contenteditable]'))) {
     const b = document.querySelector('#drawer [data-act="dverdict"][data-v="stolen"]') || view.querySelector('.frow.crow.on [data-act="rowans"][data-v^="stolen|"]');
-    if (b) { lastBtn = b; lastAt = Date.now(); } } }, true);
+    if (b) { lastBtn = b; lastAt = Date.now(); lastBox = b.getBoundingClientRect(); } } }, true);
   function place(d) {
     const b = lastBtn;
-    if (!b || !b.isConnected || Date.now() - lastAt > 3000) return;
-    const r = b.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > innerHeight) return;
+    if (!b || Date.now() - lastAt > 3000) return;
+    const r = b.isConnected ? b.getBoundingClientRect() : lastBox; if (!r.width || r.bottom < 0 || r.top > innerHeight) return;
     const go = () => {
       const w = d.offsetWidth, h = d.offsetHeight, gap = 12;
       if (w > innerWidth - 24 || h > innerHeight * 0.85) { d.classList.remove('gl-anchor'); d.style.left = d.style.top = d.style.margin = ''; return; }

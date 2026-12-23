@@ -822,6 +822,8 @@ dd q{quotes:"“" "”";font-style:italic}
 .ddb:hover,.ddw[open]>.ddb,.ddb.on{border-color:var(--accent)}
 .ddm{position:absolute;top:calc(100% + 4px);left:0;z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--pop);padding:4px;min-width:200px;display:flex;flex-direction:column}
 .ddw.right .ddm{left:auto;right:0}
+/* a menu that would open past the edge of the page (over the menu on the left) slides back in: ui/shell.js measures it */
+.ddw>.ddm{margin-left:var(--dd-in,0px);margin-right:calc(-1*var(--dd-in,0px))}
 .ddm button,.ddm label{border:0;background:none;text-align:left;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:14px;display:flex;flex-direction:column;align-items:flex-start;color:var(--ink)}
 .ddm label{flex-direction:row;align-items:center;gap:8px}
 .ddm label input{accent-color:var(--accent);width:16px;height:16px}

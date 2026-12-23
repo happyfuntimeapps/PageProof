@@ -133,7 +133,7 @@ function stolenAsk(c) {
       const miss = [1, 2, 3].filter(k => !h[k]).length;
       const ph = typeof FCD !== 'undefined' && FCD && FCD.photos ? FCD.photos.get(c.photo) : null;
       const notOurs = ph && ph.notOurs ? `<span class="xdwarn" style="font-size:14px">Careful: you said this photo is ${esc(ph.notOurs)}'s (it is in both clients' folders).</span>` : '';
-      d.innerHTML = `<form method="dialog" style="display:flex;flex-direction:column;gap:12px;width:min(480px,86vw)">
+      d.innerHTML = `<form method="dialog" style="display:flex;flex-direction:column;gap:12px;width:min(600px,86vw)">
         <span class="muted" style="font-size:13px">Step ${step} of 3 · before it moves to Stolen</span>
         <b style="font-size:20px">${S.q}</b>${step === 1 ? notOurs : ''}
         <span class="muted" style="font-size:14px;overflow-wrap:anywhere">${S.line ? S.line : who}</span>

@@ -292,3 +292,23 @@ html.glass .hnr{background:var(--gl-solid)}
   /* a printed report keeps the tile layout it had before glass */
   html.glass .kt2 .l{order:0;font-size:15px;color:inherit}}
 html.glass .sx-light .sx-tt{flex-direction:row;align-items:center}
+
+/* ===== 2026-12-23: a read-through after two days of use ===== */
+/* 21 again: the other rows step back by their pictures and buttons. Their words stay full strength:
+   at half strength the tags and links were too faint to read (2 to 1, 4.5 to 1 is the least). */
+html.glass #view:has(> #drawer) .frow.crow:not(.on):not(:hover){opacity:1;--surface:var(--gl-head)}
+html.glass #view:has(> #drawer) .frow.crow:not(.on):not(:hover) :is(.cpair,.acts){opacity:.55}
+/* 36 again: a zero tile steps back by its icon and a lighter number, its words stay readable */
+html.glass .kt2.kzero{opacity:1}
+html.glass .kt2.kzero>.ksq{opacity:.45}
+html.glass .kt2.kzero b.num{color:var(--faint);font-weight:400}
+/* 29 again: the little arrow sticks out of the box, so the box must not grow scroll bars */
+dialog.pp-ask.gl-anchor{overflow:visible}
+/* the keys help covers the whole page: a solid sheet, or the page shows through between the words */
+html.glass.glass-blur #keyhelp>*{background:var(--gl-solid);-webkit-backdrop-filter:none;backdrop-filter:none}
+/* Home's number strip and the switches (Websites / Social media, Side by side / Slider) take the wallpaper's
+   shade too, instead of the plain look's warm grey */
+html.glass .hv2 .hstrip{--surface:var(--gl-card);border-color:var(--gl-edge);box-shadow:inset 0 1px 0 var(--gl-hi),var(--gl-sh)}
+html.glass :is(.head.foundhead .bigtabs,.wseg){background:var(--gl-inset);border-color:var(--gl-edge)}
+html.glass[data-theme="dark"] :is(.head.foundhead .bigtabs,.wseg) button.on{background:rgba(255,255,255,.12)}
+html.glass .hv2 .hsi .hl::first-letter{text-transform:uppercase}

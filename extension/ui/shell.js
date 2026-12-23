@@ -256,3 +256,13 @@ addEventListener('resize', () => requestAnimationFrame(ppSxCtl));
 // While a drop-down is open, its keys belong to it: typing a letter jumps in the list and never
 // answers a copy (the open list's entries hold the cursor, not the box itself).
 addEventListener('keydown', e => { if (e.target && e.target.closest && e.target.closest('option')) e.stopPropagation(); }, true);
+
+// A drop-down never opens past the edge of the page. On a laptop "Hide tags" sits at the start of the
+// second line, and its menu opened over the menu on the left. --dd-in is how far it slides back in.
+document.addEventListener('toggle', e => {
+  const d = e.target; if (!d.matches || !d.matches('details.ddw') || !d.open) return;
+  const m = d.querySelector(':scope > .ddm'), root = document.documentElement; if (!m) return;
+  root.style.setProperty('--dd-in', '0px');
+  const r = m.getBoundingClientRect(), v = document.getElementById('view'), lo = Math.max(8, v ? v.getBoundingClientRect().left : 0), hi = root.clientWidth - 8;
+  root.style.setProperty('--dd-in', Math.round(r.left < lo ? lo - r.left : r.right > hi ? Math.max(lo - r.left, hi - r.right) : 0) + 'px');
+}, true);
