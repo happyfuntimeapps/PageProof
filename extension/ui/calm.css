@@ -1287,6 +1287,7 @@ div.skc.ok{cursor:default}div.skc.ok:hover{background:var(--surface)}
 .skn{padding-bottom:40px}
 .skn .num{font-variant-numeric:tabular-nums}
 .skcards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+@media (min-width:1501px){.skcards.five{grid-template-columns:repeat(5,minmax(0,1fr))}}
 .skc{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:start;text-align:left;padding:20px 22px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
 .skc:hover{background:var(--sunk)}
 .skc.on{border:2px solid var(--accent);padding:19px 21px;background:var(--accent-soft)}
