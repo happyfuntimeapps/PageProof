@@ -107,6 +107,8 @@ const PP_GLASS = (() => {
   }
   addEventListener('scroll', () => { if (!railRaf) railRaf = requestAnimationFrame(() => { railRaf = 0; railThumb(); }); }, { passive: true });
   addEventListener('resize', () => { clearTimeout(railT); railT = setTimeout(rail, 200); });
+  // The page slides in by 4 px while it fades in: a bar measured on the way is put right when it stands still.
+  for (const ev of ['animationend', 'animationcancel']) view.addEventListener(ev, e => { if (e.animationName === 'pagein') railThumb(); });
 
   // ------------------------------------------------------------ 33 the copy window eases in once
   let hadDrawer = false;
