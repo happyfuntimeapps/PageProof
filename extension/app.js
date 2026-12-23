@@ -70,8 +70,9 @@ function render(keep, auto) {
   if (auto && PP_HOLD) { PP_HELD_REDRAW = true; return RENDER_P || Promise.resolve(); }
   const me = ++RENDER_N;
   const stop = auto ? null : ppLoading(me, !!keep);
-  const p = render1(keep, me, !!auto);
+  const t0 = performance.now(), p = render1(keep, me, !!auto);
   RENDER_P = p;
+  if (!keep && !auto) p.then(() => { if (me === RENDER_N && !FRAMES[route()] && document.visibilityState === 'visible') requestAnimationFrame(() => setTimeout(() => { try { FC.perf(state.shown === 'found' ? 'openAllCopies' : 'openPage', performance.now() - t0); } catch (e) { /* not important */ } }, 0)); }, () => {});
   // the glass look's helpers (ui/glass-extras.js): client chip, jump rail, panel slide-in
   p.then(() => { if (me === RENDER_N && typeof PP_GLASS !== 'undefined') PP_GLASS.after(); }, () => {});
   if (stop) p.then(stop, stop);
@@ -98,6 +99,17 @@ function ppLoading(me, keep) {
   return () => { clearTimeout(timer); if (me === RENDER_N) document.body.classList.remove('ppbusy'); };
 }
 const renderAuto = () => render(true, true);
+// Speed numbers for "Copy details for support" and the stats file (2026-12-23): how long until a
+// page or an answer is really on screen, counted from the press, and how long PageProof froze.
+// Only times are kept: never what was pressed or on which copy.
+function ppShownIn(name) {
+  const ev = globalThis.event, t0 = ev && ev.isTrusted && ev.timeStamp ? ev.timeStamp : performance.now();
+  if (document.visibilityState !== 'visible') return;
+  requestAnimationFrame(() => setTimeout(() => { try { FC.perf(name, performance.now() - t0); } catch (e) { /* not important */ } }, 0));
+}
+try {
+  new PerformanceObserver(l => { if (document.visibilityState === 'visible') for (const e of l.getEntries()) if (e.duration >= 200) FC.perf('pageFroze', e.duration); }).observe({ type: 'longtask' });
+} catch (e) { /* Firefox has no such list */ }
 // The row at the top of the screen stays at the same height after a redraw, even when rows above
 // it came or went (4.60).
 function ppAnchor(root) {
@@ -307,7 +319,7 @@ api.storage.onChanged.addListener(ch => {
   if (document.querySelector('dialog[open]')) return;
   clearTimeout(redrawT);
   // state.shown, not route(): a guard can show another page (setup) under this address (see 4.0.10).
-  redrawT = setTimeout(() => { const s = state.shown || route(); if (!FRAMES[route()] && V[s] && !V[s].noAutoRedraw) renderAuto(); }, ch.fcStatus ? 400 : 1500);
+  redrawT = setTimeout(() => { const s = state.shown || route(); if (!FRAMES[route()] && V[s] && !V[s].noAutoRedraw) renderAuto(); }, ch.fcStatus ? 400 : Math.max(1500, typeof ppOwnWait === 'function' ? ppOwnWait() + 50 : 0));
 });
 document.getElementById('themeBtn').onclick = () => ppTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 document.getElementById('menuBtn').onclick = () => document.getElementById('side').classList.toggle('open');
@@ -798,6 +810,7 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['PageProof pages and answer buttons are quicker', 'All copies opens in about half the time, pressing Stolen, Licensed or Remove no longer makes the list stutter right after, and Keep searching no longer freezes the PageProof page you are using while it sorts photos. Nothing looks different.', '4.167.1', '2026-12-23'],
   ['Clearer copies in All copies', 'Each copy is still one row, but its signs (Suspicious site, Selling it, Why Maybe, Suggested) now stand in their own lined-up column on a wide screen. Group: Photo shows your client\'s photo once, big. Group: Site says the site\'s name once. New Group choice: When found.', '4.167.0', '2026-12-23'],
   ['Names from Google ads: who gets the site\'s ad money', 'Google publishes a list of the accounts it pays for ads, and about 3 in 10 show a name. PageProof now looks up the ad number on each site (its pages and its ads.txt file) in that list, so a site that names nobody can still give you a company to check. Find the company has a new "Who gets the ad money" card with Use as the company, and rows in Copies found say "Ads paid to: …" when nothing else names a company. It is a name to check: it can be a company, a person, or someone who runs the ads. The list is about 107 MB and downloads by itself once a week while Keep searching runs, or press Download now in Settings › Site lists. Also fixed: the Archive URL line for the legal portal now gives the Internet Archive copy when there is one (it always said "None made").', '4.166.0', '2026-12-23'],
   ['Could not check: exact matches that were hidden', 'Copies found has a new tab, Could not check. It lists pages Google calls an exact match but PageProof could not open to compare, with the reason. Press It is a copy or Not a copy.', '4.165.0', '2026-12-22'],

@@ -43,6 +43,10 @@ const FC = (() => {
       t.onabort = () => reject(t.error);
     });
   }
+  // A pause so clicks and drawing (in every PageProof tab: they share one process) get their turn.
+  const breath = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+  // await breathe() inside a long loop: pauses only when 12 ms went by since the last pause.
+  const breather = (ms = 12) => { let at = performance.now(); return async () => { if (performance.now() - at < ms) return; await breath(); at = performance.now(); }; };
   const DB = {
     get: (s, k) => tx(s, 'readonly', o => o.get(k)),
     put: (s, v, k) => { stale(s); return tx(s, 'readwrite', o => (k === undefined ? o.put(v) : o.put(v, k))); },
@@ -62,7 +66,7 @@ const FC = (() => {
         if (part.length) await fn(part);
         if (part.length < size) return;
         from = part[part.length - 1][keyOf];
-        await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+        await breath();
       }
     },
     count: s => tx(s, 'readonly', o => o.count()),
@@ -2081,15 +2085,19 @@ const FC = (() => {
     QUEUE_SOFT = 0;
     try { BN_SOON = new Set(Object.keys((await api.storage.local.get('bnSoon')).bnSoon || {})); } catch (e) { /* none */ }
     const clients = new Map((await DB.all('clients')).map(c => [c.name, c]));
-    const photos = await DB.all('photos');
+    // Speed (2026-12-23): read and gone through in parts, so no PageProof tab freezes meanwhile.
+    const photos = [], breathe = breather();
+    await DB.each('photos', part => { for (const p of part) photos.push(p); });
     const out = [], fresh = new Map(), waitBurst = [], quicked = new Set(), restQ = [], parkQ = [];
     const k = await keep();
     // Search fewer photos: the first photos of each shoot, and the photos that wait until the end.
     const few = await fewSort(photos, clients, k).catch(e => { console.warn('PageProof search fewer photos:', e); return null; });
     // Every shoot gets a first look (big batch #1): how many photos of each shoot had a search.
     const shotIn = new Map();
-    for (const p of photos) if (!p.gone && searchedOnce(p)) { const k = shootKey(p); shotIn.set(k, (shotIn.get(k) || 0) + 1); }
+    let nth = 0;
+    for (const p of photos) { if (!(++nth % 500)) await breathe(); if (!p.gone && searchedOnce(p)) { const k = shootKey(p); shotIn.set(k, (shotIn.get(k) || 0) + 1); } }
     for (const p of photos) {
+      if (!(++nth % 500)) await breathe();
       if (p.gone || p.doubleOf) continue;
       const c = clients.get(p.client);
       if (!c || c.searching !== true) continue;
@@ -2124,7 +2132,7 @@ const FC = (() => {
     // least one photo searched once.
     try {
       const all = new Set(), looked = new Set();
-      for (const p of photos) { if (p.gone || p.doubleOf || cantSearch(p)) continue; const c = clients.get(p.client); if (!c || c.searching !== true) continue; const k = shootKey(p); all.add(k); if (searchedOnce(p)) looked.add(k); }
+      for (const p of photos) { if (!(++nth % 500)) await breathe(); if (p.gone || p.doubleOf || cantSearch(p)) continue; const c = clients.get(p.client); if (!c || c.searching !== true) continue; const k = shootKey(p); all.add(k); if (searchedOnce(p)) looked.add(k); }
       api.storage.local.set({ fcShoots: { at: Date.now(), total: all.size, looked: looked.size } }).catch(() => {});
     } catch (e) { /* counted next time */ }
     perf('searchLine', Date.now() - t0, photos.length);
@@ -2638,9 +2646,18 @@ const FC = (() => {
   }
   const bigWords = (list, def) => (Array.isArray(list) && list.length ? list : def).map(w => String(w).trim().toLowerCase()).filter(Boolean);
   // The folder word (if any) in a photo's folder path that says likely or rest.
+  // (Kept per folder while one list of words is in use: a folder holds hundreds of photos.)
+  const FWORDS = new WeakMap();
   function folderWord(p, words) {
-    const parts = String(p.folder || folderOf(p.id)).toLowerCase().split('/').map(s => s.trim());
-    return words.find(w => parts.some(s => s === w || s.split(/[^a-z0-9]+/).includes(w))) || '';
+    const f = String(p.folder || folderOf(p.id));
+    let m = FWORDS.get(words); if (!m) FWORDS.set(words, m = new Map());
+    let w = m.get(f);
+    if (w === undefined) {
+      const parts = f.toLowerCase().split('/').map(s => s.trim());
+      w = words.find(w => parts.some(s => s === w || s.split(/[^a-z0-9]+/).includes(w))) || '';
+      m.set(f, w);
+    }
+    return w;
   }
   let KEEP_LAST = null;     // the last Keep searching settings read (plan() can't wait for them)
   // Why a photo is likely to be used (short words), or [] when nothing says so.
@@ -2739,6 +2756,7 @@ const FC = (() => {
     return ps.find(p => p.leadHand) || ps.find(p => p.copies > 0) || ps.find(p => likelyOf(p).length) ||
       ps.filter(p => !p.soft && p.sharp > 0).sort((a, b) => b.sharp - a.sharp)[0] || mid;
   }
+  const BY_NUM = new Intl.Collator(undefined, { numeric: true });   // same order as localeCompare, made once
   function sortShoot(ps, bigFrom, wl, wr, leads = 1, setMode = 'moment', tune = true) {
     const big = ps.length >= bigFrom;
     // Signs that only mean something when few frames of the shoot have them.
@@ -2769,7 +2787,7 @@ const FC = (() => {
     if (big) {
       // Look-alike sets: in name (shooting) order, a frame joins the set when it looks almost
       // the same as the frame before AND not too far from the set's first frame.
-      const order = ps.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true }));
+      const order = ps.slice().sort((a, b) => BY_NUM.compare(String(a.name), String(b.name)));
       sets.push(...groupSets(order, setMode));
       for (const s of sets) {
         const lead = s.lead = pickLead(s.ps);
@@ -2780,6 +2798,23 @@ const FC = (() => {
       for (const p of ps) { const w = on.get(p.id); if (w) p.keepOn = w; else delete p.keepOn; }
     } else for (const p of ps) { delete p.bigSet; delete p.setN; delete p.lead2; delete p.keepOn; }
     return { big, sets: big ? sets : [] };
+  }
+  // Speed (2026-12-23): every PageProof tab shares one browser process, so this job (in the Keep
+  // searching tab) froze whatever PageProof page you were using, 2 seconds or more in one go. It now
+  // takes a breath between shoots and saves a few hundred photos at a time. Only these marks are
+  // written, onto the photo as it is now, so a search or an answer saved meanwhile is never undone.
+  const MARKS = ['bigSet', 'setN', 'likelyWhy', 'soft', 'restWord', 'lead2', 'keepOn'];
+  async function saveMarks(list) {
+    for (let i = 0; i < list.length; i += 300) {
+      const part = list.slice(i, i + 300);
+      stale('photos');
+      await tx('photos', 'readwrite', o => { for (const p of part) o.get(p.id).onsuccess = e => {
+        const r = e.target.result; if (!r) return;
+        for (const f of MARKS) if (p[f] === undefined) delete r[f]; else r[f] = p[f];
+        o.put(r);
+      }; });
+      await breath();
+    }
   }
   async function sortShootsNow(force) {
     const t0 = Date.now();
@@ -2794,7 +2829,9 @@ const FC = (() => {
     const sig = p => JSON.stringify([p.bigSet || '', p.setN || 0, p.likelyWhy || [], p.soft || 0, p.restWord || '', p.lead2 || 0, p.keepOn || '']);
     const nLeads = [2, 3].includes(+k.bigLeads) ? +k.bigLeads : 1;
     const setMode = SET_MODES[k.bigSets] ? k.bigSets : 'moment';
+    const breathe = breather();
     for (const [key, ps] of shoots) {
+      await breathe();
       const before = new Map(ps.map(p => [p.id, sig(p)]));
       const { big, sets } = sortShoot(ps, bigFrom, wl, wr, nLeads, setMode, k.bigTune !== false);
       if (big) {
@@ -2805,7 +2842,7 @@ const FC = (() => {
       }
       for (const p of ps) if (before.get(p.id) !== sig(p)) put.push(p);
     }
-    if (put.length) { await DB.putMany('photos', put); queueDirty(); }
+    if (put.length) { await saveMarks(put); queueDirty(); }
     summary.sort((a, b) => b.rest - a.rest);
     const v = { at: Date.now(), bigFrom, bigLeads: nLeads, bigSets: setMode, shoots: summary, rest: summary.reduce((a, s) => a + s.rest, 0), leads: summary.reduce((a, s) => a + s.leads, 0), likely: summary.reduce((a, s) => a + s.likely, 0) };
     await meta.set('bigShoots', v);
@@ -3254,13 +3291,14 @@ const FC = (() => {
   function perf(name, ms, n) {
     if (typeof PP_STATS !== 'undefined') PP_STATS.time('drive.' + name, ms);
     perfBuf = perfBuf || {};
-    perfBuf[name] = { ms: Math.round(ms), n: n == null ? undefined : n };
+    const pb = perfBuf[name] || { max: 0, runs: 0 };
+    perfBuf[name] = { ms: Math.round(ms), n: n == null ? undefined : n, max: Math.max(pb.max, Math.round(ms)), runs: pb.runs + 1 };
     clearTimeout(perfT);
     perfT = setTimeout(async () => {
       const buf = perfBuf; perfBuf = null;
       try {
         const all = (await api.storage.local.get('fcPerf')).fcPerf || {};
-        for (const [k, v] of Object.entries(buf)) { const o = all[k] || { max: 0, runs: 0 }; all[k] = { ms: v.ms, n: v.n, at: Date.now(), max: Math.max(o.max || 0, v.ms), runs: (o.runs || 0) + 1 }; }
+        for (const [k, v] of Object.entries(buf)) { const o = all[k] || { max: 0, runs: 0 }; all[k] = { ms: v.ms, n: v.n, at: Date.now(), max: Math.max(o.max || 0, v.max), runs: (o.runs || 0) + v.runs }; }
         await api.storage.local.set({ fcPerf: all });
       } catch (e) { /* not important */ }
     }, 1500);
@@ -3313,7 +3351,14 @@ const FC = (() => {
     if (b === undefined) { if (BASE.size > 50000) BASE.clear(); b = k.split('.').slice(/\.(co|com|net|org|gov|edu|ac|ltd|plc|me|or|ne|go)\.[a-z]{2}$/.test(k) ? -3 : -2).join('.'); BASE.set(k, b); }
     return b;
   };
-  function countryOf(site) { const end = String(site || '').toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '').split('.').pop(); return COUNTRY[end] || ''; }
+  // Speed (2026-12-23): asked for every copy, several times on every redraw. Kept per site.
+  const CTRY = new Map();
+  function countryOf(site) {
+    const k = String(site || ''); let c = CTRY.get(k);
+    if (c === undefined) { if (CTRY.size > 50000) CTRY.clear(); c = countryOf1(k); CTRY.set(k, c); }
+    return c;
+  }
+  function countryOf1(site) { const end = String(site || '').toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '').split('.').pop(); return COUNTRY[end] || ''; }
   // 2026-12-03 (Ben): only the web address ending (.au, .co.uk, .de ...) hides a website copy.
   // A country read from the site's own page (its language or address) is shown as a fact but
   // never hides a copy. Sites on the "We can pursue" list (a foreign site with a US company you can
@@ -3781,10 +3826,15 @@ const FC = (() => {
     if (c && c.status === 'stolen') return false;
     list = list || (typeof RS_LISTS !== 'undefined' ? RS_LISTS.hidden : []);
     let m = HIDMEMO.get(list);
-    if (!m || m.n !== list.length || m.last !== list[list.length - 1]) { m = { n: list.length, last: list[list.length - 1], a: new Map() }; HIDMEMO.set(list, m); }
+    if (!m || m.n !== list.length || m.last !== list[list.length - 1]) { m = { n: list.length, last: list[list.length - 1], a: new Map(), o: new WeakMap() }; HIDMEMO.set(list, m); }
+    // Speed (2026-12-23): the same copy asked again (up to 20 times per redraw) is answered without
+    // building its text key, as long as its site, link and account are the same.
+    const ak = (c.acct && c.acct.key) || '', was = m.o.get(c);
+    if (was && was.s === c.site && was.u === c.url && was.k === ak) return was.r;
     const key = (c.site || '') + '\n' + (c.url || '') + '\n' + ((c.acct && c.acct.key) || '');
     let r = m.a.get(key);
     if (r === undefined) { if (m.a.size > 100000) m.a.clear(); r = hiddenCopy1(c, list); m.a.set(key, r); }
+    m.o.set(c, { s: c.site, u: c.url, k: ak, r });
     return r;
   }
   function hiddenCopy1(c, list) {
