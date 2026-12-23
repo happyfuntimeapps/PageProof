@@ -1058,7 +1058,8 @@ async function reopenPages() {
   const wins = await normalWindows();
   let n = 0;
   for (const p of want) {
-    const url = OWN + 'app.html?back=1#' + String(p.hash || 'home').replace(/^#/, '');
+    // n: these tabs start one after another, not all at once (app.js ppBackTurn)
+    const url = OWN + 'app.html?back=1&n=' + n + '#' + String(p.hash || 'home').replace(/^#/, '');
     // Still there (a browser that keeps them, cut off from PageProof): load it again with the new code.
     try { const t = await api.tabs.get(p.id); if ((t.url || '').startsWith(OWN + 'app.html')) { await api.tabs.update(t.id, { url }); n++; continue; } } catch (e) { /* closed, as usual */ }
     const win = wins.find(w => w.id === p.win) || wins.find(w => w.focused) || wins[0];

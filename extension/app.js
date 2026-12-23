@@ -1644,9 +1644,23 @@ document.addEventListener('change', e => {
   if (b && b.dataset && b.dataset.act && ON_CHANGE(b)) act(b.dataset.act, b.dataset.v, b);
 });
 
+// Up to 6 tabs open again in the background after an update. All PageProof tabs share one line of
+// work, so six of them starting at once made the one you look at take 2 to 3 seconds (2026-12-23).
+// A tab you can't see waits its turn, 4 seconds apart. It starts at once when you go to it.
+function ppBackTurn() {
+  const m = /[?&]back=1&n=(\d+)/.exec(location.search);
+  if (!m || !document.hidden) return Promise.resolve();
+  return new Promise(r => {
+    const go = () => { if (t && document.hidden) return; clearTimeout(t); document.removeEventListener('visibilitychange', go); r(); };
+    let t = setTimeout(() => { t = null; go(); }, 4000 * (Math.min(+m[1], 5) + 1));
+    document.addEventListener('visibilitychange', go);
+  });
+}
 // Start once every page file has loaded.
 document.addEventListener('DOMContentLoaded', async () => {
   await ppTheme();
+  ppNotePage();            // noted before the wait, so another update meanwhile still opens it again
+  await ppBackTurn();
   // 2026-12-17: sticky column titles sit exactly under the top bar, whatever its height, so no
   // strip of a row peeks through between them while scrolling (--top-h was never set, 61px guess).
   { const tb = document.querySelector('.top'); if (tb && window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--top-h', Math.floor(tb.getBoundingClientRect().height) + 'px')).observe(tb); }

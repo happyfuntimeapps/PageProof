@@ -73,11 +73,18 @@ const PP_FEWER = (() => {
     const up = FC.FEW.ks.filter(x => x > k).sort((a, b) => a - b).find(x => by[x].f >= GOOD && by[x].s <= LITTLE);
     return up ? 'careful' : 'no';
   }
+  // The replays of all shoots took half a second in one go and froze every PageProof tab (2026-12-23).
+  // Here they are done with pauses, and numbers() then only looks them up.
+  async function warm(shoots) {
+    const breathe = FC.breather();
+    for (const s of shoots) for (const k of FC.FEW.ks) { replay(s, k); await breathe(); }
+  }
   const setAll = shoots => Object.fromEntries(FC.FEW.ks.map(k => [k, numbers(shoots, k)]));
 
   // Everything the page shows, from the photos and copies saved on this computer.
+  // It reads every photo, so on a big library it runs beside the page (heavy-worker.js).
   let RUN = null;
-  function scan() { if (!RUN) RUN = scanNow().finally(() => { RUN = null; }); return RUN; }
+  function scan() { if (!RUN) RUN = FC.heavy('fewerScan', [], scanNow).finally(() => { RUN = null; }); return RUN; }
   async function scanNow() {
     const t0 = Date.now(), few = await FC.fewer(), keep = await FC.keep(), DB = FC.DB;
     const clients = new Map((await DB.all('clients')).map(c => [c.name, c]));
@@ -115,12 +122,13 @@ const PP_FEWER = (() => {
     let out = null;
     const sum = played.reduce((a, s) => a + s.pages, 0), top = played.reduce((a, s) => (!a || s.pages > a.pages ? s : a), null);
     if (played.length >= 8 && top.pages >= 20 && top.pages > sum * 0.25) out = top;
-    const use = played.filter(s => s !== out), all = setAll(use);
+    const use = played.filter(s => s !== out); await warm(use);
+    const all = setAll(use);
     // 2. Per client.
-    const rows = [];
+    const rows = [], breathe = FC.breather();
     for (const o of C.values()) {
       const mine = use.filter(s => s.client === o.name);
-      rows.push({ ...o, by: setAll(mine) });
+      rows.push({ ...o, by: setAll(mine) }); await breathe();
     }
     // 3. The first pass through every photo: how many searches with each setting (searched clients).
     const pass = { never: 0, week }; for (const k of FC.FEW.ks) pass[k] = 0;
@@ -286,5 +294,5 @@ const PP_FEWER = (() => {
     t.state = 'running'; await putTest(t);
     return true;
   }
-  return { GOOD, numbers, sureOf, verdict, setAll, scan, last, still, tests, test, putTest, dropTest, plan, more, testState, testLine, testCheck, stopTest, run, fid, nameOf, pct };
+  return { GOOD, numbers, sureOf, verdict, setAll, scan, last, still, tests, test, putTest, dropTest, plan, more, testState, testLine, testCheck, stopTest, run, fid, nameOf, pct, scanNow };
 })();
