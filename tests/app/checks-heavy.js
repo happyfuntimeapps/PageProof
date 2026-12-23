@@ -136,6 +136,25 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   });
   ok(race.hit >= 3 && !race.errs.length && !race.empty, 'a photo is still picked when the search line is thrown away meanwhile (' + JSON.stringify(race).slice(0, 300) + ')');
 
+  // 5d. A tab that opens works out spam marks and hidden copies with pauses: same answers, and the
+  // support details say how often something happened on this version.
+  const marks = await page.evaluate(async () => {
+    const list = (await FC.DB.all('copies')).map((c, i) => i % 9 ? c : { ...c, site: 'xq' + (i % 5) + 'zkw7.farm' + (i % 3) + '.fit', url: 'https://xq' + (i % 5) + 'zkw7.farm' + (i % 3) + '.fit/' });
+    const text = m => JSON.stringify([...m]), a = list.slice(), b = list.slice();
+    const [m1, m2] = await Promise.all([FC.spamReady(a), FC.spamReady(a)]), whole = FC.spamMarks(b);
+    await FC.hiddenReady(a, RS_LISTS.hidden);
+    const got = new Set((await FC.newShown()).map(c => c.id)), again = (await FC.newShown()).length;
+    FC.perf('pageFroze', 321); await new Promise(r => setTimeout(r, 2000));
+    const line = (await supportDetails()).split('\n').find(x => x.includes('PageProof page frozen')) || '';
+    await chrome.storage.local.set({ fcPerf: { pageFroze: { ms: 5, max: 900, runs: 40, at: Date.now(), ver: '1.0.0', vRuns: 40, vMax: 900 } } });
+    const old = (await supportDetails()).split('\n').find(x => x.includes('PageProof page frozen')) || '';
+    FC.perf('pageFroze', 250); await new Promise(r => setTimeout(r, 2000));
+    const p = (await chrome.storage.local.get('fcPerf')).fcPerf.pageFroze;
+    return { n: whole.size, same: text(m1) === text(whole) && m1 === m2, shown: got.size, again, line, old, p };
+  });
+  ok(marks.n > 100 && marks.same && marks.shown > 0 && marks.shown === marks.again, 'spam marks worked out with pauses are the same (' + marks.n + ' marked, ' + marks.shown + ' new shown)');
+  ok(/on this version: \d+, slowest/.test(marks.line) && /none on this version yet/.test(marks.old) && marks.p.runs === 41 && marks.p.vRuns === 1 && marks.p.vMax === 250 && marks.p.max === 900, 'the support details count this version on its own (' + marks.line.trim() + ')');
+
   // 6. Pictures shrunk beside the page come out the same.
   const pic = await page.evaluate(async () => {
     const c = new OffscreenCanvas(1500, 900), x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 1500, 900); g.addColorStop(0, '#123'); g.addColorStop(0.5, '#fa3'); g.addColorStop(1, '#28f'); x.fillStyle = g; x.fillRect(0, 0, 1500, 900); x.fillStyle = '#fff'; x.fillRect(200, 100, 300, 500);

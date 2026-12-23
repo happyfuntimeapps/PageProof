@@ -3503,7 +3503,9 @@ const FC = (() => {
       const buf = perfBuf; perfBuf = null;
       try {
         const all = (await api.storage.local.get('fcPerf')).fcPerf || {};
-        for (const [k, v] of Object.entries(buf)) { const o = all[k] || { max: 0, runs: 0 }; all[k] = { ms: v.ms, n: v.n, at: Date.now(), max: Math.max(o.max || 0, v.max), runs: (o.runs || 0) + v.runs }; }
+        // Counted for this version on its own too (2026-12-23): the support details then show what an update changed.
+        const ver = api.runtime.getManifest().version;
+        for (const [k, v] of Object.entries(buf)) { const o = all[k] || { max: 0, runs: 0 }; const same = o.ver === ver; all[k] = { ms: v.ms, n: v.n, at: Date.now(), max: Math.max(o.max || 0, v.max), runs: (o.runs || 0) + v.runs, ver, vRuns: (same ? o.vRuns : 0) + v.runs, vMax: Math.max(same ? o.vMax : 0, v.max) }; }
         await api.storage.local.set({ fcPerf: all });
       } catch (e) { /* not important */ }
     }, 1500);
@@ -3809,11 +3811,31 @@ const FC = (() => {
   function spamMarks(copies) {
     const m = copies && typeof copies === 'object' ? SPAM_MEMO.get(copies) : null;
     if (m && m.gone === GONE && m.n === copies.length) return m.out;
-    const out = spamMarks1(copies);
+    const it = spamMarks1(copies); let step = it.next(); while (!step.done) step = it.next();
+    const out = step.value;
     if (copies && typeof copies === 'object') SPAM_MEMO.set(copies, { gone: GONE, n: copies.length, out });
     return out;
   }
-  function spamMarks1(copies) {
+  // The same marks, worked out with pauses, so a tab that opens doesn't freeze for it (2026-12-23).
+  // Two parts of a page asking at once share the work. A list that changed meanwhile is done again.
+  const SPAM_BUSY = new WeakMap();
+  async function spamReady(copies) {
+    const m = SPAM_MEMO.get(copies);
+    if (m && m.gone === GONE && m.n === copies.length) return m.out;
+    if (!SPAM_BUSY.has(copies)) SPAM_BUSY.set(copies, (async () => {
+      const gone = GONE, n = copies.length, breathe = breather(), it = spamMarks1(copies);
+      let step; while (!(step = it.next()).done) await breathe();
+      if (gone === GONE && n === copies.length) SPAM_MEMO.set(copies, { gone, n, out: step.value });
+    })().finally(() => SPAM_BUSY.delete(copies)));
+    await SPAM_BUSY.get(copies);
+    return spamMarks(copies);
+  }
+  // Which copies are hidden, worked out with pauses: hiddenCopy then only looks the answer up.
+  async function hiddenReady(copies, list) {
+    const breathe = breather();
+    for (let i = 0; i < copies.length; i++) { hiddenCopy(copies[i], list); if (i % 50 === 49) await breathe(); }
+  }
+  function* spamMarks1(copies) {   // stops every 50 copies, for spamReady
     const out = new Map(), subs = new Map();
     const parts = c => {
       const site = String(c.site || '').toLowerCase().replace(/^www\./, ''), base = baseOf(site);
@@ -3824,6 +3846,7 @@ const FC = (() => {
     // and each made-up-addresses answer is worked out once per site, not once per copy.
     const ps = new Array(copies.length), sk = new Array(copies.length), farms = new Map();
     for (let i = 0; i < copies.length; i++) {
+      if (i % 50 === 49) yield;
       const c = copies[i], p = ps[i] = parts(c);
       if ((sk[i] = skip(c, p)) || !p.sub) continue;
       if (!subs.has(p.base)) subs.set(p.base, new Set());
@@ -3836,6 +3859,7 @@ const FC = (() => {
     };
     for (let i = 0; i < copies.length; i++) {
       const c = copies[i];
+      if (i % 50 === 49) yield;
       if (c.backIn) continue;      // Set aside (Pixmole picks): you brought it back, so it stays in New
       if (c.pageGone && c.status !== 'stolen') { out.set(c.id, [PAGE_GONE_WHY]); continue; }
       if (c.xGone && c.status !== 'stolen') { out.set(c.id, [c.xGone.k === 'suspended' ? X_SUSP_WHY : X_DEL_WHY]); continue; }
@@ -4005,7 +4029,7 @@ const FC = (() => {
     // 4.24: spam blog copies are hidden on Copies found until you show them, so they don't count here.
     await goneLoad();
     if (typeof PP_BAD !== 'undefined') await PP_BAD.prepare(fresh.map(c => c.site)).catch(() => {});   // 2026-12-16: list sites hide (pick 3)
-    const spam = spamMarks(every);
+    const spam = await spamReady(every);
     let info = {}, mine = {}, links = new Map();
     const kinds = typeof PP_SOCIAL !== 'undefined' && PP_SOCIAL.kindOf;
     if ((!st.ppShowGov || !st.ppShowPerson) && fresh.some(c => c.acct)) {
@@ -4015,7 +4039,7 @@ const FC = (() => {
     }
     // Picks 2026-12-17 (1): New copies hidden by a tag on Copies found (Hide tags) don't count either.
     const tagHid = new Set((st.fcHtOut && st.fcHtOut.ids) || []);
-    return fresh.filter(c => {
+    const keeps = c => {
       if (spam.has(c.id) || hiddenCopy(c, hidden) || tagHid.has(c.id)) return false;
       // 2026-12-03: a page on the Stolen before links list was already pursued (Copies found hides it too).
       if (known.size && [c.url, c.orig, ...(c.alts || [])].some(u => u && known.has(pageKey(u)))) return false;
@@ -4031,7 +4055,10 @@ const FC = (() => {
       if (t === 'Government' && !st.ppShowGov) return false;
       if (t === 'Person' && !st.ppShowPerson) return false;
       return true;
-    });
+    };
+    const out = [], breathe = breather();
+    for (let i = 0; i < fresh.length; i++) { if (i % 50 === 49) await breathe(); if (keeps(fresh[i])) out.push(fresh[i]); }
+    return out;
   }
   // Is this copy on a hidden site, or posted by a hidden account? (4.9: an Instagram /p/ link has
   // no account in it, so "Hide this account" is matched against the account PageProof found.)
@@ -5681,7 +5708,7 @@ const FC = (() => {
   return { packAll, dirsOf, moveDirs, removeClients, putBackClients, skippedShown, starPicks, starChange, TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, paperPhoto, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, notCopies, lookOfPixels, findDoublesHere, doublesStep, doublesOf, plan, next, nextHere, sortShootsNow, coverRead, libTodoRead, libFullRead, libLooksMake, heavyRests, heavyLive: () => !!HEAVY, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
-    photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine, mixGood, yearRates, goodYears, pauseSay, useState, AWAY_SEC,
+    photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, hiddenReady, spamReady, breather, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine, mixGood, yearRates, goodYears, pauseSay, useState, AWAY_SEC,
     isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, embedFrom, picHost, ownHosting, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, ADULT_WHY, WALL_WHY, LIST_ADULT_WHY, LIST_GAMBLE_WHY, X_SUSP_WHY, X_DEL_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners, entsIn, siteCompany, siteAdName, readAdsTxt, coSure, cleanFacts, fixSiteNames, readSiteFacebook, ENT_V,
     countDrive, otherKind, backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };
 })();
