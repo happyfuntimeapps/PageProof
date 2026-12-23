@@ -66,7 +66,9 @@ const PP_GLASS = (() => {
         const off = () => h.getBoundingClientRect().top - topH - 8, go = behavior => window.scrollTo({ top: off() + scrollY, behavior });
         // Rows further down are only measured once they come on screen, so the place can shift a
         // little on the way: put right when the scroll ends (unless you scroll yourself).
-        const fix = () => { stop(); if (h.isConnected && Math.abs(off()) > 3) go('auto'); }, stop = () => { removeEventListener('scrollend', fix); removeEventListener('wheel', stop); clearTimeout(t); }, t = setTimeout(stop, 2000);
+        let again = 0;
+        const settle = () => { if (h.isConnected && Math.abs(off()) > 3 && again++ < 6) { go('auto'); requestAnimationFrame(() => requestAnimationFrame(settle)); } };
+        const fix = () => { stop(); settle(); }, stop = () => { removeEventListener('scrollend', fix); removeEventListener('wheel', stop); clearTimeout(t); }, t = setTimeout(stop, 2000);
         addEventListener('scrollend', fix); addEventListener('wheel', stop, { passive: true });
         go(motionOK() && glassOn() ? 'smooth' : 'auto'); });
       r.addEventListener('mouseover', e => { const m = e.target.closest('.glr-m'); const t = r.querySelector('.glr-tip'); if (!m) { t.hidden = true; return; }
