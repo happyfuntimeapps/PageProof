@@ -44,11 +44,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // 28 the rail counts strong claims with the same rule as Home
   await go('found');
-  const r = await page.evaluate(() => { const bases = new Set(FCD.copies.filter(c => c.status === 'stolen').map(c => FC.baseOf(c.site))), by = new Map(FCD.copies.map(c => [c.id, c]));
+  const r = await page.evaluate(async () => { const bases = new Set(FCD.copies.filter(c => c.status === 'stolen').map(c => FC.baseOf(c.site))), by = new Map(FCD.copies.map(c => [c.id, c]));
     // make one client's copy strong only because its site was Stolen before
     const m = [...document.querySelectorAll('#glRail .glr-m:not(.s)')][0], ids = GROUP_IDS.get(m.dataset.k), c = by.get(ids[0]), st = FCD.copies.find(x => x.status === 'stolen');
     Object.assign(c, { match: 'same', pct: 95, credit: '', repeat: 0, known: false, use: 'other', site: st.site }); const alone = FC_RULES.isStrong(c), home = FC_RULES.isStrong(c, bases);
-    PP_GLASS.after(); const m2 = document.querySelector(`#glRail .glr-m[data-k="${CSS.escape(m.dataset.k)}"]`); return { alone, home, red: m2.classList.contains('s') }; });
+    // (2026-12-23: the rail follows a moment after the page is drawn, so it never holds up a click)
+    PP_GLASS.after(); await new Promise(r => setTimeout(r, 500)); const m2 = document.querySelector(`#glRail .glr-m[data-k="${CSS.escape(m.dataset.k)}"]`); return { alone, home, red: m2.classList.contains('s') }; });
   ok(r.home && r.red, 'the rail marks a claim on a site Stolen before in red, like Home counts it (' + JSON.stringify(r) + ')');
 
   // 26 "Read again" inside the peek redraws the sheet itself
