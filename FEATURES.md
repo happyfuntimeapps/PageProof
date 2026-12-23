@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.166.0** (23 Dec 2026).
+Last updated: version **4.167.0** (23 Dec 2026).
 
 ---
 
@@ -315,6 +315,11 @@ Last updated: version **4.166.0** (23 Dec 2026).
 - **You removed this before.** A grey reminder tag on new copies from a page, site or account you removed before. Nothing is answered by itself. (4.165)
 - **Why you removed it.** Five optional reasons after Remove (keys 1 to 5), counted on the Removed tab. (4.165)
 - **Who gets the ad money.** A site's Google ad number (on its pages or in its ads.txt) is looked up in Google's public list of ad sellers, on your computer. The name shows in Find the company and as an "Ads paid to: …" tag when nothing else names a company. Ad companies that work for many sites are told apart. (4.166)
+- **A Signs column.** On a wide list, the warnings and hints of a copy (Suspicious site, Selling it, Why Maybe, claim strength, Suggested) stand in one lined-up column beside its name and link. (4.167)
+- **Your photo once, the site once.** Group: Photo shows your client's photo once, big, next to all its copies. Group: Site says the site's name and tags once; sites with one copy share one heading. (4.167)
+- **Group: When found.** Today, Yesterday, Last 7 days, Last 30 days and Older. (4.167)
+- **Short rows for answered copies.** Stolen, Licensed and Removed show one short line per copy (Row size Large brings the big rows back). (4.167)
+- **Whole pictures in the list.** The small photos are shown whole, so you can see at a glance that a copy is cropped. (4.167)
 
 ## 6. Social media accounts
 
@@ -842,3 +847,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.164.1 | 22 Dec | Fix: What is around a logo counts, so a band's logo alone is not a match |
 | 4.165 | 22 Dec | Could not check tab; List of helpers not switched on; Blocked news pages opened in a quiet tab; "You removed this before" tag; Stolen per 1,000 searched on Clients; Optional reasons after Remove; Country of Stolen X accounts |
 | 4.166 | 23 Dec | Names from Google's public list of ad sellers; Archive URL line fixed |
+| 4.167 | 23 Dec | All copies: a Signs column, your photo and the site's name said once, Group: When found, one line per answered copy |
