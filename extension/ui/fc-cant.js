@@ -1,5 +1,5 @@
-// Copies found › Could not check (improvement pick 5), the reasons after Remove (pick 13) and
-// "You removed this before" (pick 8), 2026-12-22. Loaded before fc-found.js, used by it.
+// Copies found › Could not check (improvement pick 5) and "You removed this before" (pick 8),
+// 2026-12-22. Loaded before fc-found.js, used by it.
 let CANT = [];
 const CANT_TAB = 'Could not check';
 async function cantLoad() { try { CANT = await PP_CANT.list(); } catch (e) { CANT = []; } return CANT; }
@@ -71,38 +71,3 @@ function rmBefore(c) {
 }
 const rmKey = c => isSoc(c) ? (c.acct ? 'a:' + c.acct.key : '') : 's:' + c.site;
 const rmTag = c => { const t = rmBefore(c); return t ? `<span class="tag grey rmtag" title="Only a reminder. This copy still waits for your answer.">${t}</span>` : ''; };
-
-// ---------------------------------------------------------------- pick 13: why you removed it
-// Five short reasons under the "removed" note. Skipping them is fine. They are only counted.
-const RM_WHY = [['license', 'They have a license'], ['notours', 'Not our photo'], ['embed', 'Embed or repost'], ['small', 'Too small a use'], ['gone', 'Page is gone']];
-function toastWhy(ids) {
-  const el = document.getElementById('toast');
-  if (!el || !ids || !ids.length) return;
-  const d = document.createElement('div');
-  d.className = 'twhy'; d.setAttribute('role', 'group'); d.setAttribute('aria-label', 'Why did you remove it? You can skip this.');
-  d.innerHTML = '<span>Why? (skip it if you like)</span>' + RM_WHY.map(([k, l], i) => `<button class="btn" data-why="${k}"><kbd>${i + 1}</kbd>${l}</button>`).join('');
-  d.onclick = e => { const b = e.target.closest('[data-why]'); if (b) saveWhy(ids, b.dataset.why); };
-  el.append(d); el.classList.add('why');
-  clearTimeout(ppToastTimer);
-  ppToastTimer = setTimeout(() => el.classList.remove('show'), 9000);
-}
-const whyOpen = () => { const el = document.getElementById('toast'); return el && el.classList.contains('show') ? el.querySelector('.twhy') : null; };
-function saveWhy(ids, k) {
-  const w = RM_WHY.find(x => x[0] === k);
-  if (!w) return;
-  toast('Noted: ' + w[1] + '.');
-  // After the answer itself is saved (inTurn keeps the click order).
-  return inTurn(async () => {
-    const cs = (await FC.DB.getMany('copies', ids)).filter(c => c && c.status === 'removed');
-    for (const c of cs) c.rmWhy = k;
-    if (!cs.length) return;
-    await FC.DB.putMany('copies', cs);
-    if (FCD) for (const c of FCD.copies) if (ids.includes(c.id)) c.rmWhy = k;
-    PP_STATS.add('rm.why.' + k, cs.length);
-  });
-}
-// The Removed tab: how often each reason was picked.
-function whyLine(xs) {
-  const n = RM_WHY.map(([k, l]) => [l, xs.filter(c => c.rmWhy === k).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
-  return n.length ? `<div class="whyline" id="rmWhy"><b>Your reasons</b>${n.map(([l, c]) => `<span>${l} <b class="num">${c.toLocaleString()}</b></span>`).join('')}</div>` : '';
-}

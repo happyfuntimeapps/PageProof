@@ -4495,7 +4495,6 @@ const FC = (() => {
       else { c.status = status; c.answered = now; delete c.skipped; }
       // All copies review pick 13: Removed › By PageProof only counts what PageProof removed itself.
       if (!extra.removedBy) delete c.removedBy;
-      delete c.rmWhy;                    // the reason belonged to the old answer (improvement pick 13)
       Object.assign(c, extra);
       touchedPhotos.add(c.photo);
       if (status === 'removed' && !['weakmaybe', 'weaksocial', 'oldart'].includes(extra.removedBy)) {
