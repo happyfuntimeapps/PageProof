@@ -90,7 +90,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('home');
   const drop = await page.evaluate(() => { const dt = new DataTransfer(); dt.items.add(new File(['x'], 'IMG_1.jpg', { type: 'image/jpeg' })); window.dispatchEvent(new DragEvent('dragenter', { dataTransfer: dt, bubbles: true }));
     const o = document.querySelector('.gl-drop'); return o ? { n: o.querySelectorAll('.gld-t').length, hint: (o.querySelector('.gld-t.hint') || {}).dataset } : null; });
-  ok(drop && drop.n >= 5 && drop.hint && drop.hint.tool === 'inspect', 'a photo dragged over Home shows the tools, Inspect suggested (' + JSON.stringify(drop) + ')');
+  ok(drop && drop.n >= 6 && drop.hint && drop.hint.tool === 'inspect', 'a photo dragged over Home shows the tools, Inspect suggested (' + JSON.stringify(drop) + ')');
   await page.keyboard.press('Escape'); await page.waitForTimeout(200);
   ok(!(await page.evaluate(() => !!document.querySelector('.gl-drop'))), 'Esc puts the drop targets away');
 

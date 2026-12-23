@@ -27,6 +27,7 @@ const TLI = (() => {
     chev: s('<path d="m6 3.5 4.5 4.5L6 12.5"/>', 14),
     date: s('<rect x="2" y="3" width="12" height="11" rx="1"/><path d="M2 6.5h12M5 1.5v3M11 1.5v3M8 8.6v2l1.5 1"/>'),
     x: s('<path d="M4 4l8 8M12 4l-8 8"/>', 14),
+    find: s('<circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2 14 14"/>'),
   };
 })();
 
@@ -170,7 +171,7 @@ const PP_TOOLS = (() => {
     location.hash = rec.tool;
     toast('Choose ' + names + ' again here. The browser can only reopen files by itself when they were dropped in or picked on All tools, and are still in the same place.');
   }
-  return { recent, note, forget, toolFor, take, give, choose, openAgain, frame, watchDrops, thumbOf };
+  return { recent, note, forget, toolFor, take, give, choose, openAgain, frame, watchDrops, thumbOf, isPhoto: f => PHOTO.test(f.name || '') };
 })();
 const ppToolFrame = PP_TOOLS.frame;
 window.PP_TOOLS = PP_TOOLS;   // the tool pages (in the frame) ask for "Opened lately" through this

@@ -43,7 +43,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // Status tiles: top right beside the title, name + one line each.
   await page.waitForTimeout(1500);
   const t = await page.evaluate(() => { const e = document.getElementById('statusLine'); return { inHead: !!e.closest('.head .headact'), first: e.parentNode.firstElementChild === e, n: e.querySelectorAll('.stile').length, names: [...e.querySelectorAll('.stile .stx > b')].map(b => b.textContent), signs: e.querySelectorAll('.stile .sico').length }; });
-  ok(t.inHead && t.first && t.n === 3 && t.signs === 3, `Three status tiles sit at the top right beside the title (${t.n})`);
+  ok(t.inHead && t.first && t.n === 3 && t.signs === 3, `One status pill at the top right beside the title, with the three tiles in its list (${t.n})`);
   ok(t.names.join('|') === 'Google Drive|Keep searching|Search sites', 'The tiles are Google Drive, Keep searching and Search sites: ' + t.names.join(', '));
   // Tool pages opened inside PageProof now get the same title line, so the tiles stay beside the title there too.
   await page.goto(url('app.html#inspect')); await page.waitForTimeout(2000);

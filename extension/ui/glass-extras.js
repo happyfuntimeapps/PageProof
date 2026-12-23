@@ -125,6 +125,8 @@ const PP_GLASS = (() => {
 
   // ------------------------------------------------------------ 24 drop a file anywhere
   const DROP_TOOLS = () => (typeof PP_TOOL_LIST !== 'undefined' ? PP_TOOL_LIST : []).map(t => ({ k: t[0], name: t[1], takes: t[3], col: t[4], i: t[5] }));
+  // Finding copies is what PageProof is for, so it comes first (2026-12-23, Ben's pick 41). It is not a tool page: New search opens with the photos in it.
+  const DROP_ALL = () => [{ k: 'search', name: 'Find copies', takes: 'Search the web for it', col: '#005FB8', i: 'find' }, ...DROP_TOOLS()];
   let drop = null, depth = 0;
   const hasFiles = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
   const dropHere = () => !['tools', 'search', 'setup', 'connect', 'reconnect'].includes(route()) && !(typeof FRAMES !== 'undefined' && FRAMES[route()]);
@@ -140,7 +142,7 @@ const PP_GLASS = (() => {
     const g = guess(e), ic = typeof TLI !== 'undefined' ? TLI : {};
     drop = document.createElement('div'); drop.className = 'gl-drop'; drop.setAttribute('role', 'dialog'); drop.setAttribute('aria-label', 'Drop a file on a tool');
     drop.innerHTML = `<div class="gld-in"><b class="gld-h">Drop it on a tool</b><span class="gld-s">Your file is never changed. Drop it anywhere else and PageProof picks the tool for you.</span>
-      <div class="gld-ts">${DROP_TOOLS().map(t => `<div class="gld-t${t.k === g ? ' hint' : ''}" data-tool="${t.k}"><span class="ksq" style="--c:${t.col};width:52px;height:52px">${ic[t.i] || ''}</span><b>${esc(t.name)}</b><span>${esc(t.takes)}</span></div>`).join('')}</div></div>`;
+      <div class="gld-ts">${DROP_ALL().map(t => `<div class="gld-t${t.k === g ? ' hint' : ''}" data-tool="${t.k}"><span class="ksq" style="--c:${t.col};width:52px;height:52px">${ic[t.i] || ''}</span><b>${esc(t.name)}</b><span>${esc(t.takes)}</span></div>`).join('')}</div></div>`;
     document.body.appendChild(drop);
   }
   const hideDrop = () => { depth = 0; if (drop) { drop.remove(); drop = null; } };
@@ -156,6 +158,10 @@ const PP_GLASS = (() => {
     const t = e.target.closest && e.target.closest('.gld-t'), files = e.dataTransfer.files;
     hideDrop();
     if (!files || !files.length || typeof PP_TOOLS === 'undefined') return;
+    if (t && t.dataset.tool === 'search') {
+      const pics = [...files].filter(f => /^image\//.test(f.type) || PP_TOOLS.isPhoto(f));
+      return pics.length ? PP_TOOLS.give('search', pics) : toast('Find copies takes photos. That file is not a photo.');
+    }
     if (t) PP_TOOLS.give(t.dataset.tool, files); else PP_TOOLS.take(files);
   });
   addEventListener('keydown', e => { if (e.key === 'Escape' && drop) hideDrop(); });

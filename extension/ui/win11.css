@@ -123,7 +123,18 @@ iframe.tool{background:var(--bg)}
 .stiles .sfix{border:0;background:none;padding:0;margin-left:4px;color:var(--link);font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
 .stiles .sfix:hover{text-decoration:underline}
 .top .topr .stiles{margin-right:16px}
-@media (max-width:1100px){.stiles .stx>span{display:none}.stiles{gap:6px 16px}}
+/* one pill for all three (2026-12-23); the tiles are the list it opens */
+.stiles .spill{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 14px 0 6px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--strong);font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer;list-style:none}
+.stiles .spill:hover,.stiles .spd[open]>.spill{border-color:var(--accent)}
+.stiles .spill .sico{width:20px;height:20px;font-size:12px}
+.stiles .spill .spn{font-weight:400;color:var(--muted)}
+.stiles{flex-wrap:nowrap;gap:8px}
+.stiles>.sfix{margin-left:0;font-size:14px}
+.stiles .spm{padding:8px;gap:4px;min-width:260px}
+.stiles .spm .stile{padding:8px;border-radius:6px}
+.stiles .spm .sfix{display:inline}
+.stiles .spm a.stile:hover{background:var(--sunk)}
+@media (max-width:1100px){.stiles .spill{max-width:320px}.stiles .spt{overflow:hidden;text-overflow:ellipsis}}
 
 /* ---------- cards ---------- */
 .card,.start,.htile{border-radius:var(--r-card);box-shadow:none;background:var(--surface)}
