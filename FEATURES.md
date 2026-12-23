@@ -246,7 +246,7 @@ Last updated: version **4.174.2** (23 Dec 2026).
 - **Team lists:** hidden and approved sites shared through one PageProof Team folder, showing who added each one, with a flag when the team disagrees. (4.18)
 - **No double answers** from a held-down key, and a "too fast?" check. (4.15)
 - **Picture link and TikTok slides.** The copy panel shows the address of their picture itself (Copy link, Open), and the Evidence report lists it. TikTok slideshows are checked slide by slide ("Slide 3 of 4"). (4.33)
-- **Rule suggestions.** 5 Removes on one site this month suggest hiding it; 3 Licensed for one client suggest approving it for that client; a site named like the client asks if it is their own site. Undo, Not now and Never ask. (4.43)
+- **Rule suggestions.** 3 Licensed for one client suggest approving it for that client; a site named like the client asks if it is their own site. Undo, Not now and Never ask. (4.43)
 - **One row per page.** Several of your photos on one page show as one row ("3 of your photos on this page") with one answer for all, or Answer one by one. (4.43)
 - **Same story on many sites.** The same headline on 3 or more sites within 3 days shows as one row (often a news feed the client licenses). (4.43)
 - **Weak Maybes put themselves away.** A Maybe under 50% nobody answered in 30 days moves to Removed ("Weak Maybe, never answered"); not on sites with a Stolen copy; not learned as your answer. (4.43)

@@ -3,7 +3,6 @@
 (() => {
   let SUG = [];
   const TEXT = {
-    hide: s => [`You removed ${s.n} copies on ${esc(s.site)} this month`, `Hide this site? It never shows again in any search.${s.fresh ? ' Its ' + plural(s.fresh, 'new copy', 'new copies') + ' go too.' : ''} Copies you marked Stolen there stay.`, 'Hide this site'],
     partner: s => [`You marked ${s.n} copies on ${esc(s.site)} Licensed for ${esc(s.client)}`, `Approve it for ${esc(s.client)}? Its copies of their photos are then Licensed by themselves${s.fresh ? ', including the ' + plural(s.fresh, 'new one', 'new ones') + ' now' : ''}. Other clients are not affected.`, 'Approve for ' + esc(s.client)],
     own: s => [`Is ${esc(s.site)} ${esc(s.client)}'s own site?`, `Its name looks like theirs. Yes approves it for ${esc(s.client)} only, so the ${plural(s.n, 'copy', 'copies')} there ${s.n === 1 ? 'is' : 'are'} Licensed and new ones never land in New.`, 'Yes, their own site'],
   };
@@ -43,7 +42,6 @@
   Object.assign(ACTS, {
     ruleyes: async v => {
       const s = SUG[+v]; if (!s) return;
-      if (s.kind === 'hide') { await FC_RULES.accept(s); await hideSite(s.site); render(true); return; }
       const undo = await FC_RULES.accept(s);
       dropFC();
       const msg = s.site + ' approved for ' + s.client + '.';
