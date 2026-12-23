@@ -1221,7 +1221,7 @@ dialog.clrmask{border:1px solid var(--line);border-radius:12px;padding:24px;back
 .clrmask form{display:flex;flex-direction:column;gap:14px}
 .clrmask .t{font-size:20px;font-weight:600;overflow-wrap:anywhere}
 .clrmask p{margin:0;font-size:14px;line-height:1.5}
-.clrmask ul{margin:0;padding-left:20px;font-size:15px;line-height:1.55;display:grid;gap:6px}
+.clrmask ul{margin:0;padding-left:20px;font-size:14px;line-height:1.55;display:grid;gap:6px}
 .clrmask .warn{display:flex;gap:10px;background:var(--warn-soft,var(--sunk));border-radius:8px;padding:10px 12px}
 .clrmask .warn svg{flex:none;margin-top:2px}
 .clrmask .row{justify-content:flex-end;gap:8px}
