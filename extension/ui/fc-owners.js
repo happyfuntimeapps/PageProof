@@ -189,9 +189,10 @@ V.who = async () => {
   const f0 = await FC.facts(w.site), f = f0 || {};
   const g = FC.groupOf(w.site);
   const base0 = FC.baseOf(w.site);
-  const name = (g && g.name) || (FC.siteCompany(f0, typeof PP_ENTS !== 'undefined' ? PP_ENTS[base0] : null) || {}).n || (f.names || []).filter(n => !(f.ents || []).some(e => e.n === n && (e.role === 'service' || e.role === 'law')))[0] || '';
+  const co0 = FC.siteCompany(f0, typeof PP_ENTS !== 'undefined' ? PP_ENTS[base0] : null) || {};
+  const name = (g && g.name) || (co0.ad ? '' : co0.n) || (f.names || []).filter(n => !(f.ents || []).some(e => e.n === n && (e.role === 'service' || e.role === 'law')))[0] || '';
   const enc = encodeURIComponent;
-  const base = FC.baseOf(w.site), q = name || f.siteName || base;
+  const base = FC.baseOf(w.site), q = name || co0.n || f.siteName || base;
   // 5b (the chosen way, in the firm's order): names it goes by, then brand to company, then is it active.
   // Ticks are kept per site on this computer.
   const research = await ntResearch(w, f, base, name, q);
@@ -206,6 +207,7 @@ V.who = async () => {
     <div class="grid g2">${(f.clues || []).map(c => `<div class="clue"><b>${esc(c.title)}</b><span style="overflow-wrap:anywhere">${esc(c.value)}</span><span class="faint" style="font-size:12px">From: ${esc(c.src || '')}</span></div>`).join('') || '<p class="muted">The site doesn\'t name its owner anywhere PageProof looked.</p>'}</div>
     ${(f.ids || []).length ? `<div><div class="dsh">Tracking and ad IDs</div><p class="muted" style="margin:4px 0 0;font-size:14px">Sites with the same ID are usually run by the same people. <span class="mono">${(f.ids || []).map(esc).join(' · ')}</span></p></div>` : ''}
   </section>
+  ${await ntAds(f, base)}
   ${ntNames(f, base)}
   ${await ntEntityCard(base, f)}
   <div class="grid g2">

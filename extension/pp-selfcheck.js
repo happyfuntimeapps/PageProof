@@ -148,7 +148,7 @@ const PP_SELF = (() => {
   };
   // Each: { id, title, every (words), at, lvl: ok | warn | bad | grey, text }
   async function schedules() {
-    const st = await api.storage.local.get(['ppSelfTest', 'ppSocialTest', 'ppBk', 'ppBkTest', 'fcKeep', 'fcStatus', 'fcPause', 'ppRan', 'ppStats']);
+    const st = await api.storage.local.get(['ppSelfTest', 'ppSocialTest', 'ppBk', 'ppBkTest', 'fcKeep', 'fcStatus', 'fcPause', 'ppRan', 'ppStats', 'ppAds']);
     let ch = {}; try { ch = (typeof FC !== 'undefined' && FC.meta ? await FC.meta.get('chores') : null) || {}; } catch (e) { /* fine */ }
     let bkSet = false; try { bkSet = typeof PP_SYNC !== 'undefined' && PP_SYNC.supported && !!(await PP_SYNC.handle('bk')); } catch (e) { /* fine */ }
     const k = st.fcKeep || {}, keepOn = !!k.on && !st.fcPause;
@@ -182,6 +182,13 @@ const PP_SELF = (() => {
     if (!(st.ppStats || {}).weeklyOff) add('stats', 'Weekly stats file', 'Fridays 5:30 PM', weekly ? weekly.at : 0, 'week', false);
     if (R.news) add('news', 'Breaking News morning search', 'Every work day morning', R.news, 'day', false);
     if (R.watch) add('watch', 'Watching', 'A little every hour', R.watch, 'hour', true);
+    // 2026-12-23: Google's list of ad sellers. Three failed downloads in a row = red, whatever the date.
+    const ad = st.ppAds || {};
+    if (ad.date || ad.tried) {
+      add('adlist', 'Google\'s list of ad sellers', 'Once a week', ad.date ? Date.parse(ad.date) : 0, 'week', true, ad.err ? '. Last try failed: ' + ad.err : '');
+      const o = out[out.length - 1];
+      if (o.lvl !== 'bad' && ad.err) o.lvl = (ad.fails || 0) >= 3 ? 'bad' : 'warn';
+    }
     // A failed restore test is red whatever its date.
     for (const o of out) if (o.id === 'restore' && st.ppBkTest && st.ppBkTest.ok === false) o.lvl = 'bad';
     return out;

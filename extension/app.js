@@ -742,6 +742,7 @@ ACTS.textsize = async v => {
 // The Settings pages themselves (General, Searching, Backups and team) are drawn in ui/pp-settings.js.
 Object.assign(ACTS, {
   popnow: async () => { const p = PP_POP.refresh(true); render(true); const r = await p; toast(r.err ? 'The popularity list could not download: ' + r.err : 'Popularity list ready: ' + (r.n || 0).toLocaleString() + ' sites.'); if (typeof dropFC === 'function') dropFC(); render(true); },
+  adsnow: async () => { const p = PP_ADS.refresh(true); render(true); const r = await p; toast(r.err ? 'Google\'s list of ad sellers could not download: ' + r.err : 'Google\'s list is ready: ' + (r.n || 0).toLocaleString() + ' names' + (r.sites ? ', checked against ' + r.sites.toLocaleString() + (r.sites === 1 ? ' site.' : ' sites.') : '.')); if (typeof dropFC === 'function') dropFC(); render(true); },
   badnow: async () => { const p = PP_BAD.refresh(true); render(true); const r = await p; toast(r.errs && r.errs.length ? 'Some lists could not download: ' + r.errs.join('; ') : 'Known bad site lists ready.'); if (typeof dropFC === 'function') dropFC(); render(true); },
 });
 

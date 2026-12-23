@@ -4658,7 +4658,50 @@ const FC = (() => {
     const e = (f.ents || []).filter(x => coSure(x, f)).sort((a, b) => ENT_ORDER[a.role] - ENT_ORDER[b.role])[0];
     if (e) return { n: e.n, why: e.why, src: e.src, q: e.q };
     if (f.registrant && /\b(LLC|Inc|Ltd|Corp|Corporation|Company|Co\.)\b/.test(f.registrant)) return { n: f.registrant, why: 'Owner of the domain', src: 'Domain records' };
+    // 2026-12-23: last, the company Google pays the site's ad money to (never above what the site itself says).
+    const ad = siteAdName(f);
+    return ad && ad.co ? { n: ad.n, why: ad.why, src: ad.src, ad: true } : null;
+  }
+  // 2026-12-23 (Ben's pick): the one name Google's public list of ad sellers shows for the site's own ad
+  // account (adowners.js). Only a publisher's account: an ad company that sells ads for many sites
+  // (INTERMEDIARY, BOTH) works for the site. The number on the site's pages counts before the ones in
+  // its ads.txt file, and two different names = no single answer (Find the company lists them all).
+  const AD_CO = /\b(LLC|L\.L\.C\.?|Inc\.?|Incorporated|Ltd\.?|Limited|Corp\.?|Corporation|Co\.?|Company|LLP|PLLC|PLC|L\.?P\.?|P\.?C\.?|GmbH|AG|S\.?A\.?|SAS|SARL|S\.?R\.?L\.?|S\.?L\.?|B\.?V\.?|AB|ApS|Oy|Pty|Pvt|Group|Holdings|Media|Publishing|Publications|Network|Broadcasting|Enterprises|Newspapers?)$/i;
+  function siteAdName(f) {
+    const a = ((f && f.ads) || []).filter(x => x.n && x.t === 'P' && !SERVICE_COS.test(x.n) && !notTheirs(x.n, f.site));
+    for (const how of ['page', 'ads.txt']) {
+      const xs = a.filter(x => x.how === how); if (!xs.length) continue;
+      if (new Set(xs.map(x => x.n.toLowerCase())).size > 1) return null;
+      return { n: xs[0].n, id: xs[0].id, how, co: AD_CO.test(xs[0].n.trim()), why: 'Google pays the site\'s ad money to this account name', src: 'Google\'s list of ad sellers, ' + xs[0].id };
+    }
     return null;
+  }
+  // The site's ads.txt file, on its own, for a site that was read before 2026-12-23. One small text file.
+  async function fetchAdsTxt(home) {
+    if (typeof PP_ADS === 'undefined') return null;
+    try {
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15000);
+      const o = { credentials: 'omit', redirect: 'follow', signal: ctl.signal };
+      try {
+        const r = globalThis.PP_PACE ? await PP_PACE.fetch(home + 'ads.txt', o, 0) : await fetch(home + 'ads.txt', o);
+        if (!r || (r.status >= 500 || r.status === 429)) return null;
+        const at = new Date().toISOString();
+        if (!r.ok) return { at, ids: [], owner: '' };
+        const text = (await r.text()).slice(0, 2e6);
+        return { at, ...(/^\s*</.test(text) ? { ids: [], owner: '' } : PP_ADS.readTxt(text)) };   // a page instead of the file = no file
+      } finally { clearTimeout(t); }
+    } catch (e) { return null; }
+  }
+  const lookHome = site => (globalThis.PP_LOOKUP_HOME || (s2 => 'https://' + s2))(site) + '/';     // tests point it at a local server
+  async function readAdsTxt(site) {
+    if (typeof PP_ADS === 'undefined' || !(await facts(site))) return null;
+    const x = await fetchAdsTxt(lookHome(site));
+    const g = await facts(site); if (!g) return null;
+    g.adTxt = x || { at: new Date().toISOString(), ids: [], owner: '', fail: 1 };       // could not be read: not asked again and again
+    await PP_ADS.fill(g).catch(() => {});
+    await DB.put('sites', g);
+    if (typeof PP_STATS !== 'undefined') PP_STATS.add('job.adstxt.' + (x ? 'ok' : 'fail'));
+    return g;
   }
   // 2026-12-21: names saved from a page's code ("Company: 2011-2014 Twitter, Inc.", the licence note inside
   // Bootstrap) are taken out of a saved read. Returns true when something was wrong.
@@ -4762,7 +4805,7 @@ const FC = (() => {
       if (og && og.content && !f.siteName) f.siteName = clean(og.content).slice(0, 80);
       return doc;
     };
-    const home = (globalThis.PP_LOOKUP_HOME || (s2 => 'https://' + s2))(site) + '/';     // tests point it at a local server
+    const home = lookHome(site);
     const hp = await read(home, 'Home page');
     const doc = scrape(hp);
     let lastPage = null;
@@ -4793,6 +4836,11 @@ const FC = (() => {
     if (f.emails.length || f.phones.length) addClue('mail', 'Contact details', [...f.emails, ...f.phones].join(' · '), 'Links on the site');
     if (f.address) addClue('doc', 'Address', f.address, 'The site\'s own data');
     if (f.social.length) addClue('owner', 'Social accounts', f.social.join(' · '), 'Links on the site');
+    // 2026-12-23: whose Google ad account is it? Its number is on the pages (f.ids) or in the site's ads.txt.
+    // Only when the site answered at all.
+    if (f.pages.length) f.adTxt = await fetchAdsTxt(home) || undefined;
+    if (!f.adTxt) { const prev = await DB.get('sites', site); if (prev && prev.adTxt) f.adTxt = prev.adTxt; else delete f.adTxt; }
+    if (typeof PP_ADS !== 'undefined') await PP_ADS.fill(f).catch(() => {});
     // Domain records (RDAP, the official replacement for WHOIS).
     try {
       const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15000);
@@ -5098,6 +5146,6 @@ const FC = (() => {
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, crossDoubles, xOwnerSet, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine, mixGood, yearRates, goodYears, pauseSay, useState, AWAY_SEC,
-    isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, embedFrom, picHost, ownHosting, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, ADULT_WHY, WALL_WHY, LIST_ADULT_WHY, LIST_GAMBLE_WHY, X_SUSP_WHY, X_DEL_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners, entsIn, siteCompany, coSure, cleanFacts, fixSiteNames, readSiteFacebook, ENT_V,
+    isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, embedFrom, picHost, ownHosting, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, ADULT_WHY, WALL_WHY, LIST_ADULT_WHY, LIST_GAMBLE_WHY, X_SUSP_WHY, X_DEL_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners, entsIn, siteCompany, siteAdName, readAdsTxt, coSure, cleanFacts, fixSiteNames, readSiteFacebook, ENT_V,
     countDrive, otherKind, backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };
 })();

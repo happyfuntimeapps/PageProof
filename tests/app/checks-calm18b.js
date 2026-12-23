@@ -20,14 +20,14 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('hidden', 1800);
   const s = await page.evaluate(() => ({
     h1: document.querySelector('.head h1').textContent.replace(/\s+/g, ' ').trim(), find: !!document.getElementById('sxFind'),
-    dl: [...document.querySelectorAll('#sxLists .sx-row b')].map(b => b.textContent), dlBtns: document.querySelectorAll('#sxLists [data-act="popnow"], #sxLists [data-act="badnow"]').length,
+    dl: [...document.querySelectorAll('#sxLists .sx-row b')].map(b => b.textContent), dlBtns: document.querySelectorAll('#sxLists [data-act="popnow"], #sxLists [data-act="badnow"], #sxLists [data-act="adsnow"]').length,
     tabs: [...document.querySelectorAll('.sx-pivot .utabs button')].map(b => b.textContent.replace(/\s+/g, ' ').trim()), on: document.querySelector('.sx-pivot .utabs button.on').dataset.v,
     cmd: [...document.querySelectorAll('.sx-cmd > .btn')].map(b => b.textContent.trim()), files: [...document.querySelectorAll('.sx-cmd .sxfiles .btn, .sx-cmd .sxfiles button')].map(b => b.textContent.trim()), main: document.querySelectorAll('.sx-cmd > .btn.primary').length, kinds: [...document.querySelectorAll('[data-act="sxkind"] option')].map(o => o.textContent),
     head: [...document.querySelectorAll('.sx-lhead span')].map(x => x.textContent).filter(Boolean), rows: [...document.querySelectorAll('.sx-lrow')].map(r => [...r.children].slice(0, 3).map(c => c.textContent.trim()).join(' / ')),
     foot: document.querySelector('.sx-more').textContent.trim(), old: document.querySelectorAll('.hidtabs, .hidname, table').length,
   }));
   ok(/Site lists$/.test(s.h1) && s.find, 'Site lists: the title says Settings › Site lists, with Find a setting');
-  ok(s.dl.join('|') === 'Site popularity list|Known bad site lists' && s.dlBtns === 2, 'The two lists PageProof downloads sit on top, each with Download now');
+  ok(s.dl.join('|') === 'Site popularity list|Known bad site lists|Google\'s list of ad sellers' && s.dlBtns === 3, 'The three lists PageProof downloads sit on top, each with Download now');
   ok(s.tabs.length === 6 && /^Hidden 4$/.test(s.tabs[0]) && /^Approved for every client 1$/.test(s.tabs[1]) && /^Social sites \d+$/.test(s.tabs[5]) && s.on === 'hidden', 'Six tabs in one line, each with its count: ' + s.tabs.join(' · '));
   ok(s.cmd.join('|') === 'Hide a site' && s.files.filter(x => !/^Files/.test(x)).join('|') === 'Add from a file|Take out a file’s sites|Download list|Export all lists' && s.main === 1 && s.kinds.join('|') === 'All kinds|Whole site|Sub-site|Account or part|Ending', 'One command line: Hide a site (the one blue button), one Files menu (4.115) with the file buttons, and a kinds list: ' + s.files.join(' · '));
   ok(s.head.join('|') === 'Site or account|What it covers|Added' && s.rows.join(' ; ') === '.gov / Ending / You ; news.bigsite.com / Sub-site / You ; x.com/examplenews / Account or part / You ; patch.com / Whole site / You', 'The list: newest first, each with what it covers and who added it');

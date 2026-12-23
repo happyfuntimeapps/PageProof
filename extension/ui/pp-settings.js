@@ -104,7 +104,7 @@ const SX = (() => {
     ['Where searches run', 'window pinned tabs minimized', 'ssearch', 'sxPlace'], ['While I use my PC', 'ease off gentle full speed pause lag stutter slow smooth graphics card', 'ssearch', 'sxUse'], ['Lighter search pages', 'videos fonts ads lighter', 'ssearch', 'sxLight'], ['Read account details by itself', 'followers verified social', 'ssearch', 'sxAcct'],
     ['Show their pages by themselves', 'page picture', 'ssearch', 'sxPages'], ['Keep searching', 'pace hours goal today 50', 'ssearch', 'sxKeep'],
     ['This computer and its limits', 'cores memory tabs checks', 'ssearch', 'sxPc'], ['How hard this computer works', 'speed level light medium normal strong', 'ssearch', 'sxSpeed'],
-    ['Hidden sites', 'hide block list', 'hidden', ''], ['Approved sites', 'licensed allowed', 'hidden', ''], ['Site popularity list', 'tranco top', 'hidden', 'sxLists'], ['Known bad site lists', 'piracy scam phishing malware', 'hidden', 'sxLists'],
+    ['Hidden sites', 'hide block list', 'hidden', ''], ['Approved sites', 'licensed allowed', 'hidden', ''], ['Site popularity list', 'tranco top', 'hidden', 'sxLists'], ['Known bad site lists', 'piracy scam phishing malware', 'hidden', 'sxLists'], ['Google\'s list of ad sellers', 'adsense ads company name owner pub sellers.json', 'hidden', 'sxLists'],
     ['Back up now', 'backup google drive', 'backups', 'sxHero'], ['Restore a backup', 'bring it back', 'backups', 'sxRestore'], ['Team lists', 'share people', 'backups', 'sxTeam'], ['Training round', 'practice new team member trainer quiz', 'backups', 'sxTrain'],
     ['Your photos folder', 'google drive reconnect pick again', 'backups', 'sxPhotos'], ['PageProof folder', 'documents', 'backups', 'sxDocs'], ['Backup folder', 'my drive', 'backups', 'sxBkFolder'],
     ['Moving to a new computer', 'new pc laptop', 'backups', 'sxMoving'],
@@ -428,6 +428,11 @@ async function sxLists() {
     const i = await PP_BAD.info(), src = i.src || {};
     const parts = PP_BAD.SOURCES.map(s => src[s.id] && src[s.id].n ? `${s.name} ${src[s.id].n.toLocaleString()}` + (src[s.id].err ? ' (last try failed)' : '') : `${s.name}: ${src[s.id] && src[s.id].err ? 'failed, ' + src[s.id].err : 'not yet'}`);
     h += `<div class="sx-row"><span class="sx-ic">${ic('warn')}</span><span class="sx-tt"><b>Known bad site lists</b><span>${i.date ? esc(parts.join(' · ')) + ' · ' + day(i.date) + ' · their copies get a red tag' : 'Not downloaded yet · free public lists of piracy, scam, phishing and malware sites'}</span></span><span class="sx-ctl">${i.date ? tag('Ready', 'ok') : ''}<button class="btn kbtn" data-act="badnow" ${PP_BAD.busy() ? 'disabled' : ''}>${ic('down', 16)}${PP_BAD.busy() ? 'Downloading…' : 'Download now'}</button></span></div>`;
+  }
+  // 2026-12-23: who gets a site's Google ad money (adowners.js).
+  if (typeof PP_ADS !== 'undefined') {
+    const i = await PP_ADS.info(), k = i.date ? await PP_ADS.counts() : null;
+    h += `<div class="sx-row"><span class="sx-ic">${ic('person')}</span><span class="sx-tt"><b>Google's list of ad sellers</b><span>${i.date ? `${(i.n || 0).toLocaleString()} account names · ${day(i.date)} · ${k.ids.toLocaleString()} of your sites show Google ads, ${k.names.toLocaleString()} got a name` : 'Not downloaded yet · can name the company behind a site that shows Google ads (about 107 MB, once a week, by itself while Keep searching runs)'}${i.err ? ' · last try failed: ' + esc(i.err) : ''}</span></span><span class="sx-ctl">${i.date && !i.err ? tag('Ready', 'ok') : ''}<button class="btn kbtn" data-act="adsnow" ${PP_ADS.busy() ? 'disabled' : ''}>${ic('down', 16)}${PP_ADS.busy() ? 'Downloading…' : 'Download now'}</button></span></div>`;
   }
   return h ? `<div class="sx-dl kpn" id="sxLists">${h}</div>` : '';
 }
