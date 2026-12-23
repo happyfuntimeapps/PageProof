@@ -23,13 +23,16 @@ const G = 'Client Photos', RITA = G + '/Rita Stone', ROSS = G + '/Ross Mill', YA
     await FC.setClients(['Rita Stone', 'Ross Mill', 'Yara Year'], { searching: true });
     await FC.setClients(['Rita Stone'], { priority: true });
     const ps = (await FC.DB.by('photos', 'client', 'Rita Stone')), st = ['new', 'new', 'later', 'stolen', 'licensed', 'removed'];
-    await FC.DB.putMany('copies', st.map((status, i) => ({ id: 'c' + i, photo: ps[i % ps.length].id, client: 'Rita Stone', url: 'https://site' + i + '.com/a', key: 'site' + i + '.com/a', site: 'site' + i + '.com', title: 'T' + i, engines: ['google'], match: 'same', pct: 90, status, firstSeen: new Date().toISOString() })));
+    await FC.DB.putMany('copies', st.map((status, i) => ({ id: 'c' + i, photo: ps[i % 2].id, client: 'Rita Stone', url: 'https://site' + i + '.com/a', key: 'site' + i + '.com/a', site: 'site' + i + '.com', title: 'T' + i, engines: ['google'], match: 'same', pct: 90, status, firstSeen: new Date().toISOString() })));
+    Object.assign(ps[2], { flag: 'hi', searches: 4, lastSearched: '2026-12-01T10:00:00.000Z' }); await FC.DB.put('photos', ps[2]);
     await FC.DB.put('meta', [[ps[0].id, 'a.jpg', 'Rita Stone', 'broken', new Date().toISOString()]], 'skipped');
     FC.touch('copies');
   }, [RITA, ROSS, YARA]);
   const get = n => page.evaluate(n => FC.DB.get('clients', n), n);
   const sts = () => page.evaluate(async () => (await FC.DB.all('copies')).map(c => c.status + (c.removedBy ? ':' + c.removedBy : '')).join(' '));
   const names = () => page.evaluate(() => [...document.querySelectorAll('#clientList .clr2')].map(r => r.dataset.name).join(', '));
+  const pics = () => page.evaluate(async () => JSON.stringify((await FC.DB.by('photos', 'client', 'Rita Stone')).filter(p => !p.gone).map(p => [p.id, p.flag, p.searches, p.lastSearched || '', p.added]).sort()));
+  const picsWas = await pics();
   const before = await sts(), was = await get('Rita Stone');
 
   // 1. The first visit shows the clients before the numbers are ready; the numbers follow by themselves.
@@ -63,9 +66,12 @@ const G = 'Client Photos', RITA = G + '/Rita Stone', ROSS = G + '/Ross Mill', YA
   ok(!(await page.evaluate(R => FC.picked().then(p => p.includes(R)), RITA)), 'Its folder is unticked on Client folders too');
   ok(!(await page.evaluate(() => FC.skippedShown())).length && (await page.evaluate(() => FC.skipped())).length === 1, 'Its skipped photos are not listed (and not lost)');
 
+  await page.evaluate(() => FC.packAll());
+  ok((await page.evaluate(() => FC.DB.by('photos', 'client', 'Rita Stone'))).length === 2 && !(await get('Rita Stone')).removed.pack, 'Its photos without a copy are packed away, so other pages no longer go through them');
+
   // 3. It stays away: a full folder read, and Save on Client folders.
   await page.evaluate(() => FC.scan({ full: true }));
-  ok((await get('Rita Stone')).removed && (await page.evaluate(() => FC.DB.by('photos', 'client', 'Rita Stone'))).filter(p => !p.gone).length === 3, 'Reading every folder does not bring it back, and its photos keep their history');
+  ok((await get('Rita Stone')).removed && (await page.evaluate(() => FC.DB.by('photos', 'client', 'Rita Stone'))).filter(p => !p.gone).length === 2, 'Reading every folder does not bring it back');
   await page.evaluate(() => { location.hash = 'folders'; }); await page.waitForTimeout(2500);
   ok(!/Rita Stone/.test(await page.innerText('#fdBasket')), 'Client folders › Your clients does not list it');
   await page.evaluate(async R => { fdS().pick.delete(R); await ACTS.fdsave(); }, ROSS); await page.waitForTimeout(1500);
@@ -83,6 +89,8 @@ const G = 'Client Photos', RITA = G + '/Rita Stone', ROSS = G + '/Ross Mill', YA
   const b = await get('Rita Stone');
   ok(!b.removed && b.searching === true && b.priority === was.priority && await sts() === before, 'Put back returns its ★, its switch and its unanswered copies');
   ok(await page.evaluate(R => FC.picked().then(p => p.includes(R)), RITA), 'Its folder is ticked again');
+  ok(await pics() === picsWas, 'Every photo is back with its flag, its searches and its dates');
+  ok((await page.evaluate(() => FC.scan({ full: true }))).added === 0, 'The next folder read sees no new photos');
 
   // 5. Several at once, and Undo. Yara's folder also holds another client: it stays ticked for that one.
   await page.click('.clr2[data-name="Rita Stone"] [data-act="cpick"]'); await page.click('.clr2[data-name="Yara Year"] [data-act="cpick"]');
@@ -96,7 +104,8 @@ const G = 'Client Photos', RITA = G + '/Rita Stone', ROSS = G + '/Ross Mill', YA
   const kept = await page.evaluate(async () => { const s = await FC.settingsSnapshot(); return s.clients.find(c => c.name === 'Yara Year').removed; });
   ok(kept && kept.at && kept.searching === true, 'A backup remembers which clients are removed');
   await page.evaluate(() => undoLast()); await page.waitForTimeout(700);
-  ok(!(await get('Yara Year')).removed && !(await get('Rita Stone')).removed && await sts() === before, 'Undo puts them all back');
+  ok(!(await get('Yara Year')).removed && !(await get('Rita Stone')).removed && await sts() === before && await pics() === picsWas, 'Undo puts them all back');
+  ok(await page.evaluate(() => new Promise(r => { const q = indexedDB.open('pageproof-fc'); q.onsuccess = () => { const k = q.result.transaction('meta').objectStore('meta').getAllKeys(); k.onsuccess = () => r(k.result.filter(x => /^away/.test(x)).length); }; })) === 0, 'Nothing is left packed away after that');
 
   // 6. Ticking a removed client's folder again brings it back.
   await page.evaluate(() => FC.removeClients(['Rita Stone']));

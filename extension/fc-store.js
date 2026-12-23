@@ -4624,6 +4624,68 @@ const FC = (() => {
     if (changed.length) { await DB.putMany('copies', changed); await recount(touched); backupCopiesSoon(); touch('copies'); }
     return changed.length;
   }
+  // A removed client's photos are also packed away (2026-12-23, a teammate with 550,000 photos: "when
+  // I removed most large clients ... every tab loads instantly now"). Keep searching, Progress, the
+  // big shoots sort and many pages go through every photo there is, so photos nobody searches slowed
+  // everything down. Their records move, exactly as they are, into parts in 'meta' ("away" keys);
+  // photos that have a copy stay, because Copies found and the reports need them. Each part moves in
+  // one step (all of it or none of it), so closing PageProof half way loses nothing: it goes on the
+  // next time (packAll). Not for a client whose folder is still read for another client.
+  const awayKey = name => 'away\n' + name + '\n';
+  const awayRange = name => IDBKeyRange.bound(awayKey(name), awayKey(name) + '\uffff');
+  const awayLock = fn => (globalThis.navigator && navigator.locks ? navigator.locks.request('pp-away', fn) : fn());
+  async function packAway(name) {
+    const db = await open();
+    const keep = new Set((await allCopies()).map(c => c.photo));
+    const ids = (await new Promise((res, rej) => { const q = db.transaction('photos').objectStore('photos').index('client').getAllKeys(name); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); })).filter(id => !keep.has(id));
+    let n = 0;
+    for (let i = 0; i < ids.length; i += 1000) {
+      const part = ids.slice(i, i + 1000);
+      const more = await awayLock(async () => {
+        const c = await DB.get('clients', name);
+        if (!c || !c.removed) return false;      // put back meanwhile
+        await new Promise((res, rej) => {
+          const t = db.transaction(['photos', 'meta'], 'readwrite'), o = t.objectStore('photos'), got = [];
+          let left = part.length;
+          for (const id of part) o.get(id).onsuccess = e => {
+            const p = e.target.result;
+            if (p && p.client === name) { got.push(p); o.delete(id); }
+            if (!--left && got.length) t.objectStore('meta').put(got, awayKey(name) + Date.now() + '-' + String(i).padStart(8, '0'));
+          };
+          t.oncomplete = () => { n += got.length; res(); }; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('The browser could not save'));
+        });
+        return true;
+      });
+      if (!more) return n;
+      await breath();
+    }
+    await clientPut(name, now => now && now.removed && now.removed.pack ? { ...now, removed: { ...now.removed, pack: false } } : null);
+    if (n) { COVER = null; COVER_DIRTY = true; queueDirty(); touch('photos'); }
+    return n;
+  }
+  let PACK_P = null;
+  // Every removed client still to be packed away. Also run a while after a page opens (app.js).
+  function packAll() {
+    if (!PACK_P) PACK_P = (async () => { for (const c of await DB.all('clients')) if (c.removed && c.removed.pack) await packAway(c.name); })().finally(() => { PACK_P = null; });
+    return PACK_P;
+  }
+  // The photos back in the list. A record made again in the meantime only stays if it is newer.
+  async function unpack(name) {
+    const db = await open(), keys = await tx('meta', 'readonly', o => o.getAllKeys(awayRange(name)));
+    for (const k of keys) {
+      await new Promise((res, rej) => {
+        const t = db.transaction(['photos', 'meta'], 'readwrite'), o = t.objectStore('photos'), m = t.objectStore('meta');
+        m.get(k).onsuccess = e => {
+          for (const p of e.target.result || []) o.get(p.id).onsuccess = x => { const now = x.target.result; if (!now || String(now.lastSearched || '') <= String(p.lastSearched || '')) o.put(p); };
+          m.delete(k);
+        };
+        t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('The browser could not save'));
+      });
+      await breath();
+    }
+    if (keys.length) { stale('photos'); touch('photos'); }
+    return keys.length;
+  }
   function clientsChanged() { COVER = null; COVER_DIRTY = true; queueDirty(); backupSoon(true); touch('clients'); }
   async function removeClients(names) {
     const all = await DB.all('clients'), go = all.filter(c => names.includes(c.name) && !c.removed), who = new Set(go.map(c => c.name));
@@ -4634,10 +4696,11 @@ const FC = (() => {
       // holds a client you keep (named by a client_info.txt inside it).
       const mine = pk && !all.some(o => o.from === c.name && !o.removed && !who.has(o.name)) ? pk.filter(p => pickOf(c, p)) : [];
       if (mine.length) pk = await setPicked(pk.filter(p => !mine.includes(p)));
-      await clientPut(c.name, now => now && { ...now, removed: { at, picks: mine, searching: now.searching, priority: !!now.priority }, searching: false, priority: false });
+      await clientPut(c.name, now => now && { ...now, removed: { at, picks: mine, searching: now.searching, priority: !!now.priority, pack: !!(mine.length || (c.extra && !all.some(o => o.from === c.name && !o.removed && !who.has(o.name)))) }, searching: false, priority: false });
     }
     const moved = go.length ? await clientCopies([...who], true) : 0;
     clientsChanged();
+    packAll().catch(e => console.warn('PageProof packing photos away:', e));      // carries on behind the page
     return { names: [...who], moved };
   }
   async function putBackClients(names) {
@@ -4645,11 +4708,14 @@ const FC = (() => {
     if (!go.length) return { names: [], moved: 0 };
     const picks = go.flatMap(c => c.removed.picks || []);
     if (picks.length) await setPicked([...((await picked()) || []), ...picks]);
-    for (const c of go) await clientPut(c.name, now => {
-      if (!now || !now.removed) return null;
-      const out = { ...now, searching: now.removed.searching, priority: !!now.removed.priority };
-      delete out.removed;
-      return out;
+    for (const c of go) await awayLock(async () => {
+      await unpack(c.name);
+      await clientPut(c.name, now => {
+        if (!now || !now.removed) return null;
+        const out = { ...now, searching: now.removed.searching, priority: !!now.removed.priority };
+        delete out.removed;
+        return out;
+      });
     });
     const moved = await clientCopies(go.map(c => c.name), false);
     clientsChanged();
@@ -5356,7 +5422,7 @@ const FC = (() => {
     }
   }
 
-  return { dirsOf, moveDirs, removeClients, putBackClients, skippedShown, starPicks, starChange, TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, paperPhoto, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { packAll, dirsOf, moveDirs, removeClients, putBackClients, skippedShown, starPicks, starChange, TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, paperPhoto, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine, mixGood, yearRates, goodYears, pauseSay, useState, AWAY_SEC,
