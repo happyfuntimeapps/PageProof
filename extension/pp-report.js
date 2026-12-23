@@ -150,6 +150,7 @@ const PP_REPORT = (() => {
     try { m.verLog = (await api.storage.local.get('ppVerLog')).ppVerLog || []; } catch (e) { m.verLog = []; }
     if (typeof PP_GUARD !== 'undefined' && PP_GUARD.days) m.diaryDays = await PP_GUARD.days(7).catch(() => null);
     if (typeof PP_SELF !== 'undefined' && typeof FC !== 'undefined') m.sched = await PP_SELF.schedules().catch(() => []);
+    if (typeof PP_ADS !== 'undefined') m.ads = { ...(await PP_ADS.info()), k: await PP_ADS.counts().catch(() => null) };
     m.alerts = alerts(st, m);
     return m;
   }
@@ -282,6 +283,7 @@ const PP_REPORT = (() => {
     for (const [k, l] of [['page', 'Their page check (during searches)'], ['own', 'No picture from the search site: read their page instead'], ['exact', 'Google said exact: read their page'], ['post', 'Post check (Copies found)'], ['acct', 'Account reader'], ['repost', 'Repost check'], ['owner', 'Who\'s behind this site']]) if (c(D, 'job.' + k + '.n')) L.push('  ' + l + ': ' + num(c(D, 'job.' + k + '.n')) + ' done, ' + ms(usual(D, 'job.' + k)) + ' usual, ' + num(c(D, 'job.' + k + '.fail')) + ' failed');
     { const rd = ['x', 'instagram', 'facebook', 'threads', 'tiktok', 'youtube', 'linkedin', 'other'].filter(k => c(D, 'acctread.' + k + '.n')).map(k => k + ' ' + num(c(D, 'acctread.' + k + '.n')) + ' read, ' + num(c(D, 'acctread.' + k + '.blank')) + ' blank'); if (rd.length) L.push('  Account pages by site: ' + rd.join(' · ')); }
     if (typeof PP_SELF !== 'undefined') L.push(...PP_SELF.statLines(D));
+    if (m.ads && (m.ads.date || m.ads.err)) { const k = m.ads.k || {}; L.push('  Google list of ad sellers: ' + (m.ads.date ? num(m.ads.n || 0) + ' names, ' + m.ads.date.slice(0, 10) + '; sites with an ad number ' + num(k.ids || 0) + ', got a name ' + num(k.names || 0) + ', nothing else named a company ' + num(k.only || 0) + ', only an ad company ' + num(k.agency || 0) : 'never downloaded') + (m.ads.err ? '; last try failed: ' + m.ads.err : '') + '; ads.txt read ' + num(c(D, 'job.adstxt.ok')) + ', failed ' + num(c(D, 'job.adstxt.fail'))); }
     const lim = Object.entries(D.c).filter(([k]) => k.startsWith('limit.'));
     if (lim.length) L.push('  Site limits: ' + lim.map(([k, n]) => k.replace('limit.rest.', 'rested ').replace('limit.held.', 'held for ') + ' ' + n).join(', '));
     if (m.pz) {

@@ -116,7 +116,7 @@ async function ntPortalValues(c, p, reg) {
     infType: useKind === 'social' ? 'Social Media' : useKind === 'embedded' ? 'Embed' : c.site ? 'Website' : '', domain: FC.baseOf(c.site || ''), page,
     use: commercial ? 'Commercial' : editorial ? 'Editorial' : '', ads: pf ? (pf.ads && pf.ads.length ? 'Yes' : 'No') : '', adsWhy: pf && pf.ads && pf.ads.length ? pf.ads.join(', ') : '',
     sells: pf ? (sells ? 'Yes' : 'No') : '', sellsWhy: sells && pf.sells.price ? 'Price ' + pf.sells.price : '',
-    archive: '', caseNo: (save && save.caseRef) || '',
+    archive: (c.ia && c.ia.url) || '', caseNo: (save && save.caseRef) || '',
     // Statutory: registered or applied, and the window is open. Actual: no number and the 3 months passed.
     damages: !pub ? 'Cannot Determine Damages' : dmg.lvl === 'ok' ? 'Statutory' : dmg.lvl === 'bad' ? 'Actual' : 'Cannot Determine Damages',
     damagesWhy: dmg && dmg.title ? dmg.title : '',
@@ -311,10 +311,15 @@ function ppCoOf(c) {
   return FC.siteCompany ? FC.siteCompany(FCD && FCD.facts ? FCD.facts.get(c.site) : null, e) : null;
 }
 function ppCoTag(c) {
-  const co = ppCoOf(c); if (!co) return '';
+  let co = ppCoOf(c);
+  // 2026-12-23: only Google's list of ad sellers names someone: a lead, so it says what it is.
+  if (!co && c && !entSoc(c) && !ppEntLow(c) && FCD && FCD.facts) co = ppAdLead(FCD.facts.get(c.site));
+  if (!co) return '';
   const n = co.n.length > 42 ? co.n.slice(0, 40) + '…' : co.n;
+  if (co.ad) return `<span class="tag blue" title="${esc(co.n + ': ' + co.why + '. ' + co.src + '. A name to check, it can be a company or a person.')}">Ads paid to: ${esc(n)}</span>`;
   return `<span class="tag ok" title="${esc(co.n + ': ' + co.why + (co.src ? ' (' + co.src + ')' : '') + (co.q ? '. “' + co.q + '”' : ''))}">Company: ${esc(n)}</span>`;
 }
+const ppAdLead = f => { const a = f && FC.siteAdName ? FC.siteAdName(f) : null; return a ? { ...a, ad: true } : null; };
 const ppEntLow = c => !entSoc(c) && (entOf(c.site) || {}).status === 'Not a viable entity';
 function ppEntLegal(c) {
   if (entSoc(c)) return null;
@@ -364,6 +369,30 @@ function ntNames(f, base) {
     ${fbLine}
     <div class="row" style="gap:8px;flex-wrap:wrap">${fb ? `<button class="btn${fi ? ' ghost' : ''}" data-act="whofb" data-v="${esc(base)}|${esc(fb)}"${NT.fbBusy ? ' disabled' : ''}>${NT.fbBusy ? 'Reading their Facebook page…' : fi ? 'Read their Facebook page again' : 'Read their Facebook Page transparency now'}</button>` : ''}<input class="sinput" style="flex:1 1 220px" placeholder="Found another name? Type it and press Enter" data-act="whoaddname" data-v="${esc(base)}" aria-label="Add a name"></div>
     ${fb && !fi ? '<span class="faint" style="font-size:12px">PageProof reads it by itself soon, in a quiet tab of your own browser (you need to be logged in to Facebook).</span>' : ''}</section>`;
+}
+// 2026-12-23 (Ben's pick 2): who Google pays the site's ad money to, from Google's own public list
+// (adowners.js). Shown only for a site with a Google ad number. A lead to check, never an answer.
+async function ntAds(f, base) {
+  if (typeof PP_ADS === 'undefined') return '';
+  const ids = PP_ADS.idsOf(f); if (!ids.length) return '';
+  const i = await PP_ADS.info();
+  if (i.date && f.adsOf !== i.date) { await PP_ADS.fill(f).catch(() => {}); }   // the list is newer than this site's answer
+  const where = x => x.how === 'page' ? 'its number is on the site\'s pages' : 'its number is in the site\'s ads.txt file, as the site\'s own account';
+  const card = (inner, cls = '') => `<section class="card pad${cls}" style="display:flex;flex-direction:column;gap:10px" id="whoAds"><div class="row"><h2 style="margin:0">Who gets the ad money</h2><span class="tag blue" style="margin-left:auto">Google ads</span></div>${inner}</section>`;
+  const nums = `<span class="mono">${ids.slice(0, 6).map(x => esc(x[0])).join(' · ')}${ids.length > 6 ? ' and ' + (ids.length - 6) + ' more' : ''}</span>`;
+  if (!i.date) return card(`<p class="muted" style="margin:0;font-size:14px">This site shows Google ads. Google has a public list that can name who is paid for them. PageProof downloads it by itself while Keep searching runs (about 107 MB, once a week).${i.err ? ' Last try failed: ' + esc(i.err) : ''}</p><div class="row"><button class="btn" data-act="adsnow"${PP_ADS.busy() ? ' disabled' : ''}>${PP_ADS.busy() ? 'Downloading…' : 'Download the list now'}</button></div>`);
+  // One row per name: a site can have several numbers in the same name.
+  const by = new Map();
+  for (const x of f.ads || []) if (x.n) { const k = x.t + '|' + x.n.toLowerCase(); if (!by.has(k)) by.set(k, { ...x, all: [] }); by.get(k).all.push(x.id); }
+  const all = [...by.values()], work = all.filter(x => x.t !== 'P'), best = FC.siteAdName(f);
+  const mine = all.filter(x => x.t === 'P').sort((a, b) => (best ? (b.n === best.n) - (a.n === best.n) : 0));
+  const row = x => { const co = IS_CO.test(x.n), q = encodeURIComponent(x.n);
+    return `<div class="clue whoad"><b style="font-size:17px;overflow-wrap:anywhere">${esc(x.n)}</b><span class="faint" style="font-size:12px">From Google's public list of ad sellers (${esc(day(i.date))}): ${where(x)}, <span class="mono">${esc(x.all.slice(0, 3).join(', '))}</span>${x.d ? '. Website on the list: ' + esc(x.d) : ''}</span>
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px"><button class="btn sm primary" data-act="entuse" data-v="${esc(base)}|${esc(x.n)}|${co ? 'Company name' : 'Seller name (DBA)'}">Use as the company</button><a class="btn sm" target="_blank" rel="noreferrer" href="https://opencorporates.com/companies?q=${q}">Check if it is active ↗</a><button class="btn sm" data-act="copytext" data-v="${esc(x.n)}">Copy</button></div></div>`; };
+  const day = t => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const svc = work.length ? `<span class="faint" style="font-size:13px">${esc(work.slice(0, 4).map(x => x.n).join(', '))}: ${work.length === 1 ? 'an ad company that sells' : 'ad companies that sell'} ads for many websites, not the owner.</span>` : '';
+  if (!mine.length) return card(`<p class="muted" style="margin:0;font-size:14px">${work.length ? 'Google\'s public list names no owner for this site\'s ad number.' : 'Google\'s public list doesn\'t show a name for this site\'s ad number. About 7 in 10 accounts keep it private.'} ${nums}</p>${svc}`);
+  return card(`<p class="muted" style="margin:0;font-size:14px">${mine.length === 1 ? 'Google pays this site\'s ad money to this account name.' : 'The site\'s ad accounts are in ' + mine.length + ' different names' + (best ? '. The one whose number is on its pages comes first.' : ', so none of them is picked for you.')} It is a name to check: it can be a company, a person, or someone who runs the ads for the owner.</p>${mine.slice(0, 6).map(row).join('')}${svc}`);
 }
 // 5b: the checklist, in three steps. Old ticks keep their keys.
 async function ntResearch(w, f, base, name, q) {

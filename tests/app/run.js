@@ -49,6 +49,7 @@ FILES.push('checks-improve13b.js'); TIMES['checks-improve13b.js'] = 50;
 FILES.push('checks-improve13c.js'); TIMES['checks-improve13c.js'] = 40;
 FILES.push('checks-search1223.js'); TIMES['checks-search1223.js'] = 45;
 FILES.push('checks-lookback.js'); TIMES['checks-lookback.js'] = 40;
+FILES.push('checks-adowners.js'); TIMES['checks-adowners.js'] = 30;
 const RUN = pick();
 let bad = 0;
 for (const f of RUN) {

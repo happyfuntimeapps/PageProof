@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.165.0** (22 Dec 2026).
+Last updated: version **4.166.0** (23 Dec 2026).
 
 ---
 
@@ -314,6 +314,7 @@ Last updated: version **4.165.0** (22 Dec 2026).
 - **Could not check tab.** Google exact matches whose page would not open, with the reason, your photo and theirs, and two answers (both with Undo). (4.165)
 - **You removed this before.** A grey reminder tag on new copies from a page, site or account you removed before. Nothing is answered by itself. (4.165)
 - **Why you removed it.** Five optional reasons after Remove (keys 1 to 5), counted on the Removed tab. (4.165)
+- **Who gets the ad money.** A site's Google ad number (on its pages or in its ads.txt) is looked up in Google's public list of ad sellers, on your computer. The name shows in Find the company and as an "Ads paid to: …" tag when nothing else names a company. Ad companies that work for many sites are told apart. (4.166)
 
 ## 6. Social media accounts
 
@@ -500,6 +501,7 @@ Last updated: version **4.165.0** (22 Dec 2026).
 - **A pinned PageProof tab for everyone.** Added at browser start, after updates and when the setup ends, never twice. Its icon shows the copies waiting for an answer (blue, shortened); the tab name has the exact number. (4.156)
 - **One odd page is not a limit.** A single blank or "Image not found" Google page never rests Google or slows the pace; the photo is searched again later. Two blank pages in a row still rest it. (4.157.1)
 - **"No matches" is not a blank page.** When Google Lens says it has no matches for a photo, Google keeps going and that photo is asked once more later. Only 4 different photos in a row with that answer rest Google Lens. (4.163.1)
+- **Google's ad list is checked before it is used.** A cut off or far too small download is refused and the last good list kept; Health warns when downloads keep failing, and Stats counts how many sites got a name. (4.166)
 
 ---
 
@@ -839,3 +841,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.164 | 22 Dec | Credit search goes monthly when it finds nothing; Hours by finish date; Whole library check reads photos without a preview; What pausing costs, on Progress; Pause until I step away; First searches go to the years that find copies |
 | 4.164.1 | 22 Dec | Fix: What is around a logo counts, so a band's logo alone is not a match |
 | 4.165 | 22 Dec | Could not check tab; List of helpers not switched on; Blocked news pages opened in a quiet tab; "You removed this before" tag; Stolen per 1,000 searched on Clients; Optional reasons after Remove; Country of Stolen X accounts |
+| 4.166 | 23 Dec | Names from Google's public list of ad sellers; Archive URL line fixed |

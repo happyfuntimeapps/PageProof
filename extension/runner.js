@@ -265,6 +265,19 @@ async function chores() {
         }
       }
     }
+    // 2026-12-23: Google's public list of ad sellers, once a week (big, so only when quiet work is allowed),
+    // and the ads.txt file of sites read before then: one every 3 minutes, New and Stolen copies only,
+    // sites that name no company first. Neither is waited for. The automatic checks never download the real list.
+    if (typeof PP_ADS !== 'undefined' && (!navigator.webdriver || globalThis.PP_ADS_TEST) && (await FC.quietOK()).ok) {
+      if (now - (m.ads || 0) > 1800000 && !PP_ADS.busy()) { ch.ads = now; PP_ADS.refresh().catch(e => console.warn('PageProof ad list:', e)); }
+      if (now - (m.adtxt || 0) > 180000) {
+        ch.adtxt = now;
+        const F = new Map((await FC.DB.all('sites')).filter(f => !f.partial && !f.adTxt && (f.pages || []).length).map(f => [f.site, f]));
+        const xs = F.size ? (await FC.allCopies()).filter(c => (c.status === 'new' || c.status === 'stolen') && !c.acct && F.has(c.site)) : [];
+        const go = xs.find(c => !FC.siteCompany(F.get(c.site))) || xs[0];
+        if (go) RS_LATE(FC.readAdsTxt(go.site), 60000, null).catch(() => {});
+      }
+    }
     // 4.56.1: the country of new copies on .com and other sites whose ending says nothing.
     if (FC.fillCountries && now - (m.cc || 0) > 60000) { ch.cc = now; await FC.fillCountries(await FC.allCopies(), 6); }
   } catch (e) { console.warn('PageProof chores', e); }
