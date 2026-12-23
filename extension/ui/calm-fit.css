@@ -15,47 +15,9 @@
   .side .grow{min-height:0}
 }
 
-/* the page ends just under the two cards, so it doesn't scroll for nothing */
-.content:has(> .rvn > .rvn-body){padding-bottom:16px}
-
-/* 2 One at a time on a laptop: both photos and every answer button on the screen at once */
 @media (min-width:1251px) and (max-width:1700px){
-  .rvn-body{grid-template-columns:minmax(0,1fr) 440px}
-  .rvn-side .sin{padding:18px}
-  .rvn-pics .ptag em{display:none}
   .rvn-ctl{gap:0 14px}
-  .rvn-ctl.rvtop .utabs{gap:18px}
-  .rvn-ctl.rvtop .utabs button,.rvn-ctl.rvtop .wseg button{font-size:14px;white-space:nowrap}
-  .rvn-ctl.rvtop .wseg button{padding-left:9px;padding-right:9px}
-  .rvn-ctl.rvtop .rvn-prog{min-width:0}
-  .rvn-ctl.rvtop .rvn-prog .bar{display:none}
-  .rvn-ans button{font-size:14px;gap:6px;padding:0 6px}
-  .rvn-ans button svg{display:none}
-  .rvn-ans .kb{position:static;font-size:12px;border:1px solid currentColor;border-radius:3px;padding:0 5px;line-height:16px}
-  .rvn-cmd{gap:8px}
-  .rvn-cmd .btn{padding:0 10px;font-size:13px;min-height:32px;gap:6px}
-  .rvn-cmd .btn.icn{width:36px}
 }
-@media (min-width:1251px) and (max-height:900px){
-  .rvn-body{height:max(430px,calc(100vh - 246px))}
-  .rvn-main{padding:16px;gap:12px}
-  .rvn-main:has(.sugg){gap:18px}
-  .rvn-ans button{height:46px}
-  .rvn-side{min-height:0}
-}
-@media (min-width:1251px) and (max-width:1500px){
-  .rvn-body{grid-template-columns:minmax(0,1fr) 380px;gap:14px}
-  .rvn-cmd .btn>svg:first-child{display:none}
-  .rvn-cmd .btn.icn>svg:first-child{display:block}
-  .rvn-cmd{gap:6px}
-  .rvn-ans{gap:6px}
-  .rvn-ans button{font-size:14px}
-  .rvn-ctl.rvtop{gap:0 10px}
-  .rvn-ctl.rvtop .utabs{gap:14px}
-  .rvn-ctl.rvtop .utabs button,.rvn-ctl.rvtop .wseg button{font-size:13px}
-  .rvn-ctl.rvtop .wseg button{padding-left:7px;padding-right:7px}
-}
-@media (min-width:1251px) and (max-width:1390px){.rvn-ctl.rvtop .rvn-prog>span:first-child{display:none}}
 
 /* 11 a page with nothing on it yet looks the same everywhere: icon, title, one line, one button */
 .card.ppempty{padding:56px 24px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px}

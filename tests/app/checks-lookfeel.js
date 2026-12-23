@@ -19,15 +19,6 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
     const b = await page.evaluate(() => { const l = document.querySelector('.hwl').getBoundingClientRect(), r = document.querySelector('.hwr'); const q = r && r.getBoundingClientRect(); return { w: l.width, clash: !!q && q.left < l.right - 1 && q.top < l.bottom - 1, t: document.querySelector('.hwt').offsetHeight }; });
     ok(b.w > 380 && !b.clash && b.t < 60, `Home at ${w} wide: the work card has room (${Math.round(b.w)} px, title ${b.t} px tall)`);
   }
-  // 2 One at a time: every answer button on the screen, nothing cut off
-  for (const [w, h] of [[1300, 720], [1440, 800], [1536, 730], [2533, 1272]]) {
-    await open('review', w, h, '.rvn-ans button');
-    const b = await page.evaluate(() => ({ cmd: document.querySelector('.rvn-cmd').getBoundingClientRect().bottom, cut: [...document.querySelectorAll('.rvn-ans button, .rvn-cmd .btn')].filter(e => e.clientWidth && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim()), pic: document.querySelector('.rvn-pics .pic').clientHeight, vh: innerHeight }));
-    ok(b.cmd <= b.vh && !b.cut.length && b.pic > 200 && await over() <= 0, `One at a time at ${w} x ${h}: all buttons fit, photos ${b.pic} px tall${b.cut.length ? ', cut off: ' + b.cut : ''}`);
-  }
-  // 6 green means the same photo, also here
-  const g = await page.evaluate(() => { const m = document.querySelector('.mbox'); m.className = 'mbox same'; const ink = getComputedStyle(m.querySelector('.mpill')).color; const p = document.createElement('i'); p.style.color = 'var(--ok)'; m.append(p); return ink === getComputedStyle(p).color; });
-  ok(g, 'One at a time: Same photo is green, like All copies');
   // 3 the menu: one line per name and no scroll bar of its own
   // (kept open with its pin: since 2026-12-23 it folds to a strip of icons)
   await page.evaluate(() => localStorage.setItem('ppSidePin', '1'));

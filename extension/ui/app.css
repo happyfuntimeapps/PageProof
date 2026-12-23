@@ -129,15 +129,8 @@ tr:last-child td{border-bottom:0}
 .frame.theirs{outline:3px dashed var(--copy);outline-offset:-3px}
 .frame .lab{position:absolute;left:10px;top:10px;font-size:12px;font-weight:700;border-radius:99px;padding:3px 10px;background:var(--surface);box-shadow:var(--shadow)}
 .frame.ours .lab{color:var(--accent)} .frame.theirs .lab{color:var(--copy)}
-.swipe{position:relative;border-radius:12px;overflow:hidden;aspect-ratio:3/2;max-width:100%;background:var(--sunk);user-select:none;cursor:ew-resize;touch-action:none}
-.swipe img,.dslide img{pointer-events:none;-webkit-user-drag:none}
-.swipe.sliding .top-img,.dslide.sliding img.top{will-change:clip-path}
-.swipe img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.swipe .top-img{clip-path:inset(0 0 0 var(--cut,50%))}
-.swipe .handle{position:absolute;top:0;bottom:0;left:var(--cut,50%);width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.2)}
-.swipe .handle::after{content:"⟷";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:34px;height:34px;border-radius:50%;background:#fff;color:#0E1525;display:grid;place-items:center;font-size:16px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
-.swipe .l1,.swipe .l2{position:absolute;top:10px;font-size:12px;font-weight:700;border-radius:99px;padding:3px 10px;background:var(--surface);box-shadow:var(--shadow)}
-.swipe .l1{left:10px;color:var(--accent)} .swipe .l2{right:10px;color:var(--copy)}
+.dslide img{pointer-events:none;-webkit-user-drag:none}
+.dslide.sliding img.top{will-change:clip-path}
 .facts{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:14px}
 .facts dt{color:var(--faint)} .facts dd{margin:0;min-width:0;overflow-wrap:anywhere}
 .verdicts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
@@ -391,7 +384,6 @@ dialog.pp-ask::backdrop{background:rgba(8,12,20,.5)}
 .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: ppspin .8s linear infinite; display: inline-block; flex-shrink: 0; }
 @keyframes ppspin { to { transform: rotate(360deg); } }
 .scanbar { display: flex; gap: 10px; align-items: center; font-size: 14px; color: var(--muted); }
-.review-cap .swipe, .review-cap .pair .frame { max-height: 52vh; }
 .csteps { flex-direction: row; flex-wrap: wrap; gap: 10px 22px; }
 .csteps li.cur { font-weight: 700; }
 .csteps li.cur .s { border-color: var(--accent); color: var(--accent); }
@@ -681,32 +673,6 @@ td a.tag:hover{filter:brightness(.96)}
 .khfoot{margin:16px 0 0;color:var(--muted);font-size:14px}
 .frow.crow.cur{box-shadow:inset 3px 0 0 var(--accent);background:color-mix(in srgb,var(--accent) 6%,transparent)}
 
-/* ---- 4.3: One at a time, matched to Copies found */
-.rvtop{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
-.rvprog{flex:1 1 240px;display:flex;align-items:center;gap:12px;min-width:0;font-size:14px}
-.rvprog .bar{flex:1;height:8px}
-.rvprog .bar i{background:var(--ok)}
-.rvsite{display:flex;flex-direction:column;gap:3px;min-width:0}
-.rvsite .l1{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.rvsite h2{margin:0;overflow-wrap:anywhere}
-.rvsite .curl{align-self:flex-start;max-width:100%}
-.rvsite .l3{color:var(--muted);font-size:14px}
-.rvans{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
-.rvans button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:16px;cursor:pointer}
-.rvans button:hover{border-color:var(--faint)}
-.rvans .stolen{border-color:var(--bad);background:var(--bad-soft)} .rvans .stolen b{color:var(--bad)}
-.rvans .licensed{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,transparent)} .rvans .licensed b{color:var(--ok)}
-.rvmore{gap:8px}
-.rvok{position:relative}
-.rvok summary{list-style:none;cursor:pointer}
-.rvok summary::-webkit-details-marker{display:none}
-.rvok .tmenu{position:absolute;left:0;right:auto;top:auto;width:auto;bottom:calc(100% + 6px);z-index:20;min-width:280px;display:flex;flex-direction:column;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.22)}
-.rvok .tmenu button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;padding:9px 11px;border:0;border-radius:8px;background:none;color:var(--ink);cursor:pointer;font-size:14px}
-.rvok .tmenu button:hover{background:var(--sunk)}
-.rvok .tmenu span{color:var(--muted);font-size:13px}
-.split.rv .dsec{display:flex;flex-direction:column;gap:8px}
-@media (max-width:700px){.rvans{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.rvans .later b{color:var(--accent)} .rvans button b{white-space:nowrap}
 
 /* Firm checks in the copy details panel (checks.js) */
 .rrow{display:flex;gap:8px;align-items:flex-start;font-size:14px;border-radius:10px;padding:8px 10px;background:var(--sunk)}
@@ -1106,7 +1072,7 @@ h2 .ahandle{font-size:13px}
 .byrow:hover span:first-child{color:var(--accent)}
 @media (prefers-reduced-motion:reduce){.htile{transition:none}.htile:hover{transform:none}}
 
-/* ---------- 4.40 UI overhaul, batch 2: Copies found, details panel, One at a time ---------- */
+/* ---------- 4.40 UI overhaul, batch 2: Copies found, details panel ---------- */
 /* 1 one grey answer-type bar with the counts inside; Websites / Social media as a small switch */
 .toolbar.tidy .tabs.ansbar{display:inline-flex;gap:2px;padding:3px;background:var(--sunk);border:1px solid var(--line);border-radius:11px;border-bottom:1px solid var(--line)}
 .toolbar.tidy .tabs.ansbar button{border:0;border-radius:8px;padding:5px 9px;background:transparent;color:var(--muted);font-weight:600;font-size:14px;margin:0;box-shadow:none}
@@ -1140,14 +1106,6 @@ h2 .ahandle{font-size:13px}
 .ghead.chead:hover .gfold{background:var(--surface);color:var(--ink)}
 /* 9 details panel: only site name, tag and Close on top; bigger pictures */
 .dtitle{font-family:var(--f-display);font-size:20px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* 11 One at a time: soft stage, thick progress bar, extra buttons on one line */
-.rvstage{background:var(--sunk);border-radius:14px;padding:14px;border:1px solid var(--line)}
-.rvstage .pair .frame{background:transparent;border:0}
-.rvprog .bar{height:12px;border-radius:99px}
-.rvprog .bar i{border-radius:99px;background:var(--accent)}
-.rvprog b{font-size:16px}
-.rvmore{flex-wrap:wrap;gap:6px}
-.rvmore>.btn,.rvmore>details>summary.btn{padding:6px 11px;font-size:14px;white-space:nowrap}
 /* 13 floating dark bar for ticked rows */
 .bulk.float{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:40;display:flex;flex-wrap:nowrap;gap:4px;align-items:center;max-width:calc(100vw - 32px);overflow-x:auto;background:#1B1F2A;color:#fff;padding:6px 8px 6px 16px;border-radius:99px;box-shadow:0 12px 32px rgba(0,0,0,.35)}
 .bulk.float b{white-space:nowrap;font-size:14px}
@@ -1162,12 +1120,8 @@ h2 .ahandle{font-size:13px}
 .cempty.caught{padding:56px 20px}
 .cempty .cok{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;margin:0 auto 12px;background:var(--ok-soft);color:var(--ok)}
 /* 15 dark mode: Stolen / Licensed as coloured outlines */
-:root[data-theme="dark"] .btn.stolen,:root[data-theme="dark"] .rvans .stolen{background:transparent;border:1px solid var(--bad);color:var(--bad)}
-:root[data-theme="dark"] .btn.licensed,:root[data-theme="dark"] .rvans .licensed{background:transparent;border:1px solid var(--ok);color:var(--ok)}
 :root[data-theme="dark"] .btn.stolen:hover{background:color-mix(in srgb,var(--bad) 14%,transparent)} :root[data-theme="dark"] .btn.licensed:hover{background:color-mix(in srgb,var(--ok) 14%,transparent)}
 @media (prefers-color-scheme:dark){
-:root:not([data-theme="light"]) .btn.stolen,:root:not([data-theme="light"]) .rvans .stolen{background:transparent;border:1px solid var(--bad);color:var(--bad)}
-:root:not([data-theme="light"]) .btn.licensed,:root:not([data-theme="light"]) .rvans .licensed{background:transparent;border:1px solid var(--ok);color:var(--ok)}
 :root:not([data-theme="light"]) .btn.stolen:hover{background:color-mix(in srgb,var(--bad) 14%,transparent)} :root:not([data-theme="light"]) .btn.licensed:hover{background:color-mix(in srgb,var(--ok) 14%,transparent)}}
 @media (prefers-reduced-motion:reduce){.gfold{transition:none}}
 
@@ -1412,8 +1366,6 @@ tr.rowlink td.chev{color:var(--faint);font-size:20px;text-align:center} tr.rowli
 .ckrow{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}.ckrow:last-child{border-bottom:0}
 .ckic{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;flex:none;font-size:13px}
 .ckic.ok{background:var(--ok)}.ckic.warn{background:var(--warn)}.ckic.bad{background:var(--bad)}.ckic.wait{background:var(--faint)}
-/* 4.56: Websites / Social media / All switch on One at a time */
-.seg.rvkind button .num{font-size:12px;opacity:.75;margin-left:4px}
 /* 4.60: new copies wait behind this button instead of pushing the list around. It floats, so it never moves a row. */
 .holdbar{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:12px;background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:0 6px 24px rgba(0,0,0,.18);border-radius:999px;padding:6px 6px 6px 16px;font-size:14px;font-weight:600;max-width:calc(100% - 32px)}
 /* 4.58: site popularity (Tranco list). Top 10K and bigger sites get a gold tag and a gold edge on their row. */

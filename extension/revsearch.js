@@ -2407,7 +2407,7 @@ function renderResults() {
   const notYet = busy ? 'Ready when the search is done' : '';
   const head = nhead('All searches', busy ? 'Searching ' + plural(job.pics.length, 'photo') : plural(total, 'photo') + ' searched',
     h('div', { class: 'ncmd' },
-      h('a', { class: 'nbtn acc', id: 'reviewBtn', href: appUrl('review'), onclick: e => goApp('review', e) }, ni('review'), 'Review new copies'),
+      h('a', { class: 'nbtn acc', id: 'reviewBtn', href: appUrl('found'), onclick: e => goApp('found', e) }, ni('review'), 'Review new copies'),
       h('a', { class: 'nbtn', href: appUrl('found'), onclick: e => goApp('found', e) }, ni('copies'), 'Copies found'),
       h('span', { class: 'cmdsep' }),
       nbtn('pdf', 'PDF report', '', { id: 'pdfBtn', disabled: busy, title: notYet, onclick: savePdf }), nbtn('sheet', 'Spreadsheet', '', { id: 'csvBtn', disabled: busy, title: notYet, onclick: saveCsv }),

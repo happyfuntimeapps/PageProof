@@ -33,7 +33,7 @@ const PP_ROUTES = {
 const PP_CRUMBS = {
   results: 'Search results', credit: 'Credit search', watching: 'Watching', bn: 'Breaking News', regs: 'Registrations',
   home: 'Home', tools: 'Tools', capture: 'Evidence › Overview', search: 'New search', searches: 'All searches', found: 'All copies found',
-  review: 'One at a time', clients: 'Clients and photos', folders: 'Client folders', photos: 'Clients and photos', owners: 'Site owners',
+  review: 'All copies found', clients: 'Clients and photos', folders: 'Client folders', photos: 'Clients and photos', owners: 'Site owners',
   who: 'Who\'s behind this site', keep: 'Keep searching', connect: 'Connect your photos', weekly: 'Evidence › Weekly summary', tocapture: 'Evidence › All evidence',
   inspect: 'Tools › Inspect a photo', compare: 'Tools › Compare two photos', markup: 'Tools › Mark up a copy', training: 'Tools › Training round', bigtest: 'Tools › Search fewer photos', files: 'Tools › Open or convert files',
   openfiles: 'Tools › Open or convert files', library: 'Evidence › All evidence', verify: 'Tools › Verify a pack', browser: 'Toolbar', settings: 'Settings',

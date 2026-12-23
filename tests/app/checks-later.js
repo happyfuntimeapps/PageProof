@@ -12,19 +12,20 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await seed(page);
   const st = id => page.evaluate(async id => (await FC.DB.get('copies', id)).status, id);
   const tabN = f => page.evaluate(f => { const b = [...document.querySelectorAll('[data-act="ffilter"]')].find(x => x.dataset.v === f); return b ? +b.querySelector('span').textContent : -1; }, f);
-  // One at a time: the button and the C key.
-  await page.goto(url('app.html#review')); await page.waitForTimeout(1500);
-  ok(await page.locator('.rvn-ans [data-v="later"]').count() === 1, 'One at a time has a Check later button');
-  let id = await page.evaluate(() => state.rvCurrent);
-  await page.locator('.rvn-ans [data-v="later"]').click(); await page.waitForTimeout(900);
+  // The copy window (Start opens it on the first new copy): the button and the C key.
+  await page.goto(url('app.html#found?start=1')); await page.waitForTimeout(1800);
+  ok(await page.locator('#drawer .dfoot [data-act="dverdict"][data-v="later"]').count() === 1, 'The copy window has a Check later button');
+  let id = await page.evaluate(() => state.open);
+  await page.locator('#drawer .dfoot [data-act="dverdict"][data-v="later"]').click(); await page.waitForTimeout(900);
   ok(await st(id) === 'later', 'Check later saves the copy as later');
-  ok(await page.evaluate(id => state.rvCurrent !== id && !reviewQueue().some(c => c.id === id), id), 'It leaves the To review list and the next copy shows');
+  ok(await page.evaluate(id => state.open && state.open !== id && !LIST.includes(id), id), 'It leaves the New list and the next copy shows');
   await page.keyboard.press('u'); await page.waitForTimeout(900);
   ok(await st(id) === 'new', 'U puts it back as New');
-  const id2 = await page.evaluate(() => state.rvCurrent);
+  const id2 = await page.evaluate(() => state.open);
   await page.keyboard.press('c'); await page.waitForTimeout(900);
   ok(await st(id2) === 'later', 'C key = Check later');
   // Copies found: the tab, the row button, the details panel.
+  await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   await page.goto(url('app.html#found')); await page.waitForTimeout(1500);
   ok(await tabN('Check later') === 1, 'Copies found has a Check later tab with 1 copy');
   const newBefore = await tabN('New');

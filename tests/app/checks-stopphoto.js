@@ -1,4 +1,4 @@
-// 4.52: "Stop searching this photo" from Copies found (details panel, More menu, One at a time).
+// 4.52: "Stop searching this photo" from Copies found (copy window, More menu).
 // Keep searching and Daily batch skip it; copies stay; Undo (U) and the client's photos page
 // turn it back on.
 const { start } = require('./h.js');
@@ -75,9 +75,6 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.locator('#photoBulk [data-act="phstop"][data-v="|1"]').click(); await page.waitForTimeout(500);
   await page.locator('dialog.stopask .stopok').check(); await page.locator('dialog.stopask .stopgo').click(); await page.waitForTimeout(900);
   ok(await page.evaluate(async n => (await FC.DB.by('photos', 'client', n)).filter(p => p.stopped).length === 1, c.client), 'Bulk Stop searching stops the picked photo');
-  // One at a time
-  await page.goto(url('app.html#review')); await page.waitForTimeout(1500);
-  ok(await page.locator('.rvn-cmd [data-act="stopphoto"]').count() === 1, 'One at a time has the button too');
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
   await ctx.close(); process.exit(fails ? 1 : 0);
 })();

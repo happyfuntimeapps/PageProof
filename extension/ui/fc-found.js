@@ -4,7 +4,7 @@
 // grouping by client, photo, site or site owner.
 Object.assign(state, {
   open: '', picked: [], fFilter: 'New', fq: '', fWhen: 'any', fMatch: 'any', fYear: 'Any', fQuarter: 'Any', fPhoto: '', sis: null, fView: 'client', fSort: 'norm', fClient: 'Any', fUse: 'Any', fRisk: 'Any', fCredit: 'Any', fShop: false, fCo: false, fRepeat: false, fStrong: false, fLim: false, fVia: '', fKnown: '', fSpam: 'hide', fOwner: '', fPop: 'Any',
-  showFilters: false, fFresh: false, dTab: '', dTabFor: '', regAdd: '', dView: '', slide: 50, fCols: null, exp: [], more: 250, qi: 0, cmpMode: 'side', cut: 50, rvTab: 'review', recentHides: [],
+  showFilters: false, fFresh: false, dTab: '', dTabFor: '', regAdd: '', dView: '', slide: 50, fCols: null, exp: [], more: 250, recentHides: [],
 });
 const HIST = [];         // every answer and hide, newest last, so each one can be undone in turn
 let FCD = null;          // what's loaded from the copies database (cleared when anything changes)
@@ -82,7 +82,7 @@ const ppOwnWait = () => Math.max(0, OWN_UNTIL - Date.now());
 function loadFCSoft(again) {
   if (FCD && FCD_STALE && !FCD_P && FCD_AT === FCD_GEN && ppOwnWait()) {
     clearTimeout(OWN_T);
-    OWN_T = setTimeout(function late() { if (ppOwnWait()) OWN_T = setTimeout(late, ppOwnWait() + 100); else if (FCD_STALE && ['found', 'review'].includes(state.shown)) renderAuto(); }, ppOwnWait() + 100);
+    OWN_T = setTimeout(function late() { if (ppOwnWait()) OWN_T = setTimeout(late, ppOwnWait() + 100); else if (FCD_STALE && state.shown === 'found') renderAuto(); }, ppOwnWait() + 100);
     return Promise.resolve(FCD);
   }
   if (FCD && (FCD_STALE || FCD_P) && FCD_AT === FCD_GEN) {
@@ -401,11 +401,11 @@ const ctryHides = c => isSoc(c) ? '' : FC.countryHides(c.site, FCD.countries, FC
 const countryOut = c => c.status !== 'stolen' && !state.fAllCtry && !!ctryHides(c);
 // A Stolen copy from a country you don't show gets a grey country tag, so you can see why it is there.
 const ctryTag = c => { const ct = c.status === 'stolen' && ctryHides(c); return ct ? `<span class="tag grey ctrytag" title="This country is not on your Showing list. Stolen copies always show.">${esc(ct)}</span>` : ''; };
-// 4.24: new copies on spam blogs stay out of every list (and One at a time) until you show them.
+// 4.24: new copies on spam blogs stay out of every list until you show them.
 const spamOut = c => !!c.spam && c.status === 'new' && state.fSpam === 'hide';
 // 2026-12-03 (Ben): a new copy on a page that is on your Stolen before links list (the exact page,
 // tracking tags, http/https, www and the end slash ignored) was already pursued: it stays out of
-// New, One at a time and the new-copies number. The Stolen before quick filter shows it again.
+// New and the new-copies number. The Stolen before quick filter shows it again.
 const knownOut = c => !!c.known && c.status === 'new' && state.fKnown !== 'any' && state.fKnown !== 'only';
 const visible0 = c => !siteHidden(c) && !countryOut(c) && !spamOut(c);
 const visible = c => visible0(c) && !knownOut(c);
@@ -1387,6 +1387,7 @@ V.found = async () => {
     api.storage.local.set({ fcSeenAt: new Date().toISOString() }).catch(() => {});
     state.dView = pr.fcDView || 'side';
   }
+  if (location.hash.includes('?')) state.fPile = false;   // a link opens the list
   if (routeArg('open')) { const id = routeArg('open'), oc = FCD.copies.find(x => x.id === id); if (oc) switchTab(isSoc(oc) ? 'social' : 'web'); state.open = id; state.fFilter = 'All'; history.replaceState(null, '', '#found'); }
   // 4.112.2: a client link (Home board, client page, "N new", weekly summary) opens on New, so only the
   // copies nobody has answered yet show. It goes to the tab (Websites / Social media) that has new ones.
@@ -1400,6 +1401,12 @@ V.found = async () => {
   if (routeArg('filter')) { state.fFilter = routeArg('filter') === 'Not finished' ? 'Stolen' : routeArg('filter'); state.fSpot = false; history.replaceState(null, '', '#found'); }
   if (routeArg('spot')) { state.fFilter = 'Set aside'; state.fSpot = true; if (typeof ppSpotTab === 'function') switchTab(ppSpotTab(state.fTab)); history.replaceState(null, '', '#found'); }
   if (routeArg('via')) { state.fVia = routeArg('via'); state.fFilter = 'All'; switchTab(state.fVia === 'credit' ? 'web' : state.fTab); history.replaceState(null, '', '#found'); }
+  // Start (Home, and the old One at a time address): the window opens on the first new copy.
+  if (routeArg('start')) {
+    const newOn = t => FCD.copies.some(c => (t === 'social') === isSoc(c) && c.status === 'new' && visible(c) && !ruleHidden(c) && !tagOut(c)), other = state.fTab === 'web' ? 'social' : 'web';
+    if (!newOn(state.fTab) && newOn(other)) switchTab(other);
+    state.fFilter = 'New'; state.fPile = false; state.startNow = true; history.replaceState(null, '', '#found');
+  }
   if (routeArg('strong')) { state.fStrong = true; state.fFilter = 'New'; switchTab('web'); history.replaceState(null, '', '#found'); }
   if (routeArg('lim')) { state.fLim = true; state.fFilter = 'Stolen'; state.fView = 'list'; state.fSort = 'newest'; history.replaceState(null, '', '#found'); }
   if (routeArg('photo')) { state.fPhoto = routeArg('photo'); state.fFilter = 'All'; state.fView = 'list'; history.replaceState(null, '', '#found'); }
@@ -1495,7 +1502,8 @@ V.found = async () => {
   // Pick 2: when some clients are ★ priority and some are not, two quiet labels say which is which.
   const twoSects = state.fView === 'client' && groups.some(g => STAR_G.get(g[0])) && groups.some(g => g[0] !== 'weak' && !STAR_G.get(g[0]));
   let sect = '', inPhoto = false;
-  for (const [k, head, xs, fold, weakN, under] of groups) {
+  const pile = pileOn();   // the Maybe pile shows pictures instead of the rows (ui/fc-pile.js)
+  for (const [k, head, xs, fold, weakN, under] of pile ? [] : groups) {
     if (shown >= state.more) break;
     const html = typeof head === 'function' ? head(xs, weakN || 0) : head;
     let open = true;
@@ -1569,6 +1577,8 @@ V.found = async () => {
     body += inPhoto ? '</div></div>' : '</div>';
   }
   if (state.fz) { state.fz.gpos = state.fz.gnext; state.fz.cpos = state.fz.cnext; }
+  if (pile) { body = pileHtml(rows); list.push(...pileOf(rows).map(c => c.id)); shown = rows.length; }
+  if (state.startNow && me === RENDER_N) { state.startNow = false; state.open = list.find(id => !(FCD.copies.find(c => c.id === id) || {}).skipped) || list[0] || ''; }
   if (HOLD_NEW) body += `<div class="holdbar" role="status"><span>${plural(HOLD_NEW, 'new copy', 'new copies')} came in</span><button class="btn sm primary" data-act="holdshow">Show ${HOLD_NEW === 1 ? 'it' : 'them'}</button></div>`;
   if (rows.length > shown) body += `<div class="more-row"><button class="btn" data-act="fmore">Show ${Math.min(250, rows.length - shown)} more (${rows.length - shown} not shown)</button></div>`;
   const active = [['fClient', state.fClient], ['fUse', state.fUse === 'Any' ? 'Any' : FC.USE[state.fUse][0]], ['fRisk', state.fRisk === 'Any' ? 'Any' : RISK[state.fRisk][0]], ['fCredit', state.fCredit === 'Any' ? 'Any' : CREDIT[state.fCredit]],
@@ -1616,6 +1626,7 @@ V.found = async () => {
       ${social ? `<div class="seg sm" role="radiogroup" aria-label="Show">${[['copies', 'Copies'], ['accounts', 'Accounts']].map(([k, l]) => `<button role="radio" aria-checked="${state.sView === k}" class="${state.sView === k ? 'on' : ''}" data-act="sview" data-v="${k}">${l}</button>`).join('')}</div>` : ''}
       <span class="tbgap"></span>
       ${state.fFilter === CANT_TAB ? '' : `${shownOn.length ? `<div class="showing" role="status"><span><b class="num">${rows.length.toLocaleString()}</b> of <b class="num">${all.filter(c => passStatus(c)).length.toLocaleString()}</b> showing</span></div>` : ''}
+      ${pileBtn(rows)}
       ${bxOutNote(outs, recent)}
       ${shownOn.length ? `<div class="fpills">${bxPills(shownOn)}${shownOn.length > 1 ? '<button class="sclear linkbtn" data-act="unfilter" data-v="all">Clear filters</button>' : ''}</div>` : ''}
       ${bxFilter({ everything, all, social, rows, on: shownOn.length, outs, recent })}
@@ -1623,7 +1634,7 @@ V.found = async () => {
     </div>
     ${state.fFilter === 'Removed' ? (() => { const rm = all.filter(c => passMain(c) && passStatus(c)), pp = rm.filter(c => c.removedBy).length, by = state.fRmBy || '';
       return `<div class="qfrow rmby" aria-label="Removed by"><span class="qflabel">Removed by</span>${[['', 'Everyone', rm.length], ['you', 'You', rm.length - pp], ['pp', 'PageProof', pp]].map(([k, l, n]) => `<button class="qf${by === k ? ' on' : ''}" data-act="frmby" data-v="${k}" aria-pressed="${by === k}"${k === 'pp' ? ' title="Copies PageProof moved to Removed by itself (a weak Maybe nobody answered, not on their page, the photo was stopped). Look them over and Put back any it got wrong."' : ''}>${by === k ? '<span class="tick" aria-hidden="true">✓</span>' : ''}${l} <span class="num">${n}</span></button>`).join('')}</div>`; })() : ''}
-    <div class="cbody${state.fDense ? ' dense' : state.fLarge ? ' large' : ''}${oneLine() ? ' oneline' : ''}${['client', 'photo'].includes(state.fView) ? ' grp-' + state.fView : ''}${DMG_EMPTY ? ' nodmg' : ''}${allBoxed ? ' boxes' : ''}">${state.fFilter === CANT_TAB || social && state.sView === 'accounts' || !rows.length ? '' : colHead(list, allBoxed)}${state.fFilter === CANT_TAB ? await cantHtml() : social && state.sView === 'accounts' ? accountsView(all.filter(c => passMain(c) && passStatus(c))) : body || (state.fFilter === 'New' && !active.length && state.fWhen === 'any' && state.fMatch === 'any' ? caughtUp(cnt('Stolen'), cnt('Check later')) : state.fFilter === 'Not finished' && !rows.length ? `<div class="cempty"><b>Every Stolen copy is sent to legal</b>A copy you mark Stolen waits here until you press Mark sent to legal in its panel.</div>` : state.fFilter === 'Check later' && !rows.length ? `<div class="cempty"><b>Nothing saved to check later</b>Not sure about a copy? Press Check later (or the C key) and it waits here, out of the New list, until you answer it.</div>` : `<div class="cempty"><b>Nothing matches</b>Try another tab, or clear a filter.</div>`)}</div>
+    <div class="cbody${state.fDense ? ' dense' : state.fLarge ? ' large' : ''}${oneLine() ? ' oneline' : ''}${['client', 'photo'].includes(state.fView) ? ' grp-' + state.fView : ''}${DMG_EMPTY ? ' nodmg' : ''}${allBoxed ? ' boxes' : ''}">${state.fFilter === CANT_TAB || social && state.sView === 'accounts' || !rows.length || pile ? '' : colHead(list, allBoxed)}${state.fFilter === CANT_TAB ? await cantHtml() : social && state.sView === 'accounts' ? accountsView(all.filter(c => passMain(c) && passStatus(c))) : body || (state.fFilter === 'New' && !active.length && state.fWhen === 'any' && state.fMatch === 'any' ? caughtUp(cnt('Stolen'), cnt('Check later')) : state.fFilter === 'Not finished' && !rows.length ? `<div class="cempty"><b>Every Stolen copy is sent to legal</b>A copy you mark Stolen waits here until you press Mark sent to legal in its panel.</div>` : state.fFilter === 'Check later' && !rows.length ? `<div class="cempty"><b>Nothing saved to check later</b>Not sure about a copy? Press Check later (or the C key) and it waits here, out of the New list, until you answer it.</div>` : `<div class="cempty"><b>Nothing matches</b>Try another tab, or clear a filter.</div>`)}</div>
   </section>
   ${state.open ? '' : ppSisBar()}
   ${state.picked.length ? `<div class="bulk float" role="toolbar" aria-label="Answer the picked copies"><b class="num">${state.picked.length} picked</b><i class="bsep" aria-hidden="true"></i><button class="bb stolen" data-act="bulk" data-v="stolen">Stolen</button><button class="bb licensed" data-act="bulk" data-v="licensed">Licensed</button><button class="bb" data-act="bulk" data-v="removed">Remove</button><button class="bb" data-act="bulk" data-v="later">Check later</button><button class="bb" data-act="bulkhide">${state.fTab === 'social' ? 'Hide accounts' : 'Hide sites'}</button><button class="bb x" data-act="clearpick" aria-label="Clear the picks" title="Clear">✕</button></div>` : ''}
@@ -1794,7 +1805,7 @@ function panelFast() {
   return p;
 }
 // Redraws only swap what changed (app.js ppMorph): the list, its groups and the panel are compared piece by piece.
-V.found.morph = 'section.found-card, .toolbar.tidy, .fltw, .fwin, .fwc, .cbody, .pgrp, .clist, .sbox, .srows, #drawer, .cpwin, #dscroll, .cp-fold';
+V.found.morph = 'section.found-card, .toolbar.tidy, .fltw, .fwin, .fwc, .cbody, .pgrp, .clist, .sbox, .srows, .mgrid, .mgg, #drawer, .cpwin, #dscroll, .cp-fold';
 V.found.after = () => { bxAfter(); if (typeof FC_PREV !== 'undefined') FC_PREV.start(); loadOurs(); bindHover(); ppPagePic(); ppKeptLine(); socQueue(); infoQueue(); if (typeof rpQueue === 'function') rpQueue(); };
 
 // Hovering a copy's thumbnail shows it next to your client's photo.
@@ -1945,7 +1956,7 @@ function answerFailed(ids, status, prev, h, e) {
   dropFC();
   console.error(e);
   toast('That answer could not be saved (' + ((e && e.message) || e) + '). ' + (ids.length === 1 ? 'The copy is' : 'The copies are') + ' back the way ' + (ids.length === 1 ? 'it was' : 'they were') + '. Try again.');
-  if (state.shown === 'found' || state.shown === 'review') render(true);
+  if (state.shown === 'found') render(true);
 }
 // 4.15 (idea 10): racing through answers can hit the wrong copy. After 12 answers in 20
 // seconds, offer one quick look at them (at most once every 3 minutes). Nothing is changed by itself.
@@ -1997,7 +2008,6 @@ async function undoLast() {
   // The window shows it only if it is open already, or was when you answered: Undo from the list
   // puts the row back and nothing jumps in front of it.
   if (h.open && (state.open || h.win)) state.open = h.open;
-  state.rvHold = '';
   toast('Undone: ' + h.label + '. It\'s back the way it was.');
   render(true);
 }
@@ -2080,7 +2090,7 @@ async function stopPhoto(copyId) {
     nextId = LIST.slice(i + 1).find(other) || LIST.slice(0, Math.max(0, i)).reverse().find(other) || '';
   }
   // 4.97 (2026-11-30): the matches move and the next copy shows at once; the save follows
-  // behind, in turn with your answers. In One at a time the next match shows straight away.
+  // behind, in turn with your answers. The next match shows straight away.
   const moving = FCD.copies.filter(x => mine(x) && (on ? ['new', 'later'].includes(x.status) : x.status === 'removed' && x.removedBy === 'stopped'));
   const prev = new Map(moving.map(x => [x.id, { status: x.status, removedBy: x.removedBy, stopWas: x.stopWas }]));
   const photosWas = ids.map(id => [id, FCD.photos.get(id)]).filter(x => x[1]).map(([id, ph]) => [ph, ph.stopped]);
@@ -2105,17 +2115,16 @@ async function stopPhoto(copyId) {
       for (const x of moving) { Object.assign(x, prev.get(x.id)); if (!x.removedBy) delete x.removedBy; if (!x.stopWas) delete x.stopWas; USER_DONE.delete(x.id); }
       console.error(e);
       toast((on ? 'Stop searching' : 'Search again') + ' could not be saved (' + ((e && e.message) || e) + '). Nothing was changed. Try again.');
-      if (state.shown === 'found' || state.shown === 'review') render(true);
+      if (state.shown === 'found') render(true);
     }
   });
   state.open = nextId;
-  if (on && state.rvHold && moving.some(x => x.id === state.rvHold)) state.rvHold = '';
   toastUndo(on ? `${name} won't be searched any more.${moved ? ' ' + plural(moved, 'match', 'matches') + ' moved to Removed.' : ''}${kept ? ' Stolen and Licensed stay.' : ''}` : `${name} will be searched again.${moved ? ' ' + plural(moved, 'match', 'matches') + ' back in New.' : ''}`);
   render(true);
 }
 
 // In the details panel: answer, then open the next copy in the same list.
-let answering = false;    // One at a time: a second key press while the first answer is still being saved is ignored
+let answering = false;    // a second key press while the first answer is still being saved is ignored
 const DRAWER_BUSY = new Set();   // the open copy is being answered: a second key press for it is ignored
 async function drawerVerdict(status) {
   const id = state.open;
@@ -2244,7 +2253,7 @@ Object.assign(ACTS, {
   gtoggle: v => { const i = state.exp.indexOf(v); if (i >= 0) state.exp.splice(i, 1); else state.exp.push(v); render(true); },
   fmore: () => { state.more += 250; render(true); },
   holdshow: () => { state.fz = null; render(true); },
-  ffilter: v => { state.fFilter = v; state.more = 250; if (route() !== 'found') location.hash = 'found'; else render(true); },
+  ffilter: v => { state.fFilter = v; state.fPile = false; state.more = 250; if (route() !== 'found') location.hash = 'found'; else render(true); },
   qshop: () => { state.fShop = true; state.fFilter = 'All'; render(true); },
   qrepeat: () => { state.fRepeat = true; state.fFilter = 'New'; render(true); },
   qrisk: v => { state.fRisk = v; state.fFilter = 'All'; render(true); },
@@ -2631,249 +2640,35 @@ async function ownerSummary(site) {
   return { name: o && o.real ? o.name : (f.names || [])[0] || '', kind: o && o.real ? o.kind : '', how: o && o.real ? o.how : [], clues: f ? f.clues : [] };
 }
 
-// ---------------------------------------------------------------- Review new copies
-// 4.56 : One at a time can show Websites only, Social media only, or All. The choice is remembered.
-const RV_KINDS = [['all', 'All'], ['web', 'Websites'], ['social', 'Social media']];
-const rvKindOk = (c, k = state.rvKind) => k === 'web' ? !isSoc(c) : k === 'social' ? isSoc(c) : true;
-function setRvKind(k) {
-  if (!RV_KINDS.some(([v]) => v === k) || k === state.rvKind) return;
-  state.rvKind = k; state.rvStart = 0;
-  api.storage.local.set({ fcRvKind: k }).catch(() => {});
-}
-function reviewQueue(k) {
-  return FCD.copies.filter(c => c.status === 'new' && visible(c) && rvKindOk(c, k) && !tagOut(c))
-    .sort((a, b) => (!!a.skipped - !!b.skipped) || (a.skipped || '').localeCompare(b.skipped || '') || (b.repeat > 0) - (a.repeat > 0) || (b.match === 'same') - (a.match === 'same') || (b.pct || 0) - (a.pct || 0));
-}
-// Calm look: the small Windows-style icons of One at a time.
-const rvSvg = (d, n = 18) => `<svg viewBox="0 0 16 16" width="${n}" height="${n}" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const RVI = {
-  st: rvSvg('<path d="M8 1.5 13.5 3.5v4c0 3.4-2.4 5.9-5.5 7-3.1-1.1-5.5-3.6-5.5-7v-4z"/><path d="M6 6l4 4M10 6l-4 4"/>', 22),
-  li: rvSvg('<circle cx="8" cy="8" r="6.2"/><path d="M5.3 8.2 7.2 10 10.8 6.3"/>', 22),
-  rm: rvSvg('<path d="M2.5 4.2h11M6.3 4.2V2.6h3.4v1.6M4 4.2l.7 9.3h6.6l.7-9.3"/>', 22),
-  cl: rvSvg('<circle cx="8" cy="8" r="6.2"/><path d="M8 4.6V8l2.4 1.6"/>', 22),
-  sk: rvSvg('<path d="M2.5 8h10M9 4.5 12.5 8 9 11.5"/>', 22),
-  zoom: rvSvg('<path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/>'),
-  rep: rvSvg('<path d="M8 1.8 14.5 13.5h-13z"/><path d="M8 6.3v3.4M8 11.6v.2"/>'),
-  side: rvSvg('<rect x="1.5" y="3" width="5.5" height="10" rx="1"/><rect x="9" y="3" width="5.5" height="10" rx="1"/>', 17),
-  swipe: rvSvg('<rect x="1.5" y="3" width="13" height="10" rx="1"/><path d="M8 1.5v13"/>', 17),
-  search: rvSvg('<circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4 14 14"/>', 17),
-  eye: rvSvg('<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>', 17),
-  shield: rvSvg('<path d="M8 1.5 13.5 3.5v4c0 3.4-2.4 5.9-5.5 7-3.1-1.1-5.5-3.6-5.5-7v-4z"/><path d="M5.6 8 7.3 9.6 10.5 6.4"/>', 17),
-  globe: rvSvg('<circle cx="8" cy="8" r="6.2"/><path d="M1.8 8h12.4M8 1.8c1.8 2 2.6 4 2.6 6.2S9.8 12.2 8 14.2C6.2 12.2 5.4 10.2 5.4 8S6.2 3.8 8 1.8z"/>', 17),
-  page: rvSvg('<rect x="2" y="2.5" width="12" height="11" rx="1.2"/><path d="M2 5.5h12"/>', 16),
-  pic: rvSvg('<rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.2"/><circle cx="5.5" cy="6.3" r="1.2"/><path d="M14.2 10.5 10.5 7l-6 6.2"/>', 16),
-  copy: rvSvg('<rect x="5" y="5" width="8.5" height="8.5" rx="1"/><path d="M11 5V3.2a.7.7 0 0 0-.7-.7H3.2a.7.7 0 0 0-.7.7v7.1c0 .4.3.7.7.7H5"/>', 16),
-  user: rvSvg('<circle cx="8" cy="5.5" r="2.8"/><path d="M2.8 14c.6-2.7 2.7-4.2 5.2-4.2s4.6 1.5 5.2 4.2"/>', 17),
-  dn: '<svg class="dn" viewBox="0 0 10 10" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 4 5 6.5 7.5 4"/></svg>',
-};
-V.review = async () => {
-  // A newer redraw may start while this one waits (big libraries take seconds). This one is then
-  // thrown away, so it must not change which copy is held on screen (it could bring back a copy
-  // you just skipped).
-  const me = RENDER_N, live = () => me === RENDER_N;
-  // 4.97: a click shows the list in memory at once (your answers are already in it); a fresh read follows.
-  if ((state.draw || {}).auto) await loadFC();
-  else await loadFCSoft(() => { if (state.shown === 'review') renderAuto(); });
-  await htLoad();
-  if (!state.rvKind) { const pr = await api.storage.local.get('fcRvKind').catch(() => ({})); state.rvKind = RV_KINDS.some(([v]) => v === pr.fcRvKind) ? pr.fcRvKind : 'all'; }
-  if (routeArg('kind')) { setRvKind(routeArg('kind')); history.replaceState(null, '', '#review'); }
-  const Q = reviewQueue();
-  // Hide tags pick 6: the copies One at a time skips because of a hidden tag, in one line.
-  const htRv = htReviewLine(FCD.copies.filter(c => c.status === 'new' && visible(c) && rvKindOk(c, state.rvKind)));
-  // 2026-12-02 (Ben): on the Maybe pile the All / Websites / Social media numbers count the Maybe pile.
-  const inTab = q => state.rvTab === 'grid' ? q.filter(x => x.match === 'maybe') : q;
-  const kindN = Object.fromEntries(RV_KINDS.map(([v]) => [v, inTab(v === state.rvKind ? Q : reviewQueue(v)).length]));
-  // Calm look (batch 4): a short title line, one control line, a picture card with the answers
-  // and a side card with the site, the match, the links and Their page / About this copy.
-  const hd = head('Copies found', 'One at a time', '', '').replace('<div class="head">', '<div class="head rvhead">');
-  const utabs = `<div class="utabs" role="tablist" aria-label="Show">${[['review', 'To review', Q.length], ['grid', 'Maybe pile', Q.filter(x => x.match === 'maybe').length], ['sites', 'By site and company', null]].map(([k, l, n]) => `<button role="tab" aria-selected="${state.rvTab === k}" class="${state.rvTab === k ? 'on' : ''}" data-act="rvtab" data-v="${k}">${l}${n == null ? '' : ` <span class="num">${n.toLocaleString()}</span>`}</button>`).join('')}</div>`;
-  const kinds = `<div class="wseg rvkind" role="radiogroup" aria-label="Which copies to go through">${RV_KINDS.map(([k, l]) => `<button role="radio" aria-checked="${state.rvKind === k}" class="${state.rvKind === k ? 'on' : ''}" data-act="rvkind" data-v="${k}">${l} <span class="num">${kindN[k].toLocaleString()}</span></button>`).join('')}</div>`;
-  const hue = s => { let h = 0; for (const ch of String(s || '')) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
-  const ini = s => String(s || '').replace(/^www\./, '').replace(/[^a-z0-9]/gi, '').slice(0, 2).toUpperCase() || '?';
-  // Maybe pile as a picture grid (big batch #8): 18 Maybes at once, yours and theirs side by side.
-  // Click (or press 1 to 9) the ones that really are your client's photo; one button removes the
-  // rest. The picked ones become "Same photo" and stay in New for Stolen or Licensed. Undo works.
-  if (state.rvTab === 'grid') {
-    const M = Q.filter(x => x.match === 'maybe'), pg = M.slice(0, 18);
-    const pick = state.mgPick = new Set([...(state.mgPick || [])].filter(id => pg.some(x => x.id === id)));
-    const cards = pg.map((x, i) => { const ph = FCD.photos.get(x.photo), on = pick.has(x.id), why = typeof ppMaybeWhy === 'function' ? ppMaybeWhy(x) : '';
-      return `<button class="mgc${on ? ' on' : ''}" data-act="mgpick" data-v="${esc(x.id)}" aria-pressed="${on}" title="${esc(x.site + (why ? ' · ' + why : ''))}">
-        <span class="mgp"><img src="${oursImg(ph)}" alt="Your photo" loading="lazy"><img src="${theirImg(x)}" alt="Their picture" loading="lazy" referrerpolicy="no-referrer"></span>
-        <span class="mgl"><b>${esc(x.site)}</b><span class="tag ${on ? 'bad' : 'warn'}">${on ? '✓ Copy' : (x.pct >= 0 && x.pct != null ? x.pct + '%' : 'Maybe')}</span></span>${i < 9 ? `<span class="mgk">${i + 1}</span>` : ''}</button>`; }).join('');
-    const rest = pg.length - pick.size;
-    const bar = pg.length ? `<div class="mgbar"><div><b>Maybe pile · ${pg.length} of ${M.length.toLocaleString()}</b><span class="faint">Click the ones that really are your client's photo (or press their number). The rest go to Removed, with Undo.</span></div><span class="sp"></span>
-      <span class="faint num">${pick.size} picked</span><button class="btn" data-act="mgskip">Skip this page</button><button class="btn primary" data-act="mgdone">${pick.size ? `${pick.size} ${pick.size === 1 ? 'is a copy' : 'are copies'} · remove the other ${rest}` : `None are copies · remove all ${rest}`}</button></div>` : '';
-    return `${hd}<div class="rvn"><div class="rvn-ctl rvtop">${utabs}${kinds}</div>${pg.length ? `<section class="card mgrid">${bar}<div class="mgg">${cards}</div></section>` : '<section class="card pad" style="text-align:center;padding:48px 22px"><b>No Maybes waiting.</b></section>'}</div>`;
-  }
-  if (state.rvTab === 'sites') {
-    const by = new Map();
-    for (const c of Q) { const o = FCD.ownerOf.get(c.site); const k = o && o.real ? o.key : FC.baseOf(c.site); if (!by.has(k)) by.set(k, { o: o && o.real ? o : null, name: o && o.real ? o.name : FC.baseOf(c.site), xs: [] }); by.get(k).xs.push(c); }
-    const rows = [...by.values()].sort((a, b) => b.xs.length - a.xs.length).map(g => {
-      const sites = [...new Set(g.xs.map(x => x.site))];
-      const sub = g.o || sites.length > 1 || sites[0] !== g.name ? `<span>${g.o && g.o.kind ? esc(g.o.kind) + ' · ' : ''}${sites.length > 1 ? sites.length + ' sites: ' : ''}${esc(sites.slice(0, 4).join(', '))}${sites.length > 4 ? '…' : ''}</span>` : '';
-      return `<div class="srow"><span class="sav" style="--h:${hue(g.name)}" aria-hidden="true">${esc(ini(g.name))}</span><span class="sname"><b>${esc(g.name)}</b>${sub}</span><span class="scount"><b class="num">${g.xs.length.toLocaleString()}</b> new ${g.xs.length === 1 ? 'copy' : 'copies'}</span><button class="btn" data-act="rvall" data-v="${esc(g.xs.map(x => x.id).join('\n'))}">Mark all stolen</button></div>`;
-    }).join('');
-    return `${hd}<div class="rvn"><div class="rvn-ctl rvtop">${utabs}${kinds}</div>${rows ? `<section class="card slist"><div class="shd"><span>Site or company</span><span>New copies</span><span></span></div>${rows}</section>` : '<p class="muted">Nothing waiting for you.</p>'}</div>`;
-  }
-  // 4.60: the copy on screen stays on screen until you answer it, skip it or switch. New copies
-  // that sort ahead of it wait their turn, and a copy that a background check changed while you
-  // looked stays, with a note.
-  const held = state.rvHold ? FCD.copies.find(x => x.id === state.rvHold && rvKindOk(x, state.rvKind)) : null;
-  const heldOut = held && !Q.includes(held) && !USER_DONE.has(held.id) && !PEND.has(held.id) ? held : null;
-  if (!Q.length && !heldOut) return `${hd}<div class="rvn"><div class="rvn-ctl rvtop">${utabs}${kinds}</div>${htRv}<section class="card pad" style="text-align:center;padding:48px 22px;display:flex;flex-direction:column;align-items:center;gap:12px"><span class="tag ok" style="font-size:14px;padding:6px 14px">${ic('check', 16, 3)} All new copies reviewed</span><h2>Nothing left to review${state.rvKind === 'all' ? '' : ' in ' + (state.rvKind === 'web' ? 'Websites' : 'Social media')}</h2>${state.rvKind !== 'all' && kindN.all ? `<p class="muted" style="margin:0">${plural(kindN.all, 'new copy', 'new copies')} still waiting in ${state.rvKind === 'web' ? 'Social media' : 'Websites'}. <button class="btn sm" data-act="rvkind" data-v="all">Show all</button></p>` : ''}<div class="row" style="justify-content:center">${HIST.length ? `<button class="btn" data-act="undo">↶ Undo: ${esc(HIST[HIST.length - 1].label)}</button>` : ''}<a class="btn primary" href="#found">All copies</a></div></section></div>`;
-  state.qi = Math.min(state.qi, Q.length - 1);
-  const c = heldOut || (held && Q.includes(held) ? held : Q[0]);
-  if (live()) state.rvHold = c.id;
-  const p = FCD.photos.get(c.photo);
-  const o = FCD.ownerOf.get(c.site);
-  const id = p && p.hash ? await PP_EVIDENCE.matchId(p.hash, c.url) : '';
-  if (!live()) return '';
-  state.rvHold = c.id; state.rvCurrent = c.id;
-  const soc = isSoc(c), what = soc ? 'account' : 'site';
-  const ptag = (cls, label, w, h) => `<span class="ptag ${cls}">${label}${w ? `<em class="num">${w} × ${h}</em>` : ''}</span>`;
-  const zoom = `<button class="zoom" data-act="rvcompare" title="See them bigger, side by side" aria-label="See the pictures bigger">${RVI.zoom}</button>`;
-  const pics = state.cmpMode === 'swipe'
-    ? `<div class="rvn-pics one"><div class="pic"><div class="swipe" id="swipe" style="--cut:${state.cut}%"><img data-our="${esc(c.photo)}" src="${oursImg(p)}" alt="Your client's photo"><img class="top-img" src="${theirImg(c)}" alt="Their copy" referrerpolicy="no-referrer"><div class="handle"></div><span class="l1">Your client's</span><span class="l2">Their copy</span></div></div>
-      <input type="range" min="0" max="100" value="${state.cut}" id="cut" aria-label="Slide between your client's photo and their copy"></div>`
-    : `<div class="rvn-pics pair"><figure><div class="pic"><img data-our="${esc(c.photo)}" src="${oursImg(p)}" alt="Your client's photo">${ptag('o', "Your client's photo", p && p.w, p && p.h)}${zoom}</div></figure><figure><div class="pic"><img src="${theirImg(c)}" alt="Their copy" referrerpolicy="no-referrer">${ptag('t', 'Their copy', c.w, c.h)}${zoom}</div></figure></div>`;
-  // How far along you are: counted from the most copies this visit has seen waiting.
-  state.rvStart = Math.max(state.rvStart || 0, Q.length);
-  const at = state.rvStart - Q.length + 1;
-  const ctl = `<div class="rvn-ctl rvtop">${utabs}${kinds}
-    <div class="rvn-prog rvprog" aria-label="Review progress"><span><b class="num">${at.toLocaleString()} of ${state.rvStart.toLocaleString()}</b></span><div class="bar"><i style="width:${Math.max(2, (at - 1) / state.rvStart * 100)}%"></i></div>${c.skipped ? '<span class="faint">skipped before</span>' : ''}${heldOut ? `<span class="tag warn" title="A check that ran in the background changed this copy while you were looking at it. It stays here until you move on.">Now ${heldOut.status === 'new' ? 'hidden by a filter' : esc((STATUS[heldOut.status] || ['changed'])[0])}</span><button class="btn sm" data-act="rvnext">Next copy</button>` : ''}</div>
-    <span class="sp"></span>
-    ${''/* 2026-12-02 (Ben): one Undo, in the top bar (and the U key) */}
-    <div class="wseg vseg" role="radiogroup" aria-label="View">${[['side', 'Side by side', RVI.side], ['swipe', 'Swipe', RVI.swipe]].map(([k, l, i]) => `<button role="radio" aria-checked="${state.cmpMode === k}" class="${state.cmpMode === k ? 'on' : ''}" data-act="cmode" data-v="${k}">${i} ${l}</button>`).join('')}</div></div>`;
-  const rep = c.repeat ? `<div class="infobar">${RVI.rep}<b>${soc ? 'Known account' : 'Stolen before'}</b><span>You marked ${plural(c.repeat, 'copy', 'copies')} ${soc ? 'by' : 'on'} ${esc(c.repeatWho)} as Stolen, so its copies come first.</span></div>` : '';
-  const ans = `<div class="rvn-ans" role="group" aria-label="Your answer">
-      <button class="a-st${ppSugB(c, 'stolen')}" data-act="rverdict" data-v="stolen">${RVI.st}<span>Stolen</span><span class="kb">Y</span></button>
-      <button class="a-li${ppSugB(c, 'licensed')}" data-act="rverdict" data-v="licensed" title="OK for ${esc(c.clientName || 'this client')} only">${RVI.li}<span>Licensed</span><span class="kb">L</span></button>
-      <button class="${ppSugB(c, 'removed').trim()}" data-act="rverdict" data-v="removed" title="Not wanted: hide it">${RVI.rm}<span>Remove</span><span class="kb">N</span></button>
-      <button class="a-cl" data-act="rverdict" data-v="later" title="Not sure yet: move it to Check later in All copies">${RVI.cl}<span>Check later</span><span class="kb">C</span></button>
-      <button data-act="rverdict" data-v="skip" title="Show it again at the end of this list">${RVI.sk}<span>Skip</span><span class="kb">→</span></button>
-    </div>${typeof ppSugFoot === 'function' ? ppSugFoot(c) : ''}`;
-  const cmd = `<div class="rvn-cmd"><button class="btn c1" data-act="rvcompare">${ic('layers', 18)} Compare</button><button class="btn c2" data-act="evidence" data-v="${esc(c.id)}">${ic('doc', 18)} Evidence report</button><button class="btn c3" data-act="rvcapture">${ic('capture', 18)} Capture</button>
-      ${soc && !c.acct ? `<a class="btn" href="#found?open=${encodeURIComponent(c.id)}">${ic('who', 18)} Set the account</a>` : ''}<span class="sp"></span>
-      <details class="rvok"${soc && !c.acct ? ' hidden' : ''}><summary class="btn c4">${ic('check', 18)} Approve ${what} ${RVI.dn}</summary><div class="tmenu">${c.clientName ? `<button data-act="rvapprove" data-v="client"><b>For ${esc(c.clientName)} only</b><span>${esc(FC.baseOf(c.site))} may use this client's photos</span></button>` : ''}<button data-act="rvapprove" data-v="all"><b>For every client</b><span>${esc(FC.baseOf(c.site))} may use any photo</span></button></div></details>
-      <details class="rvok"><summary class="btn c5">${ic('ban', 18)} Hide ${what} ${RVI.dn}</summary><div class="tmenu">${hideChoices(c).map(([v, l, d]) => `<button data-act="rvhide" data-v="${esc(v)}"><b>${esc(l)}</b><span>${esc(d)}</span></button>`).join('')}</div></details>
-      ${stopBtn(c) ? `<details class="rvok rvdots"><summary class="btn icn" title="More" aria-label="More choices">${ic('dots', 18)}</summary><div class="tmenu right">${stopBtn(c).replace('class="btn"', 'class="mrow"')}</div></details>` : ''}</div>`;
-  // The side card: who, how well it matches, whose photo, the links, then Their page / About this copy.
-  const badge = soc ? `<span class="sbadge plat" style="--pc:${platOf(c).color}">${esc(platOf(c).short)}</span>` : `<span class="sbadge" style="--h:${hue(c.site)}" aria-hidden="true">${esc(ini(c.site))}</span>`;
-  const who = soc
-    ? `<div class="sn"><h2>${c.acct ? acctHtml(c.acct) : '<span style="color:var(--warn)">Account not found yet</span>'}</h2><span class="hdl">${esc(postWord(c))} · found ${shortDate(c.firstSeen).replace(/^(Today|Yesterday)/, m => m.toLowerCase())}</span></div>`
-    : `<div class="sn"><h2>${siteShown(c.site)}</h2><span class="hdl">${esc(FC.USE[c.use][0])} · found ${shortDate(c.firstSeen).replace(/^(Today|Yesterday)/, m => m.toLowerCase())}</span></div>`;
-  const tags = knownTag(c) + xGoneTag(c) + spamTag(c) + repeatTag(c) + flagWords(c) + rmTag(c);
-  const hasPct = c.pct >= 0 && c.pct != null;
-  const match = `<div class="mbox ${c.match === 'same' ? 'same' : 'maybe'}">${hasPct ? `<div class="mn"><b class="num">${c.pct}%</b><span>lines up</span></div><div class="mbar"><i style="width:${c.pct}%"></i></div>` : '<div class="mbar none"></div>'}<span class="mpill">${c.match === 'same' ? 'Same photo' : 'Maybe the same'}</span></div>`;
-  const chips = `<div class="cchips"><span class="cchip"><span class="cav" style="--h:${hue(c.clientName)}" aria-hidden="true">${esc(ini(String(c.clientName || '?').split(/\s+/).map(w => w[0]).join('')))}</span>${esc(c.clientName || 'Client unknown')}</span><span class="cchip plain">${RVI.pic} ${esc(c.photoName)}</span></div>`;
-  const short = u => esc(String(u || '').replace(/^https?:\/\/(www\.)?/, ''));
-  const link = (icon, label, u) => /^https?:/i.test(u || '') ? `<div class="ul"><span class="ulab">${icon} ${label}</span><a class="curl" href="${safeUrl(u)}" target="_blank" rel="noreferrer" title="Open in a new tab"><span>${short(u)}</span>${ic('ext', 14)}</a><button class="ib" data-act="copytext" data-v="${esc(u)}" title="Copy this address" aria-label="Copy the ${label.toLowerCase()} address">${RVI.copy}</button></div>` : '';
-  const links = `<div class="ulinks">${link(RVI.page, soc ? 'Post' : 'Page', (c.rp && c.rp.post) || c.url)}${link(RVI.pic, 'Picture', (picLink(c) || {}).url || c.img)}</div>`;
-  const row = (icon, k, v) => `<div class="fr"><span class="fi" aria-hidden="true">${icon}</span><span class="fk">${k}</span><span class="fv">${v}</span></div>`;
-  const about = state.rvSide === 'about';
-  const facts = `<div class="rfacts">${soc && c.acct ? row(RVI.user, 'Account', acctHtml(c.acct)) : ''}${row(RVI.search, 'Found by', esc(byName(c.by) || 'a search') + ' · ' + shortDate(c.firstSeen))}${row(RVI.eye, 'Seen', c.times > 1 ? c.times + ' times, last ' + shortDate(c.lastSeen) : 'Once')}${row(RVI.shield, 'Site check', RISK[c.risk.level][0] + (c.risk.why.length ? ' · ' + esc(c.risk.why.join(', ')) : ''))}${soc ? '' : row(RVI.globe, 'Country', c.country ? esc(c.country) : 'Not known')}${id ? row(ic('capture', 17), 'Match ID', `<span class="mono">${id}</span>`) : ''}${o && o.real ? row(RVI.user, 'Company', esc(o.name) + (o.sites.length > 1 ? `<span class="fsub">${Q.filter(x => o.sites.includes(x.site)).length} new copies on their sites. Use "By site and company" to mark them all at once.</span>` : '')) : ''}</div>`;
-  const side = `<aside class="card rvn-side" aria-label="About this copy"><div class="sin">
-      <div class="rvn-site rvsite">${badge}<div class="sm">${who}${tags ? `<div class="stags">${tags}</div>` : ''}</div></div>
-      ${match}${chips}${links}
-      <div class="stabs" role="tablist"><button role="tab" aria-selected="${!about}" class="${about ? '' : 'on'}" data-act="rvside" data-v="page">${soc ? 'The post' : 'Their page'}</button><button role="tab" aria-selected="${about}" class="${about ? 'on' : ''}" data-act="rvside" data-v="about">About this copy</button></div>
-      <div class="tpane${about ? ' det' : ''}">${about ? facts : (soc ? postCard(c) : pageBoxHtml(c))}</div>
-    </div></aside>`;
-  return `${hd}<div class="rvn">${ctl}${htRv}<div class="rvn-body split rv"><section class="card rvn-main review-cap" aria-label="Your client's photo and their copy">${pics}${rep}${ans}${cmd}</section>${side}</div></div>`;
-};
-V.review.guard = V.found.guard;
-// 2026-12-02 (Ben, pick 1): One at a time keeps the parts that did not change (title line, buttons,
-// side card pieces) when the next copy comes up, so only the pictures and details swap.
-V.review.morph = '.rvn, .rvn-body, section.rvn-main, aside.rvn-side, .sin';
-V.review.after = () => {
-  // A redraw you clicked for closes the Approve / Hide / More menus (kept pieces would keep them open).
-  if (!(state.draw || {}).auto) document.querySelectorAll('#view details.rvok[open]').forEach(d => { d.open = false; });
-  loadOurs();
-  const cut = document.getElementById('cut');
-  if (cut) cut.oninput = () => ppSlideSet(document.getElementById('swipe'), +cut.value);
-  ppPagePic();
-  socQueue(); infoQueue();
-};
+// 2026-12-23 (Ben): One at a time is gone. The copy window does its job: its old address opens the
+// window on the first new copy, and answering there brings up the next one.
+V.review = async () => { setTimeout(() => location.replace('#found?start=1'), 0); return ''; };
 Object.assign(ACTS, {
-  rvtab: v => { state.rvTab = v; render(true); },
-  mgpick: v => { const p = state.mgPick = state.mgPick || new Set(); if (p.has(v)) p.delete(v); else p.add(v); render(true); },
-  mgskip: () => { const ids = [...document.querySelectorAll('.mgc')].map(b => b.dataset.v); state.mgPick = new Set(); if (ids.length) answerQuick(ids, 'skip', plural(ids.length, 'Maybe') + ' skipped'); render(true); },
-  mgdone: async () => {
-    const ids = [...document.querySelectorAll('.mgc')].map(b => b.dataset.v), keep = ids.filter(id => (state.mgPick || new Set()).has(id)), rm = ids.filter(id => !keep.includes(id));
-    state.mgPick = new Set();
-    if (keep.length) {
-      // They are copies: "Same photo", still New, so they get Stolen or Licensed next.
-      const was = new Map();
-      const cs = (await Promise.all(keep.map(id => FC.DB.get('copies', id)))).filter(Boolean);
-      for (const c of cs) { was.set(c.id, c.match); c.match = 'same'; c.byHand = 'pile'; const m = FCD && FCD.copies.find(x => x.id === c.id); if (m) m.match = 'same'; }
-      await FC.DB.putMany('copies', cs); FC.touch('copies');
-      HIST.push({ label: plural(keep.length, 'copy', 'copies') + ' marked Same photo', undo: async () => { const back = (await Promise.all(keep.map(id => FC.DB.get('copies', id)))).filter(Boolean); for (const c of back) { c.match = was.get(c.id) || 'maybe'; delete c.byHand; } await FC.DB.putMany('copies', back); FC.touch('copies'); } });
-    }
-    if (typeof PP_STATS !== 'undefined') { PP_STATS.add('pile.page'); PP_STATS.add('pile.copy', keep.length); PP_STATS.add('pile.removed', rm.length); }
-    if (rm.length) answerQuick(rm, 'removed', plural(rm.length, 'Maybe') + ' removed from the pile');
-    toastUndo((keep.length ? plural(keep.length, 'copy', 'copies') + ' kept as Same photo. ' : '') + (rm.length ? plural(rm.length, 'Maybe') + ' removed.' : ''));
-    render(true);
-  },
-  rvside: v => { state.rvSide = v === 'about' ? 'about' : 'page'; render(true); },
-  rvkind: v => { setRvKind(v); state.rvHold = ''; render(true); },
-  rvnext: () => { state.rvHold = ''; render(true); },
-  cmode: v => { state.cmpMode = v; render(true); },
-  rverdict: async v => {
-    const c = FCD && FCD.copies.find(x => x.id === state.rvCurrent);
-    if (!c || answering) return;
-    answering = true;
-    let saved;
-    try {
-      if (v === 'stolen') { v = await ruleGate(c); if (!v) return; if (v === 'stolen' && typeof stolenAsk === 'function' && !(await stolenAsk(c))) return; }
-      // 4.97: the next copy shows now; the answer is saved behind (Undo is ready at once).
-      saved = answerQuick([c.id], v, c.site + ' ' + VERB[v]);
-      if (state.rvHold === c.id) state.rvHold = '';
-      toastUndo(c.site + ' ' + VERB[v] + '.');
-      await render(true);
-    } finally { answering = false; }
-    await saved;
-  },
-  rvall: async v => {
-    const ids = v.split('\n').filter(Boolean);
-    const saved = answerQuick(ids, 'stolen', plural(ids.length, 'copy', 'copies') + ' marked stolen');
-    state.rvHold = ''; toastUndo(plural(ids.length, 'copy', 'copies') + ' marked stolen.'); render(true); await saved;
-  },
   stopphoto: async v => { closeRowMenu(); await stopPhoto(v || state.open); },
-  rvcompare: () => { state.open = state.rvCurrent; return ACTS.compare(); },
-  // The same Capture and Approve site as the details panel, for the copy on screen here.
-  rvcapture: async () => { state.open = state.rvCurrent; try { await ACTS.capturecopy(); } finally { state.open = ''; } },
-  // 4.7: hide a site or account from One at a time; the next copy shows, Undo brings it back.
-  rvhide: async v => { await hideSite(v); state.rvHold = ''; await render(true); },
-  rvapprove: async v => { state.open = state.rvCurrent; try { await ACTS.approvesite(v); } finally { state.open = ''; } },
 });
 
-// Keyboard: answers in the details panel and on Review.
+// Keyboard: answers in the copy window, and the numbers of the Maybe pile.
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'pursueIn') { e.preventDefault(); ACTS.pursueadd(); return; }
   if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]')) return;
   if (document.querySelector('dialog[open]')) return;
   const r = route();
-  if ((e.key === 'z' || e.key === 'Z') && (e.ctrlKey || e.metaKey)) { if (HIST.length && ['found', 'review', 'owners'].includes(r)) { e.preventDefault(); undoLast(); } return; }
+  if ((e.key === 'z' || e.key === 'Z') && (e.ctrlKey || e.metaKey)) { if (HIST.length && ['found', 'owners'].includes(r)) { e.preventDefault(); undoLast(); } return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const map = { y: 'stolen', l: 'licensed', n: 'removed', Delete: 'removed', c: 'later', ArrowRight: 'skip' };
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   // 4.15: holding a key down gives ONE answer, not one copy after another.
   if (e.repeat && (map[k] || k === 'u')) { e.preventDefault(); return; }
-  if (k === 'u' && HIST.length && ['found', 'review'].includes(r)) { e.preventDefault(); undoLast(); return; }
+  if (k === 'u' && HIST.length && r === 'found') { e.preventDefault(); undoLast(); return; }
   if (r === 'found' && state.open) {
     if (k === 'Escape') { ACTS.closedrawer(); return; }
     const c = FCD && FCD.copies.find(x => x.id === state.open);
     if (map[k] && c && c.status !== 'removed' && !(map[k] === 'later' && c.status === 'later')) { e.preventDefault(); drawerVerdict(map[k]); }
     // Pixmole pick 4: Enter takes the suggested answer (never on a focused button or link).
     else if (k === 'Enter' && c && !(e.target.closest && e.target.closest('button,a,summary,label,[role=button]'))) { const s = ppSug(c); if (s) { e.preventDefault(); drawerVerdict(s.v); } }
-  } else if (r === 'review' && state.rvTab === 'review' && k === 'Enter' && !(e.target.closest && e.target.closest('button,a,summary,label,[role=button]'))) {
-    const c = FCD && FCD.copies.find(x => x.id === state.rvCurrent), s = c && ppSug(c);
-    if (s) { e.preventDefault(); ACTS.rverdict(s.v); }
-  } else if (r === 'review' && state.rvTab === 'grid' && /^[1-9]$/.test(k)) {
+  } else if (r === 'found' && pileOn() && /^[1-9]$/.test(k)) {
     const b = document.querySelectorAll('.mgc')[+k - 1];
     if (b) { e.preventDefault(); ACTS.mgpick(b.dataset.v); }
-  } else if (r === 'review' && state.rvTab === 'review') {
-    if (map[k]) { e.preventDefault(); ACTS.rverdict(map[k]); }
-    else if (k === 's') { state.cmpMode = state.cmpMode === 'side' ? 'swipe' : 'side'; render(true); }
   }
 });
 
@@ -2917,22 +2712,21 @@ document.addEventListener('input', e => {
   if (r) ppSlideSet(r.parentElement, Number(r.value));
 });
 // 2026-12-01 (Ben: the slider in the comparison was laggy and did not keep hold of the click).
-// Slide in the copy panel and Swipe in One at a time: press anywhere on the picture and drag. The
+// Slide in the copy window: press anywhere on the picture and drag. The
 // slider keeps hold of the mouse until the button comes up, even off the picture or the window,
 // moves once per screen frame, and background redraws wait until you let go (they used to rebuild
 // the slider under the mouse, which dropped the hold).
 function ppSlideSet(box, v) {
   if (!box || !Number.isFinite(v)) return;
   v = Math.max(0, Math.min(100, Math.round(v * 10) / 10));
-  const swipe = box.id === 'swipe';
-  if (swipe) state.cut = v; else state.slide = v;
+  state.slide = v;
   box.style.setProperty('--cut', v + '%');
-  const r = swipe ? document.getElementById('cut') : box.querySelector('input[type="range"]');
+  const r = box.querySelector('input[type="range"]');
   if (r && document.activeElement !== r) r.value = Math.round(v);
 }
 document.addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
-  const t = e.target.closest && e.target.closest('.dslide, #swipe, #cut');
+  const t = e.target.closest && e.target.closest('.dslide');
   if (!t) return;
   if (typeof ppHoldStart === 'function') ppHoldStart();
   let frame = 0, x = e.clientX, move = null;
@@ -2944,7 +2738,6 @@ document.addEventListener('pointerdown', e => {
     if (typeof ppHoldEnd === 'function') ppHoldEnd();
   };
   addEventListener('pointerup', done, true); addEventListener('pointercancel', done, true);
-  if (t.id === 'cut') return;     // the bar under Swipe is the browser's own slider: it holds the mouse itself
   e.preventDefault();             // no picture dragging, no text picking, and the hidden slider stays out of it
   try { t.setPointerCapture(e.pointerId); } catch (er) { /* the window still gets the moves */ }
   t.classList.add('sliding'); document.body.style.userSelect = 'none';

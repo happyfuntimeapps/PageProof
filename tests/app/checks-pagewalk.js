@@ -1,6 +1,6 @@
 // Page walk (picks 1, 3-10): Home client lines, menu headings, How it works folds, same frame for
 // frame pages, client page shared tags + no "All done null", Health list + menu number,
-// All copies Roomy / Compact, Keep searching Turn on button, One at a time zoom lens.
+// All copies Roomy / Compact, Keep searching Turn on button, the zoom lens.
 process.env.NP = process.env.NP || '300'; process.env.NC = process.env.NC || '30';
 const { start } = require('./h.js'); const { seed } = require('./seed.js');
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
@@ -66,19 +66,19 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(async () => { await FC.setKeep({ on: false }); });
 
   // 5 zoom lens
-  await go('review', 3500);
-  const at = await page.evaluate(() => { const p = document.querySelector('.rvn-pics.pair .pic img'); if (!p) return null; const r = p.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await go('found?start=1', 3500);
+  const at = await page.evaluate(() => { const p = document.querySelector('#drawer .pair > .frame > img'); if (!p) return null; const r = p.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
   if (at) {
     await page.mouse.move(at.x, at.y); await page.waitForTimeout(300);
-    const L = await page.evaluate(() => [...document.querySelectorAll('.rvn-pics.pair .loupe')].filter(l => !l.hidden).map(l => l.lastChild.textContent));
-    ok(L.length === 2 && L.every(x => x === '3×'), 'One at a time: a 3x lens on both pictures');
+    const L = await page.evaluate(() => [...document.querySelectorAll('#drawer .pair .loupe')].filter(l => !l.hidden).map(l => l.lastChild.textContent));
+    ok(L.length === 2 && L.every(x => x === '3×'), 'The copy window: a 3x lens on both pictures');
     await page.mouse.wheel(0, -100); await page.waitForTimeout(200);
     ok(await page.evaluate(() => PP_LOUPE.state.z === 4), 'Scrolling zooms more');
     await page.keyboard.down('z'); await page.mouse.move(5, 5); await page.waitForTimeout(200);
     ok(await page.evaluate(() => [...document.querySelectorAll('.loupe')].filter(l => !l.hidden).length === 2), 'Holding Z keeps the lens when you move away');
     await page.keyboard.up('z'); await page.mouse.move(6, 6); await page.waitForTimeout(200);
     ok(await page.evaluate(() => [...document.querySelectorAll('.loupe')].filter(l => !l.hidden).length === 0), 'Letting go hides it');
-  } else ok(false, 'One at a time shows two pictures');
+  } else ok(false, 'The copy window shows two pictures');
 
   // 8 same frame: the New search frame's cards line up with All copies
   await go('search', 3000);

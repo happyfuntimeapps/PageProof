@@ -14,7 +14,7 @@ const SIZES = [12, 13, 14, 16, 20, 28];
   await page.goto(url('app.html#help')); await page.waitForTimeout(800); await seed(page);
   const go = async r => { await page.goto(url('app.html#' + r)); await page.reload(); await page.waitForSelector('#view h1', { timeout: 30000 }); await page.addStyleTag({ content: '*{animation:none!important;transition:none!important}' }); await page.waitForTimeout(700); };
   const tops = {}, tall = new Set();
-  for (const r of ['home', 'found', 'review', 'keep', 'clients', 'library', 'weekly', 'tools', 'settings', 'health', 'files']) {
+  for (const r of ['home', 'found', 'keep', 'clients', 'library', 'weekly', 'tools', 'settings', 'health', 'files']) {
     await go(r); const x = await page.evaluate(() => { const h = document.querySelector('#view h1').getBoundingClientRect(); return { t: Math.round(h.top), b: [...document.querySelectorAll('#view .btn')].filter(e => e.offsetHeight && e.textContent.trim()).map(e => Math.round(e.offsetHeight)) }; });
     tops[r] = x.t; x.b.forEach(b => tall.add(b));
   }

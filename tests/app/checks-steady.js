@@ -1,6 +1,6 @@
-// 4.60 (Ben): Copies found and One at a time stay put while you look. New copies wait behind a
+// 4.60 (Ben): Copies found stays put while you look. New copies wait behind a
 // "N new copies came in" button, a background change never moves or removes a row under you,
-// and One at a time keeps the copy on screen until you answer it.
+// and the copy window keeps the copy on screen until you answer it.
 const { start } = require('./h.js');
 process.env.NP = 400; process.env.NC = 200;
 const { seed } = require('./seed.js');
@@ -60,22 +60,16 @@ const addTop = (page, n, tag) => page.evaluate(async ([n, tag]) => {
   await page.evaluate(() => ACTS.fset('fSort|newest')); await page.waitForTimeout(1000);
   ok(await page.evaluate(ids => ids.every(id => state.fz.ids.includes(id)), ids2) && !(await page.$('.holdbar')), 'Changing the sort shows them');
 
-  // One at a time keeps the copy on screen.
-  await page.goto(url('app.html#review')); await page.waitForTimeout(1500);
-  const cur = await page.evaluate(() => state.rvCurrent);
+  // The copy window keeps the copy on screen until you answer it.
+  await page.goto(url('app.html#found?start=1')); await page.waitForTimeout(1800);
+  const cur = await page.evaluate(() => state.open);
   const ids3 = await addTop(page, 2, 'xxtop');
   await page.evaluate(async ids => { for (const id of ids) { const c = await FC.DB.get('copies', id); c.repeat = 3; await FC.DB.put('copies', c); } }, ids3);
   await ping(page); await page.waitForTimeout(2600);
-  ok(await page.evaluate(() => state.rvCurrent) === cur, 'One at a time: a new copy that sorts first does not replace the one on screen');
-  await page.evaluate(() => { state.cmpMode = 'swipe'; return render(true); }); await page.waitForTimeout(600);
-  ok(await page.evaluate(() => state.rvCurrent) === cur, 'Switching the view keeps the same copy');
-  await page.evaluate(async id => { const c = await FC.DB.get('copies', id); c.status = 'removed'; await FC.DB.put('copies', c); }, cur);
-  await ping(page); await page.waitForTimeout(2600);
-  ok(await page.evaluate(() => state.rvCurrent) === cur && /Now Removed/.test(await page.textContent('.rvprog')), 'A copy a background check removed stays on screen with a note');
-  await page.click('[data-act="rvnext"]'); await page.waitForTimeout(1000);
-  const nx = await page.evaluate(() => state.rvCurrent);
-  ok(nx !== cur, 'Next copy moves on');
-  await page.locator('.rvn-ans [data-v="skip"]').click(); await page.waitForTimeout(1000);
-  ok(await page.evaluate(() => state.rvCurrent) !== nx, 'Skip moves on to another copy');
+  ok(cur && await page.evaluate(() => state.open) === cur, 'The copy window: a new copy that sorts first does not replace the one on screen');
+  await page.keyboard.press('s'); await page.waitForTimeout(600);
+  ok(await page.evaluate(() => state.open) === cur, 'Switching the view keeps the same copy');
+  await page.locator('#drawer .dfoot [data-v="skip"]').click(); await page.waitForTimeout(1000);
+  ok(await page.evaluate(() => state.open && state.open) !== cur, 'Skip moves on to another copy');
   await ctx.close(); console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);
 })();

@@ -59,7 +59,7 @@ function showLive(id) {
 // newest instead.
 let RENDER_N = 0, RENDER_P = null;
 // auto = a redraw nobody clicked for (Keep searching, a check finishing in the background). Copies
-// found and One at a time keep exactly what you are looking at then (4.60).
+// found keeps exactly what you are looking at then (4.60).
 // 2026-12-01 (Ben: the picture slider was laggy and let go of the mouse): while someone holds a
 // picture slider, background redraws wait. Redrawing threw the slider away mid-drag, so the mouse
 // button no longer held anything. The waiting redraw runs once, when the button comes up.
@@ -282,7 +282,7 @@ document.getElementById('side').addEventListener('pointerover', e => {
   a.dataset.warm = '1';   // once per menu drawing
   const to = a.getAttribute('href');
   try {
-    if ((to === '#found' || to === '#review') && typeof warmFC === 'function') warmFC();
+    if (to === '#found' && typeof warmFC === 'function') warmFC();
     else if ((to === '#keep' || to === '#clients') && FC.coverageSoft) FC.coverageSoft().catch(() => {});
   } catch (x) { /* only a head start */ }
 });
@@ -372,8 +372,8 @@ V.home = async () => {
   // Picks 5 and 6: one card for answering new copies (no copy counts, Ben), with the clients that have the most.
   const cl = (W.top || []).map(([n, v]) => { const st = (W.strongBy || {})[n] || 0; return `<tr><td><a href="#found?client=${encodeURIComponent(n)}">${esc(n)}</a></td><td class="num"><b>${Number(v).toLocaleString()}</b></td><td class="num">${st ? `<a class="hstr" href="#found?strong=1&amp;client=${encodeURIComponent(n)}">${st.toLocaleString()}</a>` : '–'}</td></tr>`; }).join('');
   const work = `<div class="hsec" id="homeWork"><div class="hch"><h2>Answer new copies</h2></div><section class="hcard hwork${W.nNew ? '' : ' none'}">${W.nNew ? `<div class="hwl"><div class="hwt">Copies waiting for your answer</div>
-      <p class="hwp">${W.strong ? 'Strong claims come first: the same photo on a site that was stolen from before, sells something or took the credit off.' : 'Answer them one at a time, newest clients first.'}</p>
-      <div class="hwb">${W.strong ? `<a class="btn${workMain ? ' primary' : ''}" href="#found?strong=1" id="homeStrong">Start with the strong claims</a><a class="btn ghost" href="#review">Answer all in order</a>` : `<a class="btn${workMain ? ' primary' : ''}" href="#review">Start</a>`}</div></div>
+      <p class="hwp">${W.strong ? 'Strong claims come first: the same photo on a site that was stolen from before, sells something or took the credit off.' : 'The first one opens in its window. Answer it and the next one comes up.'}</p>
+      <div class="hwb">${W.strong ? `<a class="btn${workMain ? ' primary' : ''}" href="#found?strong=1" id="homeStrong">Start with the strong claims</a><a class="btn ghost" href="#found?start=1">Answer all in order</a>` : `<a class="btn${workMain ? ' primary' : ''}" href="#found?start=1">Start</a>`}</div></div>
       ${cl || W.next ? `<div class="hwr">${W.next || ''}${cl ? `<div class="hwey">Clients with the most</div><table class="hwtbl"><thead><tr><th>Client</th><th class="num">New</th><th class="num">Strong</th></tr></thead><tbody>${cl}</tbody></table>${W.more ? `<a class="hwmore" href="#clients">+${W.more} more ${W.more === 1 ? 'client' : 'clients'}</a>` : ''}` : ''}</div>` : ''}`
     : `<div class="hquiet" id="allDone">${ic('check', 16, 3)}<span>All answered. New copies show up in Copies found as Keep searching finds them.</span></div>`}</section></div>`;
   // Pick 8: the daily routine, with a tick once a line is done.
@@ -577,7 +577,7 @@ async function homeFinds() {
   }
   if (nNew) jobs.push({ lvl: 'warn', icon: 'copies', id: 'jobNew', title: S.strong ? `${(nNew - S.strong).toLocaleString()} other new ${nNew - S.strong === 1 ? 'copy' : 'copies'} to answer` : `${nNew.toLocaleString()} new ${nNew === 1 ? 'copy' : 'copies'} to answer`,
     sub: homeChips([...top.slice(0, 4).map(([n, v]) => homeChip(n, v, '#found?client=' + encodeURIComponent(n))), ...(top.length > 4 ? [`<a class="hchip hmore" href="#clients">+${top.length - 4} more clients</a>`] : [])]),
-    btn: { href: '#review', label: 'Start', main: 1 } });
+    btn: { href: '#found?start=1', label: 'Start', main: 1 } });
   // 3. good news and updates
   const fin = (await FC.firstNotes()).filter(n => n.at > (store.fcFirstSeen || '') && Date.now() - Date.parse(n.at) < 14 * 86400000);
   if (fin.length) jobs.push({ lvl: 'info', id: 'firstDone', icon: 'check', title: fin.length === 1 ? esc(fin[0].name) + ': every photo searched at least once' : fin.length + ' clients now have every photo searched at least once',
