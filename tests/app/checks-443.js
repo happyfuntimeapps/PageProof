@@ -40,8 +40,8 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   // ---- 1 + 2 rule suggestions
   const sg = await page.evaluate(async () => (await FC_RULES.suggestions(Date.now())).map(s => s.kind + ':' + s.site));
   ok(sg.includes('own:harbortimes-example.com') && sg.includes('partner:regionalwire-example.com') && !sg.some(x => /^sweep/.test(x)), 'own site and partner are suggested, never a sweep (removed): ' + sg.join(', '));
-  const all = await page.evaluate(async () => { const s = await FC_RULES.suggestions(Date.now()); for (const x of s.filter(y => y.kind !== 'hide')) await FC_RULES.later(x); return (await FC_RULES.suggestions(Date.now())).map(x => x.kind + ':' + x.site); });
-  ok(all.includes('hide:stockpics-example.com') && !all.some(x => /^own|^partner|^sweep/.test(x)), '"Not now" puts a suggestion away for a week; 5 Removes on one site suggest hiding it: ' + all.join(', '));
+  const all = await page.evaluate(async () => { const s = await FC_RULES.suggestions(Date.now()); for (const x of s) await FC_RULES.later(x); return (await FC_RULES.suggestions(Date.now())).map(x => x.kind + ':' + x.site); });
+  ok(!all.length, '"Not now" puts a suggestion away for a week, and 5 Removes on one site never ask to hide it (Ben, 2026-12-23): ' + all.join(', '));
   const pa = await page.evaluate(async () => {
     await FC.meta.set('ruleAsked', {});
     const s = (await FC_RULES.suggestions(Date.now())).find(x => x.kind === 'partner');
@@ -75,6 +75,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   const go = await page.evaluate(async () => { const g = () => document.querySelector('[data-group^="pg:"]'), n = () => document.querySelectorAll('.crow:not(.grow)').length; const btn = () => g().querySelector('[data-act="gtoggle"]'), say = () => btn().getAttribute('aria-expanded') + ' ' + n(); const a = say(); btn().click(); await new Promise(r => setTimeout(r, 500)); const b = say(); btn().click(); await new Promise(r => setTimeout(r, 500)); return [a, b, n()]; });
   ok(/^true/.test(go[0]) && /^false/.test(go[1]) && +go[0].split(' ').pop() === +go[1].split(' ').pop() + 2 && go[2] === +go[0].split(' ').pop(), 'a "photos on this page" group starts open with its 2 copies showing, and folds on a click (' + go.join(' | ') + ')');
   ok(/Is harbortimes-example\.com Harbor Times's own site\?/.test(fd.text), 'the own site question shows above the list');
+  ok(!/You removed \d+ copies on/.test(fd.text), 'no "You removed N copies on this site. Hide this site?" question');
   await page.click('[data-group^="pg:"] [data-act="siteall"][data-v^="stolen"]'); await page.waitForTimeout(1500);
   const pg = await page.evaluate(async () => (await FC.allCopies()).filter(c => c.pk === 'citynews-example.com/parade').map(c => c.status));
   ok(pg.length === 2 && pg.every(s => s === 'stolen'), 'one answer covers every photo on that page');

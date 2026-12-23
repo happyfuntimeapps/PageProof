@@ -1,6 +1,16 @@
 {
- "latest": "4.174.2",
+ "latest": "4.174.3",
  "versions": [
+  {
+   "v": "4.174.3",
+   "day": "23 Dec 2026",
+   "items": [
+    [
+     "No more \"Hide this site?\" questions",
+     "All copies no longer asks to hide a site after you remove several copies on it. You can still hide any site yourself from a copy's Hide button or in Settings › Site lists."
+    ]
+   ]
+  },
   {
    "v": "4.174.2",
    "day": "23 Dec 2026",
@@ -460,16 +470,6 @@
     [
      "A pinned PageProof tab for everyone, with the copies waiting on it",
      "Everyone now gets a pinned PageProof Home tab at the far left: it is added when the browser starts and after every update if there isn't one already (never a second one), and finishing the first-time setup pins that tab. Its icon shows how many copies are waiting for an answer on a small blue number (big numbers shortened, like 1.3k), and hovering over the tab shows the exact number. The toolbar icon still has no number."
-    ]
-   ]
-  },
-  {
-   "v": "4.155.0",
-   "day": "17 Dec 2026",
-   "items": [
-    [
-     "Finds every company behind a site, and tags copies that name one",
-     "Find the company now keeps every company a site's Terms, Privacy, About and Contact pages name, with the sentence it came from, and says what each one is: likely owner, maybe the owner (a parent company), a ™ / ® brand mark, their lawyer, or a service company (hosting, web design / SEO, payments) that works for the site but doesn't own it. Service companies are greyed out and sorted last. The site's own Facebook Page transparency is now read by itself, and Instagram accounts you marked Stolen also get \"About this account\" read. Copies found shows a green \"Company: …\" tag on rows where a company is named, and a new \"Company named\" quick filter."
     ]
    ]
   }

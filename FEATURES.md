@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.174.2** (23 Dec 2026).
+Last updated: version **4.174.3** (23 Dec 2026).
 
 ---
 
@@ -246,7 +246,7 @@ Last updated: version **4.174.2** (23 Dec 2026).
 - **Team lists:** hidden and approved sites shared through one PageProof Team folder, showing who added each one, with a flag when the team disagrees. (4.18)
 - **No double answers** from a held-down key, and a "too fast?" check. (4.15)
 - **Picture link and TikTok slides.** The copy panel shows the address of their picture itself (Copy link, Open), and the Evidence report lists it. TikTok slideshows are checked slide by slide ("Slide 3 of 4"). (4.33)
-- **Rule suggestions.** 5 Removes on one site this month suggest hiding it; 3 Licensed for one client suggest approving it for that client; a site named like the client asks if it is their own site. Undo, Not now and Never ask. (4.43)
+- **Rule suggestions.** 3 Licensed for one client suggest approving it for that client; a site named like the client asks if it is their own site. Undo, Not now and Never ask. (4.43)
 - **One row per page.** Several of your photos on one page show as one row ("3 of your photos on this page") with one answer for all, or Answer one by one. (4.43)
 - **Same story on many sites.** The same headline on 3 or more sites within 3 days shows as one row (often a news feed the client licenses). (4.43)
 - **Weak Maybes put themselves away.** A Maybe under 50% nobody answered in 30 days moves to Removed ("Weak Maybe, never answered"); not on sites with a Stolen copy; not learned as your answer. (4.43)
@@ -880,3 +880,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.174 | 23 Dec | Copy window fills the screen, photos much bigger, cut off part no longer shown |
 | 4.174.1 | 23 Dec | Fix: Stability check: searches restart by themselves, no list change is lost, honest backup light |
 | 4.174.2 | 23 Dec | Fix: Tabs stay quick while Keep searching runs |
+| 4.174.3 | 23 Dec | Fix: "You removed N copies, hide this site?" questions removed |

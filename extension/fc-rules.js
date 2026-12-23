@@ -1,7 +1,8 @@
 // 4.43 Copies found helpers (mechanics review, the chosen picks from batch 2). Loaded after fc-store.js.
-//  1. Rule suggestions from your answers: 5+ copies removed on one site this month (none Stolen)
-//     -> "Hide this site?"; 3+ copies of one client marked Licensed on one site -> "Approve it for
-//     this client?". Each can be undone, put off for a week, or never asked again.
+//  1. Rule suggestions from your answers: 3+ copies of one client marked Licensed on one site ->
+//     "Approve it for this client?". Can be undone, put off for a week, or never asked again.
+//     ("You removed N copies on this site. Hide this site?" was REMOVED 2026-12-23: Ben, "Stop
+//     asking these". Don't re-add it. Hiding a site by hand is unchanged.)
 //  2. Each client's own site: a site whose name carries the client's name -> "Is it their own
 //     site?" (asked once). Yes = approved for that client, so its copies are Licensed by themselves.
 //  4. Weak Maybes put themselves away: a Maybe under 50% nobody answered in 30 days moves to Removed
@@ -13,7 +14,6 @@ const FC_RULES = (() => {
   const DAY = 864e5;
   const squash = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
   const siteName = base => squash(String(base || '').replace(/\.(co|com|org|net|gov|ac)?\.?[a-z]{2,}$/i, '').replace(/^www\./, ''));
-  const hidden = (site, url) => { try { return typeof RS_LISTS !== 'undefined' && RS_LISTS.isHidden(site, url || ''); } catch (e) { return false; } };
 
   // ---------------------------------------------------------------- 1 + 2 rule suggestions
   async function asked() { return (await FC.meta.get('ruleAsked')) || {}; }
@@ -24,21 +24,18 @@ const FC_RULES = (() => {
     const clients = new Map((await FC.DB.all('clients')).map(c => [c.name, c]));
     const a = await asked();
     const open = k => !(a[k] === true || (typeof a[k] === 'number' && a[k] > now));
-    const since = now - 30 * DAY, sites = new Map();
+    const sites = new Map();
     for (const c of all) {
       const base = FC.baseOf(c.site);
       let e = sites.get(base);
-      if (!e) sites.set(base, e = { base, removed: 0, stolen: 0, lic: {}, fresh: [], social: false });
+      if (!e) sites.set(base, e = { base, lic: {}, fresh: [], social: false });
       if (c.use === 'social' || (typeof RS_LISTS !== 'undefined' && RS_LISTS.wholeSocial && RS_LISTS.wholeSocial(base))) e.social = true;
-      if (c.status === 'stolen') e.stolen++;
-      else if (c.status === 'removed' && !c.removedBy && Date.parse(c.answered || 0) > since) e.removed++;
-      else if (c.status === 'licensed' && !c.auto && c.client) e.lic[c.client] = (e.lic[c.client] || 0) + 1;
+      if (c.status === 'licensed' && !c.auto && c.client) e.lic[c.client] = (e.lic[c.client] || 0) + 1;
       else if (c.status === 'new') e.fresh.push(c);
     }
     const out = [];
     for (const e of sites.values()) {
-      if (e.social) continue;                 // a whole social site can't be hidden or approved
-      if (e.removed >= 5 && !e.stolen && !hidden(e.base) && open('hide|' + e.base)) out.push({ kind: 'hide', key: 'hide|' + e.base, site: e.base, n: e.removed, fresh: e.fresh.length });
+      if (e.social) continue;                 // a whole social site can't be approved
       for (const [cl, n] of Object.entries(e.lic)) {
         const c = clients.get(cl);
         if (n >= 3 && c && !(c.licensed || []).includes(e.base) && open('partner|' + cl + '|' + e.base)) out.push({ kind: 'partner', key: 'partner|' + cl + '|' + e.base, site: e.base, client: cl, n, fresh: e.fresh.filter(x => x.client === cl).length });
@@ -51,26 +48,23 @@ const FC_RULES = (() => {
         if ((sn.includes(nm) || nm.includes(sn)) && open('own|' + cl + '|' + e.base)) out.push({ kind: 'own', key: 'own|' + cl + '|' + e.base, site: e.base, client: cl, n: e.fresh.filter(x => x.client === cl).length });
       }
     }
-    const rank = { own: 0, partner: 1, hide: 3 };
+    const rank = { own: 0, partner: 1 };
     return out.sort((x, y) => rank[x.kind] - rank[y.kind] || y.n - x.n).slice(0, 3);
   }
   // Yes to a suggestion. Returns an undo.
   async function accept(s) {
     await setAsked(s.key, true);
     if (typeof PP_STATS !== 'undefined') PP_STATS.add('rules.yes.' + s.kind);
-    if (s.kind === 'partner' || s.kind === 'own') {
-      await FC.licenseSite(s.client, s.site, true);
-      if (s.kind === 'own') { const o = (await FC.meta.get('ownSites')) || {}; o[s.client] = [...new Set([...(o[s.client] || []), s.site])]; await FC.meta.set('ownSites', o); }
-      const ids = (await FC.allCopies()).filter(c => c.status === 'new' && c.client === s.client && FC.baseOf(c.site) === s.site).map(c => c.id);
-      const undoAns = ids.length ? await FC.answer(ids, 'licensed', { auto: s.kind === 'own' ? 'The client\'s own site' : 'Approved site for this client' }) : null;
-      return async () => {
-        await FC.licenseSite(s.client, s.site, false);
-        if (undoAns) await undoAns();
-        if (s.kind === 'own') { const o = (await FC.meta.get('ownSites')) || {}; o[s.client] = (o[s.client] || []).filter(x => x !== s.site); await FC.meta.set('ownSites', o); }
-        await setAsked(s.key, undefined);
-      };
-    }
-    return async () => { await setAsked(s.key, undefined); };    // hide: the page hides the site (and undoes it)
+    await FC.licenseSite(s.client, s.site, true);
+    if (s.kind === 'own') { const o = (await FC.meta.get('ownSites')) || {}; o[s.client] = [...new Set([...(o[s.client] || []), s.site])]; await FC.meta.set('ownSites', o); }
+    const ids = (await FC.allCopies()).filter(c => c.status === 'new' && c.client === s.client && FC.baseOf(c.site) === s.site).map(c => c.id);
+    const undoAns = ids.length ? await FC.answer(ids, 'licensed', { auto: s.kind === 'own' ? 'The client\'s own site' : 'Approved site for this client' }) : null;
+    return async () => {
+      await FC.licenseSite(s.client, s.site, false);
+      if (undoAns) await undoAns();
+      if (s.kind === 'own') { const o = (await FC.meta.get('ownSites')) || {}; o[s.client] = (o[s.client] || []).filter(x => x !== s.site); await FC.meta.set('ownSites', o); }
+      await setAsked(s.key, undefined);
+    };
   }
   async function later(s) { await setAsked(s.key, Date.now() + 7 * DAY); if (typeof PP_STATS !== 'undefined') PP_STATS.add('rules.later.' + s.kind); }
   async function never(s) { await setAsked(s.key, true); if (typeof PP_STATS !== 'undefined') PP_STATS.add('rules.never.' + s.kind); }
