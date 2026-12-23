@@ -288,7 +288,7 @@ Last updated: version **4.173.0** (23 Dec 2026).
 - **Stolen without steps.** Stolen moves on to the next copy; a Stolen copy has Portal lines and Mark sent to legal, nothing forced. (4.115)
 - **Calmer copy panel.** 2 tabs, the yellow box only for real problems, one Undo, small links in one line. (4.115)
 - **Fewer buttons.** Doubled ways in, empty filters and explaining buttons removed across every page. (4.116)
-- **Edge cut off.** A copy that leaves out an edge of your client's photo gets a tag, and the panel shows the strip they cut off (names and watermarks often sit there). (4.117)
+- **Edge cut off.** A copy that leaves out an edge of your client's photo gets a tag in the list (names and watermarks often sit there). (4.117)
 - **Posted before your client took it.** Their post or upload date before the photo's camera date shows a red warning, and Stolen asks "Are you sure?" first. (4.117)
 - **N more on this site.** After you answer a copy, a bar points out the other new copies on that site (or from that account) for the same client, with Look at them. It never answers them for you: each copy is judged on its own. (4.117)
 - **Uploaded date.** The month in their picture's address (like /uploads/2025/03/) and their server's file date show as an Uploaded row and in the Evidence report. (4.117)

@@ -1405,7 +1405,5 @@ tr.rowlink td.chev{color:var(--faint);font-size:20px;text-align:center} tr.rowli
 .clfoot{display:flex;gap:8px;flex-wrap:wrap}
 .clfoot .btn.primary{flex:1 1 220px;justify-content:center}
 /* Next round (2026-12-03): Edge cut off strip (pick 3), N more on this site bar (pick 5) */
-.nx-cut{display:flex;flex-direction:column;gap:6px;margin-top:10px;font-size:13px}
-.nx-strip{background-color:var(--surface-2,#f1f5f9);background-repeat:no-repeat;border:2px solid var(--bad,#E11D48);border-radius:8px;box-sizing:border-box}
 .nx-more{bottom:110px}
 .nx-more .btn{flex-shrink:0}
