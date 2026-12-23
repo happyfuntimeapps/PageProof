@@ -27,8 +27,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // 4 Roomy / Compact
   const h1 = await page.evaluate(() => { const r = document.querySelector('.cbody .crow:not(.calmhdr)'); return r ? r.getBoundingClientRect().height : 0; });
   await page.click('[data-dd="view"] summary'); await page.click('[data-dd="view"] [data-act="fdense"][data-v="1"]'); await page.waitForTimeout(1200);   // Roomy / Compact live in the View window (Columns before)
-  const d = await page.evaluate(async () => { const r = document.querySelector('.cbody .crow:not(.calmhdr)'); return { h: r ? r.getBoundingClientRect().height : 0, dense: !!document.querySelector('.cbody.dense'), name: !!document.querySelector('.cbody.dense .dline .dname'), why: document.querySelectorAll('.cbody.dense .mwhy').length, saved: (await chrome.storage.local.get('fcDense')).fcDense }; });
-  ok(d.dense && d.name && d.why === 0 && d.saved === true && d.h < h1, `Compact: smaller rows (${Math.round(h1)} -> ${Math.round(d.h)} px), file name on the link line, no Why Maybe line, remembered`);
+  const d = await page.evaluate(async () => { const r = document.querySelector('.cbody .crow:not(.calmhdr)'); return { h: r ? r.getBoundingClientRect().height : 0, dense: !!document.querySelector('.cbody.dense'), name: (e => !!e && getComputedStyle(e).display !== 'none' && !!e.textContent.trim())(document.querySelector('.cbody.dense .srows .fl .dname')), why: document.querySelectorAll('.cbody.dense .mwhy').length, saved: (await chrome.storage.local.get('fcDense')).fcDense }; });
+  ok(d.dense && d.name && d.why === 0 && d.saved === true && d.h < h1, `Compact: smaller rows (${Math.round(h1)} -> ${Math.round(d.h)} px), file name beside the address, no Why Maybe line, remembered`);
   await go('found', 2500);
   ok(await page.locator('.cbody.dense').count() === 1, 'Compact stays after reopening');
   await page.click('[data-dd="view"] summary'); await page.click('[data-dd="view"] [data-act="fdense"][data-v="0"]'); await page.waitForTimeout(1000);   // Roomy / Compact live in the View window (Columns before)

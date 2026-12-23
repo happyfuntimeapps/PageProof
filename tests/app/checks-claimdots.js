@@ -28,8 +28,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // All copies review pick 5 (2026-12-03): the line only shows when at least one fact is known.
   const rows = await page.evaluate(() => [...document.querySelectorAll('.crow:not(.calmhdr)')].map(r => { const e = r.querySelector('.cstr'); const c = FCD.copies.find(x => x.id === r.dataset.v); return { has: !!e, why: c && c.claim ? c.claim.why.length : -1, dots: e ? e.querySelectorAll('.cdots i.on').length : 0, t: e ? e.textContent : '' }; }));
   ok(rows.length > 3 && rows.every(x => x.why < 0 || (x.has === x.why > 0)) && rows.filter(x => x.has).every(x => x.dots >= 1 && x.dots <= 5 && /claim/.test(x.t)), 'Rows show the claim dots only when a fact is known (' + rows.length + ' rows, ' + rows.filter(x => x.has).length + ' with dots)');
-  const sortName = await page.evaluate(() => [...document.querySelectorAll('summary.ddb')].map(s => s.textContent).join('|'));
-  ok(/Best claims first/.test(sortName), 'The sort is called Best claims first');
+  const sortName = await page.evaluate(() => [...document.querySelectorAll('.vwin [data-v^="fSort|"]')].map(s => s.textContent).join('|'));
+  ok(/Best claims first/.test(sortName), 'View has the sort Best claims first');
   const order = await page.evaluate(() => { state.fSort = 'act'; const cs = FCD.copies.filter(c => c.status === 'new'); return cs.length; });
   ok(order > 0, 'Sorting by it works');
   await ctx.close();

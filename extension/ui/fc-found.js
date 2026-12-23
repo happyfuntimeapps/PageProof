@@ -1432,7 +1432,7 @@ function copyRow(c, under = {}) {
     <div class="cpair" data-hover="${esc(c.id)}">${under.photo ? '' : `<img class="ours" src="${oursImg(p)}" alt="" loading="lazy">`}<img class="thumb" src="${theirImg(c)}" alt="" loading="lazy" referrerpolicy="no-referrer"></div>
     <div class="cinfo">
       ${inBox ? `${socBox ? socLine(c, true) : line1(under.page ? `<span class="pname" title="Your photo">${esc(c.photoName)}</span>` : ttl ? `<span class="ttl" title="${esc(ttl)}">${esc(ttl)}</span>` : link)}
-      <div class="fl">${ttl || socBox ? link : ''}${altn}${l3}</div>` : `${isSoc(c) ? socLine(c) : line1(`<b>${siteShown(c.site)}</b>`)}
+      <div class="fl">${state.fDense && !socBox && !under.photo && !under.page ? `<span class="dline">${ttl ? link : ''}<span class="dname" title="Your photo">${esc(c.photoName)}</span></span>` : ttl || socBox ? link : ''}${altn}${l3}</div>` : `${isSoc(c) ? socLine(c) : line1(`<b>${siteShown(c.site)}</b>`)}
       ${state.fDense ? `<span class="dline">${link}${under.photo ? '' : `<span class="dname" title="Your photo">${esc(c.photoName)}</span>`}</span>` : link}${altn}
       ${state.fLarge && c.title ? `<div class="ltitle" title="${esc(c.title)}">${esc(c.title)}</div>` : ''}${l3}`}
       ${signs ? `<div class="l4s">${signs}</div>` : ''}

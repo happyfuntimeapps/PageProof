@@ -8,8 +8,10 @@
 // ---------------------------------------------------------------- the usual order
 // Which box a copy belongs to: the site without its sub-site (news.site.com is site.com), or the
 // account that posted it. A post with no account yet stands alone.
-const bxKey = c => isSoc(c) ? (c.acct ? c.acct.handle + ' on ' + platOf(c).name : c.id) : FC.baseOf(c.site);
-const bxSort = c => (isSoc(c) ? (c.acct ? c.acct.handle.replace(/^@/, '') : '~') : FC.baseOf(c.site)).toLowerCase();
+// On a free or shared host (blogspot.com, beget.tech) every sub-site is somebody else's, so each has its own box.
+const bxSite = site => { const s = String(site || '').toLowerCase().replace(/^www\d?\./, ''); return typeof PP_POP !== 'undefined' && (PP_POP.platform(s) || PP_POP.sharedHost(s)) ? s : FC.baseOf(site); };
+const bxKey = c => isSoc(c) ? (c.acct ? c.acct.handle + ' on ' + platOf(c).name : c.id) : bxSite(c.site);
+const bxSort = c => (isSoc(c) ? (c.acct ? c.acct.handle.replace(/^@/, '') : '~') : bxSite(c.site)).toLowerCase();
 // 80% is where Lines up says "almost always the same photo", so a sure copy from there on is a best match.
 const BX_BEST = 80;
 // low = copies whose company is not worth pursuing: they stay at the bottom of their client.

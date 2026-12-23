@@ -204,6 +204,13 @@ html .fl .curl,html .fl .curl span{font-size:14px}
 /* the words of the row's signs: two lines at most, all of it when you point at them */
 .boxed .crow .l4s{max-width:100%;overflow:hidden}
 
+/* Compact: the signs stand after the headline, not on a line of their own */
+@container pg (max-width:1799px){
+  .cbody.dense .boxed .crow:not(.grow)>.cinfo>.l1{display:flex;flex-wrap:nowrap;align-items:center;gap:10px}
+  .cbody.dense .boxed .crow:not(.grow) .l1n{flex:0 1 auto}
+  .cbody.dense .boxed .crow:not(.grow) .l1t{flex:none;display:flex;flex-wrap:nowrap;max-width:60%;overflow:hidden}
+}
+
 @container pg (min-width:1450px){
   /* one line per copy: headline, address, signs, your photo's name */
   html .cbody.oneline .boxed .crow:not(.grow)>.cinfo{grid-template-columns:minmax(0,6fr) minmax(0,5fr) minmax(0,4fr)}
