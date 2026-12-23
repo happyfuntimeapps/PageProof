@@ -116,16 +116,6 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(h1.open && h1.site !== h0, 'Hide site in the panel opens the next copy (' + h0 + ' -> ' + h1.site + ')');
   await page.evaluate(() => undoLast()); await page.waitForTimeout(1200);
   ok(await page.evaluate(id => state.open === id, ids.nodate), 'Undo shows the site again and reopens its copy');
-  // One at a time: Hide site, then the next copy; Undo brings it back
-  await go('review'); await page.waitForTimeout(800);
-  const r0 = await page.evaluate(() => { const c = FCD.copies.find(x => x.id === state.rvCurrent); return { id: state.rvCurrent, site: c && c.site, n: document.querySelectorAll('[data-act="rvhide"]').length }; });
-  ok(r0.n >= 1, 'One at a time has Hide site choices (' + r0.n + ')');
-  await page.evaluate(() => { document.querySelectorAll('details.rvok')[1].open = true; });
-  await page.click('[data-act="rvhide"] >> nth=-1'); await page.waitForTimeout(1200);
-  const r1 = await page.evaluate(() => { const c = FCD.copies.find(x => x.id === state.rvCurrent); return { id: state.rvCurrent, site: c && c.site }; });
-  ok(r1.id && r1.id !== r0.id && r1.site !== r0.site, 'Hiding the site moves to the next copy (' + r0.site + ' -> ' + r1.site + ')');
-  await page.keyboard.press('u'); await page.waitForTimeout(1200);
-  ok(await page.evaluate(s => !RS_LISTS.isHidden(s, 'https://' + s + '/'), r0.site), 'Undo shows the site again');
   await go('found'); await page.evaluate(id => { state.open = id; return render(true); }, before); await page.waitForTimeout(800);
   // dark mode: no white boxes in the panel
   await page.evaluate(() => { const st = document.createElement('style'); st.textContent = '*{transition:none!important}'; document.head.appendChild(st); document.documentElement.dataset.theme = 'dark'; }); await page.waitForTimeout(500);

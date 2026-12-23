@@ -272,7 +272,7 @@ document.addEventListener('keydown', e => {
     if (!d.contains(at) || (e.shiftKey ? at === first : at === last)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
     return;
   }
-  // S: side by side or the slider (the key One at a time had).
+  // S: side by side or the slider.
   if ((e.key === 's' || e.key === 'S') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !e.target.closest('input,textarea,select,[contenteditable]')) { e.preventDefault(); ACTS.dview(state.dView === 'slide' ? 'side' : 'slide'); }
 }, true);
 // The window takes the keyboard when it opens, so Page Down and the space bar scroll it, not the list.

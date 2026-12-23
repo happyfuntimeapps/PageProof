@@ -14,7 +14,7 @@
       box = document.createElement('div'); box.id = 'keyhelp'; box.hidden = true;
       box.innerHTML = `<div class="kh" role="dialog" aria-modal="true" aria-labelledby="khT"><div class="khhead"><h2 id="khT">Keyboard keys</h2><button class="btn" id="khX" aria-label="Close">Close <kbd>Esc</kbd></button></div>
         <div class="khcols">${KEYS.map(([t, rows]) => `<section><h3>${t}</h3>${rows.map(([k, l]) => `<div class="khrow"><span class="khk">${kbd(k)}</span><span>${l}</span></div>`).join('')}</section>`).join('')}</div>
-        <p class="khfoot">The answer keys work in Copies found (with a copy open) and in One at a time. They are switched off while you are typing in a box.</p></div>`;
+        <p class="khfoot">The answer keys work in Copies found with a copy open. The numbers 1 to 9 pick copies in the Maybe pile. They are switched off while you are typing in a box.</p></div>`;
       document.body.append(box);
       box.addEventListener('click', e => { if (e.target === box || e.target.closest('#khX')) show(false); });
     }

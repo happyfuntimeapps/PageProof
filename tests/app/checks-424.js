@@ -1,5 +1,5 @@
 // 4.24: spam blog farms. Copies on random-looking addresses of throwaway sites (ab3cd9.madeupname.blog)
-// get a grey Spam blog tag and stay out of Copies found and One at a time until you show them.
+// get a grey Spam blog tag and stay out of Copies found until you show them.
 // Hide all of those sites hides the whole site. Nothing is answered by itself.
 const H = require('./h.js'), { start } = H;
 process.env.NP = 600; process.env.NC = 120;
@@ -37,12 +37,11 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   const r = await page.evaluate(async ([ids, normal]) => {
     FCD = null; await loadFC();
     const cs = ids.map(id => FCD.copies.find(c => c.id === id)), n = FCD.copies.find(c => c.id === normal);
-    return { spam: cs.every(c => c.spam && c.spam.length), normal: !n.spam, status: cs.every(c => c.status === 'new'), tag: sigIcons(cs[0]).includes('Spam blog'), inQueue: reviewQueue().some(c => ids.includes(c.id)) };
+    return { spam: cs.every(c => c.spam && c.spam.length), normal: !n.spam, status: cs.every(c => c.status === 'new'), tag: sigIcons(cs[0]).includes('Spam blog') };
   }, [pick.ids, pick.normal]);
   ok(r.spam && r.normal, 'The three farm copies are marked spam, an ordinary copy is not');
   ok(r.status, 'Their answers are not changed by themselves');
   ok(r.tag, 'The row shows a Spam blog tag');
-  ok(!r.inQueue, 'One at a time leaves them out');
   await page.goto(url('app.html#found')); await page.waitForTimeout(1500);
   const listed = () => page.evaluate(ids => LIST.filter(id => ids.includes(id)).length, pick.ids);
   ok((await listed()) === 0, 'Copies found hides them by default');

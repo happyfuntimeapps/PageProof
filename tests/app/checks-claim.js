@@ -61,14 +61,14 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.click('.dfoot [data-act="dmore"]'); await page.waitForTimeout(400);
   ok(await page.evaluate(() => /Change answer/.test((document.getElementById('rowMenu') || {}).textContent || '')), 'Change answer is in the ••• menu');
   await page.keyboard.press('Escape');
-  // One at a time: Y asks too, then moves on there.
-  await page.goto(url('app.html#review')); await page.waitForTimeout(2000);
-  const s1 = await page.evaluate(() => document.querySelector('.rvsite h2').textContent);
+  // Start (the first new copy in its window): Y asks too, then the next copy comes up.
+  await page.goto(url('app.html#found?start=1')); await page.waitForTimeout(2000);
+  const s1 = await page.evaluate(() => state.open);
   await page.keyboard.press('y'); await page.waitForTimeout(900);
-  ok(/Step 1 of 3/.test(await ask()), 'Y in One at a time asks the same questions');
+  ok(/Step 1 of 3/.test(await ask()), 'Y in the window asks the same questions');
   for (let i = 0; i < 3; i++) { await page.click('dialog.stolenask #stYes'); await page.waitForTimeout(700); }
   await page.waitForTimeout(900);
-  ok(await page.evaluate(s1 => location.hash.startsWith('#review') && document.querySelector('.rvsite h2').textContent !== s1, s1), 'after the three Yes it moves to the next copy there');
+  ok(await page.evaluate(s1 => state.open && state.open !== s1, s1), 'after the three Yes it moves to the next copy');
   // The Compare page records the video by itself and remembers it for the copy.
   const c2 = await page.evaluate(() => FCD.copies.find(x => x.status === 'new').id);
   await require('./h.js').samePic(page, c2);

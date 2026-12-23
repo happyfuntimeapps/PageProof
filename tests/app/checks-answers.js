@@ -30,14 +30,15 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(r.rej1 === r.rej0 + 20 && r.rej2 === r.rej0, 'rejected-links list grows by 20 and shrinks back');
   ok(r.w1 === 20 && r.w2 === 0, 'weekly summary counts the removal and undo takes it back');
   ok(r.cached && r.back, 'copies list in memory is fresh after answer and after undo');
-  // review: two fast key presses answer two different copies, not one twice
-  await page.goto(url('app.html#review')); await page.waitForTimeout(800);
+  // the copy window: two fast key presses answer two different copies, not one twice
+  await page.goto(url('app.html#found?start=1')); await page.waitForTimeout(800);
   const before = await page.evaluate(() => FC.countNew());
   await page.keyboard.press('y'); await page.keyboard.press('y'); await page.waitForTimeout(1200);
   const mid = await page.evaluate(async () => ({ n: await FC.countNew(), hist: HIST.length, stolen: (await FC.DB.by('copies', 'status', 'stolen')).length }));
-  ok(before - mid.n >= 1 && before - mid.n <= 2, 'Review: Y Y answered ' + (before - mid.n) + ' copies');
+  ok(before - mid.n >= 1 && before - mid.n <= 2, 'Window: Y Y answered ' + (before - mid.n) + ' copies');
   await page.keyboard.press('u'); await page.waitForTimeout(800);
   // found page: open row, verdict, next opens
+  await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   await page.goto(url('app.html#found')); await page.waitForTimeout(1200);
   await page.click('.frow .cinfo .l1n'); await page.waitForTimeout(500);
   const o1 = await page.evaluate(() => state.open);

@@ -517,7 +517,7 @@ async function socQueue() {
     if (await oldArtSweep().catch(() => 0)) socRedrawSoon();   // 2026-12-21: artwork on pages older than the photo
     if (await weakSocSweep().catch(() => 0)) socRedrawSoon();  // 2026-12-10: weak preview-only social Maybes
     for (;;) {
-      if (route() !== 'found' && route() !== 'review') break;
+      if (route() !== 'found') break;
       // Pause stops these page checks too (4.30.2); Resume starts them again.
       if ((await api.storage.local.get('fcPause')).fcPause) break;
       if (!FCD) await loadFC();
@@ -547,7 +547,7 @@ let socRedrawT = null;
 function socRedrawSoon() {
   clearTimeout(socRedrawT);
   socRedrawT = setTimeout(() => {
-    if (!['found', 'review'].includes(route()) || document.querySelector('#rowMenu, dialog[open], details.ddw[open]') || document.activeElement && document.activeElement.matches('input,select,textarea')) return socRedrawSoon();
+    if (route() !== 'found' || document.querySelector('#rowMenu, dialog[open], details.ddw[open]') || document.activeElement && document.activeElement.matches('input,select,textarea')) return socRedrawSoon();
     FCD_STALE = true; renderAuto();
   }, 2500);
 }
@@ -861,7 +861,7 @@ async function rpQueue() {
   rpQueueOn = true;
   try {
     for (;;) {
-      if (route() !== 'found' && route() !== 'review') break;
+      if (route() !== 'found') break;
       if ((await api.storage.local.get('ppAcctRead').catch(() => ({}))).ppAcctRead === false) break;
       if (!(await FC.quietOK()).ok) break;        // Resume / hours starting again restarts it (below)
       // One background tab at a time: wait while the account reader has one open.

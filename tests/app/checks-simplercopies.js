@@ -87,7 +87,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---- the Filter window
   await set({ fClient: 'Any' });
-  ok(await page.evaluate(() => [...document.querySelectorAll('.toolbar .cmd')].map(b => b.textContent.replace(/[^A-Za-z]/g, '')).join() === 'Filter,View'), 'Two buttons above the list: Filter and View');
+  ok(await page.evaluate(() => [...document.querySelectorAll('.toolbar .cmd:not(.pileb)')].map(b => b.textContent.replace(/[^A-Za-z]/g, '')).join() === 'Filter,View'), 'Two buttons above the list: Filter and View (beside the Maybe pile, when there are Maybes)');
   await page.click('.fltb'); await W(400);
   const all = await page.evaluate(() => LIST.length);
   const row = page.locator('.fwc[data-for="show"] .frw').first(), n = +(await row.locator('.num').textContent()).replace(/\D/g, '');

@@ -1,12 +1,12 @@
-// A round zoom lens over BOTH pictures at the same spot: One at a time (4.104) and the copy details
-// window (2026-12-23, Ben's pick 5).
+// A round zoom lens over BOTH pictures at the same spot: the copy details
+// window (4.104; there since 2026-12-23, Ben's pick 5).
 // Point at either picture: each gets a lens 3x bigger at the same place (counted as a share of
 // the picture, so it works when the two are different sizes). Scroll the mouse wheel to zoom
 // more or less (2x to 8x). Hold Z to keep the lenses where they are while you move away.
 (() => {
   const R = 90;                  // lens radius in px
   const L = { z: 3, hold: false, fx: -1, fy: -1, on: false };
-  const PIC = '.rvn-pics.pair .pic, #drawer .pair > .frame', PAIR = '.rvn-pics.pair, #drawer .pair';
+  const PIC = '#drawer .pair > .frame', PAIR = '#drawer .pair';
   const pics = () => [...document.querySelectorAll(PIC)];
   const box = img => {           // where the picture really sits inside its frame (object-fit: contain)
     const r = img.getBoundingClientRect(), nw = img.naturalWidth, nh = img.naturalHeight;

@@ -62,12 +62,10 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     { const st = FCD.copies.find(c => c.status === 'stolen'); const nw = FCD.copies.filter(c => c.status === 'new').slice(-2); for (const n of nw) { const r = await FC.DB.get('copies', n.id); r.site = st.site; await FC.DB.put('copies', r); } FCD = null; await loadFC(); }
     const news = FCD.copies.filter(c => c.status === 'new');
     const withRepeat = FCD.copies.filter(c => c.repeat && c.status === 'new');
-    const q = reviewQueue();
-    const firstNon = q.findIndex(c => !c.repeat), lastRep = q.map(c => !!c.repeat).lastIndexOf(true);
-    return { n: withRepeat.length, order: lastRep < firstNon || firstNon === -1, sample: withRepeat[0] && [withRepeat[0].repeat, withRepeat[0].repeatWho] };
+    return { n: withRepeat.length, sample: withRepeat[0] && [withRepeat[0].repeat, withRepeat[0].repeatWho] };
   });
   console.log(JSON.stringify(rp));
-  ok(rp.n > 0 && rp.order, 'Repeat offenders are flagged and come first in Review');
+  ok(rp.n > 0, 'Repeat offenders are flagged');
   await page.goto(url('app.html#found')); await page.waitForTimeout(1500);
   await page.click('[data-act="ffilter"][data-v="New"]'); await page.waitForTimeout(500);
   await page.click('.frow .cc-pct'); await page.waitForTimeout(600);
@@ -154,7 +152,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.goto(url('app.html#health')); await page.waitForTimeout(900);
   ok(await page.evaluate(() => !document.querySelector('#updates,[data-act="upzip"],[data-act="upcheck"],[data-act="upgo"]')), 'Update: Is everything working? has no Updates card or Update button');
   // every page still draws
-  for (const r of ['home', 'found', 'review', 'clients', 'photos', 'keep', 'owners', 'weekly', 'hidden', 'library', 'settings', 'health', 'skipped', 'whatsnew']) {
+  for (const r of ['home', 'found', 'clients', 'photos', 'keep', 'owners', 'weekly', 'hidden', 'library', 'settings', 'health', 'skipped', 'whatsnew']) {
     await page.goto(url('app.html#' + r)); await page.waitForTimeout(700);
     const t = await page.evaluate(() => document.getElementById('view').textContent.length);
     if (t < 100) ok(false, 'page ' + r + ' is empty');
@@ -188,7 +186,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     D.entries = function () { return { next: never, [Symbol.asyncIterator]() { return this; } }; };
     D.values = D.entries; D.keys = D.entries;
   });
-  for (const r of ['home', 'found', 'review', 'searches', 'clients', 'skipped', 'keep', 'settings', 'health']) {
+  for (const r of ['home', 'found', 'searches', 'clients', 'skipped', 'keep', 'settings', 'health']) {
     await stuck.goto(url('app.html#' + r)); await stuck.waitForTimeout(r === 'home' ? 14000 : 10000);
     const fr = stuck.frames().find(x => /revsearch\.html/.test(x.url()));
     const t = r === 'searches' && fr ? await fr.evaluate(() => document.body.innerText.length) : await stuck.evaluate(() => document.getElementById('view').textContent.length);

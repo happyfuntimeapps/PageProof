@@ -1,9 +1,9 @@
 // 2026-12-16 (Ben): "Need a filter option to remove embeds and or other tags we give copies found."
 // Hide copies by the tags PageProof puts on their rows (Embed, Suspicious site, Worth a look ...).
 // Websites and Social media each keep their own list. Hiding never answers, removes or deletes a copy:
-// it only leaves the list (and One at a time) until you show it again. Stolen copies never hide.
+// it only leaves the list until you show it again. Stolen copies never hide.
 // Picks built: 1 Hide tags button, 2 the hiding line, 3 click a tag on a row, 4 Hide embeds quick
-// filter, 6 One at a time skips them, 7 keep hiding next time, 8 Social media too, 9 one rule for Embed.
+// filter, 7 keep hiding next time, 8 Social media too, 9 one rule for Embed.
 
 // [the words on the row tag, its colour, does this copy have it]. The words match the row tags.
 const HT_TAGS = [
@@ -67,14 +67,6 @@ function htBase(xs) { const was = state.htShow; state.htShow = true; try { retur
 function htCounts(base) { const m = new Map(); for (const c of base) for (const n of htTags(c)) m.set(n, (m.get(n) || 0) + 1); return m; }
 const htChip = n => `<span class="tag ${HT_COL[n] || 'grey'}" style="font-size:12px">${esc(n)}</span>`;
 
-// Pick 6: the line on One at a time.
-function htReviewLine(q0) {
-  const n = q0.filter(c => htList(htTab(c)).length && htTags(c).some(t => htList(htTab(c)).includes(t))).length;
-  const on = [...new Set([...htList('web'), ...htList('social')])];
-  if (!n || !on.length) return '';
-  if (state.htShow) return `<div class="ctryline htline rvht" role="status"><span class="ctrydot" aria-hidden="true" style="background:var(--accent)"></span><span>Showing <b class="num">${plural(n, 'copy', 'copies')}</b> tagged ${on.map(htChip).join(' ')} that you hide on All copies.</span><button class="linkbtn" data-act="htshow" data-v="0">Skip them again</button></div>`;
-  return `<div class="ctryline htline rvht" role="status"><span class="ctrydot" aria-hidden="true" style="background:var(--accent)"></span><span>Skipping <b class="num">${plural(n, 'copy', 'copies')}</b> tagged ${on.map(htChip).join(' ')} (hidden on All copies).</span><button class="linkbtn" data-act="htshow" data-v="1">Show them here too</button></div>`;
-}
 function htSet(tab, name, on) {
   const l = htList(tab).filter(n => n !== name);
   if (on) l.push(name);
@@ -128,7 +120,7 @@ function htPop(name, el) {
 Object.assign(ACTS, {
   htag: async (v, el) => { await htLoad(); htSet(state.fTab === 'social' ? 'social' : 'web', v, !!el.checked); render(true); },
   htkeep: async (v, el) => { await htLoad(); state.htKeep = !!el.checked; htSave(); render(true); },
-  htclear: async () => { await htLoad(); const tab = state.shown === 'review' ? null : state.fTab === 'social' ? 'social' : 'web';
+  htclear: async () => { await htLoad(); const tab = state.fTab === 'social' ? 'social' : 'web';
     state.hideTags = tab ? Object.assign({}, state.hideTags, { [tab]: [] }) : { web: [], social: [] }; state.htShow = false; htSave(); render(true); },
   htshow: v => { state.htShow = v === '1'; render(true); },
   tagmenu: (v, el) => htPop(v, el),

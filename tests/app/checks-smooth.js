@@ -115,14 +115,6 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(await newN() === n0 - 3, 'Three quick answers in a row are all counted');
   await page.evaluate(() => { state.open = ''; return render(true); }); await page.waitForTimeout(400);
 
-  // 10. (pick 1) One at a time keeps the parts that did not change when the next copy comes up.
-  await page.evaluate(() => { location.hash = 'review'; }); await page.waitForTimeout(1500);
-  const r0 = await page.evaluate(() => { const h = document.querySelector('#view .rvhead'), a = document.querySelector('#view .rvn-side'); h.__kept = 1; a.__kept = 1; return document.querySelector('.rvn-site h2').textContent; });
-  await page.evaluate(() => document.querySelector('[data-act="rverdict"][data-v="removed"]').click()); await page.waitForTimeout(800);
-  const r1 = await page.evaluate(() => ({ site: document.querySelector('.rvn-site h2').textContent, head: !!document.querySelector('#view .rvhead').__kept, ans: !!document.querySelector('#view .rvn-side').__kept }));
-  ok(r1.site !== r0, 'One at a time moves to the next copy');
-  ok(r1.head && r1.ans, 'One at a time keeps its title line and side card (only what changed swaps)');
-
   // 11. (pick 3) The live page box keeps the room of the page while it loads.
   await page.evaluate(() => { location.hash = 'found'; }); await page.waitForTimeout(1200);
   const box = await page.evaluate(async () => { const id = document.querySelector('.crow[data-v]').dataset.v; await ACTS.openrow(id); await ACTS.dview('page'); const w = document.querySelector('.pgwait.pgload') || document.createElement('div');

@@ -1,5 +1,5 @@
 // 2026-12-01 (Ben: the slider in the picture comparison was laggy and didn't keep hold of the
-// click). The Slide view in the copy panel and Swipe in One at a time follow the mouse anywhere on
+// click). The Slide view in the copy panel follows the mouse anywhere on
 // the picture, keep hold off the picture, and a background redraw waits until the button comes up.
 const { start } = require('./h.js');
 process.env.NP = 300; process.env.NC = 120;
@@ -34,14 +34,5 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.mouse.up(); await page.waitForTimeout(1200);
   ok(await page.evaluate(() => !document.querySelector('.dslide').dataset.mark && Math.abs(state.slide - 55) < 2), 'After letting go the waiting redraw runs and keeps the place');
   ok(Math.abs(await cut() - 55) < 2, 'The redrawn slider stays where it was left');
-  // One at a time, Swipe
-  await page.goto(url('app.html#review')); await page.waitForTimeout(1500);
-  await page.evaluate(() => { state.cmpMode = 'swipe'; return render(true); }); await page.waitForTimeout(1200);
-  const sb = await page.locator('#swipe').boundingBox();
-  await page.mouse.move(sb.x + sb.width * 0.2, sb.y + sb.height / 2); await page.mouse.down();
-  await page.mouse.move(sb.x + sb.width + 400, sb.y + 20, { steps: 5 }); await page.waitForTimeout(100);
-  const sw = await page.evaluate(() => ({ cut: parseFloat(document.getElementById('swipe').style.getPropertyValue('--cut')), bar: +document.getElementById('cut').value }));
-  await page.mouse.up();
-  ok(sw.cut === 100 && sw.bar === 100, 'Swipe: drag on the picture, holds past its edge, the bar below follows');
   await ctx.close(); console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);
 })();

@@ -222,9 +222,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   const tl = tf ? await tf.evaluate(() => ({ bg: getComputedStyle(document.getElementById('side')).backgroundImage, brand: getComputedStyle(document.querySelector('#side .brand')).display })) : null;
   ok(tl && tl.bg === 'none' && tl.brand === 'none', 'Older tools: the side panel has the new look and no second logo inside PageProof');
 
-  // ---- one at a time, and both themes on the main pages
-  await go('review'); await shot('review');
-  ok(await page.evaluate(() => !!document.querySelector('.pair img, .swipe img')), 'One at a time still shows both pictures');
+  // ---- both themes on the main pages
   for (const th of ['dark', 'light']) {
     await page.evaluate(t => { document.documentElement.dataset.theme = t; }, th);
     for (const h of ['home', 'found', 'clients', 'keep', 'tools']) { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(900); await shot(th + '-' + h); }

@@ -39,7 +39,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
 
   // 2. Home: What to do now
   await go('home'); await page.waitForTimeout(800); await shot('414-home');
-  const h = await page.evaluate(() => ({ jobs: [...document.querySelectorAll('#homeJobs .job')].map(j => j.className + ' ' + j.textContent.replace(/\s+/g, ' ').slice(0, 80)), newBtn: !!document.querySelector('#homeWork a[href="#review"]'), cap: !!document.querySelector('#jobCapture') }));
+  const h = await page.evaluate(() => ({ jobs: [...document.querySelectorAll('#homeJobs .job')].map(j => j.className + ' ' + j.textContent.replace(/\s+/g, ' ').slice(0, 80)), newBtn: !!document.querySelector('#homeWork a[href="#found?start=1"]'), cap: !!document.querySelector('#jobCapture') }));
   console.log(JSON.stringify(h.jobs));
   ok(h.newBtn, 'Home lists new copies to answer with Start');
   ok(!h.cap, 'Home has no "stolen copies need a capture" line (Ben, 2026-12-10)');
@@ -105,7 +105,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.click('[data-act="libview"][data-v="cards"]'); await page.waitForTimeout(500);
   // every page with buttons in its header has at most one blue one
   const multi = [];
-  for (const r of ['found', 'clients', 'skipped', 'owners', 'health', 'hidden', 'weekly', 'library', 'review']) {
+  for (const r of ['found', 'clients', 'skipped', 'owners', 'health', 'hidden', 'weekly', 'library']) {
     await go(r);
     const n = await page.evaluate(() => document.querySelectorAll('.head .headact .btn.primary').length);
     if (n > 1) multi.push(r);

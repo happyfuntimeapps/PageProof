@@ -61,11 +61,6 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok(/Nothing left out/.test(await page.textContent('.outsum')) && /Leave out again/.test(await page.textContent('.outrow[data-k="tags"]')), 'the note says nothing is left out and offers Leave out again');
   await page.click('.outrow[data-k="tags"] button'); await page.waitForTimeout(800);
   ok(!/scraperone/.test(await rows()), 'Hide them again');
-  // 6: One at a time skips them, with a line.
-  await go('review');
-  const rv = await page.evaluate(() => ({ q: reviewQueue('all').map(c => c.site).sort().join(','), line: (document.querySelector('.rvht') || {}).textContent || '' }));
-  ok(!/scraper/.test(rv.q) && /harbornews/.test(rv.q), 'One at a time skips embeds: ' + rv.q);
-  ok(/Skipping 2 copies/.test(rv.line), 'One at a time line: ' + rv.line.replace(/\s+/g, ' '));
   // 7: kept after a reload (keep is on to start).
   await go('found');
   await page.evaluate(() => { state.fView = 'list'; render(true); }); await page.waitForTimeout(800);

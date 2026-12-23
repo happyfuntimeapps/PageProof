@@ -302,7 +302,7 @@ Pick **PageProof** itself, never the **Install** folder inside it. Install holds
 
 ## 17. Find copies of your clients' photos, all day
 
-Open the full PageProof page (click the PageProof icon › **Open full PageProof**). The menu on the left is a strip of six icons. Point at it and it opens with the names; press the pin at its top to keep it open. The six are **Home** (a list of what to do now, most urgent first), **Copies found** (with One at a time, Keep searching, your searches, Watching and Site owners), **Clients** (Clients and photos, Skipped photos), **Evidence** (All evidence, Overview and the Weekly summary), **Tools** (Inspect a photo, Compare two photos, Mark up a copy, Convert files and Verify a pack) and **Settings** (General, Searching, Site lists, Backups and team, Health, Help and about). The bar at the top has a **search box**, **Undo** and **Capture a page**. The thin line at the bottom shows whether Drive is connected and searching is running; anything stopped turns red with a **Fix it** button.
+Open the full PageProof page (click the PageProof icon › **Open full PageProof**). The menu on the left is a strip of six icons. Point at it and it opens with the names; press the pin at its top to keep it open. The six are **Home** (a list of what to do now, most urgent first), **Copies found** (with All copies, Keep searching, your searches, Watching and Site owners), **Clients** (Clients and photos, Skipped photos), **Evidence** (All evidence, Overview and the Weekly summary), **Tools** (Inspect a photo, Compare two photos, Mark up a copy, Convert files and Verify a pack) and **Settings** (General, Searching, Site lists, Backups and team, Health, Help and about). The bar at the top has a **search box**, **Undo** and **Capture a page**. The thin line at the bottom shows whether Drive is connected and searching is running; anything stopped turns red with a **Fix it** button.
 
 **Set up once.** This is part of **first-time setup** (it opens by itself after installing). Setup first shows **how the photo folders should look**:
 
@@ -355,7 +355,7 @@ Hover a thumbnail to see it next to your client's photo. Click a row to open its
 - **✅ Approve site** when the site is allowed to use the photo: for that one client, or for every client. Its copies are marked Licensed by themselves from then on (change it in Settings › Site lists);
 - **🚫 Hide site** (just this account, just this sub-site, or the whole domain), **Open page**, **Capture**, and **Evidence report** (asks for the case number, then saves a one-page PDF).
 
-**One at a time** (under Copies found) shows one new copy at a time, side by side or with a swipe slider (S switches), with the same keys. **Repeat offenders come first:** a new copy on a site, or a site owner, that you already marked Stolen gets a red **stolen before** badge.
+**Go through new copies one after another:** press **Start** on Home, or click the first copy in the list. Answer it in its window and the next one comes up by itself. **Repeat offenders come first:** a new copy on a site, or a site owner, that you already marked Stolen gets a red **stolen before** badge.
 
 **Skipped photos** (Clients and photos › Skipped photos) lists photos that could not be searched and why: the file is gone, empty, damaged, or a TIFF or HEIC that is too big or an unusual kind (PageProof reads most TIFF and HEIC photos itself, read only; nothing in Drive is changed). **Try again** puts a photo at the front of the line.
 
@@ -417,7 +417,7 @@ Photos with `_POOL_` in their name are shared with other papers, so Keep searchi
 - **View › Columns** lets you turn columns on or off. Narrow windows show fewer.
 - Group headings stay at the top while you scroll.
 
-**One at a time** now has **Hide site** next to Approve site, with the same choices (only this account, only this sub-site, the whole site).
+**Maybe pile:** on the New tab, press **Maybe pile** to see the copies PageProof is not sure about as pictures, 18 at a time. Click the ones that really are your client's photo (or press 1 to 9), then the blue button removes the rest. Undo brings them back. The ones you picked stay in New as Same photo, ready for Stolen or Licensed.
 
 ## 22. Backups and team lists (4.18)
 

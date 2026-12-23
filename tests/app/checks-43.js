@@ -1,5 +1,5 @@
 // Checks for 4.3: the Capture page's proof checklist, line icons and dark colours in the tools,
-// the storage meter, keyboard help and keys, text size, and the new One at a time page.
+// the storage meter, keyboard help and keys, text size, and answering in the copy window.
 // Pretend sites and pretend pictures only, served from this computer.
 const { start } = require('./h.js');
 const http = require('http');
@@ -24,22 +24,20 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await go('help'); await seed(page); await page.reload(); await page.waitForTimeout(1000);
   await page.evaluate(() => chrome.storage.local.set({ ppSetupDone: true }));
 
-  // ---- One at a time
+  // ---- Start: the copy window, one new copy after another (it replaced One at a time)
   await go('review');
-  const rv = await page.evaluate(() => ({ ans: [...document.querySelectorAll('.rvn-ans button')].map(b => b.textContent.replace(/\s+/g, ' ').trim()), prog: (document.querySelector('.rvprog b') || {}).textContent, link: !!document.querySelector('.ulinks a.curl'), page: !!document.querySelector('#pgbox'), more: [...document.querySelectorAll('.rvn-cmd .btn')].map(b => b.textContent.trim()).join('|'), site: document.querySelector('.rvsite h2').textContent }));
-  ok(rv.ans.length === 5 && /^Stolen ?Y$/.test(rv.ans[0]) && /^Check later/.test(rv.ans[3]) && /^Skip/.test(rv.ans[4]), 'One at a time has the wide answer row: ' + rv.ans.join(', '));
-  ok(/^1 of \d/.test(rv.prog) && rv.link && rv.page, 'One at a time shows progress, the page link and Their page (' + rv.prog + ')');
-  ok(/Compare/.test(rv.more) && /Evidence report/.test(rv.more) && /Capture/.test(rv.more) && /Approve site/.test(rv.more), 'One at a time has Compare, Evidence report, Capture and Approve site');
+  const win = () => page.evaluate(() => ({ hash: location.hash, id: state.open, ans: [...document.querySelectorAll('#drawer .dfoot [data-act="dverdict"]')].map(b => b.textContent.replace(/\s+/g, ' ').trim()) }));
+  const rv = await win();
+  ok(rv.hash === '#found' && rv.id && rv.ans.length === 5 && /^Stolen/.test(rv.ans[0]) && rv.ans.some(a => /^Check later/.test(a)) && rv.ans.some(a => /^Skip/.test(a)), 'The old One at a time address opens the first new copy in its window, with the five answers: ' + rv.ans.join(', '));
   await shot('review');
   await page.keyboard.press('y'); await page.waitForTimeout(1500);
   // 2026-12-02: no claim steps; Stolen moves on like Licensed.
-  ok(await page.evaluate(() => location.hash.startsWith('#review') && !document.getElementById('claimsteps')), 'Y in One at a time stays in One at a time (no claim steps)');
-  const rv2 = await page.evaluate(() => ({ prog: document.querySelector('.rvprog b').textContent, site: document.querySelector('.rvsite h2').textContent, undo: HIST.length > 0 }));
-  ok(/^2 of /.test(rv2.prog) && rv2.undo, 'Answering with Y moves the progress on to ' + rv2.prog + ' and switches Undo on');
+  const rv2 = await win();
+  ok(rv2.id && rv2.id !== rv.id && await page.evaluate(() => HIST.length > 0 && !document.getElementById('claimsteps')), 'Y answers, brings up the next copy and switches Undo on (no claim steps)');
   await page.keyboard.press('u'); await page.waitForTimeout(1200);
-  ok((await page.evaluate(() => document.querySelector('.rvsite h2').textContent)) === rv.site, 'U brings the answered copy back');
+  ok((await win()).id === rv.id, 'U brings the answered copy back');
   await page.keyboard.press('s'); await page.waitForTimeout(600);
-  ok(await page.evaluate(() => !!document.querySelector('#swipe')), 'S still switches to Swipe');
+  ok(await page.evaluate(() => !!document.querySelector('#drawer .dslide')), 'S still switches to the slider');
   await page.keyboard.press('s'); await page.waitForTimeout(400);
 
   // ---- keyboard help and keys
