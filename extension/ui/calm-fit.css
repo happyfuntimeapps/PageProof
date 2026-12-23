@@ -211,3 +211,125 @@
 .sx-helprow{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--line);font-size:14px}
 .sx-helprow .sx-tt{flex:1 1 260px}
 .sx-helprow .linkbtn{color:var(--muted)}
+
+/* ============ Match layouts (2026-12-23): how the copies are laid out in All copies ============ */
+/* small photos are shown whole: a crop is something to see, not something to hide */
+.crow .cpair img,.gthumb{object-fit:contain;background:var(--gl-photo,var(--sunk))}
+/* (the title "Copy" stands over the names: its spacer is as wide as the pictures are at this width) */
+.cbody:not(.dense,.large,.oneline) .crow.calmhdr .chpair{width:128px}
+@container pg (min-width:1250px){.cbody:not(.dense,.large,.oneline) .crow.calmhdr .chpair{width:196px}}
+@media (min-width:2200px){.cbody:not(.dense,.large,.oneline) .crow .cpair img{width:150px;height:100px}.cbody:not(.dense,.large,.oneline) .crow.calmhdr .chpair{width:304px}}
+/* a row has two halves: which copy it is, and the signs that help you answer. Inline as before... */
+.l1n,.l1t{display:contents}
+.l1n .curl{font-size:16px;min-width:0}
+.l1n .curl span{font-size:16px}
+.l4s{min-width:0}
+.crow.calmhdr .hsg{display:none}
+/* ...and on a wide list the signs stand in a column of their own, so nothing is lost in the middle */
+@container pg (min-width:1800px){
+  .cbody:not(.oneline) .crow:not(.grow)>.cinfo{display:grid;grid-template-columns:minmax(0,9fr) minmax(0,10fr);grid-template-rows:repeat(3,auto) minmax(0,1fr);column-gap:24px;row-gap:4px;align-items:center}
+  .cbody:not(.oneline) .crow>.cinfo>*{grid-column:1}
+  .cbody:not(.oneline) .crow:not(.grow)>.cinfo>.l1{display:contents}
+  .cbody:not(.oneline) .crow .l1n{grid-column:1;display:flex;align-items:center;gap:8px;min-width:0}
+  .cbody:not(.oneline) .crow .l1t{grid-column:2;grid-row:1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+  .cbody:not(.oneline) .crow .l4s{grid-column:2;grid-row:2/5;align-self:start}
+  .cbody:not(.oneline) .crow .l1.notag~.l4s{grid-row:1/5}
+  .cbody:not(.oneline) .crow.calmhdr .hsg{display:block;grid-column:2;grid-row:1}
+  .cbody:not(.oneline,.dense) .crow:not(.calmhdr){padding-top:12px;padding-bottom:12px}
+}
+@container pg (min-width:1450px){
+  .content:has(> .drawer) .cbody:not(.oneline) .crow:not(.grow)>.cinfo{display:grid;grid-template-columns:minmax(0,9fr) minmax(0,11fr);grid-template-rows:repeat(3,auto) minmax(0,1fr);column-gap:20px;row-gap:4px;align-items:center}
+  .content:has(> .drawer) .cbody:not(.oneline) .crow>.cinfo>*{grid-column:1}
+  .content:has(> .drawer) .cbody:not(.oneline) .crow:not(.grow)>.cinfo>.l1{display:contents}
+  .content:has(> .drawer) .cbody:not(.oneline) .crow .l1n{grid-column:1;display:flex;align-items:center;gap:8px;min-width:0}
+  .content:has(> .drawer) .cbody:not(.oneline) .crow .l1t{grid-column:2;grid-row:1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+  .content:has(> .drawer) .cbody:not(.oneline) .crow .l4s{grid-column:2;grid-row:2/5;align-self:start}
+  .content:has(> .drawer) .cbody:not(.oneline) .crow .l1.notag~.l4s{grid-row:1/5}
+  .content:has(> .drawer) .cbody:not(.oneline) .crow.calmhdr .hsg{display:block;grid-column:2;grid-row:1}
+  .content:has(> .drawer) .cbody:not(.oneline,.dense) .crow:not(.calmhdr){padding-top:12px;padding-bottom:12px}
+}
+
+@container pg (min-width:1450px){.cbody .crow.calmhdr>.cinfo{grid-template-rows:auto!important}}
+
+/* only the link's own words open the page; the empty space beside them opens the copy, like the rest of the row */
+.cinfo>.curl{justify-self:start}
+
+/* Stolen, Licensed and Removed: short rows, one line per copy where the list is wide enough */
+.cbody.oneline .crow:not(.calmhdr){padding-top:6px;padding-bottom:6px;gap:16px}
+.cbody.oneline .crow.calmhdr{gap:16px}
+.cbody.oneline .crow:not(.grow) .cpair img{width:54px;height:40px}
+.cbody.oneline .crow.calmhdr .chpair{width:112px}
+.cbody.oneline .cinfo{gap:1px}
+.cbody.oneline .crow:not(.grow) :is(.l3,.l4s,.altn){display:none}
+@container pg (min-width:1450px){
+  .cbody.oneline .crow:not(.grow)>.cinfo{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr) minmax(0,5fr);gap:0 16px;align-items:center}
+  .cbody.oneline .crow:not(.grow)>.cinfo>.l1{display:contents}
+  .cbody.oneline .crow .l1n{display:flex;align-items:center;gap:8px;min-width:0;grid-column:1;grid-row:1;overflow:hidden}
+  .cbody.oneline .crow .l1n .ahandle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cbody.oneline .crow:not(.grow)>.cinfo>:is(.curl,.dline){grid-column:2;grid-row:1;align-self:center}
+  .cbody.oneline .crow .l1t{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;grid-column:3;grid-row:1}
+  .cbody.oneline .crow .l1t .sig{flex-wrap:nowrap}
+  .cbody.oneline .crow.calmhdr .hsg{display:block;grid-column:3}
+}
+@container pg (min-width:1800px){
+  .cbody.oneline .crow:not(.grow)>.cinfo{grid-template-columns:minmax(0,4fr) minmax(0,6fr) minmax(0,5fr) minmax(0,3fr)}
+  .cbody.oneline .crow:not(.grow)>.cinfo>.l3{display:block;grid-column:4;grid-row:1;margin:0}
+}
+
+/* Group: Photo. Your client's photo once, big, beside its copies; each row then shows only theirs */
+.pgrp{margin:0 0 16px;min-width:0}
+.pgrp>.clist{display:flex;flex-direction:column;gap:4px;min-width:0}
+.pgrp>.ghead{background:var(--bg);border:0;padding:12px 4px 8px;gap:14px;color:var(--muted);font-size:14px}
+html.glass .pgrp>.ghead{background:var(--gl-head)}
+.pgrp>.ghead .gthumb{width:120px;height:80px;border-radius:4px}
+.pgn{min-width:0}
+.pgn .gname{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pgrp>.ghead .faint{font-size:14px}
+.cbody.grp-photo:not(.dense,.large,.oneline) .pgrp .crow .cpair img{width:96px;height:78px}
+.cbody.grp-photo:not(.dense,.large,.oneline) .crow.calmhdr .chpair{width:96px}
+@media (min-width:2200px){.cbody.grp-photo:not(.dense,.large,.oneline) .pgrp .crow .cpair img{width:150px;height:100px}.cbody.grp-photo:not(.dense,.large,.oneline) .crow.calmhdr .chpair{width:150px}}
+.cbody.grp-photo.dense .crow.calmhdr .chpair{width:80px}
+.cbody.grp-photo.oneline .crow.calmhdr .chpair{width:54px}
+.cbody.grp-photo.large .crow.calmhdr .chpair{width:140px}
+@media (min-width:2200px){.cbody.grp-photo.large .crow.calmhdr .chpair{width:225px}}
+@media (max-width:1250px){.cbody.grp-photo.large .crow.calmhdr .chpair{width:124px}}
+@container pg (min-width:1450px){
+  .pgrp{display:grid;grid-template-columns:var(--pgw) minmax(0,1fr);gap:0 14px;align-items:start;--pgw:210px}
+  .cbody.grp-photo .crow.calmhdr{margin-left:224px}
+  .pgrp>.ghead{flex-direction:column;align-items:stretch;gap:4px;background:var(--surface);border-radius:var(--r-card);padding:12px;position:sticky;top:calc(var(--top-h,61px) + 45px)}
+  html.glass .pgrp>.ghead{background:var(--gl-solid);box-shadow:0 1px 3px rgba(20,30,50,.07)}
+  .pgrp>.ghead .gthumb{width:100%;height:auto;aspect-ratio:3/2;margin-bottom:6px}
+  .pgrp>.ghead .gcount{margin-left:0}
+}
+@container pg (min-width:1800px){
+  .pgrp{--pgw:300px}
+  /* one copy: the photo stands beside its name, so the pair is no taller than the copy's row */
+  .cbody:not(.oneline,.large,.dense)>.pgrp.one>.ghead{display:grid;grid-template-columns:132px minmax(0,1fr);gap:0 12px;align-content:center}
+  .cbody:not(.oneline,.large,.dense)>.pgrp.one .gthumb{grid-row:1/3;margin:0}
+  .cbody:not(.oneline,.large,.dense)>.pgrp.one .gname{white-space:normal;overflow-wrap:anywhere;font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .cbody:not(.oneline,.large,.dense)>.pgrp.one .pgn{align-self:end}
+  .cbody:not(.oneline,.large,.dense)>.pgrp.one .gcount{align-self:start}
+  .cbody.grp-photo .crow.calmhdr{margin-left:314px}
+}
+
+/* rows off the screen are not drawn until you come near: the height to keep free for them */
+.clist>.crow{contain-intrinsic-size:auto 128px}
+.cbody.oneline .clist>.crow{contain-intrinsic-size:auto 54px}
+
+/* Group: Site. The site's name and tags are in its heading, so its rows are short */
+.strip .sname .sig{display:inline-flex}
+
+/* with a copy open: Download and Columns keep their picture only, so the bar stays on one line, and
+   the key letters stand after the answers instead of on top of them */
+.content:has(> .drawer) .toolbar .cmdw{display:none}
+.dans.ansstrip .btn{flex-direction:row;gap:6px;padding-left:6px;padding-right:6px}
+.dans.ansstrip .btn .akey{position:static}
+.drawer .dfoot2{flex-wrap:wrap;row-gap:8px}
+.cbody.dense .crow.calmhdr{gap:16px}
+.content:has(> .drawer) .toolbar.tidy .tabs.ansbar{gap:0 12px}
+.content:has(> .drawer) .toolbar.tidy:has(>.seg) .tabs.ansbar{gap:0 7px}
+.content:has(> .drawer) .toolbar.tidy .ddb.cmd,.content:has(> .drawer) .toolbar.tidy>.ddw>summary.ddb{padding:0 7px}
+/* Social media: the Posted column has its title too, so the titles stand over their columns */
+@container pg (min-width:1350px){.crow.calmhdr .ccols>.cc-posted{display:flex}}
+.content:has(> .drawer) .ccols>.cc-posted{display:none!important}
+.content:has(> .drawer) .crow.calmhdr .acts{width:32px}
