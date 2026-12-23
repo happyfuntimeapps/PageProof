@@ -24,13 +24,15 @@ const SKI = (() => {
 // The four reasons, in plain words. b = can be tried again.
 const SK_KIND = {
   type: { n: 'TIFF or HEIC', c: KC.purple, i: SKI.type, t: 'Too big, or an unusual kind, for PageProof to read, so they are left out of searching. Nothing in Drive is changed.', low: 'TIFF or HEIC' },
-  gone: { n: 'Moved or deleted', c: KC.red, i: SKI.gone, t: 'No longer in that Drive folder. It was moved, renamed or deleted.', b: 1, low: 'moved or deleted' },
+  gone: { n: 'Moved or deleted', c: KC.red, i: SKI.gone, t: 'PageProof looked in that Drive folder and it is not there. It was moved, renamed or deleted.', b: 1, low: 'moved or deleted' },
+  blocked: { n: 'Can\'t be reached', c: KC.blue, i: SKI.lock.replace(/width="14" height="14"/, 'width="16" height="16"'), t: 'Google Drive shows it, but the browser can\'t open it. Usually its folder address is over 260 letters.', b: 1, low: 'can\'t be reached' },
   empty: { n: 'Empty file', c: KC.amber, i: SKI.empty, t: '0 bytes. Google Drive may still have been uploading it.', b: 1, low: 'empty' },
   broken: { n: 'Won\'t open', c: KC.grey, i: SKI.broken, t: 'Would not open as a picture. Damaged, or not really a photo.', b: 1, low: 'won\'t open' },
 };
 const SK_STEPS = {
   type: [['Nothing to do.', 'PageProof reads most TIFF and HEIC photos by itself. This one is too big or an unusual kind, so it is left out.'], ['The client\'s other photos are searched as usual.', 'Only this file is left out.'], ['Don\'t want to see it here?', 'Take it off this list. The file stays where it is.']],
-  gone: [['Look in the client\'s folder.', 'It may have been renamed or moved to another folder.'], ['Found it somewhere else?', 'PageProof picks it up on its next look for new photos, under its new name.'], ['Gone for good?', 'Take it off this list so it stops showing.']],
+  gone: [['Look in the client\'s folder.', 'It may have been renamed or moved to another folder. If it is back, PageProof sees that by itself: it looks again every work day.'], ['Found it somewhere else?', 'PageProof picks it up on its next look for new photos, under its new name.'], ['Gone for good?', 'Take it off this list so it stops showing.']],
+  blocked: [['Look at the folder names.', 'Windows can\'t open a file when all its folder names and its own name together are over 260 letters.'], ['Shorten a long folder name, or move the folder higher up.', 'PageProof finds the photo at its new place by itself.'], ['Names are short?', 'Press Try again now. Drive may have been busy.']],
   empty: [['Wait for Google Drive.', 'A file that is still uploading shows as empty for a while.'], ['Try again.', 'Once Drive has the whole file it opens and goes to the line.'], ['Still empty after a day?', 'The upload failed. Whoever added it can upload it again.']],
   broken: [['Open the file yourself.', 'If your computer can\'t open it either, the file is damaged.'], ['Opens fine for you?', 'Press Try again now. Drive may have been busy.'], ['Not really a photo?', 'Take it off this list so it stops showing.']],
 };
@@ -55,7 +57,7 @@ function skPanel(x) {
     <div class="kh3">What to do</div>
     <ol class="sksteps">${SK_STEPS[x[3]].map(([b, t]) => `<li><b>${b}</b><span>${t}</span></li>`).join('')}</ol>
     <div class="kh3">Details</div>
-    <div class="skdl" id="skipFacts"><span>Client</span><b>${esc(x[2] || 'Client unknown')}</b><span>Folder</span><b>${esc(skFolder(x[0], 1))}</b><span>Skipped</span><b>${esc(skDay(x[4]))} · ${esc(skAgo(x[4]).toLowerCase())}</b><span>Next try by itself</span><b>${o.b ? esc(skDay(x[4], 90)) : 'Not tried again'}</b></div>
+    <div class="skdl" id="skipFacts"><span>Client</span><b>${esc(x[2] || 'Client unknown')}</b><span>Folder</span><b>${esc(skFolder(x[0], 1))}</b><span>Skipped</span><b>${esc(skDay(x[4]))} · ${esc(skAgo(x[4]).toLowerCase())}</b><span>Next try by itself</span><b>${x[3] === 'gone' || x[3] === 'blocked' ? 'Every work day' : o.b ? esc(skDay(x[4], 90)) : 'Not tried again'}</b></div>
     <div class="skpb">${o.b ? `<button class="btn kbtn primary" data-act="skretry" data-v="${esc(x[0])}">${SKI.retry}Try again now</button>` : ''}<button class="btn kbtn" data-act="skpath" data-v="${esc(x[0])}">${SKI.copy}Copy folder path</button><button class="btn kbtn" data-act="skoff" data-v="${esc(x[0])}">${SKI.hide}Take off this list</button></div></aside>`;
 }
 V.skipped = async () => {
@@ -75,7 +77,7 @@ V.skipped = async () => {
   const card = k => { const o = SK_KIND[k], n = kinds[k] || 0;
     if (k === 'type' && !n) return `<div class="skc ok" id="skipCard-type">${kSq(KC.green, SKI.check, 40)}<span class="skcm"><b>TIFF and HEIC</b><span class="skct">PageProof reads these itself. Read only: nothing in Drive changes and no copy is saved.</span></span><span class="skcn ok">${SKI.check}</span></div>`;
     return `<button class="skc${state.skF === k ? ' on' : ''}${n ? '' : ' zero'}" id="skipCard-${k}" data-act="skfilter" data-v="${k}" aria-pressed="${state.skF === k}"${n ? '' : ' disabled'}>${kSq(o.c, o.i, 40)}<span class="skcm"><b>${o.n}</b><span class="skct">${o.t}</span><span class="skcb">${!n ? '<span class="kfaint">None right now</span>' : o.b ? `<span class="btn kbtn sm" role="button" tabindex="0" data-act="skretrykind" data-v="${k}">${SKI.retry}Try these again</span>` : '<span class="kfaint">Left out of searches</span>'}</span></span><span class="skcn num">${n.toLocaleString()}</span></button>`; };
-  const cards = `<div class="skcards" id="skipCards">${Object.keys(SK_KIND).map(card).join('')}</div>`;
+  const cards = `<div class="skcards${kinds.blocked ? ' five' : ''}" id="skipCards">${Object.keys(SK_KIND).filter(k => k !== 'blocked' || kinds.blocked).map(card).join('')}</div>`;
 
   const chip = (t, act) => `<span class="skfil">${esc(t)} <button class="kx" data-act="${act}" data-v="" aria-label="Clear ${esc(t)}" title="Clear">✕</button></span>`;
   const cmd = `<div class="clcmd skcmd" id="skipCmd"><label class="ksearch">${KI.search}<input type="search" id="skQ" placeholder="Find a photo, folder or client" aria-label="Find a photo, folder or client" value="${esc(state.skQ)}"></label>
@@ -114,8 +116,8 @@ V.skipped = async () => {
   }
   const nSel = state.skSel.length;
   const bar = nSel ? `<div class="clfloat" id="skipBulk"><b>${nSel} picked</b><span class="clsep"></span>${clBtn(SKI.retry, 'Try again', 'skbulk', 'retry', 'accb')}${clBtn(SKI.copy, 'Copy folder paths', 'skbulk', 'paths')}${clBtn(SKI.hide, 'Take off this list', 'skbulk', 'off')}<span class="clsep"></span>${clBtn(SKI.x, 'Clear', 'skbulk', 'clear')}</div>` : '';
-  const foot = `<p class="kfoot skfoot" id="skipFoot">${KI.clock}<span>Moved, empty and won't-open photos are tried again by themselves 3 months after they were skipped. Showing ${rows.length.toLocaleString()} of ${all.length.toLocaleString()}${all.length >= 5000 ? ' (the newest 5,000 are kept)' : ''}.</span></p>`;
-  const none = `<section class="card ppempty skempty" id="skipEmpty">${kSq(KC.green, SKI.check, 64)}<h2>No skipped photos</h2><p class="kmuted">Every photo PageProof has tried so far could be opened and searched.</p><div class="skel">${Object.keys(SK_KIND).map(k => skWhy(k, 0)).join('')}</div></section>`;
+  const foot = `<p class="kfoot skfoot" id="skipFoot">${KI.clock}<span>PageProof looks for moved photos again every work day. Empty and won't-open photos are tried again 3 months after they were skipped. Showing ${rows.length.toLocaleString()} of ${all.length.toLocaleString()}${all.length >= 5000 ? ' (the newest 5,000 are kept)' : ''}.</span></p>`;
+  const none = `<section class="card ppempty skempty" id="skipEmpty">${kSq(KC.green, SKI.check, 64)}<h2>No skipped photos</h2><p class="kmuted">Every photo PageProof has tried so far could be opened and searched.</p><div class="skel">${Object.keys(SK_KIND).filter(k => k !== 'blocked').map(k => skWhy(k, 0)).join('')}</div></section>`;
   const pan = state.skPan ? all.find(x => x[0] === state.skPan) : null, panel = pan ? skPanel(pan) : '';
   document.body.classList.toggle('cpopen', !!panel);
   return head('Clients', 'Skipped photos', '') + (await driveBanner()) + `<div class="rvn kpn crn skn${panel ? ' withpanel' : ''}">${all.length ? cards + cmd + list + foot : none}</div>${bar}${panel}`;

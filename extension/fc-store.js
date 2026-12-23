@@ -1551,7 +1551,7 @@ const FC = (() => {
         cf.errors = 0; cf.badDirs = []; cf.driveLabel = driveLabel;
         const pre = 'd:' + (cf.extra ? '+' : '') + cf.rel + '/';
         pres.push(pre);
-        const seen = new Set(), batch = [], subs = {}, subsNew = {}, found = [], newOnes = [];
+        const seen = new Set(), batch = [], subs = {}, subsNew = {}, found = [], newOnes = [], back = [];
         let n = 0, skipped = 0, mineNew = 0;
         if (progress) progress('Reading ' + cf.name + '…');
         // 2026-12-03 (Ben's folder counts): every folder read is written down with its number of
@@ -1584,7 +1584,10 @@ const FC = (() => {
           seen.add(id);
           if (who === cf.name) n++; else subs[who] = (subs[who] || 0) + 1;
           const p = have.get(id);
-          if (p) { if (p.year !== f.year || p.quarter !== f.quarter || p.day !== f.day || p.gone || p.client !== who) { Object.assign(p, f, { gone: false, client: who }); p.order = newness(p); batch.push(p); } continue; }
+          // 2026-12-23: a photo skipped as "moved or deleted" that is in its folder goes back to the line.
+          const was = p && p.skip === 'gone';
+          if (was) { unskip(p); back.push(id); }
+          if (p) { if (was || p.year !== f.year || p.quarter !== f.quarter || p.day !== f.day || p.gone || p.client !== who) { Object.assign(p, f, { gone: false, client: who }); p.order = newness(p); batch.push(p); } continue; }
           const np = { id, client: who, extra: !!cf.extra, ...f, flag: '', searches: 0, empty: 0, copies: 0, stolen: 0, added: gen };
           np.order = newness(np);
           batch.push(np); added++; newOnes.push(np);
@@ -1604,6 +1607,7 @@ const FC = (() => {
         // it had already read) lost those clients' registration numbers.
         await meta.set('regs', regs);
         await DB.putMany('photos', batch);
+        if (back.length) { await clearSkip(back); if (typeof PP_STATS !== 'undefined') PP_STATS.add('drive.skipBack', back.length); }
         if (fullC) {
           // Photos no longer in the folder are kept (their copies matter) but marked gone.
           // (Not when a folder couldn't be read: its photos are still there, just unread.)
@@ -1687,12 +1691,14 @@ const FC = (() => {
     const count = list => { const m = new Map(); for (const p of list) m.set(key(p), (m.get(key(p)) || 0) + 1); return m; };
     const nf = count(fresh), no = count(olds.concat(all.filter(p => !p.gone && !young(p) && under(p))));
     const byName = new Map(olds.map(p => [key(p), p]));
-    const put = [], del = [];
+    const put = [], del = [], back = [];
     for (const n of fresh) {
       const k = key(n);
       if (!k || nf.get(k) !== 1 || no.get(k) !== 1) continue;
       const o = byName.get(k);
       if (!o || !!o.extra !== !!n.extra) continue;
+      // 2026-12-23: skipped as "moved or deleted" at the old address: it is found now, so it is searched again.
+      if (o.skip === 'gone' || o.skip === 'blocked') { unskip(o); back.push(o.id); }
       alias[n.id] = o.id;
       for (const [a, b] of Object.entries(alias)) if (b === n.id) alias[a] = o.id;
       Object.assign(o, { rel: n.rel, name: n.name, folder: n.folder, year: n.year, quarter: n.quarter, day: n.day, client: n.client, extra: n.extra, gone: false, movedAt: new Date().toISOString() });
@@ -1704,6 +1710,7 @@ const FC = (() => {
     if (!put.length) return 0;
     await DB.putMany('photos', put);
     await DB.delMany('photos', del);
+    if (back.length) await clearSkip(back);
     await meta.set('photoAlias', alias);
     await meta.set('movedNote', { at: new Date().toISOString(), n: put.length, seen: false });
     return put.length;
@@ -3087,10 +3094,11 @@ const FC = (() => {
   const SKIP_WHY = {
     type: 'This TIFF or HEIC photo is too big, or an unusual kind, for PageProof to read. It is left out of searching. Nothing in Drive is changed.',
     gone: 'The file is no longer in that Drive folder (moved, renamed or deleted).',
+    blocked: 'Google Drive shows this photo, but the browser can\'t open it. Usually its folder address is longer than Windows allows (260 letters).',
     empty: 'The file is empty (0 bytes). Google Drive may still be uploading it.',
     broken: 'The file would not open as a picture. It may be damaged, or not really a photo.',
   };
-  const SKIP_LABEL = { type: 'TIFF or HEIC', gone: 'Moved or deleted', empty: 'Empty file', broken: 'Won\'t open' };
+  const SKIP_LABEL = { type: 'TIFF or HEIC', gone: 'Moved or deleted', blocked: 'Can\'t be reached', empty: 'Empty file', broken: 'Won\'t open' };
   async function skipped() { const l = await meta.get('skipped'); return Array.isArray(l) ? l : []; }
   // The list as the pages show it: without clients you removed (their lines come back with them).
   async function skippedShown() {
@@ -3098,6 +3106,8 @@ const FC = (() => {
     return out.size ? l.filter(x => !out.has(x[2])) : l;
   }
   async function noteSkip(p, kind) {
+    if (!p.skip) p.wasAt = p.lastSearched || '';      // its last real search, given back by unskip
+    delete p.softNo;
     p.unreadable = SKIP_WHY[kind] || SKIP_WHY.broken; p.skip = kind;
     p.lastSearched = new Date().toISOString(); delete p.retry;
     await DB.put('photos', p);
@@ -3105,6 +3115,70 @@ const FC = (() => {
     list.unshift([p.id, p.name, p.client || '', kind, p.lastSearched]);
     await meta.set('skipped', list.slice(0, 5000));
     queueDirty(true); touch('skipped');
+  }
+  // A skipped photo that can be searched again. Being skipped sets lastSearched, so without this a
+  // photo that was never searched would count as already searched.
+  function unskip(p) {
+    const was = p.skip || p.unreadable;
+    delete p.unreadable; delete p.skip; delete p.softNo;
+    if (p.wasAt) p.lastSearched = p.wasAt;
+    else if (was && (p.wasAt === '' || !p.searches)) delete p.lastSearched;
+    delete p.wasAt;
+  }
+  // 2026-12-23: "not found" from Google Drive is not proof that a photo is gone: Drive says it for a
+  // moment while it starts up, and Windows says it for addresses that are too long. So the folder is
+  // listed (read only) and the photo only counts as gone when its name, or a folder on the way, is not there.
+  // 'here' (it opens), 'gone', 'blocked' (listed, but the address is too long to open) or 'soft' (no clear answer).
+  const LISTED = new Map();
+  // True when that folder lists that name now. A list from the last 5 minutes only answers "no".
+  async function isListed(dir, at, name) {
+    const old = LISTED.get(at);
+    if (old && Date.now() - old.at < 300000 && !old.names.has(name)) return false;
+    const names = await driveLate((async () => { const g = new Set(); for await (const n of dir.keys()) g.add(n); return g; })(), DRIVE_LIST_MS, 'listing a folder');
+    if (LISTED.size > 20) LISTED.clear();
+    LISTED.set(at, { at: Date.now(), names });
+    return names.has(name);
+  }
+  async function whereIs(p) {
+    try {
+      const parts = p.rel.split('/');
+      let dir, at = p.extra ? '+' + p.client : '';
+      if (p.extra) { const x = (await extraHandles()).find(e => e.client === p.client); dir = x && x.h; parts.shift(); }
+      else dir = await rootHandle();
+      if (!dir) return 'soft';
+      for (let i = 0; i < parts.length; i++) {
+        const name = parts[i];
+        try {
+          if (i === parts.length - 1) { await driveLate(dir.getFileHandle(name).then(h => h.getFile()), DRIVE_FILE_MS, 'opening a photo'); return 'here'; }
+          dir = await driveLate(dir.getDirectoryHandle(name), DRIVE_DIR_MS, 'opening a folder'); at += '/' + name;
+        } catch (e) {
+          if (!e || e.name !== 'NotFoundError') return 'soft';
+          if (!(await isListed(dir, at, name))) return 'gone';
+          return String((await drive()).label || '').length + 1 + p.rel.length > 240 ? 'blocked' : 'soft';
+        }
+      }
+    } catch (e) { /* the folder can't be listed right now */ }
+    return 'soft';
+  }
+  // Every work day the photos skipped as "moved or deleted" (or that could not be opened) are looked
+  // for again. The ones that are there go back to the line. About a minute at a time; a longer list
+  // carries on in the next round (i = where it stopped).
+  async function goneLook(ms = 60000) {
+    const t0 = Date.now(), m = (await meta.get('goneLook')) || {}, start = m.i || 0;
+    const rows = (await skipped()).filter(x => x[3] === 'gone' || x[3] === 'blocked').sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+    const back = [];
+    let i = start;
+    for (; i < rows.length && Date.now() - t0 < ms; i++) {
+      const p = await DB.get('photos', rows[i][0]);
+      if (!p || p.gone || !p.skip || (await whereIs(p)) !== 'here') continue;
+      const q = await DB.get('photos', p.id);
+      if (!q || (q.skip !== 'gone' && q.skip !== 'blocked')) continue;
+      unskip(q); await DB.put('photos', q); back.push(q.id);
+    }
+    const more = i < rows.length, out = { at: new Date().toISOString(), i: more ? i - back.length : 0, seen: (start ? m.seen || 0 : 0) + i - start, back: (start ? m.back || 0 : 0) + back.length };
+    if (back.length) { await clearSkip(back); queueDirty(); touch('photos'); if (typeof PP_STATS !== 'undefined') PP_STATS.add('drive.skipBack', back.length); }
+    await meta.set('goneLook', out);
+    return { ...out, more };
   }
   async function clearSkip(ids) {
     const drop = new Set(ids);
@@ -3136,7 +3210,7 @@ const FC = (() => {
     const all = await skipped();
     const want = ids ? all.filter(x => ids.includes(x[0])) : all.filter(x => x[3] !== 'type');
     const got = (await DB.getMany('photos', want.map(x => x[0]))).filter(Boolean);
-    for (const p of got) { delete p.unreadable; delete p.skip; p.retry = 1; }
+    for (const p of got) { unskip(p); p.retry = 1; }
     await DB.putMany('photos', got);
     await clearSkip(want.map(x => x[0]));
     queueDirty();
@@ -3224,9 +3298,17 @@ const FC = (() => {
     let file;
     try { file = await fileFor(p); }
     catch (e) {
-      if (e && e.name === 'NotFoundError' && (await driveState(true)) === 'granted') { await noteSkip(p, 'gone'); return { error: SKIP_WHY.gone }; }
-      if (typeof PP_STATS !== 'undefined') PP_STATS.add('drive.openFailed');
-      return { error: 'Google Drive could not be reached for this photo.', soft: true };
+      if (e && e.name === 'NotFoundError' && (await driveState(true)) === 'granted') {
+        // One "not found" is not enough (see whereIs): asked again a moment later, then the folder is listed.
+        await new Promise(r => setTimeout(r, 1500));
+        let at = await whereIs(p);
+        if (at === 'here') file = await fileFor(p).catch(() => null);
+        // In the folder's list but it would not open on 3 different tries: it stops taking turns.
+        else if (at === 'soft') { p.softNo = (p.softNo || 0) + 1; if (p.softNo >= 3) at = 'blocked'; else await DB.put('photos', p); }
+        if (at === 'gone' || at === 'blocked') { await noteSkip(p, at); return { error: SKIP_WHY[at] }; }
+      }
+      if (!file && typeof PP_STATS !== 'undefined') PP_STATS.add('drive.openFailed');
+      if (!file) return { error: 'Google Drive could not be reached for this photo.', soft: true };
     }
     if (!file.size) { await noteSkip(p, 'empty'); return { error: SKIP_WHY.empty }; }
     let pic;
@@ -3238,7 +3320,7 @@ const FC = (() => {
       pic = { error: String(e && e.message || e) };
     }
     if (pic.error) { const k = raw ? 'type' : 'broken'; await noteSkip(p, k); return { error: SKIP_WHY[k] }; }
-    if (p.unreadable || p.skip) { delete p.unreadable; delete p.skip; await DB.put('photos', p); await clearSkip([p.id]); }
+    if (p.unreadable || p.skip || p.softNo) { unskip(p); await DB.put('photos', p); await clearSkip([p.id]); }
     // 4.42: a photo whose folders give no year gets its date from the camera (EXIF), once.
     // Next round pick 4: the full camera date (p.cam, YYYY-MM-DD) is read once for every photo, so a
     // copy posted before the photo was taken can be flagged.
@@ -5705,7 +5787,7 @@ const FC = (() => {
     }
   }
 
-  return { packAll, dirsOf, moveDirs, removeClients, putBackClients, skippedShown, starPicks, starChange, TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, paperPhoto, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { goneLook, whereIs, packAll, dirsOf, moveDirs, removeClients, putBackClients, skippedShown, starPicks, starChange, TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, paperPhoto, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, notCopies, lookOfPixels, findDoublesHere, doublesStep, doublesOf, plan, next, nextHere, sortShootsNow, coverRead, libTodoRead, libFullRead, libLooksMake, heavyRests, heavyLive: () => !!HEAVY, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, hiddenReady, spamReady, breather, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine, mixGood, yearRates, goodYears, pauseSay, useState, AWAY_SEC,

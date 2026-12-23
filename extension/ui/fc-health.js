@@ -121,6 +121,7 @@ async function supportDetails() {
   const [msDrive, drive] = await t(() => FC.driveStateSoft(true));
   const by = {}; for (const c of copies) by[c.status] = (by[c.status] || 0) + 1;
   const skipped = await FC.skipped(); const sk = {}; for (const x of skipped) sk[x[3]] = (sk[x[3]] || 0) + 1;
+  const look = await FC.meta.get('goneLook').catch(() => null);
   let est = {}; try { est = await navigator.storage.estimate(); } catch (e) { /* none */ }
   const eng = await FC.engines();
   const lights = await healthLights();
@@ -139,7 +140,8 @@ async function supportDetails() {
     '  Copies found: ' + copies.length.toLocaleString() + ' (' + Object.entries(by).map(([s, n]) => n + ' ' + s).join(', ') + ')',
     '  Preview pictures stored: ' + (await FC.pics.count().catch(() => '?')),
     '  Hidden sites: ' + (st.rsHidden || []).length + ', approved sites: ' + (st.rsAllowed || []).length,
-    '  Skipped photos: ' + skipped.length + (skipped.length ? ' (' + Object.entries(sk).map(([s, n]) => n + ' ' + (FC.SKIP_LABEL[s] || s).toLowerCase()).join(', ') + ')' : ''), '',
+    '  Skipped photos: ' + skipped.length + (skipped.length ? ' (' + Object.entries(sk).map(([s, n]) => n + ' ' + (FC.SKIP_LABEL[s] || s).toLowerCase()).join(', ') + ')' : ''),
+    ...(look ? ['  Skipped photos looked for again: ' + new Date(look.at).toLocaleString() + ', ' + look.seen + ' looked for, ' + look.back + ' were there after all and went back to the line' + (look.i ? ' (not finished yet)' : '')] : []), '',
     'How long things take right now',
     '  Count the photos: ' + msText(msPhotos),
     '  Read all copies found: ' + msText(msCopies),
