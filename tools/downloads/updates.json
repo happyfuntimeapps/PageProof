@@ -1,6 +1,20 @@
 {
- "latest": "4.174.3",
+ "latest": "4.174.4",
  "versions": [
+  {
+   "v": "4.174.4",
+   "day": "23 Dec 2026",
+   "items": [
+    [
+     "A PageProof tab no longer freezes for a moment as it opens",
+     "Each PageProof tab checked every copy for spam and hidden sites in one go as it opened, and everything waited for that. The checking now pauses for your clicks. The support details also show what happened on the version you have now, so it is easy to see what an update changed."
+    ],
+    [
+     "Keep searching no longer trips when its list changes",
+     "Sometimes Keep searching picked its next photo at the same moment its list of photos was being made again. That try failed with an error on the browser's Extensions page, and it waited for the next one. Now it carries on with the list it has."
+    ]
+   ]
+  },
   {
    "v": "4.174.3",
    "day": "23 Dec 2026",
@@ -460,16 +474,6 @@
     [
      "Five small improvements from the bug hunts",
      "Five things you picked. The New copies number in the menu, on the Websites tab, in the pop-up and on Home now counts what the list shows, so copies you hide with Hide tags no longer inflate it. The \"Hiding 0 copies\" line is gone when the ticked tag hides nothing on that tab. \"Make the video\" and \"Make all 3 for me\" no longer save a Compare video when PageProof could not line the two pictures up: the question box says so and Compare stays open so you can line them up by hand. The update bar now turns yellow after 3 days behind instead of 3 updates behind, and says how many updates are waiting. The Stolen questions show each button's key: Enter, Y for Yes, A for Make all 3, Esc for Cancel."
-    ]
-   ]
-  },
-  {
-   "v": "4.156.0",
-   "day": "17 Dec 2026",
-   "items": [
-    [
-     "A pinned PageProof tab for everyone, with the copies waiting on it",
-     "Everyone now gets a pinned PageProof Home tab at the far left: it is added when the browser starts and after every update if there isn't one already (never a second one), and finishing the first-time setup pins that tab. Its icon shows how many copies are waiting for an answer on a small blue number (big numbers shortened, like 1.3k), and hovering over the tab shows the exact number. The toolbar icon still has no number."
     ]
    ]
   }

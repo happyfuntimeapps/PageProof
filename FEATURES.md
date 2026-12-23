@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.174.3** (23 Dec 2026).
+Last updated: version **4.174.4** (23 Dec 2026).
 
 ---
 
@@ -521,6 +521,8 @@ Last updated: version **4.174.3** (23 Dec 2026).
 - **No list change is lost.** Hide, Approve, Remove and Stolen before changes wait until they are really in your Documents folder, and an empty or locked file never empties a list. (4.174.1)
 - **Fuller backups are kept.** After a reinstall, the old backup in Documents is kept beside the new one instead of being written over. (4.174.1)
 - **Tabs stay quick while Keep searching runs.** The big library jobs (which photo is next, look-alike sets, the progress numbers) and the shrinking of found pictures run beside the pages. Only copies that changed are read again, and slower computers get longer rests between background work. (4.174.2)
+- **Opening a tab doesn't hold up your clicks.** The checks a PageProof tab does on all copies as it opens are done in small pieces. (4.174.4)
+- **Picking a photo never trips over a changing list.** When clients, folders or flags change while Keep searching picks its next photo, it carries on with the list it has, and makes a fresh one after. (4.174.4)
 
 ---
 
@@ -881,3 +883,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.174.1 | 23 Dec | Fix: Stability check: searches restart by themselves, no list change is lost, honest backup light |
 | 4.174.2 | 23 Dec | Fix: Tabs stay quick while Keep searching runs |
 | 4.174.3 | 23 Dec | Fix: "You removed N copies, hide this site?" questions removed |
+| 4.174.4 | 23 Dec | Fix: Opening a PageProof tab no longer freezes the others for a moment; Keep searching no longer trips when its list changes while it picks a photo |
