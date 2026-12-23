@@ -2573,3 +2573,6 @@ body.ppbusy::before{content:"";position:fixed;left:0;top:0;height:3px;width:30%;
 .htpop .why{padding:6px 10px 8px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin-top:4px}
 .qf.qfhide .qfx{color:var(--bad);font-weight:700;margin-right:2px}
 .rvht{margin:0 0 10px}
+/* Speed (2026-12-23): rows of All copies that are not on screen are not measured or painted until you
+   scroll near them (opening the page took twice as long). A row keeps its real height once seen. */
+.clist>.crow{content-visibility:auto;contain-intrinsic-size:auto 110px}

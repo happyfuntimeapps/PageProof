@@ -72,7 +72,19 @@ function loadFC() {
 // answered or hidden on this page since the last read (only background changes), the page now
 // shows that last read at once and draws again when the fresh one is in. An answer or a hide
 // still waits for the fresh read, so an answered copy can never come back.
+// Speed (2026-12-23): every answer read all the copies again and drew the list three times (about a
+// second of freezing right when the next button is pressed). The list in memory already has your
+// answer, so while you are answering it is used as it is, and ONE fresh read follows when you
+// have stopped for OWN_WAIT (app.js holds the redraw until then: ppOwnWait).
+const OWN_WAIT = 2500;
+let OWN_UNTIL = 0, OWN_T = 0;
+const ppOwnWait = () => Math.max(0, OWN_UNTIL - Date.now());
 function loadFCSoft(again) {
+  if (FCD && FCD_STALE && !FCD_P && FCD_AT === FCD_GEN && ppOwnWait()) {
+    clearTimeout(OWN_T);
+    OWN_T = setTimeout(function late() { if (ppOwnWait()) OWN_T = setTimeout(late, ppOwnWait() + 100); else if (FCD_STALE && ['found', 'review'].includes(state.shown)) renderAuto(); }, ppOwnWait() + 100);
+    return Promise.resolve(FCD);
+  }
   if (FCD && (FCD_STALE || FCD_P) && FCD_AT === FCD_GEN) {
     loadFCNow().then(() => { if (again) again(); }).catch(() => {});
     return Promise.resolve(FCD);
@@ -1946,7 +1958,7 @@ function listSoon() {
 function panelFast() {
   const row = id => id ? view.querySelector(`.crow[data-v="${CSS.escape(id)}"]`) : null;
   // (a copy you just answered has already left the list: its panel can still be drawn on its own)
-  if (state.shown !== 'found' || route() !== 'found' || !FCD || FCD_STALE || FCD_P || FCD_AT !== FCD_GEN || !V.found.morph || (state.open && !row(state.open) && !USER_DONE.has(state.open))) return null;
+  if (state.shown !== 'found' || route() !== 'found' || !FCD || (FCD_STALE && !ppOwnWait()) || FCD_P || FCD_AT !== FCD_GEN || !V.found.morph || (state.open && !row(state.open) && !USER_DONE.has(state.open))) return null;
   const me = ++RENDER_N, id = state.open;
   const p = (async () => {
     const html = await drawer(LIST);
@@ -2049,6 +2061,7 @@ function dropRows(ids) {
 function markNow(ids, status) {
   if (status === 'skip') return;
   const set = new Set(ids);
+  OWN_UNTIL = Date.now() + OWN_WAIT;
   for (const id of ids) { PEND.set(id, status); USER_DONE.add(id); }
   if (FCD) for (const c of FCD.copies) if (set.has(c.id)) c.status = status;
   dropRows(set);
@@ -2107,6 +2120,7 @@ async function answerCopies(ids, status, label, h0) {
 // If the save fails, the copy goes back the way it was and a note says so.
 function answerQuick(ids, status, label, then) {
   ids = [...new Set(ids)];
+  if (typeof ppShownIn === 'function') ppShownIn('answerShown');
   const prev = new Map();
   if (FCD) for (const c of FCD.copies) if (ids.includes(c.id)) prev.set(c.id, { status: c.status, skipped: c.skipped });
   if (status === 'skip' && FCD) { const now = new Date().toISOString(); for (const c of FCD.copies) if (prev.has(c.id)) c.skipped = now; }
