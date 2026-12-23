@@ -103,8 +103,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6]
-    name: app checks (part ${{ matrix.part }} of 6)
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    name: app checks (part ${{ matrix.part }} of 8)
     steps:
       - uses: actions/checkout@v4
         with:
@@ -122,7 +122,7 @@ jobs:
           key: playwright-${{ runner.os }}-${{ env.PW }}
       - run: cd tests/app && npx playwright install --with-deps chromium
       - name: Run this part of the checks
-        run: SHARD=${{ matrix.part }}/6 xvfb-run -a node tests/app/run.js
+        run: SHARD=${{ matrix.part }}/8 xvfb-run -a node tests/app/run.js
 
   # 60 test pages that copy tricky layouts (side panels, slide-ins, sticky bars, late pictures,
   # endless feeds, pop-up windows...). Each is captured the way PageProof does it and checked

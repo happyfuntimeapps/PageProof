@@ -172,13 +172,6 @@
 .cantwhy b{font-weight:600;color:var(--ink)}
 .cantrow .acts{display:flex;gap:8px}
 @media (max-width:1100px){.crow.cantrow{grid-template-columns:auto minmax(0,1fr)}.cantrow .cantwhy,.cantrow .acts{grid-column:1/-1}}
-.toast.why{max-width:min(860px,calc(100vw - 32px))}
-/* a copy is open beside the list: the note stays left of it, so the answer buttons stay free */
-@media (min-width:1180px){.toast.why.beside{left:var(--tw-x);max-width:var(--tw-w)}}
-.toast .twhy{display:flex;align-items:center;justify-content:center;gap:6px 8px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
-.toast .twhy .btn{min-height:28px;height:28px;padding:0 10px;gap:6px;font-size:13px}
-.toast .twhy kbd{font:inherit;font-size:12px;color:var(--muted)}
-.whyline{display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;padding:8px 0;font-size:13px;color:var(--muted)}
 /* Clients: Stolen per 1,000 searched, and the ★ hint (2026-12-22). The cell comes last in the row (older rules count columns) and is moved next to Copies. */
 .st1k{display:none}
 .sthint{display:flex;align-items:center;justify-content:space-between;gap:8px 24px;flex-wrap:wrap;padding:12px 20px;margin-bottom:16px;font-size:14px}

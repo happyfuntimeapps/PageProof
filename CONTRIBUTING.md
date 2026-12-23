@@ -11,7 +11,7 @@ and get each finished change to Ben's download link within about a minute.
    Instead, add **one small note file** in `changes/` that says what changed
    (format in [changes/README.md](changes/README.md)). Each change has its own file, so two
    pull requests never fight over the same lines.
-4. **Wait for the green "checks"** on the pull request (about 4 minutes), then **merge it right
+4. **Wait for the green "checks"** on the pull request (about 15 minutes), then **merge it right
    away.** No need to wait for other pull requests, and no need to re-run anything after
    another one merges first.
 5. **About a minute later the new download is ready** at
@@ -50,8 +50,8 @@ They run on every pull request, and once more on main as a safety net:
   all the app checks.
 - **rules** checks the change notes are written right (`python3 tools/release.py --check`) and
   stops a pull request that changes the version number.
-- **app checks** run in 6 parts side by side (`SHARD=2/6 node tests/app/run.js`), about
-  3 minutes each. New check files go in `FILES` in `tests/app/run.js`, with their time in
+- **app checks** run in 8 parts side by side (`SHARD=2/8 node tests/app/run.js`), about
+  10 minutes each. New check files go in `FILES` in `tests/app/run.js`, with their time in
   `TIMES` so the parts stay even.
 - **capture checks** run in 3 parts side by side (`SHARD=1/3 node tests/capture/run.js`).
 - **checks** is the one to look at: green means everything that was needed passed.

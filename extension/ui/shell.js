@@ -138,7 +138,7 @@ async function ppTheme(next) {
 let ppToastTimer;
 function toast(msg, undo) {
   const el = document.getElementById('toast');
-  el.textContent = msg; el.classList.remove('why', 'beside');
+  el.textContent = msg;
   if (undo) {
     const b = document.createElement('button');
     b.className = 'btn'; b.style.cssText = 'min-height:28px;margin-left:8px;padding:0 10px';
