@@ -63,7 +63,9 @@ const PP_GLASS = (() => {
       document.body.appendChild(r);
       r.addEventListener('click', e => { const m = e.target.closest('.glr-m'); if (!m) return; const h = view.querySelector(`.ghead.chead[data-v="${CSS.escape(m.dataset.k)}"]`); if (!h) return;
         const topH = parseFloat(getComputedStyle(root).getPropertyValue('--top-h')) || 64;
-        const off = () => h.getBoundingClientRect().top - topH - 8, go = behavior => window.scrollTo({ top: off() + scrollY, behavior });
+        // (the heading sticks under the column names, so its first copy says how far it still is)
+        const list = h.nextElementSibling, stick = getComputedStyle(h).position === 'sticky' ? parseFloat(getComputedStyle(h).top) || 0 : 0;
+        const off = () => stick && list ? list.getBoundingClientRect().top - h.offsetHeight - stick : h.getBoundingClientRect().top - topH - 8, go = behavior => window.scrollTo({ top: off() + scrollY, behavior });
         // Rows further down are only measured once they come on screen, so the place can shift a
         // little on the way: put right when the scroll ends (unless you scroll yourself).
         let again = 0;
