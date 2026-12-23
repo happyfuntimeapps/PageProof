@@ -319,7 +319,6 @@ Last updated: version **4.169.0** (23 Dec 2026).
 - **Large rows.** All copies › Columns › Row size › Large shows photos almost twice as wide, plus the article's title. (4.162)
 - **Could not check tab.** Google exact matches whose page would not open, with the reason, your photo and theirs, and two answers (both with Undo). (4.165)
 - **You removed this before.** A grey reminder tag on new copies from a page, site or account you removed before. Nothing is answered by itself. (4.165)
-- **Why you removed it.** Five optional reasons after Remove (keys 1 to 5), counted on the Removed tab. (4.165)
 - **Who gets the ad money.** A site's Google ad number (on its pages or in its ads.txt) is looked up in Google's public list of ad sellers, on your computer. The name shows in Find the company and as an "Ads paid to: …" tag when nothing else names a company. Ad companies that work for many sites are told apart. (4.166)
 - **A Signs column.** On a wide list, the warnings and hints of a copy (Suspicious site, Selling it, Why Maybe, claim strength, Suggested) stand in one lined-up column beside its name and link. (4.167)
 - **Your photo once, the site once.** Group: Photo shows your client's photo once, big, next to all its copies. Group: Site says the site's name and tags once; sites with one copy share one heading. (4.167)

@@ -1825,7 +1825,7 @@ V.found = async () => {
       ${''/* Hide tags pick 4: one press hides every embed */}${social ? '' : (() => { const on = htList('web').includes('Embed'), n = htB.filter(c => c.status !== 'stolen' && htTags(c).includes('Embed')).length; return n || on ? `<button class="qf qfhide${on ? ' on' : ''}" data-act="qtoggle" data-v="hideembed" aria-pressed="${on}" title="Take every copy tagged Embed out of this list (and One at a time). Press again to show them.">${on ? '<span class="tick" aria-hidden="true">✓</span>' : '<span class="qfx" aria-hidden="true">⊘</span>'}Hide embeds <span class="num">${n}</span></button>` : ''; })()}
     </div>
     ${state.fFilter === 'Removed' ? (() => { const rm = all.filter(c => passMain(c) && passStatus(c)), pp = rm.filter(c => c.removedBy).length, by = state.fRmBy || '';
-      return `<div class="qfrow rmby" aria-label="Removed by"><span class="qflabel">Removed by</span>${[['', 'Everyone', rm.length], ['you', 'You', rm.length - pp], ['pp', 'PageProof', pp]].map(([k, l, n]) => `<button class="qf${by === k ? ' on' : ''}" data-act="frmby" data-v="${k}" aria-pressed="${by === k}"${k === 'pp' ? ' title="Copies PageProof moved to Removed by itself (a weak Maybe nobody answered, not on their page, the photo was stopped). Look them over and Put back any it got wrong."' : ''}>${by === k ? '<span class="tick" aria-hidden="true">✓</span>' : ''}${l} <span class="num">${n}</span></button>`).join('')}</div>${whyLine(rm)}`; })() : ''}
+      return `<div class="qfrow rmby" aria-label="Removed by"><span class="qflabel">Removed by</span>${[['', 'Everyone', rm.length], ['you', 'You', rm.length - pp], ['pp', 'PageProof', pp]].map(([k, l, n]) => `<button class="qf${by === k ? ' on' : ''}" data-act="frmby" data-v="${k}" aria-pressed="${by === k}"${k === 'pp' ? ' title="Copies PageProof moved to Removed by itself (a weak Maybe nobody answered, not on their page, the photo was stopped). Look them over and Put back any it got wrong."' : ''}>${by === k ? '<span class="tick" aria-hidden="true">✓</span>' : ''}${l} <span class="num">${n}</span></button>`).join('')}</div>`; })() : ''}
     ${htLine(htB)}
     ${hiddenN && !state.showFilters ? `<div class="ctryline" role="status"><span class="ctrydot" aria-hidden="true"></span><span>Showing ${esc(FCD.countries.length ? FCD.countries.join(' and ').replace(/ and (?=.* and )/g, ', ') : 'no countries')} only${FCD.countries.length ? ' (and sites without a country ending, like .com)' : ''}. <b class="num">${plural(hiddenN, 'copy', 'copies')}</b> from other countries ${hiddenN === 1 ? 'is' : 'are'} hidden.</span><button class="linkbtn" data-act="togglefilters">Show them</button></div>` : ''}
     ${!social && state.fFilter !== 'Set aside' ? spamLine(spamCs) : ''}
@@ -2258,7 +2258,7 @@ async function undoLast() {
   toast('Undone: ' + h.label + '. It\'s back the way it was.');
   render(true);
 }
-function toastUndo(msg, whyIds) { toast(msg, undoLast); if (whyIds) toastWhy(whyIds); }   // whyIds: copies you just removed (fc-cant.js)
+function toastUndo(msg) { toast(msg, undoLast); }
 
 // "Stop searching this photo" (4.52): a client photo nobody wants searched any more. Keep
 // searching and the daily batch skip it from now on; the copies already found stay. Undo (U) or
@@ -2393,7 +2393,7 @@ async function drawerVerdict2(status, id, c) {
   if (typeof NX !== 'undefined') NX.showMore(c, status);    // next round pick 5
   // 2026-12-02 (Ben): Stolen works like Licensed, the next copy opens. No claim steps.
   if (state.open === id) state.open = nextId;
-  toastUndo(who + ' ' + VERB[status] + (status === 'stolen' && isSoc(c) && c.acct ? '. ' + c.acct.handle + ' is now a known account.' : '.') + (nextId ? ' Next copy opened.' : ''), status === 'removed' ? [id] : null);
+  toastUndo(who + ' ' + VERB[status] + (status === 'stolen' && isSoc(c) && c.acct ? '. ' + c.acct.handle + ' is now a known account.' : '.') + (nextId ? ' Next copy opened.' : ''));
   // 2026-12-02 (Ben, pick 2): the next copy's panel shows at once; the list follows a moment later.
   const fast = !sis && panelFast();
   if (fast) { await fast; listSoon(); } else await render(true);
@@ -2490,7 +2490,7 @@ Object.assign(ACTS, {
     if (!ids.length) { toast(plural(kept, 'Stolen copy', 'Stolen copies') + ' kept. Stolen copies are never removed in a group; open one to change its answer.'); render(true); return; }
     if (kept) setTimeout(() => toast(plural(kept, 'Stolen copy', 'Stolen copies') + ' left as they are. Only the other ' + plural(ids.length, 'copy', 'copies') + ' were removed.', undoLast), 2700);
     const saved = answerQuick(ids, v, plural(ids.length, 'copy', 'copies') + ' ' + VERB[v]);
-    toastUndo(plural(ids.length, 'copy', 'copies') + ' ' + VERB[v] + '.', v === 'removed' && !kept ? ids : null);
+    toastUndo(plural(ids.length, 'copy', 'copies') + ' ' + VERB[v] + '.');
     render(true); await saved;
   },
   bulkhide: async () => {
@@ -2561,7 +2561,7 @@ Object.assign(ACTS, {
     const saved = answerQuick([id], status, who + ' ' + VERB[status]);
     state.sis = sis;
     if (typeof NX !== 'undefined') NX.showMore(c, status);    // next round pick 5
-    toastUndo(who + ' ' + VERB[status] + (status === 'stolen' && isSoc(c) && c.acct ? '. ' + who + ' is now a known account.' : '.'), status === 'removed' ? [id] : null);
+    toastUndo(who + ' ' + VERB[status] + (status === 'stolen' && isSoc(c) && c.acct ? '. ' + who + ' is now a known account.' : '.'));
     // The row left at the click (dropRows); the list catches up a moment later, once for quick clicks in a row.
     if (sis || state.shown !== 'found') await render(true); else listSoon();
     await saved;
@@ -2570,7 +2570,7 @@ Object.assign(ACTS, {
   siteall: async v => {
     const [status, ...ids] = v.split('\n');
     const saved = answerQuick(ids, status, plural(ids.length, 'copy', 'copies') + ' ' + VERB[status]);
-    toastUndo(plural(ids.length, 'copy', 'copies') + ' ' + VERB[status] + '.', status === 'removed' ? ids : null);
+    toastUndo(plural(ids.length, 'copy', 'copies') + ' ' + VERB[status] + '.');
     render(true); await saved;
   },
   sisall: async () => {
@@ -3101,7 +3101,7 @@ Object.assign(ACTS, {
       // 4.97: the next copy shows now; the answer is saved behind (Undo is ready at once).
       saved = answerQuick([c.id], v, c.site + ' ' + VERB[v]);
       if (state.rvHold === c.id) state.rvHold = '';
-      toastUndo(c.site + ' ' + VERB[v] + '.', v === 'removed' ? [c.id] : null);
+      toastUndo(c.site + ' ' + VERB[v] + '.');
       await render(true);
     } finally { answering = false; }
     await saved;
@@ -3132,8 +3132,6 @@ document.addEventListener('keydown', e => {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   // 4.15: holding a key down gives ONE answer, not one copy after another.
   if (e.repeat && (map[k] || k === 'u')) { e.preventDefault(); return; }
-  // 1 to 5: why you removed it, while the note asks (the pile keeps its own numbers).
-  if (/^[1-5]$/.test(k) && !(r === 'review' && state.rvTab === 'grid') && whyOpen()) { e.preventDefault(); whyOpen().querySelectorAll('[data-why]')[+k - 1].click(); return; }
   if (k === 'u' && HIST.length && ['found', 'review'].includes(r)) { e.preventDefault(); undoLast(); return; }
   if (r === 'found' && state.open) {
     if (k === 'Escape') { state.open = ''; drawPanel(); return; }

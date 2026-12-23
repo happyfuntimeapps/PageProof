@@ -2,7 +2,7 @@
 // / jumps to the search box, the up and down arrows move between copies, Enter opens one.
 (() => {
   const KEYS = [
-    ['Answer a copy', [['Y', 'Stolen'], ['L', 'Licensed'], ['N', 'Remove (Delete works too)'], ['C', 'Check later (not sure yet)'], ['Enter', 'Take the suggested answer (the outlined button)'], ['→', 'Skip for now'], ['U', 'Undo your last answer (Ctrl+Z works too)'], ['1', 'Right after Remove, 1 to 5: say why (you can skip it)']]],
+    ['Answer a copy', [['Y', 'Stolen'], ['L', 'Licensed'], ['N', 'Remove (Delete works too)'], ['C', 'Check later (not sure yet)'], ['Enter', 'Take the suggested answer (the outlined button)'], ['→', 'Skip for now'], ['U', 'Undo your last answer (Ctrl+Z works too)']]],
     ['Move around', [['↑ ↓', 'Go to the copy above or below'], ['Enter', 'Open the copy’s details'], ['Esc', 'Close the details or this help'], ['/', 'Jump to the search box']]],
     ['Anywhere', [['Alt+Shift+P', 'Capture the page you are on'], ['S', 'One at a time: switch Side by side and Swipe'], ['?', 'Show or hide this help']]],
   ];
