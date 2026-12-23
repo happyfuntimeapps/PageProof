@@ -70,8 +70,9 @@ function render(keep, auto) {
   if (auto && PP_HOLD) { PP_HELD_REDRAW = true; return RENDER_P || Promise.resolve(); }
   const me = ++RENDER_N;
   const stop = auto ? null : ppLoading(me, !!keep);
-  const p = render1(keep, me, !!auto);
+  const t0 = performance.now(), p = render1(keep, me, !!auto);
   RENDER_P = p;
+  if (!keep && !auto) p.then(() => { if (me === RENDER_N && !FRAMES[route()] && document.visibilityState === 'visible') requestAnimationFrame(() => setTimeout(() => { try { FC.perf(state.shown === 'found' ? 'openAllCopies' : 'openPage', performance.now() - t0); } catch (e) { /* not important */ } }, 0)); }, () => {});
   // the glass look's helpers (ui/glass-extras.js): client chip, jump rail, panel slide-in
   p.then(() => { if (me === RENDER_N && typeof PP_GLASS !== 'undefined') PP_GLASS.after(); }, () => {});
   if (stop) p.then(stop, stop);
@@ -98,6 +99,17 @@ function ppLoading(me, keep) {
   return () => { clearTimeout(timer); if (me === RENDER_N) document.body.classList.remove('ppbusy'); };
 }
 const renderAuto = () => render(true, true);
+// Speed numbers for "Copy details for support" and the stats file (2026-12-23): how long until a
+// page or an answer is really on screen, counted from the press, and how long PageProof froze.
+// Only times are kept: never what was pressed or on which copy.
+function ppShownIn(name) {
+  const ev = globalThis.event, t0 = ev && ev.isTrusted && ev.timeStamp ? ev.timeStamp : performance.now();
+  if (document.visibilityState !== 'visible') return;
+  requestAnimationFrame(() => setTimeout(() => { try { FC.perf(name, performance.now() - t0); } catch (e) { /* not important */ } }, 0));
+}
+try {
+  new PerformanceObserver(l => { if (document.visibilityState === 'visible') for (const e of l.getEntries()) if (e.duration >= 200) FC.perf('pageFroze', e.duration); }).observe({ type: 'longtask' });
+} catch (e) { /* Firefox has no such list */ }
 // The row at the top of the screen stays at the same height after a redraw, even when rows above
 // it came or went (4.60).
 function ppAnchor(root) {
@@ -307,7 +319,7 @@ api.storage.onChanged.addListener(ch => {
   if (document.querySelector('dialog[open]')) return;
   clearTimeout(redrawT);
   // state.shown, not route(): a guard can show another page (setup) under this address (see 4.0.10).
-  redrawT = setTimeout(() => { const s = state.shown || route(); if (!FRAMES[route()] && V[s] && !V[s].noAutoRedraw) renderAuto(); }, ch.fcStatus ? 400 : 1500);
+  redrawT = setTimeout(() => { const s = state.shown || route(); if (!FRAMES[route()] && V[s] && !V[s].noAutoRedraw) renderAuto(); }, ch.fcStatus ? 400 : Math.max(1500, typeof ppOwnWait === 'function' ? ppOwnWait() + 50 : 0));
 });
 document.getElementById('themeBtn').onclick = () => ppTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 document.getElementById('menuBtn').onclick = () => document.getElementById('side').classList.toggle('open');

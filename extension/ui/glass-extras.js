@@ -49,7 +49,7 @@ const PP_GLASS = (() => {
   function rail() {
     let r = document.getElementById('glRail');
     const heads = state.shown === 'found' && route() === 'found' && state.fView === 'client' ? [...view.querySelectorAll('.ghead.chead')] : [];
-    const H = document.documentElement.scrollHeight;
+    const H = heads.length < 3 ? 0 : document.documentElement.scrollHeight;
     if (heads.length < 3 || H < innerHeight * 2.5) { if (r) r.remove(); return; }
     if (!r) {
       r = document.createElement('nav'); r.id = 'glRail'; r.className = 'gl-rail'; r.setAttribute('aria-label', 'Jump to a client');
@@ -57,7 +57,12 @@ const PP_GLASS = (() => {
       document.body.appendChild(r);
       r.addEventListener('click', e => { const m = e.target.closest('.glr-m'); if (!m) return; const h = view.querySelector(`.ghead.chead[data-v="${CSS.escape(m.dataset.k)}"]`); if (!h) return;
         const topH = parseFloat(getComputedStyle(root).getPropertyValue('--top-h')) || 64;
-        window.scrollTo({ top: h.getBoundingClientRect().top + scrollY - topH - 8, behavior: motionOK() && glassOn() ? 'smooth' : 'auto' }); });
+        const off = () => h.getBoundingClientRect().top - topH - 8, go = behavior => window.scrollTo({ top: off() + scrollY, behavior });
+        // Rows further down are only measured once they come on screen, so the place can shift a
+        // little on the way: put right when the scroll ends (unless you scroll yourself).
+        const fix = () => { stop(); if (h.isConnected && Math.abs(off()) > 3) go('auto'); }, stop = () => { removeEventListener('scrollend', fix); removeEventListener('wheel', stop); clearTimeout(t); }, t = setTimeout(stop, 2000);
+        addEventListener('scrollend', fix); addEventListener('wheel', stop, { passive: true });
+        go(motionOK() && glassOn() ? 'smooth' : 'auto'); });
       r.addEventListener('mouseover', e => { const m = e.target.closest('.glr-m'); const t = r.querySelector('.glr-tip'); if (!m) { t.hidden = true; return; }
         t.innerHTML = m.dataset.tip; t.hidden = false; t.style.top = (m.offsetTop - 14) + 'px'; });
       r.addEventListener('mouseleave', () => { r.querySelector('.glr-tip').hidden = true; });
@@ -187,7 +192,10 @@ const PP_GLASS = (() => {
   // ------------------------------------------------------------ after every page draw
   function after() {
     try { clientMark(); } catch (e) { /* only a look */ }
-    try { rail(); } catch (e) { /* only a helper */ }
+    // Speed (2026-12-23): measuring the list for the rail held up every redraw, so it follows after the page is on screen.
+    clearTimeout(railT);
+    if (state.shown === 'found') railT = setTimeout(() => { try { rail(); } catch (e) { /* only a helper */ } }, 120);
+    else try { rail(); } catch (e) { /* only a helper */ }
     try { drawerWatch(); } catch (e) { /* only a look */ }
     if (peek && !(state.shown === 'found' && document.getElementById('drawer'))) closePeek();
     if (peek) freshPeek().catch(() => {});

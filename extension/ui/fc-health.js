@@ -125,7 +125,7 @@ async function supportDetails() {
   const eng = await FC.engines();
   const lights = await healthLights();
   const perf = st.fcPerf || {};
-  const NAME = { openPhoto: 'Open one photo from Drive (n = its size in KB)', searchLine: 'Work out which photo is next (n = photos)', readCopies: 'Read all copies found (n = copies)', readEveryFolder: 'Read every folder (n = photos)', readNewFolders: 'Read this and last quarter\'s folders (n = photos)', driveAnswer: 'Google Drive answers' };
+  const NAME = { openPhoto: 'Open one photo from Drive (n = its size in KB)', searchLine: 'Work out which photo is next (n = photos)', readCopies: 'Read all copies found (n = copies)', readEveryFolder: 'Read every folder (n = photos)', readNewFolders: 'Read this and last quarter\'s folders (n = photos)', driveAnswer: 'Google Drive answers', openAllCopies: 'Open All copies', openPage: 'Open any other page', answerShown: 'Press an answer until it shows', pageFroze: 'PageProof page frozen (only 0.2 seconds or more)', sortShoots: 'Sort big shoots (n = photos)' };
   const lines = [
     'PageProof details for support', 'Made ' + new Date().toString(), '',
     'Version: ' + VERSION,

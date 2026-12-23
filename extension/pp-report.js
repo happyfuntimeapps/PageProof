@@ -316,7 +316,9 @@ const PP_REPORT = (() => {
     if (pauses.length) L.push('  Times it stopped: ' + pauses.map(([k, n]) => (KEEP[k.slice(11)] || [k.slice(11)])[0].toLowerCase() + ' ' + n).join(', '));
     L.push('', 'Google Drive');
     for (const [k, l] of [['readNewFolders', 'Hourly check for new photos'], ['readEveryFolder', 'Weekly check of every folder'], ['openPhoto', 'Open one photo'], ['driveAnswer', 'Drive answers'], ['searchLine', 'Work out the next photo']]) { const x = t(D, 'drive.' + k); if (x) L.push('  ' + l + ': ' + ms(PP_STATS.usual(x)) + ' usual, ' + ms(x.x) + ' slowest, ' + num(x.n) + ' times'); }
+    const seen = [['openAllCopies', 'Open All copies'], ['openPage', 'Open any other page'], ['answerShown', 'Press an answer until it shows'], ['pageFroze', 'Page frozen (0.2 seconds or more)']].map(([k, l]) => [l, t(D, 'drive.' + k)]).filter(x => x[1]);
     if (c(D, 'drive.openFailed')) L.push('  Photos Drive did not hand over: ' + num(c(D, 'drive.openFailed')));
+    if (seen.length) { L.push('', 'How quick PageProof feels'); for (const [l, x] of seen) L.push('  ' + l + ': ' + ms(PP_STATS.usual(x)) + ' usual, ' + ms(x.x) + ' slowest, ' + num(x.n) + ' times'); }
     if (m.cover) {
       const f = m.cover.first, g = m.cover.groups;
       const perDay = c(D, 'photos') / Math.max(1, m.keys.filter(k => ![0, 6].includes(new Date(k + 'T12:00').getDay())).length);
