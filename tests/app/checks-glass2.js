@@ -100,10 +100,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // 33 with animations allowed, the panel slides in the first time only
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await go('found');
-  await page.locator('.frow[data-act="openrow"]').nth(1).click({ position: { x: 600, y: 20 } }); await page.waitForTimeout(120);
+  await page.locator('.frow[data-act="openrow"]').nth(1).locator('.cpair').click(); await page.waitForTimeout(120);
   const e1 = await page.evaluate(() => !!document.querySelector('#drawer.gl-enter'));
   await page.waitForTimeout(600);
-  await page.locator('.frow[data-act="openrow"]').nth(2).click({ position: { x: 600, y: 20 } }); await page.waitForTimeout(120);
+  await page.locator('.frow[data-act="openrow"]').nth(2).locator('.cpair').click(); await page.waitForTimeout(120);
   const e2 = await page.evaluate(() => !!document.querySelector('#drawer.gl-enter'));
   ok(e1 && !e2, 'the panel slides in when it opens, not again for the next copy (' + e1 + ', ' + e2 + ')');
   await ctx.close(); process.exit(fails ? 1 : 0);
