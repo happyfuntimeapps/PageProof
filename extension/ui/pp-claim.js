@@ -130,11 +130,9 @@ function stolenAsk(c) {
       if (all) { d.innerHTML = stAllHtml(all, who); stAllBind(); return; }
       const S = ST_STEPS[step], have = h[step];
       const miss = [1, 2, 3].filter(k => !h[k]).length;
-      const ph = typeof FCD !== 'undefined' && FCD && FCD.photos ? FCD.photos.get(c.photo) : null;
-      const notOurs = ph && ph.notOurs ? `<span class="xdwarn" style="font-size:14px">Careful: you said this photo is ${esc(ph.notOurs)}'s (it is in both clients' folders).</span>` : '';
       d.innerHTML = `<form method="dialog" style="display:flex;flex-direction:column;gap:12px;width:min(600px,86vw)">
         <span class="muted" style="font-size:13px">Step ${step} of 3 · before it moves to Stolen</span>
-        <b style="font-size:20px">${S.q}</b>${step === 1 ? notOurs : ''}
+        <b style="font-size:20px">${S.q}</b>
         <span class="muted" style="font-size:14px;overflow-wrap:anywhere">${S.line ? S.line : who}</span>
         ${have ? `<span><span class="sx-tag ok">✓ ${S.seen} ${esc(when(have))}</span></span>` : ''}${note ? `<span style="font-size:14px">${note}</span>` : ''}
         <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px">

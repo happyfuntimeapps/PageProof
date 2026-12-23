@@ -350,7 +350,8 @@ a.orow{text-decoration:none;color:var(--ink)}.orow:hover{background:var(--sunk)}
 .hashelp{cursor:help}
 th.hashelp,.tabs button.hashelp{text-decoration:underline dotted var(--faint);text-underline-offset:3px}
 /* smooth page changes */
-.content:not(.still)>*{animation:pagein .18s ease-out both}
+/* backwards, not both: once the fade is done it must let go, or the page title's menus open under the page (2026-12-23) */
+.content:not(.still)>*{animation:pagein .18s ease-out backwards}
 @keyframes pagein{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.content>*{animation:none}}
 .nav,.btn,.list-item,.orow,.chip{transition:background-color .12s,border-color .12s,color .12s}

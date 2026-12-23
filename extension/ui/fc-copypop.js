@@ -83,8 +83,6 @@ async function drawer(list) {
   // line under Your client's photo, so they are not repeated here.
   const noNum = !reg || !(reg.va || reg.app || reg.date);
   if (ck.dmg && ['warn', 'unk', 'bad'].includes(ck.dmg.lvl) && !(noNum && !ck.dmg.their)) look.push([ck.dmg.lvl === 'bad' ? 'bad' : 'warn', 'clock', ck.dmg.title, ck.dmg.text, 'dtab', 'Dates', 'our']);
-  // 2026-12-16 (pick 5): the same photo is in another client's folder and you said it is theirs.
-  if (p && p.notOurs) look.push(['bad', 'who', 'This photo is ' + p.notOurs + '\'s', 'The same photo is also in ' + p.notOurs + '\'s folder, and you said it is their photo (Clients and photos). A claim for this copy belongs to ' + p.notOurs + '.']);
   if (!c.clientName) look.push(['warn', 'who', 'Client unknown', 'Set the client under Your client\'s photo.']);
   // Next round picks 3, 4 and 6.
   if (typeof NX !== 'undefined') {
