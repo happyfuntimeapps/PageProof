@@ -1958,7 +1958,8 @@ function listSoon() {
 function panelFast() {
   const row = id => id ? view.querySelector(`.crow[data-v="${CSS.escape(id)}"]`) : null;
   // (a copy you just answered has already left the list: its panel can still be drawn on its own)
-  if (state.shown !== 'found' || route() !== 'found' || !FCD || (FCD_STALE && !ppOwnWait()) || FCD_P || FCD_AT !== FCD_GEN || !V.found.morph || (state.open && !row(state.open) && !USER_DONE.has(state.open))) return null;
+  if (state.shown !== 'found' || route() !== 'found' || !FCD || ((FCD_STALE || FCD_P) && !ppOwnWait()) || FCD_AT !== FCD_GEN || !V.found.morph || (state.open && !row(state.open) && !USER_DONE.has(state.open))) return null;
+  if (FCD_P) listSoon();   // a fresh read is on its way: its redraw may be the one this replaces, so the list still follows
   const me = ++RENDER_N, id = state.open;
   const p = (async () => {
     const html = await drawer(LIST);

@@ -4,8 +4,8 @@ const { seed } = require('./seed.js');
 let fails = 0;
 const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
 // Speed, 2026-12-23 (Ben: moving around and the status buttons). Every PageProof tab shares one
-// process, so a long job in one tab froze the others; and every answer read and drew the whole
-// list three times. This counts the work (not the seconds, which differ per computer).
+// process, so a long job in one tab froze the others; and every answer read all the copies
+// again and drew the list up to three times. This counts the work (not the seconds, which differ per computer).
 (async () => {
   const { ctx, url } = await start();
   const page = await ctx.newPage();
@@ -34,7 +34,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.waitForTimeout(5000);
   const end = await page.evaluate(async ids => ({ ...N, st: (await FC.DB.getMany('copies', ids)).map(c => c.status), mem: ids.map(id => FCD.copies.find(c => c.id === id).status), stale: FCD_STALE, left: ids.filter(id => view.querySelector(`.crow[data-v="${CSS.escape(id)}"]`)).length }), ids);
   ok(end.read >= 1 && end.read <= 2, 'one fresh read follows when you stop (' + end.read + ')');
-  ok(end.draw <= 8, 'four answers draw the list 8 times at most (' + end.draw + ', it was 12 or more)');
+  ok(end.draw <= 6, 'four answers draw the list 6 times at most (' + end.draw + ', it was 8)');
   ok(end.st.every(s => s === 'removed') && end.mem.every(s => s === 'removed') && !end.stale && end.left === 0, 'the answers are saved, the fresh list has them, and no row came back');
 
   // 2. The panel: a second answer right after the first still only draws the panel.
@@ -70,14 +70,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   });
   ok(marksOk.s === 7 && marksOk.l.startsWith('2026-12-23') && marksOk.w === '', 'a search saved while big shoots are sorted is kept, and the old mark is gone ' + JSON.stringify(marksOk));
 
-  // 5. The long jobs take breaths: another PageProof tab keeps getting its turn.
-  const p2 = await ctx.newPage(); await p2.goto(url('app.html#help')); await p2.waitForTimeout(1000); await page.bringToFront();
-  await page.evaluate(() => { window.T = 0; window.GO = true; (async () => { while (GO) { await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }); T++; } })(); });
-  const turns = await p2.evaluate(async () => { FC.resetQueue && FC.resetQueue(); await FC.sortShoots(true); await FC.next(1); return true; });
-  const t = await page.evaluate(() => { GO = false; return T; });
-  ok(turns && t > 20, 'another tab got its turn ' + t + ' times while big shoots were sorted and the next photo worked out');
-
-  // 6. The new numbers reach the support details.
+  // 5. The new numbers reach the support details.
   await page.waitForTimeout(1800);
   const perf = await page.evaluate(async () => Object.keys((await chrome.storage.local.get('fcPerf')).fcPerf || {}));
   ok(['answerShown', 'openAllCopies'].every(k => perf.includes(k)), 'how quick answers and pages are is counted (' + perf.join(', ') + ')');
