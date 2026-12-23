@@ -46,7 +46,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 
   // 3. Rows off screen are skipped, and the jump rail still lands on the client's heading.
-  const cv = await page.evaluate(() => getComputedStyle(view.querySelector('.clist>.crow')).contentVisibility);
+  const cv = await page.evaluate(() => getComputedStyle(view.querySelector('.srows>.crow')).contentVisibility);
   ok(cv === 'auto', 'rows that are not on screen are not measured or painted (' + cv + ')');
   const marks = page.locator('#glRail .glr-m');
   if (await marks.count()) {
