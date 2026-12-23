@@ -1,6 +1,16 @@
 {
- "latest": "4.168.2",
+ "latest": "4.168.3",
  "versions": [
+  {
+   "v": "4.168.3",
+   "day": "23 Dec 2026",
+   "items": [
+    [
+     "No more error when Google Drive is slow to start",
+     "When Google Drive was still starting up, the browser's Extensions page could show \"PageProof chores [object DOMException]\", and the quiet background jobs (site owners, countries) skipped a turn. PageProof now asks again, waits 5 minutes if Drive is not ready, and carries on with everything else."
+    ]
+   ]
+  },
   {
    "v": "4.168.2",
    "day": "23 Dec 2026",

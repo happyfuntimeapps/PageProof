@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.168.2** (23 Dec 2026).
+Last updated: version **4.168.3** (23 Dec 2026).
 
 ---
 
@@ -859,3 +859,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.168 | 23 Dec | Searches follow the years that find copies, stolen versions are searched too, look back 3 years in the papers |
 | 4.168.1 | 23 Dec | Fix: Hover help readable on the glass look, light and dark; YouTube subscriber counts read on its new channel page |
 | 4.168.2 | 23 Dec | Fix: Test this client answers for the whole shoot |
+| 4.168.3 | 23 Dec | Fix: Google Drive starting slowly no longer shows an error or holds up the background jobs |

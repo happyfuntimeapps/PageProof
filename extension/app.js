@@ -810,6 +810,7 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['No more error when Google Drive is slow to start', 'When Google Drive was still starting up, the browser\'s Extensions page could show "PageProof chores [object DOMException]", and the quiet background jobs (site owners, countries) skipped a turn. PageProof now asks again, waits 5 minutes if Drive is not ready, and carries on with everything else.', '4.168.3', '2026-12-23'],
   ['Test this client gives an answer you can trust', 'Tools › Search fewer photos now works out its answer for the whole shoot, also when only part of it was searched, so some numbers go down. Test this client picks 10 shoots and 15 photos from all over each, only stops early when the answer is clear, can go on with 10 more shoots, and works for every client.', '4.168.2', '2026-12-23'],
   ['Hover help can be read again', 'The small help box that comes up when you rest the mouse on an ⓘ had dark words on a dark box (and white on white in light mode) with the glass look. Its words are clear again in both.', '4.168.1', '2026-12-23'],
   ['YouTube subscriber counts are read again', 'YouTube now often shows a small icon in place of the word "subscribers", so PageProof found no count and the daily check said "YouTube: no followers found". It reads the new page now.', '4.168.1', '2026-12-23'],
