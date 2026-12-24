@@ -79,10 +79,11 @@ function render(keep, auto) {
   if (auto && document.hidden) { PP_BACK_REDRAW = true; return RENDER_P || Promise.resolve(); }
   const me = ++RENDER_N;
   const stop = auto ? null : ppLoading(me, !!keep);
+  if (!keep && !auto) PP_LAPS.start();
   const t0 = performance.now(), p = render1(keep, me, !!auto);
   RENDER_P = p;
   if (auto) p.then(() => { PP_AUTO_MS = performance.now() - t0; PP_AUTO_AT = Date.now(); }, () => {});
-  if (!keep && !auto) p.then(() => { if (me === RENDER_N && !FRAMES[route()] && document.visibilityState === 'visible') requestAnimationFrame(() => setTimeout(() => { try { FC.perf(state.shown === 'found' ? 'openAllCopies' : 'openPage', performance.now() - t0); } catch (e) { /* not important */ } }, 0)); }, () => {});
+  if (!keep && !auto) p.then(() => { if (me === RENDER_N && !FRAMES[route()] && document.visibilityState === 'visible') requestAnimationFrame(() => setTimeout(() => { try { const ms = performance.now() - t0; FC.perf(state.shown === 'found' ? 'openAllCopies' : 'openPage', ms); ppSlowOpen(ms, PP_LAPS.end('putting it on screen')); } catch (e) { /* not important */ } }, 0)); }, () => {});
   // the glass look's helpers (ui/glass-extras.js): client chip, jump rail, panel slide-in
   p.then(() => { if (me === RENDER_N && typeof PP_GLASS !== 'undefined') PP_GLASS.after(); }, () => {});
   if (stop) p.then(stop, stop);
@@ -119,6 +120,12 @@ function ppShownIn(name) {
   const ev = globalThis.event, t0 = ev && ev.isTrusted && ev.timeStamp ? ev.timeStamp : performance.now();
   if (document.visibilityState !== 'visible') return;
   requestAnimationFrame(() => setTimeout(() => { try { FC.perf(name, performance.now() - t0); } catch (e) { /* not important */ } }, 0));
+}
+// Pages that took over half a second to open, with where the time went (the last 12).
+async function ppSlowOpen(ms, laps) {
+  if (ms < 500) return;
+  const one = { at: Date.now(), ms: Math.round(ms), page: PP_CRUMBS[state.shown] || state.shown, open: Math.round(performance.now() / 1000), v: VERSION, laps };
+  try { const old = (await api.storage.local.get('ppOpens')).ppOpens || []; await api.storage.local.set({ ppOpens: [one, ...old].slice(0, 12) }); } catch (e) { /* not important */ }
 }
 FC.freezeWatch(() => PP_CRUMBS[state.shown] || state.shown || 'PageProof starting');
 // The row at the top of the screen stays at the same height after a redraw, even when rows above
@@ -241,7 +248,9 @@ async function render1(keep, me, auto) {
     const dsc = keep && V[r].morph ? view.querySelector('#dscroll') : null, dAnc = dsc && dsc.scrollTop > 0 ? ppAnchorIn(dsc) : null;
     state.draw = { auto, keep: !!keep };   // read by the page as it starts drawing
     PP_STEP('building the page');
+    PP_LAPS.lap('starting');
     const html = await V[r]();
+    PP_LAPS.lap('building the page');
     if (old()) return RENDER_P;
     // Building a page and putting it on screen are two turns, so a click gets in between (2026-12-24).
     if (!keep) { await FC.breath(); if (old()) return RENDER_P; }
