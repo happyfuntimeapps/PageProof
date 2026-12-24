@@ -550,6 +550,9 @@ async function step() {
     // Could not be opened: it goes on the Skipped photos list (with the reason) and the line moves on.
     // A burst frame that waits behind its twin goes straight on to the next photo.
     if (pic.burst) return RCLOCK.after(1500, tick);
+    // 2026-12-24: skipped for a reason of its own (moved, too long an address, broken): nothing was searched,
+    // so the next photo goes right away instead of at the next 30-second check.
+    if (!pic.soft) RCLOCK.after(1500, tick);
     return status(S.jobs.length ? 'running' : 'waiting', pic.soft ? 'Google Drive did not hand over ' + p.name + '. It is tried again later.' : 'Skipped ' + p.name + '. See why in Find copies › Skipped photos.', { current: firstCurrent() });
   }
   // Pause pressed while the photo was being read: it is not searched (and stays due).
@@ -821,12 +824,21 @@ async function fiftyWanted() {
   const k = await FC.keep();
   const n = Math.min(k.perDay, 100);
   await status('running', 'Getting today\'s ' + n + ' photos ready from Google Drive…');
-  const ps = await FC.next(n + 10, new Set(), { first: k.fiftyWhich === 'first', hold: true });
-  const pics = [];
-  for (const p of ps) {
-    if (pics.length >= n) break;
-    const pic = await FC.readPhoto(p);
-    if (!pic.error) pics.push(pic);
+  const pics = [], used = new Set();
+  // 2026-12-24: photos that can't be opened don't take a place in the batch: more are asked for, up to
+  // 6 times, unless Google Drive itself doesn't answer.
+  for (let round = 0; round < 6 && pics.length < n; round++) {
+    const ps = await FC.next(n - pics.length + 10, used, { first: k.fiftyWhich === 'first', hold: true });
+    if (!ps.length) break;
+    let soft = 0, good = 0;
+    for (const p of ps) used.add(p.id);
+    if (round) await api.storage.local.set({ fcHold: { at: Date.now(), ids: [...used] } }).catch(() => {});   // the ones already read stay held too
+    for (const p of ps) {
+      if (pics.length >= n) break;
+      const pic = await FC.readPhoto(p);
+      if (!pic.error) { pics.push(pic); good++; } else if (pic.soft) soft++;
+    }
+    if (soft && !good) break;
   }
   if ((await api.storage.local.get('fcFiftyWant')).fcFiftyWant !== w) return;   // asked again or stopped meanwhile
   if (!pics.length) { await api.storage.local.remove(['fcHold', 'fcFiftyWant']).catch(() => {}); return; }

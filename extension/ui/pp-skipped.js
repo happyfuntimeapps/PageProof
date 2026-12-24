@@ -67,7 +67,7 @@ async function skDoor(n) {
   const st = await FC.doorState();
   if (!n && (st === 'none' || st === 'granted')) return '';
   const box = (color, title, text, btns) => `<div class="kbar info" id="skipDoor" data-state="${st}" role="status">${kSq(color, SKI.folder, 28)}<div><b>${title}</b><span>${text}</span></div><span class="sp"></span>${btns}</div>`;
-  const connect = '<button class="btn kbtn primary" data-act="skdoor">Connect the short drive letter</button>', get = `<a class="btn kbtn" href="${SK_DOOR}">1. Get the file</a>`;
+  const connect = '<button class="btn kbtn primary" data-act="skdoor">Connect the short drive letter</button>', get = '<button class="btn kbtn" data-act="skdoorget">1. Get the file</button>';
   if (st === 'prompt') return box(KC.amber, 'The short drive letter needs one click', 'Your browser asks again after a restart. Press Allow, then choose "Allow on every visit".', '<button class="btn kbtn primary" data-act="skdoorok">Allow</button>');
   if (st === 'missing') return box(KC.amber, 'The short drive letter isn\'t there right now', 'Double-click PageProof-short-drive.cmd again, or restart the computer. Photos with a long address wait until then.', get.replace('1. ', ''));
   if (st === 'granted') return box(KC.blue, 'Still too long, even with the short drive letter', 'These need a shorter folder name in Google Drive, or Drive was busy. PageProof tries them again every work day.', '<button class="klink" data-act="skdoorno">Stop using the short letter</button>');
@@ -163,6 +163,11 @@ async function skOff(ids) {
   render(true);
 }
 Object.assign(ACTS, {
+  // Saved with the browser's own download: a plain link shows a .cmd file as text in a tab.
+  skdoorget: async () => {
+    try { await api.downloads.download({ url: SK_DOOR, filename: 'PageProof-short-drive.cmd', conflictAction: 'overwrite', saveAs: false }); toast('Saved to Downloads: PageProof-short-drive.cmd. If the browser warns about it, press Keep, then double-click it.'); }
+    catch (e) { toast('The file could not be downloaded: ' + ((e && e.message) || e)); }
+  },
   skdoor: async () => {
     let r;
     try { r = await FC.pickDoor(); } catch (e) { if (e && e.name === 'AbortError') return; toast('The browser would not open that folder: ' + ((e && e.message) || e)); return; }

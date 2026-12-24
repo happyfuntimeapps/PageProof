@@ -7,15 +7,15 @@ comes out, so these links always give you the newest one.
 
 | File | What it is for |
 | --- | --- |
-| [Update-PageProof.cmd](https://github.com/happyfuntimeapps/downloads/raw/main/Update-PageProof.cmd) | **Windows, easiest.** Download once, keep it in Documents › PageProof, double-click it to install or update. |
+| [Update-PageProof.cmd](https://github.com/happyfuntimeapps/downloads/blob/main/Update-PageProof.cmd) | **Windows, easiest.** Click the name, then the download arrow at the top right of the text. Download once, keep it in Documents › PageProof, double-click it to install or update. |
 | [Update-PageProof-Mac.zip](https://github.com/happyfuntimeapps/downloads/raw/main/Update-PageProof-Mac.zip) | **Mac, easiest.** Download once, double-click it, keep Update-PageProof.command in Documents › PageProof, double-click that to install or update. |
-| [PageProof-short-drive.cmd](https://github.com/happyfuntimeapps/downloads/raw/main/PageProof-short-drive.cmd) | **Windows, only if photos "can't be reached".** Gives Shared drives a short drive letter, so PageProof can read photos in folders with very long names. Double-click it again to remove it. |
+| [PageProof-short-drive.cmd](https://github.com/happyfuntimeapps/downloads/blob/main/PageProof-short-drive.cmd) | **Windows, only if photos "can't be reached".** Click the name, then the download arrow at the top right of the text. Gives Shared drives a short drive letter, so PageProof can read photos in folders with very long names. Double-click it again to remove it. |
 | [PageProof.zip](https://github.com/happyfuntimeapps/downloads/raw/main/PageProof.zip) | Chrome, Edge or Brave, by hand |
 | [PageProof-Firefox.zip](https://github.com/happyfuntimeapps/downloads/raw/main/PageProof-Firefox.zip) | Firefox |
 
 ## Windows: install or update with one double-click
 
-1. Download **Update-PageProof.cmd** (link above). If the browser warns about it, press **Keep**.
+1. Download **Update-PageProof.cmd**: click its name above, then the download arrow ("Download raw file") at the top right of the text. If the browser warns about it, press **Keep**.
 2. Move it into **Documents › PageProof** (make that folder if it isn't there yet).
 3. Double-click it. If Windows says "Windows protected your PC", press **More info**, then **Run anyway**.
 4. It puts PageProof into **Documents › PageProof › Install**. Your saved work is never touched.

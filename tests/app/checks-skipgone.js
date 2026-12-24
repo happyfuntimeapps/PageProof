@@ -10,6 +10,7 @@
 //  7. "Stop searching this photo" never puts a photo on this list.
 //  9. The recheck puts an old wrong reason right (2026-12-24: Ben's photo was "definitely in Drive").
 // 10. The short drive letter (S:): photos and folders with too long an address are read through it.
+// 11. A photo that can't be opened costs almost no search time, and no place in the daily batch.
 //  8. The Skipped photos page shows the new reason, and only when there is one.
 process.env.NP = 60; process.env.NC = 20;
 const { start } = require('./h.js'); const { seed } = require('./seed.js');
@@ -104,7 +105,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     window.showDirectoryPicker = async () => root; out.same = (await FC.pickDoor()).error;
     window.showDirectoryPicker = async () => top.getDirectoryHandle('Other', { create: true }); out.other = (await FC.pickDoor()).error;
     window.showDirectoryPicker = async () => S; out.pick = await FC.pickDoor(); out.state = await FC.doorState();
-    { const p = await FC.DB.get('photos', id1); out.line = [p.skip || '', p.retry]; const x = await FC.readPhoto(p); out.opened = !x.error; }
+    { const p = await FC.DB.get('photos', id1); out.line = [p.skip || '', p.retry]; const x = await FC.readPhoto(p); out.opened = !x.error; out.use = await FC.doorUse(); }
     await FC.scan({ full: true }); out.folder = !!(await FC.DB.get('photos', id2)); out.unread = (await FC.unreadFolders()).length;
     { let x = root; for (const p of DIRS[0].split('/')) x = await x.getDirectoryHandle(p); await x.removeEntry('door Shoot one.jpg'); let y = S; for (const p of DIRS[0].split('/')) y = await y.getDirectoryHandle(p); await y.removeEntry('door Shoot one.jpg'); }
     { const x = await FC.readPhoto(await FC.DB.get('photos', id1)); out.gone = [!!x.error, (await FC.DB.get('photos', id1)).skip]; }
@@ -114,8 +115,35 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(d.before.join() === 'true,blocked,false,none', '10. Without the short letter: the photo can\'t be reached and the too long folder is not read (' + d.before + ')');
   ok(d.same === 'same' && d.other === 'other', '10. The photos folder itself, or a folder without the clients, is refused (' + [d.same, d.other] + ')');
   ok(d.pick.ok && d.pick.n >= 1 && d.state === 'granted' && d.line.join() === ',1' && d.opened, '10. Connected: the photo goes to the front of the line and opens (' + JSON.stringify([d.pick, d.state, d.line, d.opened]) + ')');
+  ok(d.use && d.use.back === d.pick.n && d.use.reads >= 1 && d.use.at > 0, '10. The support details can say when it was connected and how often it was used (' + JSON.stringify(d.use) + ')');
   ok(d.folder && !d.unread, '10. A folder with too long an address is read through it too, at the same address (' + [d.folder, d.unread] + ')');
   ok(d.gone.join() === 'true,gone' && d.end === 'none', '10. A photo that is really gone still says so. The letter can be let go (' + [d.gone, d.end] + ')');
+
+  // 11. A photo that can't be opened costs almost nothing.
+  const run = await ctx.newPage(); await run.addInitScript(() => { window.close = () => {}; });
+  await run.goto(url('runner.html')); await run.waitForTimeout(1500);
+  const e = await run.evaluate(async () => {
+    S.ticking = true;                                    // only this check runs steps
+    const out = {}, was = await FC.keep(); await FC.setKeep({ ...was, on: true, hours: 'always', weekdays: false, perDay: 50 });
+    const ids = Array.from({ length: 200 }, (_, i) => ({ id: 'x' + i, name: 'x' + i + '.jpg', client: 'Client A' }));
+    const real = [FC.next, FC.readPhoto, RS_JOB.create, RS_JOB.queue, FC.driveState, RCLOCK.after];
+    let mode = 'hard', made = 0;
+    FC.next = async (n, skip) => ids.filter(p => !skip.has(p.id)).slice(0, n);
+    FC.readPhoto = async p => mode === 'soft' ? { error: 'x', soft: true } : +p.id.slice(1) < 120 ? { error: 'too long' } : { name: p.name, fcId: p.id };
+    RS_JOB.create = async pics => { made = pics.length; return null; }; RS_JOB.queue = async () => {}; FC.driveState = async () => 'granted';
+    const batch = async m => { mode = m; made = 0; await chrome.storage.local.set({ fcFiftyWant: Date.now() }); await fiftyWanted(); return made; };
+    out.batch = await batch('hard'); out.soft = await batch('soft');
+    await chrome.storage.local.remove(['fcFiftyWant', 'fcHold']);
+    const waits = []; RCLOCK.after = ms => { waits.push(ms); return 0; };
+    mode = 'hard'; S.skip.clear(); await step(); out.next = waits.splice(0).includes(1500); out.tried = S.skip.has('x0');
+    mode = 'soft'; S.skip.clear(); await step(); out.nextSoft = waits.includes(1500);
+    [FC.next, FC.readPhoto, RS_JOB.create, RS_JOB.queue, FC.driveState, RCLOCK.after] = real;
+    await FC.setKeep(was);
+    return out;
+  });
+  await run.close();
+  ok(e.batch === 50 && e.soft === 0, '11. The daily batch still gets its 50 photos when 120 in front can\'t be opened, and stops when Drive doesn\'t answer (' + JSON.stringify(e) + ')');
+  ok(e.tried && e.next && !e.nextSoft, '11. Keep searching goes on to the next photo right away after a skipped one, not when Drive is away');
 
   await page.goto(url('app.html#skipped')); await page.reload(); await page.waitForSelector('#skipCards, #skipEmpty');
   await page.evaluate(async () => { await FC.meta.set('skipped', [['d:Client A Media/a.jpg', 'a.jpg', 'Client A', 'gone', new Date().toISOString()]]); render(true); }); await page.waitForTimeout(700);
@@ -125,9 +153,16 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => { PP_OS.win = true; render(true); }); await page.waitForTimeout(700);
   const winBar = await bar();
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace('.png', '-bar.png') });
+  const saved = await page.evaluate(async () => {
+    const was = api.downloads.download; let got = null; api.downloads.download = async o => { got = o; return 1; };
+    document.querySelector('[data-act="skdoorget"]').click(); await new Promise(r => setTimeout(r, 300)); api.downloads.download = was; return got;
+  });
   await page.click('.skr[data-id="d:Client A Media/b.jpg"] .kn1'); await page.waitForSelector('#skipPanel');
   const b = await page.evaluate(() => ({ card: (document.querySelector('#skipCard-blocked') || {}).textContent || '', panel: document.querySelector('#skipPanel').textContent }));
   ok(!a && /260 letters/.test(b.card) && /Use a short drive letter/.test(b.panel) && /Every work day/.test(b.panel), '8. The new reason has its own card and steps, only when there is one');
+  const cmd = require('fs').readFileSync(require('path').join(__dirname, '../../tools/windows/PageProof-short-drive.cmd'), 'latin1');
+  ok(saved && saved.filename === 'PageProof-short-drive.cmd' && /\/PageProof-short-drive\.cmd$/.test(saved.url), '10. "Get the file" saves the file, it does not open it as text (' + JSON.stringify(saved) + ')');
+  ok(!/[^\r]\n/.test(cmd) && /^@echo off\r\n/.test(cmd), '10. The file has Windows line endings');
   ok(/^none /.test(winBar) && /Get the file/.test(winBar) && /Connect the short drive letter/.test(winBar), '10. On Windows the page offers the short drive letter in two steps');
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   ok(!errs.length, 'No page errors (' + errs.join(' | ') + ')');
