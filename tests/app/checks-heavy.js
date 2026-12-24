@@ -223,9 +223,9 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     return l;
   });
   ok(/a test step [3-9]\d\d ms/.test(froze), 'the support details name the step that froze PageProof (' + froze.trim() + ')');
-  const names = await page.evaluate(async () => {
-    const wait = ms => new Promise(r => setTimeout(r, ms)), t = performance.now();
-    PP_STEP('one'); await wait(150); const a = performance.now(); await wait(60); const b = performance.now(); PP_STEP('two'); await wait(30);
+  const names = await page.evaluate(() => {   // in one go, so no background job of the page adds a step in between
+    const wait = ms => { const t0 = performance.now(); while (performance.now() - t0 < ms) { /* busy on purpose */ } }, t = performance.now();
+    PP_STEP('one'); wait(150); const a = performance.now(); wait(60); const b = performance.now(); PP_STEP('two'); wait(30);
     return [PP_STEP.during(a, b - 20)[0][0], PP_STEP.during(a, performance.now()).map(x => x[0]), PP_STEP.during(t - 1e6, t - 9e5)[0][0]];
   });
   ok(/^after "one" \(\d+ ms before\)$/.test(names[0]) && names[1].includes('just before "two"') && names[2] === 'the tab starting', 'a freeze nothing named says what ran right before or after it (' + JSON.stringify(names) + ')');
