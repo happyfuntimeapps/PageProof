@@ -9,6 +9,7 @@ comes out, so these links always give you the newest one.
 | --- | --- |
 | [Update-PageProof.cmd](https://github.com/happyfuntimeapps/downloads/raw/main/Update-PageProof.cmd) | **Windows, easiest.** Download once, keep it in Documents › PageProof, double-click it to install or update. |
 | [Update-PageProof-Mac.zip](https://github.com/happyfuntimeapps/downloads/raw/main/Update-PageProof-Mac.zip) | **Mac, easiest.** Download once, double-click it, keep Update-PageProof.command in Documents › PageProof, double-click that to install or update. |
+| [PageProof-short-drive.cmd](https://github.com/happyfuntimeapps/downloads/raw/main/PageProof-short-drive.cmd) | **Windows, only if photos "can't be reached".** Gives Shared drives a short drive letter, so PageProof can read photos in folders with very long names. Double-click it again to remove it. |
 | [PageProof.zip](https://github.com/happyfuntimeapps/downloads/raw/main/PageProof.zip) | Chrome, Edge or Brave, by hand |
 | [PageProof-Firefox.zip](https://github.com/happyfuntimeapps/downloads/raw/main/PageProof-Firefox.zip) | Firefox |
 

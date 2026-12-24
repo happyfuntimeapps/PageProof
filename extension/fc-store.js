@@ -857,6 +857,7 @@ const FC = (() => {
       if (got !== 'granted') return false;
     }
     for (const x of await extraHandles()) { try { await x.h.requestPermission({ mode: 'read' }); } catch (e) { /* skip */ } }
+    await doorAllow().catch(() => {});
     if (h) driveAskNow().catch(() => {});      // a fresh check clears any red "can't reach" note
     return !!h;
   }
@@ -906,6 +907,47 @@ const FC = (() => {
   const dms = ms => globalThis.PP_DRIVE_MS || ms;
   const DRIVE_FILE_MS = 45000, DRIVE_DIR_MS = 30000, DRIVE_LIST_MS = 120000;
   // Walk a path like "Sample Client/Registered images/2026/Q4/x.jpg" down from its top folder.
+  // 2026-12-24 (Ben: "It is definitely in Drive"): the browser can't open an address over about 260
+  // letters. A short drive letter (S: = H:\Shared drives, made by PageProof-short-drive.cmd) is a
+  // second, shorter way in. It is only used when the normal way says "not found", so without the
+  // letter everything works as before. Kept as { h, pre }: pre = the folder it stands for ('' = the top).
+  async function door() { try { const d = await RS_DB.get('handles', 'fcDoor'); return d && d.h ? d : null; } catch (e) { return null; } }
+  // 'none', 'prompt' (one click on Allow), 'missing' (the letter isn't there now) or 'granted'.
+  async function doorState() {
+    const d = await door(); if (!d) return 'none';
+    if ((await RS_LATE(d.h.queryPermission({ mode: 'read' }).catch(() => ''), 4000, '')) !== 'granted') return 'prompt';
+    return (await RS_LATE(d.h.keys().next().then(() => true, () => false), 10000, false)) ? 'granted' : 'missing';
+  }
+  async function doorDir(parts) {
+    const d = await door(); if (!d) return null;
+    const pre = d.pre ? d.pre.split('/') : [];
+    if (pre.some((x, i) => parts[i] !== x) || (await d.h.queryPermission({ mode: 'read' })) !== 'granted') return null;
+    let dir = d.h;
+    for (const x of parts.slice(pre.length)) dir = await dir.getDirectoryHandle(x);
+    return dir;
+  }
+  // The photo through the short letter, or null.
+  async function doorFile(rel) {
+    try { const parts = String(rel).split('/'), name = parts.pop(), dir = await doorDir(parts); return dir ? await (await dir.getFileHandle(name)).getFile() : null; } catch (e) { return null; }
+  }
+  async function doorAllow() { const d = await door(); return !!d && (await d.h.requestPermission({ mode: 'read' })) === 'granted'; }
+  // Pick the short drive. It must hold the same folders as the photos folder (or as one folder in it).
+  async function pickDoor() {
+    const h = await window.showDirectoryPicker({ id: 'pageproof-door', mode: 'read' });
+    const root = await rootHandle();
+    if (root && await RS_LATE(root.isSameEntry(h).catch(() => false), 4000, false)) return { error: 'same' };
+    let pre = (await keepsPicks(h)) ? '' : null;
+    if (pre === null) {
+      const two = new Map();
+      for (const r of (await picked()) || []) { const [a, b] = String(r).split('/'); if (b && !two.has(a)) two.set(a, b); }
+      for (const [a, b] of two) if (await RS_LATE(h.getDirectoryHandle(b).then(() => true, () => false), 8000, false)) { pre = a; break; }
+    }
+    if (pre === null) return { error: 'other' };
+    await RS_DB.put('handles', 'fcDoor', { h, pre });
+    await docsAwayFromPhotos();
+    return { ok: true, n: await retrySkipped((await skipped()).filter(x => x[3] === 'blocked' || x[3] === 'gone').map(x => x[0])) };
+  }
+  async function dropDoor() { await RS_DB.del('handles', 'fcDoor'); touch('skipped'); }
   function fileFor(photo) { return driveLate(fileFor1(photo), DRIVE_FILE_MS, 'opening a photo'); }
   async function fileFor1(photo) {
     const parts = photo.rel.split('/');
@@ -913,8 +955,14 @@ const FC = (() => {
     if (photo.extra) { const x = (await extraHandles()).find(e => e.client === photo.client); dir = x && x.h; parts.shift(); }
     else dir = await rootHandle();
     if (!dir) throw new Error('The photos folder is not connected');
-    for (const p of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(p);
-    return (await dir.getFileHandle(parts[parts.length - 1])).getFile();
+    try {
+      for (const p of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(p);
+      return await (await dir.getFileHandle(parts[parts.length - 1])).getFile();
+    } catch (e) {
+      const f = e && e.name === 'NotFoundError' && !photo.extra ? await doorFile(photo.rel) : null;
+      if (f) return f;
+      throw e;
+    }
   }
 
   // ---------------------------------------------------------------- folder names
@@ -1333,6 +1381,7 @@ const FC = (() => {
       let files = [], dirs = [], txt = [], other = {};
       // 4.47.1: one folder Google Drive can't list (a hiccup) no longer stops the whole read.
       // It is tried twice, then left out and counted, so the photos already in the list stay.
+      let short = false;
       for (let tries = 0; ; tries++) {
         files = []; dirs = []; txt = [];
         try {
@@ -1358,6 +1407,12 @@ const FC = (() => {
           for (const name of got.sheets) { const r = regIn(name); if (r) regs[rel] = { ...(regs[rel] || {}), ...r, from: 'File name in this folder: ' + name }; }
           break;
         } catch (e) {
+          // 2026-12-24: a folder whose own address is too long is read through the short drive letter, if there is one.
+          if (tries >= 1 && !short && !cf.extra) {
+            short = true;
+            const d2 = await driveLate(doorDir(rel.split('/')), DRIVE_DIR_MS, 'opening a folder').catch(() => null);
+            if (d2) { dir = d2; continue; }
+          }
           if (tries >= 1) {
             cf.errors = (cf.errors || 0) + 1;
             // 4.51.1: say what Drive actually answered ("[object DOMException]" told nothing).
@@ -3156,6 +3211,7 @@ const FC = (() => {
           dir = await driveLate(dir.getDirectoryHandle(name), DRIVE_DIR_MS, 'opening a folder'); at += '/' + name;
         } catch (e) {
           if (!e || e.name !== 'NotFoundError') return 'soft';
+          if (!p.extra && await driveLate(doorFile(p.rel), DRIVE_FILE_MS, 'opening a photo')) return 'here';
           if (!(await isListed(dir, at, name))) return 'gone';
           return String((await drive()).label || '').length + 1 + p.rel.length > 240 ? 'blocked' : 'shut';
         }
@@ -5798,7 +5854,7 @@ const FC = (() => {
     }
   }
 
-  return { goneLook, whereIs, packAll, dirsOf, moveDirs, removeClients, putBackClients, skippedShown, starPicks, starChange, TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, paperPhoto, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { doorState, doorAllow, pickDoor, dropDoor, goneLook, whereIs, packAll, dirsOf, moveDirs, removeClients, putBackClients, skippedShown, starPicks, starChange, TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, paperPhoto, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, notCopies, lookOfPixels, findDoublesHere, doublesStep, doublesOf, plan, next, nextHere, sortShootsNow, coverRead, libTodoRead, libFullRead, libLooksMake, heavyRests, heavyLive: () => !!HEAVY, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, hiddenReady, spamReady, breather, heavy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine, mixGood, yearRates, goodYears, pauseSay, useState, AWAY_SEC,

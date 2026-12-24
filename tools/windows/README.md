@@ -24,3 +24,11 @@ When downloaded from the internet, the browser may say the file "can harm your c
 (press **Keep**), and Windows may show "Windows protected your PC" the first time (press
 **More info**, then **Run anyway**). If an antivirus ever flags it, delete it and update by
 hand as in the main README.
+
+# A short drive letter for photos with very long folder names
+
+`PageProof-short-drive.cmd` gives the `Shared drives` folder a short second name (`S:`, or the next
+free letter) with Windows' own `subst`. Browsers can't open an address over about 260 letters, and this
+takes about 14 letters off. Nothing in Google Drive changes. It adds `PageProof short drive.cmd` to the
+person's own Startup folder, so the letter comes back after a restart. Double-click the file again and
+type R to remove both. PageProof only uses the letter when the normal address does not open.

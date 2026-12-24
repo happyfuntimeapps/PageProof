@@ -32,7 +32,7 @@ const SK_KIND = {
 const SK_STEPS = {
   type: [['Nothing to do.', 'PageProof reads most TIFF and HEIC photos by itself. This one is too big or an unusual kind, so it is left out.'], ['The client\'s other photos are searched as usual.', 'Only this file is left out.'], ['Don\'t want to see it here?', 'Take it off this list. The file stays where it is.']],
   gone: [['Look in the client\'s folder.', 'It may have been renamed or moved to another folder. If it is back, PageProof sees that by itself: it looks again every work day.'], ['Found it somewhere else?', 'PageProof picks it up on its next look for new photos, under its new name.'], ['Gone for good?', 'Take it off this list so it stops showing.']],
-  blocked: [['Look at the folder names.', 'Windows can\'t open a file when all its folder names and its own name together are over 260 letters.'], ['Shorten a long folder name, or move the folder higher up.', 'PageProof finds the photo at its new place by itself.'], ['Names are short?', 'Press Try again now. Drive may have been busy.']],
+  blocked: [['Look at the folder names.', 'Windows can\'t open a file when all its folder names and its own name together are over 260 letters.'], ['Use a short drive letter.', 'On Windows, follow the two steps in the blue bar on this page. No folder has to be renamed. Or shorten a long folder name in Drive.'], ['Names are short?', 'Press Try again now. Drive may have been busy.']],
   empty: [['Wait for Google Drive.', 'A file that is still uploading shows as empty for a while.'], ['Try again.', 'Once Drive has the whole file it opens and goes to the line.'], ['Still empty after a day?', 'The upload failed. Whoever added it can upload it again.']],
   broken: [['Open the file yourself.', 'If your computer can\'t open it either, the file is damaged.'], ['Opens fine for you?', 'Press Try again now. Drive may have been busy.'], ['Not really a photo?', 'Take it off this list so it stops showing.']],
 };
@@ -59,6 +59,19 @@ function skPanel(x) {
     <div class="kh3">Details</div>
     <div class="skdl" id="skipFacts"><span>Client</span><b>${esc(x[2] || 'Client unknown')}</b><span>Folder</span><b>${esc(skFolder(x[0], 1))}</b><span>Skipped</span><b>${esc(skDay(x[4]))} · ${esc(skAgo(x[4]).toLowerCase())}</b><span>Next try by itself</span><b>${x[3] === 'gone' || x[3] === 'blocked' ? 'Every work day' : o.b ? esc(skDay(x[4], 90)) : 'Not tried again'}</b></div>
     <div class="skpb">${o.b ? `<button class="btn kbtn primary" data-act="skretry" data-v="${esc(x[0])}">${SKI.retry}Try again now</button>` : ''}<button class="btn kbtn" data-act="skpath" data-v="${esc(x[0])}">${SKI.copy}Copy folder path</button><button class="btn kbtn" data-act="skoff" data-v="${esc(x[0])}">${SKI.hide}Take off this list</button></div></aside>`;
+}
+// 2026-12-24: the short drive letter (S:), a second way in for photos with too long an address.
+const SK_DOOR = 'https://github.com/happyfuntimeapps/downloads/raw/main/PageProof-short-drive.cmd';
+async function skDoor(n) {
+  if (!PP_OS.win) return '';
+  const st = await FC.doorState();
+  if (!n && (st === 'none' || st === 'granted')) return '';
+  const box = (color, title, text, btns) => `<div class="kbar info" id="skipDoor" data-state="${st}" role="status">${kSq(color, SKI.folder, 28)}<div><b>${title}</b><span>${text}</span></div><span class="sp"></span>${btns}</div>`;
+  const connect = '<button class="btn kbtn primary" data-act="skdoor">Connect the short drive letter</button>', get = `<a class="btn kbtn" href="${SK_DOOR}">1. Get the file</a>`;
+  if (st === 'prompt') return box(KC.amber, 'The short drive letter needs one click', 'Your browser asks again after a restart. Press Allow, then choose "Allow on every visit".', '<button class="btn kbtn primary" data-act="skdoorok">Allow</button>');
+  if (st === 'missing') return box(KC.amber, 'The short drive letter isn\'t there right now', 'Double-click PageProof-short-drive.cmd again, or restart the computer. Photos with a long address wait until then.', get.replace('1. ', ''));
+  if (st === 'granted') return box(KC.blue, 'Still too long, even with the short drive letter', 'These need a shorter folder name in Google Drive, or Drive was busy. PageProof tries them again every work day.', '<button class="klink" data-act="skdoorno">Stop using the short letter</button>');
+  return box(KC.blue, 'Read these without renaming any folder', 'A short drive letter (like S:) makes the address shorter. Nothing in Google Drive changes. <b>1.</b> Get the file and double-click it. <b>2.</b> Press Connect and pick the new S: drive.', get + connect.replace('Connect the', '2. Connect the'));
 }
 V.skipped = async () => {
   const all = (await FC.skippedShown()).filter(x => SK_KIND[x[3]]);
@@ -120,7 +133,7 @@ V.skipped = async () => {
   const none = `<section class="card ppempty skempty" id="skipEmpty">${kSq(KC.green, SKI.check, 64)}<h2>No skipped photos</h2><p class="kmuted">Every photo PageProof has tried so far could be opened and searched.</p><div class="skel">${Object.keys(SK_KIND).filter(k => k !== 'blocked').map(k => skWhy(k, 0)).join('')}</div></section>`;
   const pan = state.skPan ? all.find(x => x[0] === state.skPan) : null, panel = pan ? skPanel(pan) : '';
   document.body.classList.toggle('cpopen', !!panel);
-  return head('Clients', 'Skipped photos', '') + (await driveBanner()) + `<div class="rvn kpn crn skn${panel ? ' withpanel' : ''}">${all.length ? cards + cmd + list + foot : none}</div>${bar}${panel}`;
+  return head('Clients', 'Skipped photos', '') + (await driveBanner()) + `<div class="rvn kpn crn skn${panel ? ' withpanel' : ''}">${all.length ? cards + (await skDoor(kinds.blocked || 0)) + cmd + list + foot : none}</div>${bar}${panel}`;
 };
 V.skipped.guard = async () => ((await FC.drive()).done ? null : 'connect');
 V.skipped.after = () => { clKeepFocus('skQ', v => { state.skQ = v; state.skMore = 100; }); };
@@ -150,6 +163,16 @@ async function skOff(ids) {
   render(true);
 }
 Object.assign(ACTS, {
+  skdoor: async () => {
+    let r;
+    try { r = await FC.pickDoor(); } catch (e) { if (e && e.name === 'AbortError') return; toast('The browser would not open that folder: ' + ((e && e.message) || e)); return; }
+    if (r.error === 'same') toast('That is the photos folder you already use. Pick the short drive, like S:.');
+    else if (r.error) toast('That folder doesn\'t hold your client folders. Pick the short drive itself, like S:.');
+    else toast('Connected. ' + (r.n ? plural(r.n, 'photo goes', 'photos go') + ' to the front of the line.' : 'Photos with a long address are read through it from now on.'));
+    render(true);
+  },
+  skdoorok: async () => { const ok = await FC.doorAllow().catch(() => false); toast(ok ? 'Allowed.' : 'Not allowed. Photos with a long address wait.'); render(true); },
+  skdoorno: async () => { await FC.dropDoor(); toast('The short letter is not used any more.'); render(true); },
   cskip: v => { state.skArg = ''; location.hash = 'skipped?client=' + encodeURIComponent(v); },
   skfilter: v => { state.skF = state.skF === v ? '' : v; state.skMore = 100; render(true); },
   skclient: () => { state.skClient = ''; render(true); },
