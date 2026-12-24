@@ -837,6 +837,7 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['Site owners, Keep searching and Health open faster', 'Site owners now opens from the last list at once and refreshes behind it. Keep searching no longer waits for new progress numbers, Settings › Health asks for everything at the same time, and moving the mouse over the menu no longer slows down Home.', '4.175.4', '2026-12-24'],
   ['Support details say if the short drive letter is connected', 'Copy details for support now says if the short drive letter is connected, and how often photos were read through it.', '4.175.3', '2026-12-24'],
   ['"Get the file" saves the short drive letter file', 'The "1. Get the file" button on Skipped photos opened the file as text in a tab. Now it saves it to your Downloads folder.', '4.175.3', '2026-12-24'],
   ['Photos that can\'t be opened don\'t hold up the search', 'When a photo can\'t be opened, Keep searching now goes on to the next one right away instead of waiting up to 30 seconds, and the daily batch still gets its full number of photos.', '4.175.3', '2026-12-24'],
