@@ -122,6 +122,7 @@ async function supportDetails() {
   const by = {}; for (const c of copies) by[c.status] = (by[c.status] || 0) + 1;
   const skipped = await FC.skipped(); const sk = {}; for (const x of skipped) sk[x[3]] = (sk[x[3]] || 0) + 1;
   const look = await FC.meta.get('goneLook').catch(() => null);
+  const doorIs = await FC.doorState().catch(() => 'none');
   let est = {}; try { est = await navigator.storage.estimate(); } catch (e) { /* none */ }
   const eng = await FC.engines();
   const lights = await healthLights();
@@ -141,7 +142,8 @@ async function supportDetails() {
     '  Preview pictures stored: ' + (await FC.pics.count().catch(() => '?')),
     '  Hidden sites: ' + (st.rsHidden || []).length + ', approved sites: ' + (st.rsAllowed || []).length,
     '  Skipped photos: ' + skipped.length + (skipped.length ? ' (' + Object.entries(sk).map(([s, n]) => n + ' ' + (FC.SKIP_LABEL[s] || s).toLowerCase()).join(', ') + ')' : ''),
-    ...(look ? ['  Skipped photos looked for again: ' + new Date(look.at).toLocaleString() + ', ' + look.seen + ' looked for, ' + look.back + ' were there after all and went back to the line' + (look.i ? ' (not finished yet)' : '')] : []), '',
+    ...(doorIs !== 'none' ? ['  Short drive letter: ' + doorIs] : []),
+    ...(look ? ['  Skipped photos looked for again: ' + new Date(look.at).toLocaleString() + ', ' + look.seen + ' looked for, ' + look.back + ' opened after all and went back to the line' + (look.still ? ', ' + look.still + ' are still in their folder but can\'t be opened' : '') + (look.i ? ' (not finished yet)' : '')] : []), '',
     'How long things take right now',
     '  Count the photos: ' + msText(msPhotos),
     '  Read all copies found: ' + msText(msCopies),

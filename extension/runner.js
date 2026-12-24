@@ -281,7 +281,7 @@ async function chores() {
   // 4.42: new client folders (the top two levels of folder names only), once a week.
   if (driveOK() && workTime && now - (m.watch || 0) > 6.5 * 86400000) await chore('new client folders', async () => { await FC.watchFolders(); ch.watch = now; });
   // 2026-12-23: photos skipped as "moved or deleted" are looked for again every work day.
-  if (driveOK() && workTime && now - (m.goneLook || 0) > 20 * 3600000) await chore('skipped photos', async () => { if ((await FC.driveState(true)) !== 'granted') return; const r = await FC.goneLook(); if (!r.more) ch.goneLook = now; });
+  if (driveOK() && workTime && now - (m.goneLook2 || 0) > 20 * 3600000) await chore('skipped photos', async () => { if ((await FC.driveState(true)) !== 'granted') return; const r = await FC.goneLook(); if (!r.more) ch.goneLook2 = now; });
   // 4.43: weak Maybes nobody answered in 30 days put themselves away (once a day).
   if (typeof FC_RULES !== 'undefined' && now - (m.weak || 0) > 20 * 3600000) await chore('weak Maybes', async () => { await FC_RULES.tidyWeak(); ch.weak = now; });
   // 2026-11-30: the sweep of Stolen sites was removed (found nothing in 30 days). Forget its old list once.

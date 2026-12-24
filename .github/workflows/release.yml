@@ -102,7 +102,7 @@ jobs:
           # So: try up to 5 times, waiting a little longer each time.
           for i in 1 2 3 4 5; do
             gh release delete latest --yes --cleanup-tag || true
-            if gh release create latest PageProof.zip PageProof-Firefox.zip tools/windows/Update-PageProof.cmd Update-PageProof-Mac.zip --target main --title "Latest build: $VERSION" --notes "Version $VERSION. Chrome and Edge: download PageProof.zip below. Firefox: download PageProof-Firefox.zip. Then unzip it into Documents › PageProof › Install and press Reload on PageProof's card in chrome://extensions (see the README). Windows, quicker: download Update-PageProof.cmd once, keep it in Documents › PageProof, and double-click it to install or update. Mac, quicker: download Update-PageProof-Mac.zip, double-click it, keep Update-PageProof.command in Documents › PageProof and double-click it to install or update."; then
+            if gh release create latest PageProof.zip PageProof-Firefox.zip tools/windows/Update-PageProof.cmd tools/windows/PageProof-short-drive.cmd Update-PageProof-Mac.zip --target main --title "Latest build: $VERSION" --notes "Version $VERSION. Chrome and Edge: download PageProof.zip below. Firefox: download PageProof-Firefox.zip. Then unzip it into Documents › PageProof › Install and press Reload on PageProof's card in chrome://extensions (see the README). Windows, quicker: download Update-PageProof.cmd once, keep it in Documents › PageProof, and double-click it to install or update. Mac, quicker: download Update-PageProof-Mac.zip, double-click it, keep Update-PageProof.command in Documents › PageProof and double-click it to install or update."; then
               echo "Published $VERSION."; exit 0
             fi
             echo "Publishing failed (try $i of 5), trying again in $((i * 15)) seconds."
@@ -129,6 +129,7 @@ jobs:
           cp PageProof.zip PageProof-Firefox.zip dl/
           # Always the Update file and page text from main (a republish may be on an older tag).
           git show origin/main:tools/windows/Update-PageProof.cmd > dl/Update-PageProof.cmd
+          git show origin/main:tools/windows/PageProof-short-drive.cmd > dl/PageProof-short-drive.cmd
           # The Mac updater, zipped with its "can run" mark (see Pack the Mac updater).
           cp Update-PageProof-Mac.zip dl/
           git show origin/main:tools/downloads/README.md > dl/README.md

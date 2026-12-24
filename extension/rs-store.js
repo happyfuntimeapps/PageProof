@@ -233,6 +233,7 @@ const RS_DOCS = {
     try {
       const keys = await RS_DB.keys('handles');
       for (const k of keys) if (k === 'fcRoot' || String(k).startsWith('fcExtra:')) { const h = await RS_DB.get('handles', k); if (h) out.push(h); }
+      const door = await RS_DB.get('handles', 'fcDoor'); if (door && door.h) out.push(door.h);
     } catch (e) { /* none */ }
     return out;
   },
