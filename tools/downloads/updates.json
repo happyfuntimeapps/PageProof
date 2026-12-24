@@ -1,6 +1,24 @@
 {
- "latest": "4.175.2",
+ "latest": "4.175.3",
  "versions": [
+  {
+   "v": "4.175.3",
+   "day": "24 Dec 2026",
+   "items": [
+    [
+     "Support details say if the short drive letter is connected",
+     "Copy details for support now says if the short drive letter is connected, and how often photos were read through it."
+    ],
+    [
+     "\"Get the file\" saves the short drive letter file",
+     "The \"1. Get the file\" button on Skipped photos opened the file as text in a tab. Now it saves it to your Downloads folder."
+    ],
+    [
+     "Photos that can't be opened don't hold up the search",
+     "When a photo can't be opened, Keep searching now goes on to the next one right away instead of waiting up to 30 seconds, and the daily batch still gets its full number of photos."
+    ]
+   ]
+  },
   {
    "v": "4.175.2",
    "day": "24 Dec 2026",
@@ -468,16 +486,6 @@
     [
      "The glass look",
      "PageProof now sits on a soft coloured wallpaper with frosted glass cards, a floating glass menu and a glass copy panel, in the style of Windows 11 and Apple. Copy rows, long lists, the top bar and warnings stay solid so they read clearly and scroll smoothly. Settings › General › Look › Glass picks Auto (the default: the full look on fast computers, a lighter look with no blur on the others), Full, Light or Off, and Wallpaper tint picks Blue, Violet, Teal, Rose or Plain."
-    ]
-   ]
-  },
-  {
-   "v": "4.158.0",
-   "day": "21 Dec 2026",
-   "items": [
-    [
-     "See both photos when one is in two clients' folders",
-     "The \"in two clients' folders\" box on Clients and photos now shows both photos side by side, big, with each client and folder under it. Compare closely opens both full-size photos in Compare, and a new Not the same photo answer keeps each photo with its own client when they only look alike."
     ]
    ]
   }

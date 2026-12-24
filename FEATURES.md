@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.175.2** (24 Dec 2026).
+Last updated: version **4.175.3** (24 Dec 2026).
 
 ---
 
@@ -894,3 +894,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.175 | 24 Dec | Short drive letter: photos and folders with too long an address are read without renaming folders; Skipped photos: the recheck puts the reason right for photos that are still in Drive |
 | 4.175.1 | 24 Dec | Fix: The compare window opens faster, fewer freezes on big libraries |
 | 4.175.2 | 24 Dec | Fix: All copies opens faster in a new tab |
+| 4.175.3 | 24 Dec | Fix: Support details show the short drive letter: connected or not, and how often it was used; Skipped photos: "Get the file" downloads the short drive letter file instead of showing it as text; Photos that can't be opened don't slow Keep searching or shrink the daily batch |
