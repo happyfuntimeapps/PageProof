@@ -1,6 +1,16 @@
 {
- "latest": "4.175.0",
+ "latest": "4.175.1",
  "versions": [
+  {
+   "v": "4.175.1",
+   "day": "24 Dec 2026",
+   "items": [
+    [
+     "Copies open faster, with fewer freezes",
+     "The compare window opens right away, also for clients with tens of thousands of photos. The first open of All copies, Watching and a big client's photos no longer hold up your other PageProof tabs for long. Copy details for support now says which step was behind a freeze."
+    ]
+   ]
+  },
   {
    "v": "4.175.0",
    "day": "24 Dec 2026",
@@ -468,16 +478,6 @@
     [
      "All copies keeps the order you opened it in",
      "While you answer copies, site, owner and account headings no longer move down as their copies are answered, and a site's other copies no longer jump when you answer its first one. Changing a filter, the sort or the tab still gives a fresh order."
-    ]
-   ]
-  },
-  {
-   "v": "4.157.3",
-   "day": "18 Dec 2026",
-   "items": [
-    [
-     "Sun and Moon photos no longer match everyone's",
-     "Another photo of the same Sun or Moon (an eclipse a few minutes later, the same sunspots) is now called Different. A Sun or Moon photo that lines up all over is never more than a Maybe and gets a grey \"Sun or Moon photo\" tag, since everyone's Moon shows the same craters. Copies already found are checked once more. The \"Edge cut off\" strip in a copy's details shows your client's photo again instead of a blank box."
     ]
    ]
   }
