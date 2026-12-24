@@ -615,13 +615,14 @@ const PP_WATCH = (() => {
   // Sites and accounts on the stolen before list with 2 or more links (pick 22). Only
   // watched after you say yes, and then every 3 months, behind everything else.
   let LISTC = null, LIST_AT = 0;
-  function listGroups() {
+  async function listGroups() {
     if (typeof RS_STOLEN === 'undefined' || typeof RS_SITE === 'undefined') return [];
     const items = RS_STOLEN.items || [];
     if (LISTC && LISTC.src === items && LISTC.n === items.length) return LISTC.out;
     const m = new Map(), S = typeof PP_SOCIAL !== 'undefined' ? PP_SOCIAL : null;
-    const siteOf = RS_SITE.ofMany ? RS_SITE.ofMany() : RS_SITE.of;
+    const siteOf = RS_SITE.ofMany ? RS_SITE.ofMany() : RS_SITE.of, n = items.length, breathe = FC.breather(12, 'grouping the stolen links');
     for (const u of items) {
+      await breathe();
       const site = siteOf(u);
       if (!site) continue;
       let e;
@@ -636,7 +637,7 @@ const PP_WATCH = (() => {
       e.links++; m.set(e.key, e);
     }
     const out = [...m.values()].filter(e => e.links >= MIN_STOLEN);
-    LISTC = { src: items, n: items.length, out };
+    LISTC = { src: items, n, out };
     return out;
   }
   async function listLoad() {
@@ -648,7 +649,7 @@ const PP_WATCH = (() => {
   async function listCount() {
     await listLoad();
     const have = new Set((await watchList()).map(x => x.key));
-    return listGroups().filter(e => !have.has(e.key)).length;
+    return (await listGroups()).filter(e => !have.has(e.key)).length;
   }
   async function watchCfg() { const w = await watchState(); return { list: w.list === true, listNo: w.list === 'no', avg: w.avg || 0 }; }
   async function setWatchList(v) { const w = await watchState(); w.list = v === true ? true : v === 'no' ? 'no' : false; await putWatch(w); }
@@ -672,7 +673,7 @@ const PP_WATCH = (() => {
     for (const it of Object.values(w.items)) if (it.by === 'hand' && !have.has(it.key)) { out.push({ stolen: 0, recent: 0, clients: [], ...(auto.get(it.key) || {}), ...it }); have.add(it.key); }
     if (w.list === true) {
       await listLoad();
-      for (const e of listGroups()) if (!have.has(e.key)) out.push({ stolen: 0, recent: 0, clients: [], ...(auto.get(e.key) || {}), ...e, ...(w.items[e.key] || {}), by: 'list', links: e.links });
+      for (const e of await listGroups()) if (!have.has(e.key)) out.push({ stolen: 0, recent: 0, clients: [], ...(auto.get(e.key) || {}), ...e, ...(w.items[e.key] || {}), by: 'list', links: e.links });
     }
     for (const it of out) { const [t, why] = turnOf(it, now); it.turn = t; it.why = why; }
     return out.sort((a, b) => (a.off ? 1 : 0) - (b.off ? 1 : 0) || b.stolen - a.stolen || (b.links || 0) - (a.links || 0) || a.label.localeCompare(b.label));

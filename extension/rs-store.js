@@ -23,6 +23,8 @@ const RS_DB = {
   since: (store, ms) => RS_DB.run(store, 'readonly', s => s.getAll(IDBKeyRange.lowerBound('rs' + Math.floor(ms)))),
 };
 
+// Pauses for a long loop when the page has them (FC.breather), else none.
+const RS_REST = name => { const F = typeof FC !== 'undefined' ? FC : globalThis.FC; return F && F.breather ? F.breather(12, name) : async () => {}; };
 // ---------- site names ----------
 const RS_SITE = {
   // "https://m.facebook.com/x" -> "facebook.com"
@@ -419,6 +421,12 @@ const RS_LISTS = {
     allowed: '# PageProof allowed sites, one per line (your own site, licensees...).\n# Links from these sites still show, with a green "Allowed" label.\n# Lines starting with # are notes and are ignored.\n',
   },
   parse(text) { return [...new Set(String(text || '').split(/\r?\n/).map(RS_SITE.tidy).filter(Boolean))]; },
+  // The same list, read with pauses (a page that opens does this after every update).
+  async parseSlow(text) {
+    const out = new Set(), breathe = RS_REST('reading the hidden sites list');
+    for (const l of String(text || '').split(/\r?\n/)) { const t = RS_SITE.tidy(l); if (t) out.add(t); await breathe(); }
+    return [...out];
+  },
   text(kind, list) { return RS_LISTS.HEAD[kind] + (list || RS_LISTS[kind]).join('\n') + '\n'; },
   _L: kind => ({ key: kind === 'hidden' ? 'rsHidden' : 'rsAllowed', stamp: 'rsListsSaved', file: RS_LISTS.FILES[kind], id: x => x, parse: RS_LISTS.parse, text: list => RS_LISTS.text(kind, list) }),   // see RS_OWE
   _note() { for (const kind of ['hidden', 'allowed']) RS_LISTS._was[kind] = RS_LISTS[kind].slice(); },   // the lists as this page last read or saved them
@@ -449,7 +457,7 @@ const RS_LISTS = {
             // Speed (2026-12-16): the same text this version already read: the browser's copy is that list.
             if (RS_SEEN.ok(st['rsSeen' + K], h, stored)) { RS_LISTS[kind] = stored; if (kind === 'hidden') known = true; }
             else {
-              const a = RS_LISTS.parse(t);
+              const a = await RS_LISTS.parseSlow(t);
               if (RS_SEEN.same(a, stored)) RS_LISTS[kind] = stored; else { RS_LISTS[kind] = a; fresh = true; }
               marks['rsSeen' + K] = { h, n: a.length, v: RS_SEEN.ver(), soc: !!globalThis.PP_SOCIAL };
             }
@@ -543,15 +551,20 @@ const RS_LISTS = {
 const RS_STOLEN = {
   items: [], _was: [], FILE: 'stolen-links.txt',
   HEAD: '# PageProof links stolen before, one per line.\n# Copies found on these exact pages get a "Stolen before" tag and stay out of New, and their sites count as repeat offenders.\n# Lines starting with # are notes.\n',
-  parse(text) {
-    const out = new Set();
-    for (const line of String(text || '').split(/\r?\n/)) for (const part of line.split(/,\s*(?=[a-z]+:\/\/)/i)) {
+  parse(text) { const out = new Set(); for (const line of String(text || '').split(/\r?\n/)) RS_STOLEN._line(line, out); return [...out]; },
+  // The same list, read with pauses (tens of thousands of links, after every update).
+  async parseSlow(text) {
+    const out = new Set(), breathe = RS_REST('reading the stolen links list');
+    for (const line of String(text || '').split(/\r?\n/)) { RS_STOLEN._line(line, out); await breathe(); }
+    return [...out];
+  },
+  _line(line, out) {
+    for (const part of line.split(/,\s*(?=[a-z]+:\/\/)/i)) {
       let t = part.trim().replace(/[\s,;]+$/, '');
       if (!t || t.startsWith('#')) continue;
       if (!/^[a-z]+:\/\//i.test(t)) t = 'https://' + t;
       try { const u = new URL(t); if (/^https?:$/.test(u.protocol) && /\./.test(u.hostname)) out.add(t); } catch (e) { /* not a link */ }
     }
-    return [...out];
   },
   text(list) { return RS_STOLEN.HEAD + (list || RS_STOLEN.items).join('\n') + '\n'; },
   _L: { key: 'rsStolen', stamp: 'rsStolenSaved', file: 'stolen-links.txt', id: x => x, parse: t => RS_STOLEN.parse(t), text: list => RS_STOLEN.text(list) },   // see RS_OWE
@@ -572,7 +585,7 @@ const RS_STOLEN = {
         // Speed (2026-12-16): the same text this version already read: the browser's copy is that
         // list, so tens of thousands of links are not read one by one and written again.
         if (!RS_SEEN.ok(st.rsSeenStolen, h, RS_STOLEN.items)) {
-          const a = RS_STOLEN.parse(t), mark = { rsSeenStolen: { h, n: a.length, v: RS_SEEN.ver(), soc: true } };
+          const a = await RS_STOLEN.parseSlow(t), mark = { rsSeenStolen: { h, n: a.length, v: RS_SEEN.ver(), soc: true } };
           if (RS_SEEN.same(a, RS_STOLEN.items)) await api.storage.local.set(mark);
           else await RS_OWE.lock('lists', async () => {
             const now = await api.storage.local.get(['rsStolen', 'rsStolenSaved']);
@@ -610,12 +623,28 @@ const RS_STOLEN = {
   // accts: links per social account (a whole social site never counts, only its accounts).
   index() {
     if (RS_STOLEN._ix) return RS_STOLEN._ix;
+    const it = RS_STOLEN._index(); let s = it.next(); while (!s.done) s = it.next();
+    return (RS_STOLEN._ix = s.value);
+  },
+  // The same, made with pauses: in one go it froze every PageProof tab for up to a second when All
+  // copies opened for the first time (2026-12-24). A list that changed meanwhile is done again.
+  async indexReady() {
+    if (!RS_STOLEN._ix) {
+      const items = RS_STOLEN.items, n = items.length, it = RS_STOLEN._index(), breathe = RS_REST('sorting the stolen links');
+      let s; while (!(s = it.next()).done) await breathe();
+      if (!RS_STOLEN._ix && items === RS_STOLEN.items && n === items.length) RS_STOLEN._ix = s.value;
+    }
+    return RS_STOLEN.index();
+  },
+  * _index() {
     const FCx = typeof FC !== 'undefined' ? FC : globalThis.FC, S = typeof PP_SOCIAL !== 'undefined' ? PP_SOCIAL : globalThis.PP_SOCIAL;
     const pages = new Set(), sites = new Map(), accts = new Map();
     const pk = RS_STOLEN._pk && RS_STOLEN._pk.list === RS_STOLEN.items && RS_STOLEN._pk.keys.length === RS_STOLEN.items.length ? RS_STOLEN._pk.keys : null;
     let n = 0;
     const siteOf = RS_SITE.ofMany();
+    let i = 0;
     for (const u of RS_STOLEN.items) {
+      if (++i % 200 === 0) yield;
       pages.add(pk ? pk[n++] : FCx && FCx.pageKey ? FCx.pageKey(u) : u.toLowerCase());
       const site = siteOf(u);
       const social = !!(S && S.isSocial && S.isSocial(site));
@@ -623,7 +652,7 @@ const RS_STOLEN = {
       if (a && a.key) accts.set(a.key, (accts.get(a.key) || 0) + 1);
       else if (site && !social) sites.set(site, (sites.get(site) || 0) + 1);
     }
-    return (RS_STOLEN._ix = { pages, sites, accts });
+    return { pages, sites, accts };
   },
 };
 

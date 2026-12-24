@@ -948,6 +948,7 @@ $('open').onclick = e => { e.preventDefault(); api.tabs.create({ url: api.runtim
   let beatAt = Date.now();
   setInterval(() => { const ms = Math.min(90000, Date.now() - beatAt); beatAt = Date.now(); stuckCheck(ms).catch(() => {}); if (S.lastSt) api.storage.local.set({ fcStatus: { ...S.lastSt, beat: Date.now() } }).catch(() => {}); }, 30000);
   // One minute at a time, what Keep searching was doing (How PageProof is doing › Keep searching).
+  FC.freezeWatch(() => 'Keep searching tab', true);
   setInterval(() => { if (S.lastSt && !reloading) PP_STATS.minute(S.lastSt.state); }, 60000);
   // The weekly stats file (Friday at 5:30 PM, or the next time this tab runs after that).
   setInterval(() => { if (typeof PP_REPORT !== 'undefined') PP_REPORT.weeklyMaybe().catch(() => {}); }, 15 * 60000);

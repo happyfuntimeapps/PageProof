@@ -25,7 +25,7 @@ const FC = (() => {
   const tx = (store, mode, fn) => FCDB.use(db => new Promise((resolve, reject) => {
     const t = db.transaction(store, mode);
     const r = fn(t.objectStore(store));
-    t.oncomplete = () => resolve(r && 'result' in r ? r.result : undefined);
+    t.oncomplete = () => { PP_STEP((mode === 'readonly' ? 'reading ' : 'saving ') + store); resolve(r && 'result' in r ? r.result : undefined); };
     t.onerror = t.onabort = () => reject(PP_IDB.stopped(t));
   }));
   // ---- big library jobs beside the page (heavy-worker.js, 2026-12-23) ----
@@ -113,7 +113,8 @@ const FC = (() => {
   // A pause so clicks and drawing (in every PageProof tab: they share one process) get their turn.
   const breath = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
   // await breathe() inside a long loop: pauses only when 12 ms went by since the last pause.
-  const breather = (ms = 12) => { let at = performance.now(); return async () => { if (performance.now() - at < ms) return; await breath(); at = performance.now(); }; };
+  // name: what the loop does, for the support details (PP_STEP).
+  const breather = (ms = 12, name = '') => { let at = performance.now(); if (name) PP_STEP(name); return async () => { if (performance.now() - at < ms) return; await breath(); at = performance.now(); if (name) PP_STEP(name); }; };
   const DB = {
     get: (s, k) => tx(s, 'readonly', o => o.get(k)),
     put: (s, v, k) => wrote(s, [v && v.id], () => tx(s, 'readwrite', o => (k === undefined ? o.put(v) : o.put(v, k)))),
@@ -147,6 +148,19 @@ const FC = (() => {
         keys.forEach((k, i) => { o.get(k).onsuccess = e => { out[i] = e.target.result; }; });
         t.oncomplete = () => resolve(out); t.onerror = t.onabort = () => reject(PP_IDB.stopped(t));
       }));
+    },
+    // One client's photos, a part at a time: a big client read in one go froze every tab (2026-12-24).
+    async photosOf(client, size = 2000) {
+      const keys = await tx('photos', 'readonly', o => o.index('client').getAllKeys(client)), out = [];
+      for (let i = 0; i < keys.length; i += size) {
+        const some = keys.slice(i, i + size), last = some[some.length - 1];
+        // A client's photos lie next to each other. If others lie in between, they are asked for one by one.
+        let part = await tx('photos', 'readonly', o => o.getAll(IDBKeyRange.bound(some[0], last), size * 2));
+        if (part.length && part[part.length - 1].id !== last && part.length >= size * 2) part = await DB.getMany('photos', some);
+        for (const p of part) if (p && p.client === client) out.push(p);
+        await breath();
+      }
+      return out;
     },
     prefix: (s, p) => tx(s, 'readonly', o => o.getAll(IDBKeyRange.bound(p, p + '\uffff'))),
     async putMany(s, list) {
@@ -2232,8 +2246,37 @@ const FC = (() => {
   let DBL_AGAIN = false;
   async function doublesOf(photo) {
     const mainId = photo.doubleOf || photo.id;
-    const all = await DB.by('photos', 'client', photo.client);
+    const all = await DB.photosOf(photo.client);
     return all.filter(p => p.id === mainId || p.doubleOf === mainId);
+  }
+  // The same for the copy window, on a big library (2026-12-24, Ben: "takes almost 2 seconds").
+  // doublesOf reads every photo of the client, tens of thousands for some, each time a copy opened.
+  // Here the few photos that are doubles are listed once, beside the page. null = the list is still
+  // being made: the window opens without that line, and `later` runs when it is known.
+  let DBL = null, DBL_P = null;
+  async function doublesAll() {
+    const out = [];
+    await DB.each('photos', part => { for (const p of part) if (p.doubleOf) out.push([p.id, p.doubleOf]); });
+    return out;
+  }
+  function doublesList() {
+    if (!DBL_P) {
+      const p = DBL_P = heavy('doublesAll', [], doublesAll).then(l => {
+        const m = new Map(); for (const [id, main] of l) { if (!m.has(main)) m.set(main, []); m.get(main).push(id); }
+        if (DBL_P === p) { DBL = { at: Date.now(), m }; DBL_P = null; }
+      }, e => { if (DBL_P === p) DBL_P = null; throw e; });
+    }
+    return DBL_P;
+  }
+  const doublesDrop = () => { DBL = null; DBL_P = null; };
+  async function doublesWarm() { if (!DBL && await heavyOn()) await doublesList(); }
+  async function doublesQuick(photo, later) {
+    if (!await heavyOn()) return doublesOf(photo);
+    if (!DBL || Date.now() - DBL.at > 10 * 60000) { const first = !DBL; doublesList().then(() => { if (first && later) later(); }).catch(() => {}); }
+    if (!DBL) return null;
+    const main = photo.doubleOf || photo.id, ids = DBL.m.get(main) || [];
+    if (!ids.length) return [];
+    return (await DB.getMany('photos', [...new Set([main, ...ids])].sort())).filter(p => p && (p.id === main || p.doubleOf === main));
   }
 
   // ---------------------------------------------------------------- which photo next
@@ -3659,6 +3702,23 @@ const FC = (() => {
       } catch (e) { /* not important */ }
     }, 1500);
   }
+  // A freeze of 0.2 seconds or more: how long, on which page, and the steps behind it (2026-12-24).
+  // Every PageProof tab shares one line of work, so the Keep searching and search tabs count too.
+  let froze = null;
+  function freezeWatch(where, always) {
+    const note = e => {
+      if (e.duration < 200 || (!always && document.visibilityState !== 'visible')) return;
+      if (always) perf('tabFroze', e.duration); else perf('pageFroze', e.duration);
+      const one = { at: Date.now(), ms: Math.round(e.duration), where: where(), open: Math.round(e.startTime / 1000), v: api.runtime.getManifest().version, steps: PP_STEP.during(e.startTime, e.startTime + e.duration).slice(0, 3) };
+      if (froze) { froze.push(one); return; }
+      froze = [one];
+      setTimeout(async () => {
+        const add = froze; froze = null;
+        try { const old = (await api.storage.local.get('ppFreezes')).ppFreezes || []; await api.storage.local.set({ ppFreezes: [...add.reverse(), ...old].slice(0, 15) }); } catch (x) { /* not important */ }
+      }, 1200);
+    };
+    try { new PerformanceObserver(l => { for (const e of l.getEntries()) note(e); }).observe({ type: 'longtask', buffered: true }); } catch (e) { /* Firefox has no such list */ }
+  }
   const timed = async (name, fn, count) => { const t0 = Date.now(); const r = await fn(); perf(name, Date.now() - t0, count ? count(r) : undefined); return r; };
 
   // ---------------------------------------------------------------- photos from a search
@@ -3972,7 +4032,7 @@ const FC = (() => {
     const m = SPAM_MEMO.get(copies);
     if (m && m.gone === GONE && m.n === copies.length) return m.out;
     if (!SPAM_BUSY.has(copies)) SPAM_BUSY.set(copies, (async () => {
-      const gone = GONE, n = copies.length, breathe = breather(), it = spamMarks1(copies);
+      const gone = GONE, n = copies.length, breathe = breather(12, 'checking copies for spam'), it = spamMarks1(copies);
       let step; while (!(step = it.next()).done) await breathe();
       if (gone === GONE && n === copies.length) SPAM_MEMO.set(copies, { gone, n, out: step.value });
     })().finally(() => SPAM_BUSY.delete(copies)));
@@ -3981,7 +4041,7 @@ const FC = (() => {
   }
   // Which copies are hidden, worked out with pauses: hiddenCopy then only looks the answer up.
   async function hiddenReady(copies, list) {
-    const breathe = breather();
+    const breathe = breather(12, 'checking copies for hidden sites');
     for (let i = 0; i < copies.length; i++) { hiddenCopy(copies[i], list); if (i % 50 === 49) await breathe(); }
   }
   function* spamMarks1(copies) {   // stops every 50 copies, for spamReady
@@ -4205,7 +4265,7 @@ const FC = (() => {
       if (t === 'Person' && !st.ppShowPerson) return false;
       return true;
     };
-    const out = [], breathe = breather();
+    const out = [], breathe = breather(12, 'counting new copies');
     for (let i = 0; i < fresh.length; i++) { if (i % 50 === 49) await breathe(); if (keeps(fresh[i])) out.push(fresh[i]); }
     return out;
   }
@@ -5856,8 +5916,8 @@ const FC = (() => {
 
   return { doorState, doorAllow, pickDoor, dropDoor, goneLook, whereIs, packAll, dirsOf, moveDirs, removeClients, putBackClients, skippedShown, starPicks, starChange, TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, paperPhoto, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
-    regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, notCopies, lookOfPixels, findDoublesHere, doublesStep, doublesOf, plan, next, nextHere, sortShootsNow, coverRead, libTodoRead, libFullRead, libLooksMake, heavyRests, heavyLive: () => !!HEAVY, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
-    photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, hiddenReady, spamReady, breather, heavy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine, mixGood, yearRates, goodYears, pauseSay, useState, AWAY_SEC,
+    regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, notCopies, lookOfPixels, findDoublesHere, doublesStep, doublesOf, doublesQuick, doublesAll, doublesWarm, doublesDrop, plan, next, nextHere, sortShootsNow, coverRead, libTodoRead, libFullRead, libLooksMake, heavyRests, heavyLive: () => !!HEAVY, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
+    photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, hiddenReady, spamReady, breather, breath, heavy, freezeWatch, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine, mixGood, yearRates, goodYears, pauseSay, useState, AWAY_SEC,
     isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, embedFrom, picHost, ownHosting, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, ADULT_WHY, WALL_WHY, LIST_ADULT_WHY, LIST_GAMBLE_WHY, X_SUSP_WHY, X_DEL_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners, entsIn, siteCompany, siteAdName, readAdsTxt, coSure, cleanFacts, fixSiteNames, readSiteFacebook, ENT_V,
     countDrive, otherKind, backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };
 })();

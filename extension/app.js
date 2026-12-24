@@ -120,9 +120,7 @@ function ppShownIn(name) {
   if (document.visibilityState !== 'visible') return;
   requestAnimationFrame(() => setTimeout(() => { try { FC.perf(name, performance.now() - t0); } catch (e) { /* not important */ } }, 0));
 }
-try {
-  new PerformanceObserver(l => { if (document.visibilityState === 'visible') for (const e of l.getEntries()) if (e.duration >= 200) FC.perf('pageFroze', e.duration); }).observe({ type: 'longtask' });
-} catch (e) { /* Firefox has no such list */ }
+FC.freezeWatch(() => PP_CRUMBS[state.shown] || state.shown || 'PageProof starting');
 // The row at the top of the screen stays at the same height after a redraw, even when rows above
 // it came or went (4.60).
 function ppAnchor(root) {
@@ -242,8 +240,12 @@ async function render1(keep, me, auto) {
     // The copy panel: what you are reading stays put when details above it fill in.
     const dsc = keep && V[r].morph ? view.querySelector('#dscroll') : null, dAnc = dsc && dsc.scrollTop > 0 ? ppAnchorIn(dsc) : null;
     state.draw = { auto, keep: !!keep };   // read by the page as it starts drawing
+    PP_STEP('building the page');
     const html = await V[r]();
     if (old()) return RENDER_P;
+    // Building a page and putting it on screen are two turns, so a click gets in between (2026-12-24).
+    if (!keep) { await FC.breath(); if (old()) return RENDER_P; }
+    PP_STEP('putting the page on screen');
     if (typeof ppParkLive === 'function') ppParkLive(view);   // their page stays live while the panel is redrawn
     if (V[r].morph) ppMorphInto(view, html, V[r].morph, !!keep); else view.innerHTML = html;
     if (typeof ppLoadPics === 'function') ppLoadPics(view);
@@ -255,6 +257,7 @@ async function render1(keep, me, auto) {
       if (dAnc && dAnc[0].isConnected && dsc.isConnected && dAnc[0].parentNode === dsc) { const d = dAnc[0].getBoundingClientRect().top - dAnc[1]; if (Math.abs(d) > 1) dsc.scrollTop += d; }
     }
     ppAddHelp(view); ppTidyHead(view);
+    PP_STEP('finishing the page');
     if (V[r].after) V[r].after();
   }
   document.getElementById('side').classList.remove('open');

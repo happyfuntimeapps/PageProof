@@ -2975,6 +2975,7 @@ let pastTimer = null;
 // =====================================================================================
 $('filePick').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; addToDraft(f); });
 
+FC.freezeWatch(() => 'a search tab', true);
 (async () => {
   await RS_LISTS.load();
   await kpauseLoad();

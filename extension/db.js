@@ -35,6 +35,27 @@ const PP_IDB = (name, version, upgrade) => {
   };
   return me;
 };
+// What PageProof is doing right now, in a few words (2026-12-24): when a page freezes, the support
+// details can then name the step behind it. The browser doesn't tell an extension which code ran.
+// Only names written in the code go in here, never a client, a photo or a site.
+const PP_STEP = (() => {
+  const L = [];
+  const step = name => { L.push([performance.now(), name]); if (L.length > 600) L.splice(0, 300); };
+  // The steps between two moments, longest first: [[name, ms]...]. Time before the first step of that
+  // stretch belongs to the step before it, unless that was over 50 ms earlier: then nobody knows.
+  step.during = (from, to) => {
+    const m = new Map(), add = (n, ms) => { if (ms > 0) m.set(n, (m.get(n) || 0) + ms); };
+    let at = from, name = '';
+    for (const [t, n] of L) {
+      if (t > to) break;
+      if (t <= from) { name = from - t <= 50 ? n : ''; continue; }
+      add(name || 'a step without a name', t - at); at = t; name = n;
+    }
+    add(name || 'a step without a name', to - at);
+    return [...m].map(([n, ms]) => [n, Math.round(ms)]).sort((a, b) => b[1] - a[1]);
+  };
+  return step;
+})();
 // What a save that the browser stopped is reported as. (A full disk stops a save WITHOUT an error
 // event: code that only listened for errors waited forever.)
 PP_IDB.stopped = t => t.error || new Error('The browser could not save (is the disk full?)');
