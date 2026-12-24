@@ -10,6 +10,7 @@
 //  7. "Stop searching this photo" never puts a photo on this list.
 //  9. The recheck puts an old wrong reason right (2026-12-24: Ben's photo was "definitely in Drive").
 // 10. The short drive letter (S:): photos and folders with too long an address are read through it.
+// 11. A photo that can't be opened costs almost no search time, and no place in the daily batch.
 //  8. The Skipped photos page shows the new reason, and only when there is one.
 process.env.NP = 60; process.env.NC = 20;
 const { start } = require('./h.js'); const { seed } = require('./seed.js');
@@ -117,6 +118,32 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(d.use && d.use.back === d.pick.n && d.use.reads >= 1 && d.use.at > 0, '10. The support details can say when it was connected and how often it was used (' + JSON.stringify(d.use) + ')');
   ok(d.folder && !d.unread, '10. A folder with too long an address is read through it too, at the same address (' + [d.folder, d.unread] + ')');
   ok(d.gone.join() === 'true,gone' && d.end === 'none', '10. A photo that is really gone still says so. The letter can be let go (' + [d.gone, d.end] + ')');
+
+  // 11. A photo that can't be opened costs almost nothing.
+  const run = await ctx.newPage(); await run.addInitScript(() => { window.close = () => {}; });
+  await run.goto(url('runner.html')); await run.waitForTimeout(1500);
+  const e = await run.evaluate(async () => {
+    S.ticking = true;                                    // only this check runs steps
+    const out = {}, was = await FC.keep(); await FC.setKeep({ ...was, on: true, hours: 'always', weekdays: false, perDay: 50 });
+    const ids = Array.from({ length: 200 }, (_, i) => ({ id: 'x' + i, name: 'x' + i + '.jpg', client: 'Client A' }));
+    const real = [FC.next, FC.readPhoto, RS_JOB.create, RS_JOB.queue, FC.driveState, RCLOCK.after];
+    let mode = 'hard', made = 0;
+    FC.next = async (n, skip) => ids.filter(p => !skip.has(p.id)).slice(0, n);
+    FC.readPhoto = async p => mode === 'soft' ? { error: 'x', soft: true } : +p.id.slice(1) < 120 ? { error: 'too long' } : { name: p.name, fcId: p.id };
+    RS_JOB.create = async pics => { made = pics.length; return null; }; RS_JOB.queue = async () => {}; FC.driveState = async () => 'granted';
+    const batch = async m => { mode = m; made = 0; await chrome.storage.local.set({ fcFiftyWant: Date.now() }); await fiftyWanted(); return made; };
+    out.batch = await batch('hard'); out.soft = await batch('soft');
+    await chrome.storage.local.remove(['fcFiftyWant', 'fcHold']);
+    const waits = []; RCLOCK.after = ms => { waits.push(ms); return 0; };
+    mode = 'hard'; S.skip.clear(); await step(); out.next = waits.splice(0).includes(1500); out.tried = S.skip.has('x0');
+    mode = 'soft'; S.skip.clear(); await step(); out.nextSoft = waits.includes(1500);
+    [FC.next, FC.readPhoto, RS_JOB.create, RS_JOB.queue, FC.driveState, RCLOCK.after] = real;
+    await FC.setKeep(was);
+    return out;
+  });
+  await run.close();
+  ok(e.batch === 50 && e.soft === 0, '11. The daily batch still gets its 50 photos when 120 in front can\'t be opened, and stops when Drive doesn\'t answer (' + JSON.stringify(e) + ')');
+  ok(e.tried && e.next && !e.nextSoft, '11. Keep searching goes on to the next photo right away after a skipped one, not when Drive is away');
 
   await page.goto(url('app.html#skipped')); await page.reload(); await page.waitForSelector('#skipCards, #skipEmpty');
   await page.evaluate(async () => { await FC.meta.set('skipped', [['d:Client A Media/a.jpg', 'a.jpg', 'Client A', 'gone', new Date().toISOString()]]); render(true); }); await page.waitForTimeout(700);
