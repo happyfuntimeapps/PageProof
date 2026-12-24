@@ -1,6 +1,16 @@
 {
- "latest": "4.175.5",
+ "latest": "4.175.6",
  "versions": [
+  {
+   "v": "4.175.6",
+   "day": "24 Dec 2026",
+   "items": [
+    [
+     "A second short drive letter reaches the last long photos",
+     "Some photos were still too long with the S: drive. The short drive letter file now asks which shared drive has your client folders and gives that one a letter, which makes the address shorter still. PageProof can use more than one letter."
+    ]
+   ]
+  },
   {
    "v": "4.175.5",
    "day": "24 Dec 2026",
@@ -472,20 +482,6 @@
     [
      "Company names on sites are the site's own",
      "The green Company tag could show a company that has nothing to do with the site, like \"2011-2014 Twitter, Inc.\", because PageProof also read notes hidden inside the website's code. It now reads only the words a visitor can see. A company a page only mentions no longer gets the tag. Wrong names already saved are taken off when you open PageProof."
-    ]
-   ]
-  },
-  {
-   "v": "4.161.0",
-   "day": "21 Dec 2026",
-   "items": [
-    [
-     "Tidier boxes with the glass look",
-     "With the glass look on, number tiles all read the same way (small label on top, big number, change below) and the Weekly summary tiles get a small line of the last 2 weeks, with the change in green or red. Health rows fit on one line with a status word by the dot, and their full sentence (plus the small print under Search sites, Social media and Daily batch) sits behind a small (i) you can hover or tab to. The copy panel's fact actions are small pill buttons with lines between facts, empty boxes say one line with the button that fixes them, and Home's \"Copies waiting\" box lists the first three copies in line with both pictures."
-    ],
-    [
-     "Glass look: small things put right",
-     "Read again inside the \"Who's behind this site\" sheet now refreshes the sheet itself. On laptop screens Home's \"Copies waiting\" words no longer get squeezed into a thin column. The red marks on the jump rail count strong claims the same way Home does. A problem still glows in the corner while you work in one client. On Auto, the blur rests while a big search runs. The \"PageProof searching\" window and the Registrations, client, photo and Keep in touch side panels have the glass look too. The red \"Google Drive isn't answering\" bar keeps saying what happened when a second PageProof tab is open."
     ]
    ]
   }

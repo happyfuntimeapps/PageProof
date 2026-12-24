@@ -850,6 +850,7 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['A second short drive letter reaches the last long photos', 'Some photos were still too long with the S: drive. The short drive letter file now asks which shared drive has your client folders and gives that one a letter, which makes the address shorter still. PageProof can use more than one letter.', '4.175.6', '2026-12-24'],
   ['Home and the search pages open faster', 'Working out the damages of every copy is many times faster, so Home and the first read of the copies no longer take seconds. Home shows its last numbers at once, New search and All searches no longer freeze while they open, and Settings › Health no longer waits for Google Drive.', '4.175.5', '2026-12-24'],
   ['Site owners, Keep searching and Health open faster', 'Site owners now opens from the last list at once and refreshes behind it. Keep searching no longer waits for new progress numbers, Settings › Health asks for everything at the same time, and moving the mouse over the menu no longer slows down Home.', '4.175.4', '2026-12-24'],
   ['Support details say if the short drive letter is connected', 'Copy details for support now says if the short drive letter is connected, and how often photos were read through it.', '4.175.3', '2026-12-24'],
