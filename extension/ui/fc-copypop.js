@@ -23,23 +23,39 @@ function cpCol(col, i, title, rows, btns, pane) {
     <dl>${rows.filter(r => r && r[1]).map(([k, v, tip]) => `<dt>${k}</dt><dd${tip ? ` title="${esc(tip)}"` : ''}>${v}</dd>`).join('')}</dl>
     <div class="cp-b">${btns.filter(Boolean).join('')}</div></section>`;
 }
-// The registration line(s): the numbers, or how it stands.
+// 2026-12-24 (Ben): the registration date stands under the number. Not known: it says so, with a small
+// box right there to type it in. A likely date from the folder name waits in the box for a Save.
+function cpRegDate(p, reg) {
+  const r = reg || {}, id = 'date:' + p.id, typed = /^Typed in/.test(r.dateFrom || '');
+  if (r.date && state.regAdd !== id) {
+    const from = typed ? 'Typed in by you' : 'Read from ' + String(r.dateFrom || r.from || 'the folder name').replace(/^Folder name: /, 'the folder name ');
+    return ['Reg. date', `<b>${esc(regDay(r.date))}</b>${p.folder ? `<button class="cp-num1" data-act="cpdatefix" data-v="${esc(id)}" title="Type a different registration date">Change</button>` : ''}`, 'Registration date. ' + from];
+  }
+  if (!p.folder) return r.va || r.app ? ['Reg. date', '<span class="faint">Not known</span>'] : null;
+  const val = r.date || r.maybe || '';
+  const tip = r.date ? 'What you type wins over the folder name, for every photo of this registration.' + (typed ? ' Empty it to go back to the folder name.' : '')
+    : r.maybe ? 'The one other date in the folder name. Nothing says it is the registration date, so it only counts once you press Save.'
+      : 'No registration date found. Type it from the certificate: it is saved for every photo of this registration.';
+  return ['Reg. date', `${r.date ? '' : `<span class="faint">${r.maybe ? 'Maybe' : 'Not known'}</span>`}<span class="cp-add date"><input id="cpDateIn" placeholder="Like 11.3.20" aria-label="Registration date" autocomplete="off"${val ? ` value="${esc(val.replace(/^(\d+)-0?(\d+)-0?(\d+)$/, '$2/$3/$1'))}"` : ''}><button data-act="cpdate" data-v="${esc(regFold(p, r))}"${typed ? ` data-typed="${esc(r.dateFolder)}"` : ''}>Save</button></span>`, tip];
+}
+// The registration line(s): the numbers, or how it stands, and the date.
 function cpReg(p, reg, dmg) {
   if (!p || !(p.rel || reg)) return [];
+  const date = cpRegDate(p, reg);
   const num = (v, what) => `<b class="cp-num">${esc(v)}</b>${cpCopy(v, what)}`;
-  if (reg && reg.va) return [['Registration', num(reg.va, 'the registration number') + cpTag('ok', 'Registered')], reg.app ? ['Application', num(reg.app, 'the application number')] : null];
-  if (reg && reg.app) return [['Application', num(reg.app, 'the application number')], ['Registration', cpTag('warn', 'Applied, not registered yet')]];
-  if (state.regAdd === p.id) return [['Registration', `<span class="cp-add"><input id="regIn" placeholder="VA 1-234-567 or 1-12345678901" aria-label="Registration or application number"><button data-act="addreg" data-v="${esc(p.folder)}">Save</button></span>`, 'Saved once for the whole folder. Add the date too if you know it: VA 1-234-567 reg 11.3.20']];
+  if (reg && reg.va) return [['Registration', num(reg.va, 'the registration number') + cpTag('ok', 'Registered')], date, reg.app ? ['Application', num(reg.app, 'the application number')] : null];
+  if (reg && reg.app) return [['Application', num(reg.app, 'the application number')], ['Registration', cpTag('warn', 'Applied, not registered yet')], date];
+  if (state.regAdd === p.id) return [['Registration', `<span class="cp-add"><input id="regIn" placeholder="VA 1-234-567 or 1-12345678901" aria-label="Registration or application number"><button data-act="addreg" data-v="${esc(p.folder)}">Save</button></span>`, 'Saved once for the whole folder. Add the date too if you know it: VA 1-234-567 reg 11.3.20'], reg && reg.date ? date : null];
   const add = p.rel ? `<button class="cp-num1" data-act="cpreg" data-v="${esc(p.id)}" title="Type in the registration or application number" aria-label="Add the number"><span class="lg">Add the number</span><span class="sm">Add</span></button>` : '';
   const still = dmg && dmg.lvl === 'warn' && !dmg.their;
   const soon = dmg && dmg.end && Date.now() <= dmg.end.getTime();
-  return [['Registration', still || soon ? cpTag('warn', 'Not registered yet, still time', 'No registration number found yet. Filing within 3 months of publishing keeps statutory damages.') + add : cpTag('grey', 'No number found', dmg && dmg.text || 'PageProof looked in the folder names and the Excel files in this folder and the folders above it.') + add]];
+  return [['Registration', still || soon ? cpTag('warn', 'Not registered yet, still time', 'No registration number found yet. Filing within 3 months of publishing keeps statutory damages.') + add : cpTag('grey', 'No number found', dmg && dmg.text || 'PageProof looked in the folder names and the Excel files in this folder and the folders above it.') + add], (still || soon) && !(reg && reg.date) ? null : date];
 }
 async function drawer(list) {
   if (!state.open) return '';
   const c = FCD.copies.find(x => x.id === state.open);
   if (!c) return '';
-  if (state.dTabFor !== c.id) { state.dTabFor = c.id; state.dTab = ''; state.regAdd = ''; state.acctEdit = ''; }
+  if (state.dTabFor !== c.id) { state.dTabFor = c.id; state.dTab = ''; state.regAdd = ''; state.cpType = null; state.acctEdit = ''; }
   const soc = isSoc(c);
   const p = FCD.photos.get(c.photo);
   const [reg, path, doubles] = [p ? await FC.regFor(p) : null, p ? await FC.pathOf(p) : '', p ? await FC.doublesQuick(p, () => { if (state.open === c.id && state.shown === 'found') drawPanel(); }) || [] : []];
@@ -245,6 +261,13 @@ Object.assign(ACTS, {
   },
   dpane: v => ACTS.dtab(state.dTab === v ? '' : v),
   cpreg: async v => { state.regAdd = v; await drawPanel(); const i = document.getElementById('regIn'); if (i) i.focus(); },
+  cpdatefix: async v => { state.regAdd = v; state.cpType = null; await drawPanel(); const i = document.getElementById('cpDateIn'); if (i) { i.focus(); i.select(); } },
+  cpdate: async (v, el) => {
+    const i = document.getElementById('cpDateIn'), t = i ? i.value.trim() : '';
+    if (t ? !(await FC.setRegDate(v, t)) : !(el && el.dataset.typed && await FC.setRegDate(el.dataset.typed, ''))) { if (i) i.focus(); return toast('Type a date like 11.3.20 or 11/03/2020.'); }
+    state.regAdd = ''; state.cpType = null; dropFC();
+    toast(t ? 'Registration date saved for every photo of this registration.' : 'Typed date removed. The folder name is read again.'); render(true);
+  },
   // Closing goes back to the list, at the copy you were looking at last.
   closedrawer: async () => {
     const id = state.open; state.open = ''; await drawPanel();
@@ -266,7 +289,10 @@ document.addEventListener('wheel', e => {
 }, { passive: false });
 document.addEventListener('keydown', e => {
   const d = document.getElementById('drawer'); if (!d || document.querySelector('dialog[open], .gl-peek')) return;
-  if (e.target.id === 'regIn') { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); ACTS.addreg(d.querySelector('[data-act="addreg"]').dataset.v); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); state.regAdd = ''; drawPanel(); } return; }
+  if (e.target.matches('.cp-add input')) {   // Enter saves, Esc puts it back as it was
+    if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); e.target.nextElementSibling.click(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); state.regAdd = ''; state.cpType = null; e.target.value = e.target.defaultValue; document.getElementById('dscroll').focus({ preventScroll: true }); drawPanel(); }
+    if (e.key !== 'Tab') return;
+  }
   // Tab stays inside the window.
   if (e.key === 'Tab') {
     const f = [...d.querySelectorAll('a[href],button:not([disabled]),input,select,summary,[tabindex="0"]')].filter(x => x.offsetParent);
@@ -278,6 +304,16 @@ document.addEventListener('keydown', e => {
   // S: side by side or the slider.
   if ((e.key === 's' || e.key === 'S') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !e.target.closest('input,textarea,select,[contenteditable]')) { e.preventDefault(); ACTS.dview(state.dView === 'slide' ? 'side' : 'slide'); }
 }, true);
+// What you are typing stays when the window is drawn again behind you (a check that finished, the list
+// catching up). Called after every draw, beside ppKeptLine.
+document.addEventListener('input', e => { const i = e.target; if (i.matches && i.matches('.cp-add input')) state.cpType = { copy: state.open, id: i.id, v: i.value, at: i.selectionStart, on: true }; });
+for (const ev of ['pointerdown', 'focusin']) document.addEventListener(ev, e => { if (state.cpType && !(e.target.closest && e.target.closest('.cp-add'))) state.cpType.on = false; }, true);
+function cpKeepTyping() {
+  const t = state.cpType, i = t && t.copy === state.open && document.getElementById(t.id);
+  if (!i) return;
+  if (i.value !== t.v) i.value = t.v;
+  if (t.on && document.activeElement !== i) { i.focus({ preventScroll: true }); i.setSelectionRange(t.at, t.at); }
+}
 // A laptop shows a warning's name alone: a click on it, or Enter, does what its button does.
 const cpWarn = it => { const b = it.querySelector('button'); if (b && !b.offsetParent) b.click(); };
 document.addEventListener('click', e => { const it = e.target.closest('.cp-look .it'); if (it && !e.target.closest('button')) cpWarn(it); });

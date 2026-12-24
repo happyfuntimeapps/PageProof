@@ -48,7 +48,34 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await page.evaluate(() => document.activeElement.id === 'regIn'), 'Add the number opens a box to type it in');
   await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   ok(await page.evaluate(() => !document.getElementById('regIn') && !!document.getElementById('drawer')), 'Esc closes that box and keeps the window');
+  // 2026-12-24 (Ben): the registration date, or a small box right there to type it in
+  ok(/Reg\. date ?November 3, 2026 ?Change/.test(r1), 'A known registration date shows under the number');
+  const r4 = await reg({ va: 'VA 2-431-118', from: 'x' });
+  ok(/Reg\. date ?Not known ?Save/.test(r4) && /Reg\. date/.test(r2) && !/Reg\. date/.test(r3), 'Not known: it says so, with a box beside it; a photo that still has time to register has no date line (' + r4 + ')');
+  await reg({ va: 'VA 2-431-118', from: 'x', maybe: '2015-02-03', maybeFolder: 'x' });
+  ok(await page.evaluate(() => document.getElementById('cpDateIn').value === '2/3/2015' && /Maybe/.test(document.querySelector('.cp-c.our').textContent)), 'A likely date from the folder name waits in the box');
   await page.evaluate(() => { FC.regFor = window.REG0; });
+  // really saved: typed, kept through a redraw behind it, saved with Enter, changed, taken away again
+  const rel = await page.evaluate(async () => { const c = FCD.copies.find(x => x.id === state.open), q = FCD.photos.get(c.photo); q.name = '5.10.23_Street_Fair.jpg'; q.rel = q.rel || 'x'; q.folder = 'Clients/Test/VA 2-431-118'; await render(true); return q.folder; }); await page.waitForTimeout(400);
+  const col = () => page.evaluate(() => document.querySelector('.cp-c.our').textContent.replace(/\s+/g, ' '));
+  await page.click('#cpDateIn'); await page.keyboard.type('11/03/2'); await page.evaluate(async () => { document.querySelector('.cp-c.our dl').remove(); PP_SRC.delete(document.querySelector('.cp-cols')); PP_SRC.delete(document.querySelector('.cp-fold')); await render(true, true); }); await page.waitForTimeout(300);
+  await page.keyboard.type('020');
+  ok(await page.evaluate(() => { const i = document.getElementById('cpDateIn'); return i && i.value === '11/03/2020' && document.activeElement === i; }), 'What you type stays when the window is drawn again behind it');
+  const openWas = await page.evaluate(() => state.open);
+  await page.keyboard.press('Enter'); await page.waitForTimeout(900);
+  const saved = await page.evaluate(async rel => ({ d: (await FC.regFor({ folder: rel + '/sub' }) || {}).date, open: state.open }), rel);
+  ok(saved.d === '2020-11-03' && saved.open === openWas, 'Enter saves the date for the whole registration, and answers nothing (' + JSON.stringify(saved) + ')');
+  // (the pretend folder lives in memory only: the answer above read the photos again)
+  await page.evaluate(async rel => { const c = FCD.copies.find(x => x.id === state.open), q = FCD.photos.get(c.photo); q.folder = rel; await render(true); }, rel); await page.waitForTimeout(300);
+  ok(/Reg\. date ?November 3, 2020 ?Change/.test(await col()), 'and it shows (' + await col() + ')');
+  await page.click('[data-act="cpdatefix"]'); await page.waitForTimeout(300);
+  ok(await page.evaluate(() => document.activeElement.id === 'cpDateIn' && document.activeElement.value === '11/3/2020'), 'Change opens the box with the date in it');
+  await page.keyboard.press('Backspace'); await page.keyboard.type('nonsense'); await page.keyboard.press('Enter'); await page.waitForTimeout(300);
+  ok(await page.evaluate(() => !!document.getElementById('cpDateIn') && /Type a date/.test(document.getElementById('toast').textContent)), 'Something that is not a date is refused');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  ok(/November 3, 2020/.test(await col()) && await page.evaluate(() => !document.getElementById('cpDateIn') && !!document.getElementById('drawer')), 'Esc puts the date back and keeps the window');
+  await page.click('[data-act="cpdatefix"]'); await page.waitForTimeout(300); await page.keyboard.press('Backspace'); await page.keyboard.press('Enter'); await page.waitForTimeout(900);
+  ok(await page.evaluate(async rel => !(await FC.regFor({ folder: rel })).date, rel), 'Emptied, the typed date is taken away again');
 
   // ---- the magnifier is on both pictures at the same spot
   const f = await page.locator('#drawer .theirs').boundingBox();

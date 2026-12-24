@@ -530,9 +530,12 @@ function regBox(p, reg) {
 // 2026-12-03 (Ben): the registration date, where it came from, a likely date to confirm, and a box
 // to type it in or fix it by hand. Saved for the folder that holds the number, so every photo of
 // that registration gets it.
+const regDay = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? PP_CHECKS.fmt(new Date(+m[1], +m[2] - 1, +m[3])) : iso; };
+// The folder a typed date is kept for: the one with the number, or the one inside it that has the date
+// now (the nearest folder is read first, so a date kept higher up would never show).
+const regFold = (p, reg) => [reg.numFolder, reg.date && reg.dateFolder].filter(Boolean).sort((a, b) => b.length - a.length)[0] || p.folder;
 function regDateRow(p, reg) {
-  const fold = reg.numFolder || reg.dateFolder || p.folder;
-  const day = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? PP_CHECKS.fmt(new Date(+m[1], +m[2] - 1, +m[3])) : iso; };
+  const fold = regFold(p, reg), day = regDay;
   const typed = /^Typed in/.test(reg.dateFrom || '');
   const box = (ph, label) => `<div class="ask-row"><input id="regDateIn" class="chip" style="min-height:34px;padding:0 10px;font-size:14px;flex:1 1 140px" placeholder="${ph}" aria-label="Registration date"><button class="btn sm" data-act="regdate" data-v="${esc(fold)}">${label}</button>${typed ? `<button class="btn ghost sm" data-act="regdateclear" data-v="${esc(reg.dateFolder || fold)}">Remove what I typed</button>` : ''}</div>`;
   if (reg.date) return `<div class="regdate" style="border-top:1px solid var(--line);margin-top:4px;padding-top:8px;display:flex;flex-direction:column;gap:6px">
@@ -1920,14 +1923,14 @@ function panelFast(opening) {
     }
     view.classList.add('still');
     const d = view.querySelector(':scope > #drawer');
-    if (d) { ppLoadPics(d); ppAddHelp(d); loadOurs(d); ppPagePic(); ppKeptLine(); }
+    if (d) { ppLoadPics(d); ppAddHelp(d); loadOurs(d); ppPagePic(); ppKeptLine(); cpKeepTyping(); }
   })().catch(e => { console.warn('PageProof panel:', e); return render(true); });
   RENDER_P = p;
   return p;
 }
 // Redraws only swap what changed (app.js ppMorph): the list, its groups and the panel are compared piece by piece.
 V.found.morph = 'section.found-card, .toolbar.tidy, .fltw, .fwin, .fwc, .cbody, .pgrp, .clist, .sbox, .srows, .mgrid, .mgg, #drawer, .cpwin, #dscroll, .cp-fold';
-V.found.after = () => { clearTimeout(DBL_SOON); DBL_SOON = setTimeout(() => FC.doublesWarm().catch(() => {}), 1500); bxAfter(); if (typeof FC_PREV !== 'undefined') FC_PREV.start(); loadOurs(); bindHover(); ppPagePic(); ppKeptLine(); socQueue(); infoQueue(); if (typeof rpQueue === 'function') rpQueue(); };
+V.found.after = () => { clearTimeout(DBL_SOON); DBL_SOON = setTimeout(() => FC.doublesWarm().catch(() => {}), 1500); bxAfter(); if (typeof FC_PREV !== 'undefined') FC_PREV.start(); loadOurs(); bindHover(); ppPagePic(); ppKeptLine(); cpKeepTyping(); socQueue(); infoQueue(); if (typeof rpQueue === 'function') rpQueue(); };
 
 // Hovering a copy's thumbnail shows it next to your client's photo.
 // Only one card ever exists. It goes away when the mouse leaves the pictures, and also when the
