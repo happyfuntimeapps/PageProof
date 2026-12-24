@@ -2,6 +2,7 @@ const { start } = require('./h.js');
 process.env.NP = 6000; process.env.NC = 1500;
 const { seed } = require('./seed.js');
 let fails = 0;
+const chromeClear = p => p.evaluate(async () => { const f = (await chrome.storage.local.get('fcPerf')).fcPerf || {}; delete f.openCopy; await chrome.storage.local.set({ fcPerf: f }); });
 const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
 // Slow tabs while Keep searching runs (2026-12-23). The jobs that read every photo run in a worker beside
 // the page (heavy-worker.js) and must give the same answers there. A changed copy is read again on its
@@ -222,6 +223,44 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     return l;
   });
   ok(/a test step [3-9]\d\d ms/.test(froze), 'the support details name the step that froze PageProof (' + froze.trim() + ')');
+  const names = await page.evaluate(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms)), t = performance.now();
+    PP_STEP('one'); await wait(150); const a = performance.now(); await wait(60); const b = performance.now(); PP_STEP('two'); await wait(30);
+    return [PP_STEP.during(a, b - 20)[0][0], PP_STEP.during(a, performance.now()).map(x => x[0]), PP_STEP.during(t - 1e6, t - 9e5)[0][0]];
+  });
+  ok(/^after "one" \(\d+ ms before\)$/.test(names[0]) && names[1].includes('just before "two"') && names[2] === 'the tab starting', 'a freeze nothing named says what ran right before or after it (' + JSON.stringify(names) + ')');
+
+  // 5j. The first open of All copies in a new tab uses the tags kept from the last full read: the same
+  // list, an answer given meanwhile is right, and the full read follows by itself (2026-12-24).
+  await page.evaluate(async () => { globalThis.PP_READY_FROM = 0; state.open = ''; clearTimeout(FCR_T); FCR_T = 1; FCD_STALE = true; await loadFC(); await readySave(); });
+  const flip = await page.evaluate(async () => { const c = FCD.copies.find(x => x.status === 'new' && !isSoc(x)); const o = await FC.DB.get('copies', c.id); o.status = 'licensed'; await FC.DB.put('copies', o); return c.id; });
+  const tab = await ctx.newPage();
+  await tab.addInitScript(() => { globalThis.PP_READY_FROM = 0; });
+  tab.on('pageerror', e => { fails++; console.log('PAGEERROR', String(e).slice(0, 300)); });
+  await tab.goto(url('app.html#help')); await tab.bringToFront(); await tab.waitForFunction(() => typeof state !== 'undefined' && state.shown === 'help' && !FCD);
+  const kept = await tab.evaluate(async id => {
+    let full = 0; const own = RS_STOLEN.indexReady; RS_STOLEN.indexReady = (...a) => { full++; return own(...a); };
+    location.hash = '#found'; for (let i = 0; i < 100 && !document.querySelector('.frow.crow'); i++) await new Promise(r => setTimeout(r, 50));
+    const pick = d => new Map(d.copies.map(c => [c.id, JSON.stringify(FCR_KEYS.concat('status', 'photoName', 'clientName').map(k => c[k] ?? null)) + siteHidden(c)]));
+    const first = !!FCD.kept, before = full, a = pick(FCD), rows = document.querySelectorAll('.frow.crow').length, status = FCD.copies.find(c => c.id === id).status;
+    const soc = FCD.accts.size, own1 = FCD.ownerOf.size;
+    for (let i = 0; i < 100 && FCD.kept; i++) await new Promise(r => setTimeout(r, 100));
+    const b = pick(FCD); let off = 0, eg = ''; for (const [k, v] of b) if (a.get(k) !== v) { off++; eg = eg || [a.get(k), v].join(' // ').slice(0, 500); }
+    return { first, before, after: full, rows, status, n: a.size, m: b.size, off, eg, soc: soc === FCD.accts.size, owners: own1 === FCD.ownerOf.size, kept: !!FCD.kept };
+  }, flip);
+  ok(kept.first && kept.before === 0 && kept.after > 0 && !kept.kept && kept.rows > 0 && kept.status === 'licensed' && kept.n === kept.m && kept.off <= 1 && kept.soc && kept.owners, 'a new tab shows All copies from the kept tags, then checks them (' + JSON.stringify(kept) + ')');
+
+  // 5k. A real mouse click on a copy is timed, and a slow page says where its time went.
+  await chromeClear(tab); await tab.locator('.frow.crow .cinfo, .frow.crow').first().click({ position: { x: 5, y: 5 } }).catch(() => {});
+  await tab.waitForSelector('#drawer', { timeout: 5000 }).catch(() => {});
+  const real = await tab.evaluate(async () => {
+    for (let i = 0; i < 60 && !((await chrome.storage.local.get('fcPerf')).fcPerf || {}).openCopy; i++) await new Promise(r => setTimeout(r, 100));
+    PP_LAPS.start(); await new Promise(r => setTimeout(r, 60)); PP_LAPS.lap('a slow part'); await ppSlowOpen(900, PP_LAPS.end('the rest'));
+    const d = (await supportDetails()).split('\n');
+    return { open: !!document.querySelector('#drawer'), line: d.find(x => /Open a copy \(the compare window\)/.test(x)) || '', slow: d.find(x => /a slow part \d+ ms/.test(x)) || '' };
+  });
+  ok(real.open && real.line && /900 ms · All copies/.test(real.slow), 'a clicked copy is timed, and a slow page says where the time went (' + JSON.stringify(real) + ')');
+  await tab.close(); await page.bringToFront();
 
   // 6. Pictures shrunk beside the page come out the same.
   const pic = await page.evaluate(async () => {
