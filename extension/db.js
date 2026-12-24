@@ -42,20 +42,31 @@ const PP_STEP = (() => {
   const L = [];
   const step = name => { L.push([performance.now(), name]); if (L.length > 600) L.splice(0, 300); };
   // The steps between two moments, longest first: [[name, ms]...]. Time before the first step of that
-  // stretch belongs to the step before it, unless that was over 50 ms earlier: then nobody knows.
+  // stretch belongs to the step before it, unless that was over 50 ms earlier: then its neighbours are named.
   step.during = (from, to) => {
     const m = new Map(), add = (n, ms) => { if (ms > 0) m.set(n, (m.get(n) || 0) + ms); };
-    let at = from, name = '';
+    let at = from, name = '', last = '', ago = 0;
     for (const [t, n] of L) {
       if (t > to) break;
-      if (t <= from) { name = from - t <= 50 ? n : ''; continue; }
-      add(name || 'a step without a name', t - at); at = t; name = n;
+      if (t <= from) { last = n; name = from - t <= 50 ? n : ''; ago = from - t; continue; }
+      add(name || 'just before "' + n + '"', t - at); at = t; name = n;
     }
-    add(name || 'a step without a name', to - at);
+    // Nothing said what was running: the last thing that did, and how long before (2026-12-24).
+    add(name || (last ? 'after "' + last + '" (' + (ago < 1000 ? Math.round(ago) + ' ms' : Math.round(ago / 1000) + ' s') + ' before)' : 'the tab starting'), to - at);
     return [...m].map(([n, ms]) => [n, Math.round(ms)]).sort((a, b) => b[1] - a[1]);
   };
   return step;
 })();
+globalThis.ppSteps = PP_STEP;
+// Where the time went while a page opened (2026-12-24, All copies took 4 seconds and nothing said on
+// what): lap('reading x') gives the time since the lap before it to 'reading x'. Only the page being
+// opened counts; the slowest opens are written in the support details (ppShown in app.js).
+const PP_LAPS = {
+  m: null, at: 0,
+  start() { this.m = new Map(); this.at = performance.now(); },
+  lap(name) { if (!this.m) return; const t = performance.now(); this.m.set(name, (this.m.get(name) || 0) + t - this.at); this.at = t; },
+  end(name) { this.lap(name); const m = this.m; this.m = null; return m ? [...m].map(([n, ms]) => [n, Math.round(ms)]).filter(x => x[1] >= 20).sort((a, b) => b[1] - a[1]).slice(0, 8) : []; },
+};
 // What a save that the browser stopped is reported as. (A full disk stops a save WITHOUT an error
 // event: code that only listened for errors waited forever.)
 PP_IDB.stopped = t => t.error || new Error('The browser could not save (is the disk full?)');

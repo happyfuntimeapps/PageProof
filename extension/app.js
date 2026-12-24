@@ -79,10 +79,11 @@ function render(keep, auto) {
   if (auto && document.hidden) { PP_BACK_REDRAW = true; return RENDER_P || Promise.resolve(); }
   const me = ++RENDER_N;
   const stop = auto ? null : ppLoading(me, !!keep);
+  if (!keep && !auto) PP_LAPS.start();
   const t0 = performance.now(), p = render1(keep, me, !!auto);
   RENDER_P = p;
   if (auto) p.then(() => { PP_AUTO_MS = performance.now() - t0; PP_AUTO_AT = Date.now(); }, () => {});
-  if (!keep && !auto) p.then(() => { if (me === RENDER_N && !FRAMES[route()] && document.visibilityState === 'visible') requestAnimationFrame(() => setTimeout(() => { try { FC.perf(state.shown === 'found' ? 'openAllCopies' : 'openPage', performance.now() - t0); } catch (e) { /* not important */ } }, 0)); }, () => {});
+  if (!keep && !auto) p.then(() => { if (me === RENDER_N && !FRAMES[route()] && document.visibilityState === 'visible') requestAnimationFrame(() => setTimeout(() => { try { const ms = performance.now() - t0; FC.perf(state.shown === 'found' ? 'openAllCopies' : 'openPage', ms); ppSlowOpen(ms, PP_LAPS.end('putting it on screen')); } catch (e) { /* not important */ } }, 0)); }, () => {});
   // the glass look's helpers (ui/glass-extras.js): client chip, jump rail, panel slide-in
   p.then(() => { if (me === RENDER_N && typeof PP_GLASS !== 'undefined') PP_GLASS.after(); }, () => {});
   if (stop) p.then(stop, stop);
@@ -119,6 +120,12 @@ function ppShownIn(name) {
   const ev = globalThis.event, t0 = ev && ev.isTrusted && ev.timeStamp ? ev.timeStamp : performance.now();
   if (document.visibilityState !== 'visible') return;
   requestAnimationFrame(() => setTimeout(() => { try { FC.perf(name, performance.now() - t0); } catch (e) { /* not important */ } }, 0));
+}
+// Pages that took over half a second to open, with where the time went (the last 12).
+async function ppSlowOpen(ms, laps) {
+  if (ms < 500) return;
+  const one = { at: Date.now(), ms: Math.round(ms), page: PP_CRUMBS[state.shown] || state.shown, open: Math.round(performance.now() / 1000), v: VERSION, laps };
+  try { const old = (await api.storage.local.get('ppOpens')).ppOpens || []; await api.storage.local.set({ ppOpens: [one, ...old].slice(0, 12) }); } catch (e) { /* not important */ }
 }
 FC.freezeWatch(() => PP_CRUMBS[state.shown] || state.shown || 'PageProof starting');
 // The row at the top of the screen stays at the same height after a redraw, even when rows above
@@ -241,7 +248,9 @@ async function render1(keep, me, auto) {
     const dsc = keep && V[r].morph ? view.querySelector('#dscroll') : null, dAnc = dsc && dsc.scrollTop > 0 ? ppAnchorIn(dsc) : null;
     state.draw = { auto, keep: !!keep };   // read by the page as it starts drawing
     PP_STEP('building the page');
+    PP_LAPS.lap('starting');
     const html = await V[r]();
+    PP_LAPS.lap('building the page');
     if (old()) return RENDER_P;
     // Building a page and putting it on screen are two turns, so a click gets in between (2026-12-24).
     if (!keep) { await FC.breath(); if (old()) return RENDER_P; }
@@ -828,6 +837,7 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['All copies opens faster in a new tab', 'All copies used to work out the tags of every copy again each time a new tab opened, which took about 4 seconds on a big library. It now keeps them, shows the list at once and checks it right behind. The first open after this update still takes the old time once.', '4.175.2', '2026-12-24'],
   ['Copies open faster, with fewer freezes', 'The compare window opens right away, also for clients with tens of thousands of photos. The first open of All copies, Watching and a big client\'s photos no longer hold up your other PageProof tabs for long. Copy details for support now says which step was behind a freeze.', '4.175.1', '2026-12-24'],
   ['Photos in folders with very long names can be read', 'Windows only lets a browser open a photo when its whole address is under about 260 letters. PageProof can now use a short drive letter (like S:) as a second way in, so those photos are searched without renaming any folder. Nothing in Google Drive changes. See Clients, Skipped photos: it takes two steps, once per computer.', '4.175.0', '2026-12-24'],
   ['Skipped photos say the right reason', 'Photos that Google Drive still has, but whose folder address is too long for Windows, were still listed as "moved or deleted" when an older version had skipped them. The recheck now looks in the folder\'s own list and moves them to "Can\'t be reached", so "Moved or deleted" only counts photos that are really not in their folder.', '4.175.0', '2026-12-24'],

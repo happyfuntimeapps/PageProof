@@ -1,6 +1,16 @@
 {
- "latest": "4.175.1",
+ "latest": "4.175.2",
  "versions": [
+  {
+   "v": "4.175.2",
+   "day": "24 Dec 2026",
+   "items": [
+    [
+     "All copies opens faster in a new tab",
+     "All copies used to work out the tags of every copy again each time a new tab opened, which took about 4 seconds on a big library. It now keeps them, shows the list at once and checks it right behind. The first open after this update still takes the old time once."
+    ]
+   ]
+  },
   {
    "v": "4.175.1",
    "day": "24 Dec 2026",
@@ -468,16 +478,6 @@
     [
      "See both photos when one is in two clients' folders",
      "The \"in two clients' folders\" box on Clients and photos now shows both photos side by side, big, with each client and folder under it. Compare closely opens both full-size photos in Compare, and a new Not the same photo answer keeps each photo with its own client when they only look alike."
-    ]
-   ]
-  },
-  {
-   "v": "4.157.4",
-   "day": "18 Dec 2026",
-   "items": [
-    [
-     "All copies keeps the order you opened it in",
-     "While you answer copies, site, owner and account headings no longer move down as their copies are answered, and a site's other copies no longer jump when you answer its first one. Changing a filter, the sort or the tab still gives a fresh order."
     ]
    ]
   }

@@ -3715,7 +3715,13 @@ const FC = (() => {
     const note = e => {
       if (e.duration < 200 || (!always && document.visibilityState !== 'visible')) return;
       if (always) perf('tabFroze', e.duration); else perf('pageFroze', e.duration);
-      const one = { at: Date.now(), ms: Math.round(e.duration), where: where(), open: Math.round(e.startTime / 1000), v: api.runtime.getManifest().version, steps: PP_STEP.during(e.startTime, e.startTime + e.duration).slice(0, 3) };
+      // A page inside this one (New search, All searches in the big page) has steps of its own.
+      let S = PP_STEP, from = e.startTime, sub = '';
+      if (e.name && e.name !== 'self') {
+        sub = ' (' + e.name + ')';
+        try { for (const f of document.querySelectorAll('iframe')) { const w = f.contentWindow; if (w && w.ppSteps) { S = w.ppSteps; from = e.startTime + performance.timeOrigin - w.performance.timeOrigin; sub = ' (the page inside it)'; } } } catch (x) { /* not ours to read */ }
+      }
+      const one = { at: Date.now(), ms: Math.round(e.duration), where: where() + sub, open: Math.round(e.startTime / 1000), v: api.runtime.getManifest().version, steps: S.during(from, from + e.duration).slice(0, 3) };
       if (froze) { froze.push(one); return; }
       froze = [one];
       setTimeout(async () => {
@@ -4281,6 +4287,12 @@ const FC = (() => {
   // redraw, and each answer read the link apart again. Answers are now kept per list (a list that
   // changes, even in place, gets a fresh set of answers).
   const HIDMEMO = new WeakMap();
+  const hiddenKey = c => (c.site || '') + '\n' + (c.url || '') + '\n' + ((c.acct && c.acct.key) || '');
+  // Answers worked out earlier for this very list (kept with the copies' tags, fc-found.js).
+  function hiddenPrime(rows, list) {
+    if (list.length) hiddenCopy({ site: 'pageproof.invalid', url: '' }, list);
+    const m = HIDMEMO.get(list); if (m) for (const [k, r] of rows) if (!m.a.has(k)) m.a.set(k, r);
+  }
   function hiddenCopy(c, list) {
     if (typeof RS_SITE === 'undefined') return false;
     // 4.15 (idea 11): copies you marked Stolen are never hidden by a hidden site or account.
@@ -4292,7 +4304,7 @@ const FC = (() => {
     // building its text key, as long as its site, link and account are the same.
     const ak = (c.acct && c.acct.key) || '', was = m.o.get(c);
     if (was && was.s === c.site && was.u === c.url && was.k === ak) return was.r;
-    const key = (c.site || '') + '\n' + (c.url || '') + '\n' + ((c.acct && c.acct.key) || '');
+    const key = hiddenKey(c);
     let r = m.a.get(key);
     if (r === undefined) { if (m.a.size > 100000) m.a.clear(); r = hiddenCopy1(c, list); m.a.set(key, r); }
     m.o.set(c, { s: c.site, u: c.url, k: ak, r });
@@ -5923,7 +5935,7 @@ const FC = (() => {
   return { doorUse, doorState, doorAllow, pickDoor, dropDoor, goneLook, whereIs, packAll, dirsOf, moveDirs, removeClients, putBackClients, skippedShown, starPicks, starChange, TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, paperPhoto, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, notCopies, lookOfPixels, findDoublesHere, doublesStep, doublesOf, doublesQuick, doublesAll, doublesWarm, doublesDrop, plan, next, nextHere, sortShootsNow, coverRead, libTodoRead, libFullRead, libLooksMake, heavyRests, heavyLive: () => !!HEAVY, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
-    photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, hiddenReady, spamReady, breather, breath, heavy, freezeWatch, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine, mixGood, yearRates, goodYears, pauseSay, useState, AWAY_SEC,
+    photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, hiddenKey, hiddenPrime, hiddenReady, spamReady, breather, breath, heavy, freezeWatch, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine, mixGood, yearRates, goodYears, pauseSay, useState, AWAY_SEC,
     isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, embedFrom, picHost, ownHosting, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, ADULT_WHY, WALL_WHY, LIST_ADULT_WHY, LIST_GAMBLE_WHY, X_SUSP_WHY, X_DEL_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners, entsIn, siteCompany, siteAdName, readAdsTxt, coSure, cleanFacts, fixSiteNames, readSiteFacebook, ENT_V,
     countDrive, otherKind, backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };
 })();

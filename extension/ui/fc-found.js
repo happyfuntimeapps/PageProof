@@ -79,7 +79,87 @@ function loadFC() {
 const OWN_WAIT = 2500;
 let OWN_UNTIL = 0, OWN_T = 0;
 const ppOwnWait = () => Math.max(0, OWN_UNTIL - Date.now());
-function loadFCSoft(again) {
+// 2026-12-24 (Ben: the first open of All copies took 4 seconds in every new tab): the tags of every copy
+// (stolen before, spam, risk, owner...) were worked out from nothing each time a tab opened. They are
+// now kept in the database after a full read. A new tab reads the copies themselves fresh (so an answer
+// is never old), puts the kept tags on them, shows the list, and does the full read right behind it.
+// Copies found since then come in with that full read. A changed shape of these tags = a new FCR_V.
+const FCR_V = 1, FCR_PART = 400, FCR_FROM = () => globalThis.PP_READY_FROM ?? 3000;
+const FCR_KEYS = ['risk', 'use', 'country', 'countryHow', 'dmg', 'pop', 'popL', 'bad', 'claim', 'repeat', 'repeatWho', 'repeatAt', 'known', 'knownN', 'spam'];
+let FCR_TRIED = false, FCR_T = 0, FCR_AT = 0;
+function readySaveSoon() {
+  if (FCR_T || Date.now() - FCR_AT < 5 * 60000) return;
+  FCR_T = setTimeout(() => { FCR_T = 0; readySave().catch(e => console.warn('PageProof kept tags:', e)); }, 5000);
+}
+async function readySave() {
+  const d = FCD, list = RS_LISTS.hidden;
+  if (!d || FCD_STALE && FCD_AT !== FCD_GEN || d.kept || d.copies.length < FCR_FROM()) return;
+  FCR_AT = Date.now();
+  const at = Date.now(), breathe = FC.breather(12, 'keeping the tags of the copies'), n = Math.ceil(d.copies.length / FCR_PART);
+  for (let i = 0; i < n; i++) {
+    const rows = [];
+    for (const c of d.copies.slice(i * FCR_PART, (i + 1) * FCR_PART)) {
+      const t = {}; for (const k of FCR_KEYS) if (c[k] !== undefined) t[k] = c[k];
+      rows.push([c.id, t, FC.hiddenKey(c), c.status === 'stolen' ? null : siteHidden(c)]);
+      await breathe();
+    }
+    await FC.meta.set('copyTags:' + i, { at, rows });
+  }
+  await FC.meta.set('copyTags', { v: FCR_V, ver: VERSION, at, n, owners: d.owners, hid: RS_SEEN.hash(list.join('\n')) });
+}
+async function readyRead() {
+  const lap = x => PP_LAPS.lap(x);
+  lap('before reading');
+  const h = await FC.meta.get('copyTags');
+  if (!h || h.v !== FCR_V) return null;
+  const tags = new Map();
+  for (const p of await Promise.all(Array.from({ length: h.n }, (_, i) => FC.meta.get('copyTags:' + i)))) { if (!p || p.at !== h.at) return null; for (const r of p.rows) tags.set(r[0], r); }
+  lap('reading the kept tags');
+  const all = await FC.allCopies(), copies = all.filter(c => tags.has(c.id)); lap('reading the copies');
+  if (all.length < FCR_FROM() || copies.length < all.length * 0.95) return null;
+  const [clients, countries, sites, pursue] = [await FC.DB.all('clients'), await FC.shownCountries(), await FC.DB.all('sites'), await FC.pursueSites()]; lap('reading clients and sites');
+  const idList = [...new Set(copies.map(c => c.photo))], photos = new Map();
+  (await FC.DB.getMany('photos', idList)).forEach((p, i) => { if (p) photos.set(idList[i], p); });
+  lap('reading their photos');
+  const list = RS_LISTS.hidden, sameHid = h.ver === VERSION && h.hid === RS_SEEN.hash(list.join('\n')), hid = [], breathe = FC.breather(12, 'putting the kept tags on the copies');
+  for (const c of copies) {
+    await breathe();
+    if (PEND.has(c.id)) c.status = PEND.get(c.id);
+    if (!STATUS[c.status]) c.status = 'new';
+    const p = photos.get(c.photo);
+    c.photoName = p ? p.name : c.photoName || 'Photo';
+    c.clientName = (p && p.client) || c.client || '';
+  }
+  const soc = await socIndex(copies);
+  for (const c of copies) {
+    await breathe();
+    const r = tags.get(c.id), cc = c.country;
+    for (const k of FCR_KEYS) c[k] = r[1][k];
+    if (cc) c.country = cc;
+    if (sameHid && r[3] !== null) hid.push([r[2], r[3]]);
+  }
+  if (sameHid) FC.hiddenPrime(hid, list);
+  await FC.hiddenReady(copies, list);
+  const ownerOf = new Map(); for (const o of h.owners) for (const s of o.sites) ownerOf.set(s, o);
+  await FC.goneLoad();
+  let unhid = [];
+  try { unhid = (await api.storage.local.get('ppSocialUnhid')).ppSocialUnhid || []; } catch (e) { /* none */ }
+  lap('putting the kept tags on');
+  return { kept: h.at, unhid, copies, photos, clients: new Map(clients.map(c => [c.name, c])), countries, pursue, facts: new Map(sites.filter(f => !f.partial).map(f => [f.site, f])), owners: h.owners, ownerOf, ...soc };
+}
+async function loadFCSoft(again) {
+  if (!FCD && !FCD_P && !FCR_TRIED) {
+    FCR_TRIED = true;
+    const gen = FCD_GEN, d = await readyRead().catch(e => { console.warn('PageProof kept tags:', e); return null; });
+    if (d && !FCD && !FCD_P && gen === FCD_GEN) {
+      FCD = d; FCD_AT = gen; FCD_STALE = true;
+      setTimeout(() => loadFCNow().then(() => { if (again) again(); }).catch(() => {}), 700);   // the list is on screen first
+      return FCD;
+    }
+  }
+  return loadFCSoft1(again);
+}
+function loadFCSoft1(again) {
   if (FCD && FCD_STALE && !FCD_P && FCD_AT === FCD_GEN && ppOwnWait()) {
     clearTimeout(OWN_T);
     OWN_T = setTimeout(function late() { if (ppOwnWait()) OWN_T = setTimeout(late, ppOwnWait() + 100); else if (FCD_STALE && state.shown === 'found') renderAuto(); }, ppOwnWait() + 100);
@@ -103,7 +183,7 @@ function loadFCNow() {
           // A read that started before a click lands after it: the answers still being saved win.
           if (PEND.size) for (const c of d.copies) if (PEND.has(c.id)) c.status = PEND.get(c.id);
           for (const [id, on] of PEND_STOP) { const ph = d.photos.get(id); if (ph) { if (on) ph.stopped = ph.stopped || new Date().toISOString(); else delete ph.stopped; } }
-          FCD = d; FCD_AT = gen; return d;
+          FCD = d; FCD_AT = gen; readySaveSoon(); return d;
         }
       }
     } finally { FCD_P = null; }
@@ -111,11 +191,15 @@ function loadFCNow() {
   return FCD_P;
 }
 async function readFC() {
-  const [copies, clients, countries, sites, pursue] = [await FC.allCopies(), await FC.DB.all('clients'), await FC.shownCountries(), await FC.DB.all('sites'), await FC.pursueSites()];
+  const lap = n => PP_LAPS.lap(n);
+  lap('before reading');
+  const copies = await FC.allCopies(); lap('reading the copies');
+  const [clients, countries, sites, pursue] = [await FC.DB.all('clients'), await FC.shownCountries(), await FC.DB.all('sites'), await FC.pursueSites()]; lap('reading clients and sites');
   const ids = new Set(copies.map(c => c.photo));
   const photos = new Map();
   const idList = [...ids];
   (await FC.DB.getMany('photos', idList)).forEach((p, i) => { if (p) photos.set(idList[i], p); });
+  lap('reading their photos');
   const facts = new Map(sites.filter(f => !f.partial).map(f => [f.site, f]));   // partial = only the country was read (4.56.1)
   const ccOf = new Map(sites.filter(f => f.cc).map(f => [f.site, f]));
   const regs = (await FC.meta.get('regs')) || {}, breathe = FC.breather(12, 'reading the copies list');
@@ -134,15 +218,18 @@ async function readFC() {
     const pub = PP_CHECKS.pubDate(p);
     c.dmg = pub ? PP_CHECKS.damages(pub, regSync(p, regs), undefined, pdOf(c)) : null;
   }
+  lap('risk and damages');
   // 4.58: how popular each website is (Tranco top 1 million list, kept on this computer).
   if (typeof PP_BAD !== 'undefined') await PP_BAD.prepare(copies.filter(c => !isSoc(c)).map(c => c.site)).catch(() => {});
   const popR = typeof PP_POP !== 'undefined' ? await PP_POP.ranks(copies.filter(c => !isSoc(c)).map(c => c.site)).catch(() => new Map()) : new Map();
+  lap('site lists');
   for (const c of copies) { c.pop = !isSoc(c) && popR.has(c.site) ? popR.get(c.site) : null; c.popL = typeof PP_POP !== 'undefined' ? PP_POP.level(c.pop) : -1; c.bad = !isSoc(c) && typeof PP_BAD !== 'undefined' ? PP_BAD.of(c.site, c.pop) : null;
     if (c.bad) { c.risk = { ...c.risk, level: 'sus', why: [c.bad.label, ...(c.risk.why || []).filter(w => w !== c.bad.label)] }; }
     // 4.92: a site in the top 100,000 of the popularity list is never "Worth a look".
     else if (c.risk.level === 'watch' && c.pop && c.pop <= 100000) c.risk = { ...c.risk, level: 'ok' }; }
   for (const c of copies) c.claim = claimOf(c);
   const ownerList = await FC.owners([...new Set(copies.filter(c => c.status !== 'removed').map(c => c.site))]);
+  lap('site owners');
   const ownerOf = new Map();
   for (const o of ownerList) for (const s of o.sites) ownerOf.set(s, o);
   // Repeat offenders: how many copies you already marked Stolen on the same site, or on any
@@ -159,11 +246,12 @@ async function readFC() {
     c.repeatWho = byOwner > bySite ? o.name : c.site;
   }
   // 4.9: accounts on social sites (stolen before is counted per account there, not per site).
-  const soc = await socIndex(copies);
+  const soc = await socIndex(copies); lap('social accounts');
   // 4.23: your list of links stolen before. The exact page gets a "Stolen before" tag, and other
   // pages on the same website (or by the same social account) count as a repeat offender.
   try { await RS_STOLEN.load(); } catch (e) { /* folder not reachable: the browser's copy */ }
-  const K = await RS_STOLEN.indexReady();
+  lap('loading the stolen links');
+  const K = await RS_STOLEN.indexReady(); lap('sorting the stolen links');
   for (const c of copies) {
     await breathe();
     c.known = K.pages.size > 0 && [c.url, c.orig, ...(c.alts || [])].filter(Boolean).some(u => K.pages.has(FC.pageKey(u)));
@@ -172,8 +260,9 @@ async function readFC() {
     if (c.knownN) { if (!c.repeat) c.repeatWho = isSoc(c) && c.acct ? c.acct.handle : c.site; c.repeat = (c.repeat || 0) + c.knownN; }
   }
   // 4.24: spam blog farms (random addresses on throwaway sites). Tagged, and hidden until you show them.
+  lap('stolen before tags');
   await FC.goneLoad();
-  const spam = await FC.spamReady(copies);
+  const spam = await FC.spamReady(copies); lap('spam check');
   for (const c of copies) c.spam = spam.get(c.id) || null;
   // Websites of new copies not checked yet: does the site still exist? Checked once each, in the background.
   FC.checkGone(copies).then(n => { if (n) { FCD_STALE = true; if (state.shown === 'found') renderAuto(); } }).catch(() => {});
@@ -183,7 +272,7 @@ async function readFC() {
   pageSweepSoon();
   // 2026-12-10: X posts from a suspended account, or deleted: hidden (new) or tagged (answered).
   xSweep(copies).then(n => { if (n) { FCD_STALE = true; if (state.shown === 'found') renderAuto(); } }).catch(() => {});
-  await FC.hiddenReady(copies, RS_LISTS.hidden);   // so drawing the list only looks the answers up
+  await FC.hiddenReady(copies, RS_LISTS.hidden); lap('hidden sites check');   // so drawing the list only looks the answers up
   let unhid = [];
   try { unhid = (await (globalThis.browser || chrome).storage.local.get('ppSocialUnhid')).ppSocialUnhid || []; } catch (e) { /* none */ }
   return { unhid, copies, photos, clients: new Map(clients.map(c => [c.name, c])), countries, pursue, facts, owners: ownerList, ownerOf, ...soc };
@@ -1360,6 +1449,7 @@ V.found = async () => {
   // redraw, or an address that opens one copy, waits for the fresh read as before.
   if (draw.auto || location.hash.includes('?')) await loadFC();
   else await loadFCSoft(() => { if (state.shown === 'found') renderAuto(); });
+  PP_LAPS.lap('finishing the read');
   fillCountriesSoon();
   popSoon();
   await htLoad();

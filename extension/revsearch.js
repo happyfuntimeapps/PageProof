@@ -409,7 +409,7 @@ let saveTimer = null;
 function saveJob(now) {
   if (R.watch) return;                              // the pinned tab saves it
   clearTimeout(saveTimer);
-  const go = () => RS_DB.put('jobs', job.id, job).catch(() => {});
+  const go = () => { PP_STEP('saving the search'); const r = RS_DB.put('jobs', job.id, job).catch(() => {}); PP_STEP('after saving the search'); return r; };
   if (now) return go();
   saveTimer = setTimeout(go, 4000);                 // the search holds your pictures, so saving it is not free
 }
@@ -428,6 +428,7 @@ const picDone = p => runList(p).every(r => !['wait', 'go', 'captcha'].includes(r
 const picBusy = p => runList(p).some(r => ['go', 'captcha'].includes(r.state));
 
 async function picPayload(p, crop) {
+  PP_STEP('handing your photo to a search site');
   const blob = crop && p.cropBlob ? p.cropBlob : p.blob;      // a second try, or a thief's version of the photo
   const dataUrl = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(blob); });
   // A plain name: the search sites never see the photo's real file name.
@@ -959,7 +960,9 @@ async function origBitmap(p) {
   const M = R.origBmp;
   if (M.has(p.i)) { const b = M.get(p.i); M.delete(p.i); M.set(p.i, b); return b; }   // most recent last
   while (M.size >= origKeep()) M.delete(M.keys().next().value);   // not closed: a check may still be copying it
+  PP_STEP('opening your photo for the checks');
   const b = await createImageBitmap(p.blob);
+  PP_STEP('shrinking your photo for the checks');
   const f = Math.min(1, 640 / Math.max(b.width, b.height));
   const s = await createImageBitmap(b, { resizeWidth: Math.max(1, Math.round(b.width * f)), resizeHeight: Math.max(1, Math.round(b.height * f)), resizeQuality: 'high' });
   b.close && b.close();
@@ -971,7 +974,9 @@ async function origBitmap(p) {
 const DEEP = 1200;
 async function bigBitmap(p) {
   if (R.bigBmp && R.bigBmp.i === p.i) return R.bigBmp.bmp;
+  PP_STEP('opening your photo for the second look');
   const b = await createImageBitmap(p.blob);
+  PP_STEP('shrinking your photo for the second look');
   const f = Math.min(1, DEEP / Math.max(b.width, b.height));
   const s = f < 1 ? await createImageBitmap(b, { resizeWidth: Math.max(1, Math.round(b.width * f)), resizeHeight: Math.max(1, Math.round(b.height * f)), resizeQuality: 'high' }) : b;
   if (s !== b) b.close && b.close();
@@ -1101,6 +1106,7 @@ const restFor = ms => ((GENTLE.on && GL.rest) || keepSpread() ? Math.min(1500, M
 // checker only learns it once it starts the card, and while someone works a built-in or unknown
 // card is never started, so the kind stayed unknown (the team lead's 4.93.0 stats showed no kind).
 async function gpuKindProbe() {
+  PP_STEP('asking for the graphics card');
   try {
     if (TIMES.gpuKind || !navigator.gpu) return;
     const ad = await navigator.gpu.requestAdapter();
@@ -1171,6 +1177,7 @@ function trimWorkers() {
   }
 }
 function newWorker() {
+  PP_STEP('starting a photo checker');
   const w = { worker: new Worker('score-worker.js'), busy: 0, sent: new Set(), waits: new Map() };
   // A worker that should rest (restFor) keeps its place until the rest is over, so fewer checks
   // run in that time and the computer gets breathing room.
@@ -1245,6 +1252,7 @@ async function checkInWorker(p, bmp, deep) {
 }
 
 async function measure(p, bmp, deep) {
+  PP_STEP('checking a picture');
   const f = Math.min(1, (deep ? DEEP : 640) / Math.max(bmp.width, bmp.height));
   const small = f < 1 ? await createImageBitmap(bmp, { resizeWidth: Math.round(bmp.width * f), resizeHeight: Math.round(bmp.height * f), resizeQuality: 'high' }) : bmp;
   const t0 = Date.now();
@@ -1468,7 +1476,7 @@ async function exactOnPage(p, l) {
   try {
     const { html, final } = await readTheirPage(l.url);
     if (html) {
-      const doc = new DOMParser().parseFromString(ppInertHtml(html), 'text/html');
+      const doc = await readDoc(html);
       for (const u of pagePictures(doc, final, false).slice(0, EXACT_PAGE_PICS)) {
         if (R.stop && !BG) break;
         const pic = await fetchPicture(u, DEEP);
@@ -1494,7 +1502,7 @@ async function ownPageCheck(l, p) {
     if (!social && [401, 403, 429, 451, 503].includes(status)) l.cw = 'blocked';
     if (status === 404 || status === 410) l.cw = 'gone';
     if (!html) { PP_STATS.add('job.own.n'); PP_STATS.add('job.own.fail'); return false; }
-    const doc = new DOMParser().parseFromString(ppInertHtml(html), 'text/html');
+    const doc = await readDoc(html);
     const own = pagePictures(doc, final, social).slice(0, 4);
     if (!social) l.cw = own.length ? 'picblocked' : 'nopics';
     for (const u of own) {
@@ -1609,6 +1617,12 @@ function pageDrawn(doc) {
   for (const el of doc.body.querySelectorAll('style, script, noscript, template')) n -= (el.textContent || '').length;
   return n > 200;
 }
+// A website's page as a document, in two turns: a long page held up every other PageProof tab.
+async function readDoc(html) {
+  PP_STEP('reading a website\u2019s page'); const safe = ppInertHtml(html); await FC.breath();
+  PP_STEP('taking a website\u2019s page apart'); const doc = new DOMParser().parseFromString(safe, 'text/html'); PP_STEP('looking through a website\u2019s page');
+  return doc;
+}
 async function pageCheck(l) {
   const p = job.pics[l.pic];
   let social = false;
@@ -1624,7 +1638,7 @@ async function pageCheck(l) {
     // 2026-12-02 (Ben: copies whose page is a 404): a page that answers "not found" (404) or
     // "gone" (410) has nothing on it, so the match is thrown out, not kept as a Maybe.
     if (!social && (status === 404 || status === 410)) { state = 'notSeen'; PP_STATS.add('job.page.gone'); }
-    const doc0 = html ? new DOMParser().parseFromString(ppInertHtml(html), 'text/html') : null;
+    const doc0 = html ? await readDoc(html) : null;
     if (doc0 && !social && softGone(doc0)) { state = 'notSeen'; PP_STATS.add('job.page.gone'); }
     else if (doc0) {
       const doc = doc0;
@@ -1697,7 +1711,7 @@ async function embedCheck(l) {
     const { html, final, status } = await readTheirPage(l.url);
     if (status === 404 || status === 410) state = 'notSeen';
     else if (html) {
-      const doc = new DOMParser().parseFromString(ppInertHtml(html), 'text/html');
+      const doc = await readDoc(html);
       const key = picKey(l.img);
       let low = html.toLowerCase();
       try { low += ' ' + decodeURIComponent(low); } catch (e) { /* odd escapes */ }
@@ -2022,6 +2036,7 @@ async function selfTestDone(p) {
   saveJob(true); autoDone();
 }
 function maybeIngest(p) {
+  PP_STEP('saving the copies found');
   if (job && job.selftest && p && !p.ingested && picDone(p)) { selfTestDone(p); return; }
   if (!p || p.ingested || !picDone(p) || R.watch) return;
   // What each search site gave back, for "is this site still working?" (-1 = no answer).
@@ -2108,6 +2123,7 @@ function busyBox(b) {
   return [best[0], best[1], best[0] + 0.55, best[1] + 0.55];
 }
 async function cropBlobOf(blob, kind = 'mid') {
+  PP_STEP('cutting a part out of your photo');
   if (kind === 'name') return blob;
   const b = await createImageBitmap(blob);
   if (kind === 'mirror') {
@@ -2416,6 +2432,7 @@ function feedCard(busy, done, total) {
 
 function renderResults() {
   if (!job) return;
+  PP_STEP('drawing the search');
   plain(true, true);
   const busy = R.running || (R.watch && !job.finished);
   for (const i of [...R.skipAsk]) if (!job.pics[i] || !canSkip(job.pics[i])) R.skipAsk.delete(i);
@@ -2733,6 +2750,7 @@ function watch() {
   look();
 }
 async function initResults() {
+  PP_STEP('opening the search');
   job = await RS_DB.get('jobs', PARAMS.get('job'));
   if (!job) { $('main').replaceChildren(h('div', { class: 'none', text: 'This search was not found. It may have been deleted.' })); side(); return; }
   document.title = 'Reverse search results · ' + plural(job.pics.length, 'picture');
