@@ -13,12 +13,22 @@ const msText = ms => ms == null ? '' : ms < 1000 ? ms + ' ms' : (ms / 1000).toFi
 
 // ---------------------------------------------------------------- the lights
 // Each light: [colour, title, what it says, optional button html]
-async function healthLights() {
+// quick: the page doesn't wait for Google Drive to answer (2026-12-24: 0.8 seconds on a busy computer). What
+// the browser says is shown first, and the page is drawn again if Drive then says something else.
+async function healthDrive(quick) {
+  const ask = FC.driveStateSoft(true);
+  if (!quick) return ask;
+  const got = await RS_LATE(ask, 150, null); if (got) return got;
+  const now = await FC.driveState(false);
+  ask.then(st => { if (st !== now && state.shown === 'health') renderAuto(); }).catch(() => {});
+  return now;
+}
+async function healthLights(quick) {
   const st = await api.storage.local.get(['fcStatus', 'fcPause', 'fcPauseUntil', 'fcPauseAway', 'fcRest', 'fcRestWhy', 'fcRestAt', 'fcLastSearch', 'ppBackupAt', 'fcPerf', 'ppClockOff', 'ppSelfTest']);
   // Everything is asked side by side (2026-12-24): one after the other took 1.6 seconds on a busy computer.
   const quiet = p => Promise.resolve(p).catch(() => null);
   const Q = {
-    base: Promise.all([FC.keep(), FC.drive(), FC.driveStateSoft(true), RS_DOCS.state(), FC.engines(), RS_JOB.settings(), FC.skipped(), FC.meta.get('picsMoved')]),
+    base: Promise.all([FC.keep(), FC.drive(), healthDrive(quick), RS_DOCS.state(), FC.engines(), RS_JOB.settings(), FC.skipped(), FC.meta.get('picsMoved')]),
     rest: { google: quiet(FC.textRestWords('google')), bing: quiet(FC.textRestWords('bing')) }, owed: quiet(FC.owedCounts()), social: quiet(api.storage.local.get('ppSocialTest')),
     sched: quiet(typeof PP_SELF !== 'undefined' ? PP_SELF.schedules() : []), sign: quiet(signInLights()), stats: quiet(typeof PP_REPORT !== 'undefined' ? PP_REPORT.model('7', { light: true }) : null),
   };
@@ -224,7 +234,7 @@ async function ppStorage() {
   // it searched, plus the results with their small pictures (All searches keeps big searches 90 days).
   const srch = { n: 0, bytes: 0, pics: 0, big: 0 };
   try {
-    for (const j of await RS_DB.all('jobs')) {
+    for (const j of await RS_DB.list('jobs')) {
       if (!j || !j.id) continue;
       srch.n++; if (!(j.kind === 'keep' && (j.pics || []).length <= 1)) srch.big++;
       for (const p of [...(j.pics || []), ...(j.alike || [])]) if (p && p.blob && p.blob.size) { srch.bytes += p.blob.size; srch.pics++; }

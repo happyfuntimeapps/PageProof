@@ -357,7 +357,7 @@ const getName = async () => (((await api.storage.local.get('lastCase')).lastCase
 const setName = async n => { const lc = (await api.storage.local.get('lastCase')).lastCase || {}; await api.storage.local.set({ lastCase: { ...lc, collector: n } }); };
 const getLog = async () => ((await api.storage.local.get('log')).log || []);
 async function recentSearches(n) {
-  try { return (await RS_DB.all('jobs')).filter(j => !j.selftest).sort((a, b) => b.created.localeCompare(a.created)).slice(0, n); } catch (e) { return []; }
+  try { return await RS_DB.recentJobs(n, j => !j.selftest); } catch (e) { return []; }
 }
 
 // The website tab you were on before opening PageProof (the newest normal web page in this window).
@@ -446,11 +446,12 @@ function jobRow(j) {
 // 4.45 (pick): Home opens instantly, however big the lists get. What Home needs from every
 // copy found (counts by client, most copied photos, strong claims, stolen copies still to capture)
 // is kept as a small summary and only worked out again when copies, hidden sites or captures change.
+let HOME_SET = '';   // the countries and switches the numbers were counted with
 async function homeSum() {
   const got = await api.storage.local.get(['fcChanged', 'ppHomeSum', 'fcShownCountries', 'fcPursueSites', 'ppShowGov', 'ppShowReposts', 'ppShowPerson', 'fcSpam', 'fcHtOut']), log = await getLog();
   // Check-up fix 2: the shown countries and Show switches change which new copies count, so they are in the key.
   const key = ['v5', JSON.stringify([got.fcShownCountries || '', got.fcPursueSites || '', !!got.ppShowGov, !!got.ppShowReposts, !!got.ppShowPerson, got.fcSpam || '', (got.fcHtOut && got.fcHtOut.at) || 0]), (got.fcChanged && got.fcChanged.at) || 0, RS_LISTS.hidden.length, log.length, log.reduce((n, e) => n + ((e.saves || []).length), 0), new Date().toDateString()].join('|');
-  const old = got.ppHomeSum;
+  const old = got.ppHomeSum, set = HOME_SET = key.split('|').slice(0, 2).join('|') + new Date().toDateString();
   if (old && old.key === key && Date.now() - old.at < 30 * 60000) { if (typeof PP_STATS !== 'undefined') PP_STATS.add('home.sumCached'); return old; }
   const t0 = Date.now();
   const copies = await FC.allCopies();
@@ -498,7 +499,7 @@ async function homeSum() {
   }
   const up = copies.filter(c => c.status === 'stolen' && !c.packAt && !FC.hiddenCopy(c, RS_LISTS.hidden) && ![c.url, ...(c.alts || []), c.rp && c.rp.post].filter(Boolean).some(u => saved.has(FC.pageKey(u))))
     .sort((a, b) => String(a.answered || a.firstSeen).localeCompare(String(b.answered || b.firstSeen)));
-  const sum = { key, at: Date.now(), regWin, nNew, newToday, answered, strong, strongBy, top: Object.entries(by).sort((a, b) => b[1] - a[1]),
+  const sum = { key, set, at: Date.now(), regWin, nNew, newToday, answered, strong, strongBy, top: Object.entries(by).sort((a, b) => b[1] - a[1]),
     most: [...per.entries()].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).slice(0, 5),
     // The glass look (pick 40): the first three copies in line, strong claims first, then the closest matches.
     next: line.map(c => [c.id, typeof FC_RULES !== 'undefined' && FC_RULES.isStrong(c, stolenBases) ? 1 : 0, c.pct || 0]).sort((a, b) => b[1] - a[1] || b[2] - a[2]).slice(0, 3).map(x => x[0]),
@@ -507,6 +508,17 @@ async function homeSum() {
   await api.storage.local.set({ ppHomeSum: sum }).catch(() => {});
   if (typeof FC.perf === 'function') FC.perf('homeSummary', Date.now() - t0, copies.length);
   return sum;
+}
+// Opening Home shows the last saved numbers when new ones take longer than a moment (2026-12-24); the new
+// ones are drawn as soon as they are in. Numbers saved with other countries or switches are not used.
+async function homeSumSoft() {
+  const open = state.draw && !state.draw.keep && !state.draw.auto, old = open ? (await api.storage.local.get('ppHomeSum')).ppHomeSum : null;
+  const fresh = homeSum();
+  if (!old || !old.set || Date.now() - old.at > 864e5) return fresh;
+  const quick = await Promise.race([fresh, new Promise(r => setTimeout(() => r(null), 300))]);
+  if (quick || old.set !== HOME_SET) return quick || fresh;
+  fresh.then(() => { if (state.shown === 'home') renderAuto(); }).catch(() => {});
+  return old;
 }
 // Home's "Copies waiting" card shows the first three in line, each with both pictures (pick 40).
 async function homeNext(ids) {
@@ -530,7 +542,8 @@ async function homeAlerts() {
 }
 async function homeFinds() {
   const jobs = [];
-  const sum = await homeSum().catch(e => { console.warn('PageProof Home summary:', e); return null; });
+  const sum = await homeSumSoft().catch(e => { console.warn('PageProof Home summary:', e); return null; });
+  PP_LAPS.lap('the Home numbers');
   const caps = sum ? { up: { length: sum.caps.n, oldest: sum.caps.oldest, sites: sum.caps.sites } } : await needsCapture().catch(() => ({ up: [] }));
   const d = await FC.drive();
   if (!d.done) {

@@ -297,7 +297,7 @@ async function renderSetup(busy) {
   const me = ++setupN;
   const s = await getSettings();
   let recentJobs = [];
-  try { recentJobs = (await RS_DB.all('jobs')).filter(j => !(j.kind === 'keep' && j.pics.length === 1)).sort((a, b) => b.created.localeCompare(a.created)).slice(0, 3); } catch (e) { /* none yet */ }
+  try { recentJobs = await RS_DB.recentJobs(3, j => !(j.kind === 'keep' && j.pics.length === 1)); } catch (e) { /* none yet */ }
   if (me !== setupN) return;
   const save = () => setSettings(s).then(() => renderSetup());
   const n = draft.length, nEng = Object.values(s.engines).filter(Boolean).length;
@@ -2828,7 +2828,7 @@ async function initResults() {
 async function renderPast() {
   plain(true, true);
   const me = ++PAST.n;
-  const jobs = (await RS_DB.all('jobs')).filter(j => !j.selftest).sort((a, b) => b.created.localeCompare(a.created));   // the daily check is not one of your searches
+  const jobs = (await RS_DB.list('jobs')).filter(j => !j.selftest).sort((a, b) => b.created.localeCompare(a.created));   // the daily check is not one of your searches
   await RS_LISTS.load();
   if (me !== PAST.n) return;
   const KIND = { new: ['New search', 'search', '#005FB8'], fifty: ['Daily batch', 'cal', '#8764B8'], keep: ['Keep searching', 'loop', '#0F7B0F'] };
@@ -2842,7 +2842,10 @@ async function renderPast() {
     for (const p of j.pics) for (const l of p.links) { if (RS_LISTS.isHidden(l.site, l.url)) continue; const v = verdict(l); if (v === 'same') { same++; if (l.isNew) nNew++; } else if (v === 'maybe') maybe++; }
     return { same, maybe, nNew, done: j.pics.filter(isDone).length, running: !!(j.bg && !j.finished) };
   };
-  const I = new Map(jobs.map(j => [j.id, info(j)]));
+  const I = new Map(), breathe = RS_REST('counting what each search found');
+  for (const j of jobs) { I.set(j.id, info(j)); await breathe(); }
+  if (me !== PAST.n) return;
+  PP_STEP('drawing All searches');
   for (const id of [...PAST.sel]) if (!I.has(id)) PAST.sel.delete(id);
   const took = j => { const x = I.get(j.id), st = j.pics.map(q => q.t0).filter(Boolean), en = j.pics.map(q => q.t1).filter(Boolean); return st.length && en.length && !x.running && x.done >= j.pics.length ? fmtDur(Math.max(...en) - Math.min(...st)) : '–'; };
   const num = (n, c) => h('span', { class: 'anum ' + (n ? c : 'zero'), text: n || '–' });

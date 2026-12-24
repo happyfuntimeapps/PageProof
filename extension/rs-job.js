@@ -84,7 +84,7 @@ const RS_JOB = (() => {
     const last = (await api.storage.local.get('rsPruneAt')).rsPruneAt || 0;
     if (!force && now - last < 10 * 60000) return;
     await api.storage.local.set({ rsPruneAt: now });
-    const jobs = (await RS_DB.all('jobs')).filter(j => j && j.id).sort((a, b) => String(b.created).localeCompare(String(a.created)));
+    const jobs = (await RS_DB.list('jobs')).filter(j => j && j.id).sort((a, b) => String(b.created).localeCompare(String(a.created)));
     const small = j => j.kind === 'keep' && (j.pics || []).length <= 1;
     const live = j => !j.finished && !j.stoppedAt && now - (Date.parse(j.created) || 0) < 2 * 864e5;
     const drop = [];

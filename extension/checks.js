@@ -344,7 +344,9 @@ const PP_CHECKS = (() => {
   // Bug check 6 (2026-12-17): November 30 plus 3 months used to roll over February's end and
   // land on March 2, which gave two days too many. A month with no such day ends on its last day.
   const addMonths = (d, n) => { const x = new Date(d), day = x.getDate(); x.setDate(1); x.setMonth(x.getMonth() + n); x.setDate(Math.min(day, new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate())); return x; };
-  const fmt = d => d.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+  // One date format, made once (2026-12-24): making it again for every date took 2.6 seconds on 7,300 copies.
+  const FMT = new Intl.DateTimeFormat(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+  const fmt = d => isNaN(d) ? 'Invalid Date' : FMT.format(d);
   // lvl: ok · warn · bad · '' (not enough to say)
   // their = when their post went up ({ ms }, from postdate.js), when known (4.94).
   function damages(pub, reg, now = new Date(), their = null) {
