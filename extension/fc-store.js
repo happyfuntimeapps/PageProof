@@ -944,6 +944,10 @@ const FC = (() => {
   async function doorFile(rel) {
     try { const parts = String(rel).split('/'), name = parts.pop(), dir = await doorDir(parts); return dir ? await (await dir.getFileHandle(name)).getFile() : null; } catch (e) { return null; }
   }
+  // For the support details: when it was connected, how many skipped photos went back, how often a photo was read through it.
+  let DOOR_LINE = Promise.resolve();
+  function doorNote(fn) { return DOOR_LINE = DOOR_LINE.then(async () => { const d = (await meta.get('doorUse')) || { at: 0, back: 0, reads: 0, last: 0 }; fn(d); await meta.set('doorUse', d); }).catch(() => {}); }
+  async function doorUse() { await DOOR_LINE; return (await meta.get('doorUse')) || null; }
   async function doorAllow() { const d = await door(); return !!d && (await d.h.requestPermission({ mode: 'read' })) === 'granted'; }
   // Pick the short drive. It must hold the same folders as the photos folder (or as one folder in it).
   async function pickDoor() {
@@ -959,7 +963,9 @@ const FC = (() => {
     if (pre === null) return { error: 'other' };
     await RS_DB.put('handles', 'fcDoor', { h, pre });
     await docsAwayFromPhotos();
-    return { ok: true, n: await retrySkipped((await skipped()).filter(x => x[3] === 'blocked' || x[3] === 'gone').map(x => x[0])) };
+    const n = await retrySkipped((await skipped()).filter(x => x[3] === 'blocked' || x[3] === 'gone').map(x => x[0]));
+    await doorNote(d => { Object.assign(d, { at: Date.now(), back: n, reads: 0, last: 0 }); });
+    return { ok: true, n };
   }
   async function dropDoor() { await RS_DB.del('handles', 'fcDoor'); touch('skipped'); }
   function fileFor(photo) { return driveLate(fileFor1(photo), DRIVE_FILE_MS, 'opening a photo'); }
@@ -974,7 +980,7 @@ const FC = (() => {
       return await (await dir.getFileHandle(parts[parts.length - 1])).getFile();
     } catch (e) {
       const f = e && e.name === 'NotFoundError' && !photo.extra ? await doorFile(photo.rel) : null;
-      if (f) return f;
+      if (f) { doorNote(d => { d.reads++; d.last = Date.now(); }); return f; }
       throw e;
     }
   }
@@ -5914,7 +5920,7 @@ const FC = (() => {
     }
   }
 
-  return { doorState, doorAllow, pickDoor, dropDoor, goneLook, whereIs, packAll, dirsOf, moveDirs, removeClients, putBackClients, skippedShown, starPicks, starChange, TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, paperPhoto, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { doorUse, doorState, doorAllow, pickDoor, dropDoor, goneLook, whereIs, packAll, dirsOf, moveDirs, removeClients, putBackClients, skippedShown, starPicks, starChange, TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, paperPhoto, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, notCopies, lookOfPixels, findDoublesHere, doublesStep, doublesOf, doublesQuick, doublesAll, doublesWarm, doublesDrop, plan, next, nextHere, sortShootsNow, coverRead, libTodoRead, libFullRead, libLooksMake, heavyRests, heavyLive: () => !!HEAVY, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, hiddenReady, spamReady, breather, breath, heavy, freezeWatch, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine, mixGood, yearRates, goodYears, pauseSay, useState, AWAY_SEC,
