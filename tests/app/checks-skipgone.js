@@ -153,9 +153,16 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => { PP_OS.win = true; render(true); }); await page.waitForTimeout(700);
   const winBar = await bar();
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace('.png', '-bar.png') });
+  const saved = await page.evaluate(async () => {
+    const was = api.downloads.download; let got = null; api.downloads.download = async o => { got = o; return 1; };
+    document.querySelector('[data-act="skdoorget"]').click(); await new Promise(r => setTimeout(r, 300)); api.downloads.download = was; return got;
+  });
   await page.click('.skr[data-id="d:Client A Media/b.jpg"] .kn1'); await page.waitForSelector('#skipPanel');
   const b = await page.evaluate(() => ({ card: (document.querySelector('#skipCard-blocked') || {}).textContent || '', panel: document.querySelector('#skipPanel').textContent }));
   ok(!a && /260 letters/.test(b.card) && /Use a short drive letter/.test(b.panel) && /Every work day/.test(b.panel), '8. The new reason has its own card and steps, only when there is one');
+  const cmd = require('fs').readFileSync(require('path').join(__dirname, '../../tools/windows/PageProof-short-drive.cmd'), 'latin1');
+  ok(saved && saved.filename === 'PageProof-short-drive.cmd' && /\/PageProof-short-drive\.cmd$/.test(saved.url), '10. "Get the file" saves the file, it does not open it as text (' + JSON.stringify(saved) + ')');
+  ok(!/[^\r]\n/.test(cmd) && /^@echo off\r\n/.test(cmd), '10. The file has Windows line endings');
   ok(/^none /.test(winBar) && /Get the file/.test(winBar) && /Connect the short drive letter/.test(winBar), '10. On Windows the page offers the short drive letter in two steps');
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   ok(!errs.length, 'No page errors (' + errs.join(' | ') + ')');
