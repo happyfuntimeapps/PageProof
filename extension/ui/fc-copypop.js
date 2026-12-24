@@ -289,7 +289,7 @@ document.addEventListener('wheel', e => {
 }, { passive: false });
 document.addEventListener('keydown', e => {
   const d = document.getElementById('drawer'); if (!d || document.querySelector('dialog[open], .gl-peek')) return;
-  if (e.target.matches('.cp-add input')) {   // Enter saves, Esc puts it back as it was
+  if (e.target.matches && e.target.matches('.cp-add input')) {   // Enter saves, Esc puts it back as it was
     if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); e.target.nextElementSibling.click(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); state.regAdd = ''; state.cpType = null; e.target.value = e.target.defaultValue; document.getElementById('dscroll').focus({ preventScroll: true }); drawPanel(); }
     if (e.key !== 'Tab') return;
   }
@@ -317,7 +317,7 @@ function cpKeepTyping() {
 // A laptop shows a warning's name alone: a click on it, or Enter, does what its button does.
 const cpWarn = it => { const b = it.querySelector('button'); if (b && !b.offsetParent) b.click(); };
 document.addEventListener('click', e => { const it = e.target.closest('.cp-look .it'); if (it && !e.target.closest('button')) cpWarn(it); });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.cp-look .it')) { e.preventDefault(); e.stopPropagation(); cpWarn(e.target); } }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.cp-look .it')) { e.preventDefault(); e.stopPropagation(); cpWarn(e.target); } }, true);
 // The window takes the keyboard when it opens, so Page Down and the space bar scroll it, not the list.
 new MutationObserver(() => {
   const s = document.getElementById('dscroll'), at = document.activeElement;
