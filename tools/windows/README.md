@@ -27,8 +27,10 @@ hand as in the main README.
 
 # A short drive letter for photos with very long folder names
 
-`PageProof-short-drive.cmd` gives the `Shared drives` folder a short second name (`S:`, or the next
-free letter) with Windows' own `subst`. Browsers can't open an address over about 260 letters, and this
-takes about 14 letters off. Nothing in Google Drive changes. It adds `PageProof short drive.cmd` to the
-person's own Startup folder, so the letter comes back after a restart. Double-click the file again and
-type R to remove both. PageProof only uses the letter when the normal address does not open.
+`PageProof-short-drive.cmd` lists the shared drives, asks for the number of the one with the client
+folders, and gives it a short second name (`S:`, or the next free letter) with Windows' own `subst`.
+Browsers can't open an address over about 260 letters; this leaves out `H:\Shared drives\` and the
+shared drive's own name. Nothing in Google Drive changes. It adds `PageProof short drive.cmd` to the
+person's own Startup folder, so the letter comes back after a restart. Double-click the file again to
+add another shared drive (A) or remove everything (R). PageProof can use several letters, and only when
+the normal address does not open.
