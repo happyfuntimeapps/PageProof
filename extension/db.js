@@ -58,6 +58,7 @@ const PP_STEP = (() => {
   return step;
 })();
 globalThis.ppSteps = PP_STEP;
+PP_STEP('loading PageProof\u2019s files');
 // Where the time went while a page opened (2026-12-24, All copies took 4 seconds and nothing said on
 // what): lap('reading x') gives the time since the lap before it to 'reading x'. Only the page being
 // opened counts; the slowest opens are written in the support details (ppShown in app.js).

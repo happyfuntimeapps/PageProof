@@ -147,16 +147,29 @@ async function readyRead() {
   lap('putting the kept tags on');
   return { kept: h.at, unhid, copies, photos, clients: new Map(clients.map(c => [c.name, c])), countries, pursue, facts: new Map(sites.filter(f => !f.partial).map(f => [f.site, f])), owners: h.owners, ownerOf, ...soc };
 }
-async function loadFCSoft(again) {
+// One try per tab, shared by everyone who asks meanwhile (the mouse over the menu, then the click).
+let FCR_P = null;
+function readyOnce() {
   if (!FCD && !FCD_P && !FCR_TRIED) {
     FCR_TRIED = true;
-    const gen = FCD_GEN, d = await readyRead().catch(e => { console.warn('PageProof kept tags:', e); return null; });
-    if (d && !FCD && !FCD_P && gen === FCD_GEN) {
+    FCR_P = (async () => {
+      const gen = FCD_GEN, d = await readyRead().catch(e => { console.warn('PageProof kept tags:', e); return null; });
+      if (!d || FCD || FCD_P || gen !== FCD_GEN) return;
       FCD = d; FCD_AT = gen; FCD_STALE = true;
-      setTimeout(() => loadFCNow().then(() => { if (again) again(); }).catch(() => {}), 700);   // the list is on screen first
-      return FCD;
-    }
+    })().finally(() => { FCR_P = null; });
   }
+  return FCR_P;
+}
+// The full read behind a list from kept tags waits until the page you are opening is on screen.
+async function readyFollow(again) {
+  const t0 = Date.now();
+  do await new Promise(r => setTimeout(r, 700)); while (PP_LAPS.m && Date.now() - t0 < 5000);
+  if (!FCD || FCD.kept) await loadFCNow();         // else it was read in full meanwhile
+  if (again) again();
+}
+async function loadFCSoft(again) {
+  await readyOnce();
+  if (FCD && FCD.kept && !FCD_P) { readyFollow(again).catch(() => {}); return FCD; }
   return loadFCSoft1(again);
 }
 function loadFCSoft1(again) {
@@ -172,7 +185,8 @@ function loadFCSoft1(again) {
   return loadFC();
 }
 // Reads warmed up ahead of time (the mouse is over the menu item): the click finds them ready.
-function warmFC() { if (!FCD || FCD_STALE) loadFCNow().catch(() => {}); }
+// (A list already in memory shows at once and is read again behind it, so only the first one is warmed up.)
+function warmFC() { if (!FCD) loadFCSoft().catch(() => {}); }
 function loadFCNow() {
   if (!FCD_P) FCD_P = (async () => {
     try {
@@ -202,7 +216,11 @@ async function readFC() {
   lap('reading their photos');
   const facts = new Map(sites.filter(f => !f.partial).map(f => [f.site, f]));   // partial = only the country was read (4.56.1)
   const ccOf = new Map(sites.filter(f => f.cc).map(f => [f.site, f]));
-  const regs = (await FC.meta.get('regs')) || {}, breathe = FC.breather(12, 'reading the copies list');
+  const regs = (await FC.meta.get('regs')) || {}; let breathe = FC.breather(12, 'risk and damages');
+  // Worked out once per photo and per folder (2026-12-24): many copies share both.
+  const pubs = new Map(), regOf = new Map();
+  const pubFor = p => { if (!p) return null; if (!pubs.has(p.id)) pubs.set(p.id, PP_CHECKS.pubDate(p)); return pubs.get(p.id); };
+  const regFor = p => { const k = p.folder || ''; if (!regOf.has(k)) regOf.set(k, regSync(p, regs)); return regOf.get(k); };
   for (const c of copies) {
     await breathe();
     if (PEND.has(c.id)) c.status = PEND.get(c.id);   // answered a moment ago, still being saved
@@ -215,19 +233,22 @@ async function readFC() {
     c.photoName = p ? p.name : c.photoName || 'Photo';
     c.clientName = (p && p.client) || c.client || '';
     // 4.7: the Damages column. No publish date (an odd file name) means no damages answer at all.
-    const pub = PP_CHECKS.pubDate(p);
-    c.dmg = pub ? PP_CHECKS.damages(pub, regSync(p, regs), undefined, pdOf(c)) : null;
+    const pub = pubFor(p);
+    c.dmg = pub ? PP_CHECKS.damages(pub, regFor(p), undefined, pdOf(c)) : null;
   }
   lap('risk and damages');
   // 4.58: how popular each website is (Tranco top 1 million list, kept on this computer).
   if (typeof PP_BAD !== 'undefined') await PP_BAD.prepare(copies.filter(c => !isSoc(c)).map(c => c.site)).catch(() => {});
   const popR = typeof PP_POP !== 'undefined' ? await PP_POP.ranks(copies.filter(c => !isSoc(c)).map(c => c.site)).catch(() => new Map()) : new Map();
   lap('site lists');
-  for (const c of copies) { c.pop = !isSoc(c) && popR.has(c.site) ? popR.get(c.site) : null; c.popL = typeof PP_POP !== 'undefined' ? PP_POP.level(c.pop) : -1; c.bad = !isSoc(c) && typeof PP_BAD !== 'undefined' ? PP_BAD.of(c.site, c.pop) : null;
+  breathe = FC.breather(12, 'putting the site lists on the copies');
+  for (const c of copies) { await breathe(); c.pop = !isSoc(c) && popR.has(c.site) ? popR.get(c.site) : null; c.popL = typeof PP_POP !== 'undefined' ? PP_POP.level(c.pop) : -1; c.bad = !isSoc(c) && typeof PP_BAD !== 'undefined' ? PP_BAD.of(c.site, c.pop) : null;
     if (c.bad) { c.risk = { ...c.risk, level: 'sus', why: [c.bad.label, ...(c.risk.why || []).filter(w => w !== c.bad.label)] }; }
     // 4.92: a site in the top 100,000 of the popularity list is never "Worth a look".
     else if (c.risk.level === 'watch' && c.pop && c.pop <= 100000) c.risk = { ...c.risk, level: 'ok' }; }
-  for (const c of copies) c.claim = claimOf(c);
+  breathe = FC.breather(12, 'claim strength');
+  for (const c of copies) { await breathe(); c.claim = claimOf(c); }
+  PP_STEP('grouping sites by owner');
   const ownerList = await FC.owners([...new Set(copies.filter(c => c.status !== 'removed').map(c => c.site))]);
   lap('site owners');
   const ownerOf = new Map();
@@ -239,19 +260,23 @@ async function readFC() {
     stolenSite.set(c.site, (stolenSite.get(c.site) || 0) + 1);
     const o = ownerOf.get(c.site); if (o && o.real) stolenOwner.set(o.key, (stolenOwner.get(o.key) || 0) + 1);
   }
+  breathe = FC.breather(12, 'counting stolen before');
   for (const c of copies) {
+    await breathe();
     const o = ownerOf.get(c.site), own = c.status === 'stolen' ? 1 : 0;
     const bySite = (stolenSite.get(c.site) || 0) - own, byOwner = o && o.real ? (stolenOwner.get(o.key) || 0) - own : 0;
     c.repeat = Math.max(bySite, byOwner, 0);
     c.repeatWho = byOwner > bySite ? o.name : c.site;
   }
   // 4.9: accounts on social sites (stolen before is counted per account there, not per site).
+  PP_STEP('grouping social accounts');
   const soc = await socIndex(copies); lap('social accounts');
   // 4.23: your list of links stolen before. The exact page gets a "Stolen before" tag, and other
   // pages on the same website (or by the same social account) count as a repeat offender.
   try { await RS_STOLEN.load(); } catch (e) { /* folder not reachable: the browser's copy */ }
   lap('loading the stolen links');
   const K = await RS_STOLEN.indexReady(); lap('sorting the stolen links');
+  breathe = FC.breather(12, 'stolen before tags');
   for (const c of copies) {
     await breathe();
     c.known = K.pages.size > 0 && [c.url, c.orig, ...(c.alts || [])].filter(Boolean).some(u => K.pages.has(FC.pageKey(u)));

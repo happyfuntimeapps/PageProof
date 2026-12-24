@@ -250,6 +250,49 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   }, flip);
   ok(kept.first && kept.before === 0 && kept.after > 0 && !kept.kept && kept.rows > 0 && kept.status === 'licensed' && kept.n === kept.m && kept.off <= 1 && kept.soc && kept.owners, 'a new tab shows All copies from the kept tags, then checks them (' + JSON.stringify(kept) + ')');
 
+  // 5j2. Site owners opens from the kept tags too, Keep searching never waits for new progress numbers,
+  // the mouse over the menu starts no full read, and an unchanged removed list is not saved again.
+  const tab2 = await ctx.newPage();
+  await tab2.addInitScript(() => { globalThis.PP_READY_FROM = 0; });
+  tab2.on('pageerror', e => { fails++; console.log('PAGEERROR', String(e).slice(0, 300)); });
+  await page.evaluate(async () => {   // dated file names, so the damages have something to work out
+    const ps = await FC.DB.getMany('photos', [...new Set(FCD.copies.map(c => c.photo))].slice(0, 200));
+    await FC.DB.putMany('photos', ps.filter(Boolean).map((p, i) => ({ ...p, name: (1 + i % 12) + '.' + (1 + i % 28) + '.2' + (3 + i % 3) + ' ' + p.name })));
+    clearTimeout(FCR_T); FCR_T = 1; FCD_STALE = true; await loadFC(); await readySave();
+  });
+  await tab2.goto(url('app.html#help')); await tab2.bringToFront(); await tab2.waitForFunction(() => typeof state !== 'undefined' && state.shown === 'help' && !FCD);
+  const quick = await tab2.evaluate(async () => {
+    const until = async f => { for (let i = 0; i < 150 && !f(); i++) await new Promise(r => setTimeout(r, 50)); return !!f(); };
+    let full = 0; const own = RS_STOLEN.indexReady; RS_STOLEN.indexReady = (...a) => { full++; return own(...a); };
+    warmFC(); await until(() => FCD); const warm = !!FCD.kept && full === 0;
+    location.hash = '#owners'; await until(() => state.shown === 'owners'); const owners = !!FCD.kept && full === 0, a = [...FCD.ownerOf.keys()].sort().join();
+    await until(() => !FCD.kept); const same = a === [...FCD.ownerOf.keys()].sort().join() && full > 0;
+    // every copy's damages, worked out once per photo and folder, equal the slow way
+    const regs = (await FC.meta.get('regs')) || {}; let dmg = 0, n = 0;
+    for (const c of FCD.copies) { const p = FCD.photos.get(c.photo), pub = PP_CHECKS.pubDate(p); if (pub) n++; if (JSON.stringify(c.dmg) !== JSON.stringify(pub ? PP_CHECKS.damages(pub, regSync(p, regs), undefined, pdOf(c)) : null)) dmg++; }
+    // progress numbers that never come back do not hold up the page
+    await FC.coverage(); await FC.setKeep({}); const p = (await FC.DB.get('photos', [...FCD.photos.keys()][0])); await FC.DB.put('photos', p);
+    location.hash = '#keep'; const keep = await until(() => state.shown === 'keep');
+    const L = await healthLights();
+    return { warm, owners, same, dmg, n, keep, lights: L.length, sign: L.filter(x => /^Signed in/.test(x[1])).length === SIGNIN.length, runs: L.some(x => /^Runs by itself/.test(x[1])), stats: L.some(x => x[1] === 'Stats') };
+  });
+  ok(quick.warm && quick.owners && quick.same && quick.dmg === 0 && quick.n > 0, 'Site owners opens from the kept tags, then reads in full, with the same damages (' + JSON.stringify(quick) + ')');
+  ok(quick.keep && quick.lights > 15 && quick.sign && quick.runs && quick.stats, 'Keep searching opens, and every Health line is still there');
+  const rej = await tab2.evaluate(async () => {
+    const st = RS_DOCS.state, rt = RS_DOCS.readText; let writes = 0;
+    const seen = c => { if (c.rsRejected) writes++; }; chrome.storage.onChanged.addListener(seen);
+    const list = [{ url: 'https://a.example/1', pic: '' }, { url: 'https://b.example/2', pic: 'https://b.example/p.jpg', why: 'nomatch' }];
+    let text = RS_REJECT.text(list); const set = chrome.storage.local.set; let sets = 0;
+    api.storage.local.set = (o, ...r) => { if (o.rsRejected) sets++; return set.call(chrome.storage.local, o, ...r); };
+    RS_DOCS.state = async () => 'granted'; RS_DOCS.readText = async () => text;
+    await RS_REJECT.load(); const first = sets; await RS_REJECT.load(); await RS_REJECT.load(); const again = sets - first;
+    text = RS_REJECT.text(list.slice(0, 1)); await RS_REJECT.load(); const changed = sets - first - again, n = RS_REJECT.items.length;
+    RS_DOCS.state = st; RS_DOCS.readText = rt; api.storage.local.set = set.bind(chrome.storage.local); chrome.storage.onChanged.removeListener(seen);
+    return { first, again, changed, n };
+  });
+  ok(rej.first === 1 && rej.again === 0 && rej.changed === 1 && rej.n === 1, 'the removed list is only saved again when it changed (' + JSON.stringify(rej) + ')');
+  await tab2.close(); await tab.bringToFront();
+
   // 5k. A real mouse click on a copy is timed, and a slow page says where its time went.
   await chromeClear(tab); await tab.locator('.frow.crow .cinfo, .frow.crow').first().click({ position: { x: 5, y: 5 } }).catch(() => {});
   await tab.waitForSelector('#drawer', { timeout: 5000 }).catch(() => {});

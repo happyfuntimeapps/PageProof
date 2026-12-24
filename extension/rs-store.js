@@ -481,7 +481,8 @@ const RS_LISTS = {
     RS_LISTS._note();
     // 4.9.4: social sites hidden whole before are shown again (only accounts can be hidden now).
     // (A list already checked by this version holds none, so it is not gone through again.)
-    const whole = known ? [] : RS_LISTS.hidden.filter(d => RS_LISTS.wholeSocial(d));
+    const whole = [];
+    if (!known) { const breathe = RS_REST('checking the hidden list for social sites'); for (const d of RS_LISTS.hidden.slice()) { if (RS_LISTS.wholeSocial(d)) whole.push(d); await breathe(); } }
     if (whole.length) {
       RS_LISTS.hidden = RS_LISTS.hidden.filter(d => !whole.includes(d));
       const old = (await api.storage.local.get('ppSocialUnhid')).ppSocialUnhid || [];
@@ -750,7 +751,10 @@ const RS_REJECT = {
           await RS_OWE.lock('lists', async () => {
             const now = await api.storage.local.get(['rsRejected', 'rsRejectSaved']);
             if (now.rsRejectSaved !== st.rsRejectSaved) { RS_REJECT.items = now.rsRejected || []; return; }   // another page saved a change meanwhile
-            RS_REJECT.items = a; await api.storage.local.set({ rsRejected: a });
+            RS_REJECT.items = a;
+            // Only written when it changed (2026-12-24): every page that opened wrote it again, and every open search read its lists and drew itself again.
+            const was = now.rsRejected || [];
+            if (was.length !== a.length || a.some((r, i) => r.url !== was[i].url || r.pic !== was[i].pic || r.why !== was[i].why)) await api.storage.local.set({ rsRejected: a });
           });
         } else await RS_DOCS.writeText(RS_REJECT.FILE, RS_REJECT.text());
       }
