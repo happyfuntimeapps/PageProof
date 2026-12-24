@@ -15,7 +15,15 @@ const msText = ms => ms == null ? '' : ms < 1000 ? ms + ' ms' : (ms / 1000).toFi
 // Each light: [colour, title, what it says, optional button html]
 async function healthLights() {
   const st = await api.storage.local.get(['fcStatus', 'fcPause', 'fcPauseUntil', 'fcPauseAway', 'fcRest', 'fcRestWhy', 'fcRestAt', 'fcLastSearch', 'ppBackupAt', 'fcPerf', 'ppClockOff', 'ppSelfTest']);
-  const [k, d, ds, docs, eng, rs, skipped, moved] = [await FC.keep(), await FC.drive(), await FC.driveStateSoft(true), await RS_DOCS.state(), await FC.engines(), await RS_JOB.settings(), await FC.skipped(), await FC.meta.get('picsMoved')];
+  // Everything is asked side by side (2026-12-24): one after the other took 1.6 seconds on a busy computer.
+  const quiet = p => Promise.resolve(p).catch(() => null);
+  const Q = {
+    base: Promise.all([FC.keep(), FC.drive(), FC.driveStateSoft(true), RS_DOCS.state(), FC.engines(), RS_JOB.settings(), FC.skipped(), FC.meta.get('picsMoved')]),
+    rest: { google: quiet(FC.textRestWords('google')), bing: quiet(FC.textRestWords('bing')) }, owed: quiet(FC.owedCounts()), social: quiet(api.storage.local.get('ppSocialTest')),
+    sched: quiet(typeof PP_SELF !== 'undefined' ? PP_SELF.schedules() : []), sign: quiet(signInLights()), stats: quiet(typeof PP_REPORT !== 'undefined' ? PP_REPORT.model('7', { light: true }) : null),
+  };
+  const lap = n => PP_LAPS.lap(n);
+  const [k, d, ds, docs, eng, rs, skipped, moved] = await Q.base; lap('settings and Drive');
   const perf = st.fcPerf || {}, now = Date.now(), L = [];
   // Google Drive
   if (!d.done) L.push(['grey', 'Google Drive photos', 'Not connected yet.', '<a class="btn sm" href="#connect">Connect your photos</a>']);
@@ -56,10 +64,10 @@ async function healthLights() {
     else L.push(['grey', name, h.last ? 'Has not given any results yet (' + (h.zeros || 0) + ' photos tried, ' + (h.fails || 0) + ' failed).' : 'Not used yet.']);
   }
   // 4.127: Google and Bing text searches (Breaking News, Credit search) rest on their own.
-  for (const e of ['google', 'bing']) { const w = await FC.textRestWords(e).catch(() => ''); if (w) L.push(['warn', (e === 'google' ? 'Google' : 'Bing') + ' text searches', w + '. Keep searching (Google Lens, Yandex, Bing) is not affected.']); }
+  for (const e of ['google', 'bing']) { const w = await Q.rest[e]; if (w) L.push(['warn', (e === 'google' ? 'Google' : 'Bing') + ' text searches', w + '. Keep searching (Google Lens, Yandex, Bing) is not affected.']); }
   // 4.126 (Ben's pick 4): photos searched while a site rested, still owed a search on that site.
   {
-    const ow = await FC.owedCounts().catch(() => ({}));
+    const ow = (await Q.owed) || {};
     const parts = RS_JOB.ENGINES.filter(e => rs.engines[e] && ow[e]).map(e => FC.ENGINE_NAME[e] + ' ' + ow[e].toLocaleString());
     L.push([parts.length ? 'ok' : 'grey', 'Catching up after rests', parts.length ? parts.join(', ') + ' photos were searched while that site rested. Keep searching gives them every other turn on it until they are done.' : 'Nothing to catch up on: no photo missed a search site while it rested.']);
   }
@@ -75,7 +83,7 @@ async function healthLights() {
   }
   // 2026-12-10 (pick 3): the daily check for the social sites (ui/fc-social.js socialTestMaybe).
   {
-    const t = (await api.storage.local.get('ppSocialTest')).ppSocialTest || {};
+    const t = ((await Q.social) || {}).ppSocialTest || {};
     const NAME = { x: 'X', instagram: 'Instagram', facebook: 'Facebook', threads: 'Threads', tiktok: 'TikTok', youtube: 'YouTube' };
     const res = Object.entries(t.res || {}), posts = Object.entries(t.posts || {});
     const bad = res.filter(([, r]) => r.ok === false), badP = posts.filter(([, r]) => r.ok === false);
@@ -88,10 +96,11 @@ async function healthLights() {
       + (bad.length || badP.length ? ' The site may have changed its page, or this browser is signed out of it. A copy of the page is in Documents › PageProof › problems: tell Claude.' : '')]);
   }
   // 2026-12-10 (pick 7): everything PageProof does by itself, and when it last ran (pp-selfcheck.js).
-  if (typeof PP_SELF !== 'undefined') for (const x of await PP_SELF.schedules().catch(() => [])) L.push([x.lvl, 'Runs by itself: ' + x.title, x.text + '.']);
+  if (typeof PP_SELF !== 'undefined') for (const x of (await Q.sched) || []) L.push([x.lvl, 'Runs by itself: ' + x.title, x.text + '.']);
   // 4.37.2: signed in to the social sites? Only whether the site's sign-in cookie is there is
   // looked at, never what is in it, and nothing is saved or sent anywhere.
-  L.push(...await signInLights());
+  lap('schedules');
+  L.push(...(await Q.sign) || []); lap('signed in to the social sites');
   // Backup
   if (docs === 'granted') { const at = st.ppBackupAt ? Date.parse(st.ppBackupAt) : 0; L.push([at ? 'ok' : 'grey', 'Backup in Documents › PageProof', at ? 'Settings saved ' + agoText(at) + '.' : 'Nothing has been saved there yet.']); }
   else if (docs === 'prompt') L.push(['warn', 'Backup in Documents › PageProof', 'Needs one click before PageProof can save there.', '<button class="btn primary sm" data-act="docsallow">Allow</button>']);
@@ -102,7 +111,7 @@ async function healthLights() {
   L.push([moved ? 'ok' : 'warn', 'Preview pictures', moved ? 'Kept in their own small store.' : 'Still being tidied after the update. This finishes by itself.']);
   // How PageProof is doing (the stats page's "Something looks off")
   try {
-    const al = typeof PP_REPORT !== 'undefined' ? (await PP_REPORT.model('7', { light: true })).alerts : [];
+    const al = typeof PP_REPORT !== 'undefined' ? ((await Q.stats) || { alerts: [] }).alerts : []; lap('stats');
     L.push([al.some(a => a[0] === 'bad') ? 'bad' : al.length ? 'warn' : 'ok', 'Stats', al.length ? al.map(a => a[1]).join('. ') + '.' : 'Nothing looks off compared with this computer\'s usual numbers.', '<a class="btn sm" href="#stats">See the stats</a>']);
   } catch (e) { /* stats are only a help */ }
   // Version
@@ -263,9 +272,9 @@ async function signedIn(sites, name) {
   } catch (e) { return null; }
 }
 async function signInLights() {
-  const out = [];
-  for (const [title, sites, cookie, needed, why, href] of SIGNIN) {
-    const on = await signedIn(sites, cookie);
+  const out = [], ons = await Promise.all(SIGNIN.map(([, sites, cookie]) => signedIn(sites, cookie)));
+  for (const [i, [title, , , needed, why, href]] of SIGNIN.entries()) {
+    const on = ons[i];
     const btn = `<a class="btn sm" href="${href}" target="_blank" rel="noreferrer">${on ? 'Open' : 'Sign in'}</a>`;
     if (on === null) out.push(['grey', 'Signed in: ' + title, 'This browser would not let PageProof check. ' + why]);
     else if (on) out.push(['ok', 'Signed in: ' + title, 'Yes, in this browser.']);

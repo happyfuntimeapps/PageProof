@@ -75,7 +75,9 @@ const owHow = () => `<section class="card chow" id="ownerHow" aria-label="How ow
   <p class="kfoot">Only facts PageProof actually found are used. Check them before you rely on them.</p></section>`;
 
 V.owners = async () => {
-  await loadFC(); await ppHowLoad();
+  // Opening the page: the last list at once, the fresh one right behind it (as All copies does).
+  if ((state.draw || {}).keep || (state.draw || {}).auto) await loadFC(); else await loadFCSoft(() => { if (state.shown === 'owners') renderAuto(); });
+  await ppHowLoad();
   const live = FCD.copies.filter(c => c.status !== 'removed' && visible(c));
   const cnt = (o, s) => o.copies.filter(c => c.status === s).length;
   // Speed check round 3: the copies are grouped by site once, not searched again for every owner.

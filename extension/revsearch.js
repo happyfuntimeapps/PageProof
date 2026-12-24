@@ -7,6 +7,7 @@
 // page (app.html#keep); hidden and approved sites on app.html#hidden.
 // The searches run in normal tabs of your own browser. rsearch.js (on the Google, Yandex
 // and Bing pages) hands each picture over and reads the links back.
+PP_STEP('the search page starting');
 const api = globalThis.browser || globalThis.chrome;
 const $ = id => document.getElementById(id);
 // Timers come from a small worker (timer-worker.js): a hidden page's own timers are slowed to
@@ -2994,8 +2995,10 @@ let pastTimer = null;
 $('filePick').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; addToDraft(f); });
 
 FC.freezeWatch(() => 'a search tab', true);
+PP_STEP('the search page waiting for its lists');
 (async () => {
   await RS_LISTS.load();
+  PP_STEP('the search page: lists read');
   await kpauseLoad();
   // Paused or resumed on another page (Keep searching, the pop-up): this page follows at once.
   api.storage.onChanged.addListener((ch, area) => {

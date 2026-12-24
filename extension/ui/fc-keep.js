@@ -221,7 +221,9 @@ V.keep = async () => {
   if (routeArg('clients') || routeArg('tab') === 'clients') { location.hash = 'clients'; return ''; }
   // The address says which tab is open, so a reload (or an update) opens the same one.
   const TAB = state.keepTab = KEEP_TABS.includes(routeArg('tab')) ? routeArg('tab') : 'now';
-  const [k, cov, hw, store] = [await FC.keep(), await FC.coverageSoft(keepFresh), await ppHardware(), await api.storage.local.get(['fcStatus', 'fcToday', 'fcRest', 'fcPause', 'fcPauseUntil', 'fcPauseAway', 'fcYears', 'fcLibFull', 'fcShoots', 'fcFifty', 'fcLadder', 'fcRecent', 'fcDays', 'rsSettings', 'fcReopened', 'fcRestWhy', 'fcRestAt', 'fcCrop', 'fcTheir'])];
+  // Asked side by side, and opening the page shows the last progress numbers while new ones are counted (2026-12-24).
+  const [k, cov, hw, store] = await Promise.all([FC.keep(), FC.coverageSoft(keepFresh, !(state.draw || {}).keep).then(v => v || FC.coverage()), ppHardware(), api.storage.local.get(['fcStatus', 'fcToday', 'fcRest', 'fcPause', 'fcPauseUntil', 'fcPauseAway', 'fcYears', 'fcLibFull', 'fcShoots', 'fcFifty', 'fcLadder', 'fcRecent', 'fcDays', 'rsSettings', 'fcReopened', 'fcRestWhy', 'fcRestAt', 'fcCrop', 'fcTheir'])]);
+  PP_LAPS.lap('the settings and progress numbers');
   const st = store.fcStatus, lad = store.fcLadder || null;
   const lib = TAB === 'settings' ? (await FC.meta.get('libLooks').catch(() => null)) || {} : {};
   const alive = !!(st && Date.now() - st.beat < 90000);
