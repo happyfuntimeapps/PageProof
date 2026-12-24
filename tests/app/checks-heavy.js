@@ -177,6 +177,52 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await hid.close(); await page.bringToFront();
   ok(waits === 0 && shown && alone, 'a tab opened again after an update waits its turn, starts at once when you look, and starts by itself (' + JSON.stringify({ waits, shown, alone }) + ')');
 
+  // 5g. The long lists made with pauses are the same as in one go (2026-12-24, freezes on a big library).
+  const lists = await page.evaluate(async () => {
+    const links = Array.from({ length: 3000 }, (_, i) => (i % 5 ? 'https://www.site' + i % 700 + '.com/p/' + i : 'https://www.instagram.com/user' + i % 90 + '/p/abc' + i + '/'));
+    const was = RS_STOLEN.items, txt = m => JSON.stringify(m instanceof Map ? [...m] : [...m]);
+    const text = RS_STOLEN.text(links) + '# note\nnot a link\nsite1.com/a, https://site2.com/b\n', hid = '# note\nwww.a.com\nb.com/x\nA.com\n';
+    const parse = JSON.stringify(await RS_STOLEN.parseSlow(text)) === JSON.stringify(RS_STOLEN.parse(text)) && JSON.stringify(await RS_LISTS.parseSlow(hid)) === JSON.stringify(RS_LISTS.parse(hid));
+    RS_STOLEN.items = links; RS_STOLEN._ix = null; const a = RS_STOLEN.index(); RS_STOLEN._ix = null; const b = await RS_STOLEN.indexReady();
+    const index = a !== b && ['pages', 'sites', 'accts'].every(k => txt(a[k]) === txt(b[k]));
+    RS_STOLEN._ix = null; const p = RS_STOLEN.indexReady(); RS_STOLEN.items = links.slice(0, 10); const late = (await p).pages.size;
+    RS_STOLEN.items = was; RS_STOLEN._ix = null;
+    const c = (await FC.DB.all('clients'))[0].name, ids = l => l.map(x => x.id).sort().join();
+    const x = await FC.DB.photosOf(c, 50), y = await FC.DB.by('photos', 'client', c);
+    return { parse, index, late, n: x.length, photos: ids(x) === ids(y) };
+  });
+  ok(lists.parse && lists.index && lists.late === 10 && lists.n > 50 && lists.photos, 'long lists read with pauses are the same as in one go (' + JSON.stringify(lists) + ')');
+
+  // 5h. Opening a copy never reads all of that client's photos, still shows the doubles, and is timed.
+  await page.evaluate(() => { location.hash = '#found'; }); await page.waitForSelector('.crow'); await page.waitForTimeout(800);
+  const pop = await page.evaluate(async () => {
+    globalThis.PP_HEAVY_FROM = 0;
+    const on = new Set([...document.querySelectorAll('.crow')].map(r => r.dataset.v)), c = FCD.copies.find(x => on.has(x.id) && x.photo), p = await FC.DB.get('photos', c.photo);
+    const [q] = (await FC.DB.photosOf(p.client)).filter(x => x.id !== p.id && !x.doubleOf);
+    p.doubleOf = null; q.doubleOf = p.id; await FC.DB.putMany('photos', [p, q]); FC.doublesDrop();
+    let whole = 0; const of = FC.DB.photosOf, by = FC.DB.by;
+    FC.DB.photosOf = (...a) => { whole++; return of(...a); }; FC.DB.by = (s, ...a) => { if (s === 'photos') whole++; return by(s, ...a); };
+    FCD_STALE = true;   // Keep searching just saved something: the window opens from the list on screen all the same
+    ACTS.openrow(c.id); await RENDER_P;
+    const open = !!document.querySelector('#drawer');
+    for (let i = 0; i < 60 && !/versions of this photo/.test((document.querySelector('#drawer') || {}).innerHTML || ''); i++) await new Promise(r => setTimeout(r, 100));
+    const doubles = /You have 2 versions of this photo/.test((document.querySelector('#drawer') || {}).innerHTML || '');
+    FC.DB.photosOf = of; FC.DB.by = by;
+    const same = (await FC.doublesQuick(q)).map(x => x.id).sort().join() === (await FC.doublesOf(q)).map(x => x.id).sort().join();
+    for (let i = 0; i < 60 && !((await chrome.storage.local.get('fcPerf')).fcPerf || {}).openCopy; i++) await new Promise(r => setTimeout(r, 100));
+    return { open, doubles, whole, same, line: /Open a copy \(the compare window\): last/.test(await supportDetails()) };
+  });
+  ok(pop.open && pop.doubles && pop.whole === 0 && pop.same && pop.line, 'a copy opens without reading all the photos of its client, shows its doubles and is timed (' + JSON.stringify(pop) + ')');
+
+  // 5i. A freeze is written down with the step behind it, and the support details name it.
+  const froze = await page.evaluate(async () => {
+    await new Promise(r => setTimeout(r, 300));
+    PP_STEP('a test step'); const t = performance.now(); while (performance.now() - t < 400) { /* busy on purpose */ } PP_STEP('after');
+    let l = ''; for (let i = 0; i < 60 && !l; i++) { await new Promise(r => setTimeout(r, 100)); l = (await supportDetails()).split('\n').find(x => /a test step \d+ ms/.test(x)) || ''; }
+    return l;
+  });
+  ok(/a test step [3-9]\d\d ms/.test(froze), 'the support details name the step that froze PageProof (' + froze.trim() + ')');
+
   // 6. Pictures shrunk beside the page come out the same.
   const pic = await page.evaluate(async () => {
     const c = new OffscreenCanvas(1500, 900), x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 1500, 900); g.addColorStop(0, '#123'); g.addColorStop(0.5, '#fa3'); g.addColorStop(1, '#28f'); x.fillStyle = g; x.fillRect(0, 0, 1500, 900); x.fillStyle = '#fff'; x.fillRect(200, 100, 300, 500);

@@ -113,7 +113,7 @@ async function healthLights() {
 // Numbers and settings only. Never a photo's name, a client's name, a site or a folder path.
 async function supportDetails() {
   const t = async f => { const t0 = performance.now(); const r = await f(); return [Math.round(performance.now() - t0), r]; };
-  const st = await api.storage.local.get(['fcPerf', 'fcToday', 'fcStatus', 'rsHidden', 'rsAllowed', 'fcEngineDiag', 'ppRestLog', 'ppNet']);
+  const st = await api.storage.local.get(['fcPerf', 'fcToday', 'fcStatus', 'rsHidden', 'rsAllowed', 'fcEngineDiag', 'ppRestLog', 'ppNet', 'ppFreezes']);
   const hw = await ppHardware(), k = await FC.keep();
   const [msPhotos, nPhotos] = await t(() => FC.DB.count('photos'));
   const [msCopies, copies] = await t(() => FC.allCopies());
@@ -126,7 +126,7 @@ async function supportDetails() {
   const eng = await FC.engines();
   const lights = await healthLights();
   const perf = st.fcPerf || {};
-  const NAME = { openPhoto: 'Open one photo from Drive (n = its size in KB)', searchLine: 'Work out which photo is next (n = photos)', readCopies: 'Read all copies found (n = copies)', readEveryFolder: 'Read every folder (n = photos)', readNewFolders: 'Read this and last quarter\'s folders (n = photos)', driveAnswer: 'Google Drive answers', openAllCopies: 'Open All copies', openPage: 'Open any other page', answerShown: 'Press an answer until it shows', pageFroze: 'PageProof page frozen (only 0.2 seconds or more)', sortShoots: 'Sort big shoots (n = photos)' };
+  const NAME = { openPhoto: 'Open one photo from Drive (n = its size in KB)', searchLine: 'Work out which photo is next (n = photos)', readCopies: 'Read all copies found (n = copies)', readEveryFolder: 'Read every folder (n = photos)', readNewFolders: 'Read this and last quarter\'s folders (n = photos)', driveAnswer: 'Google Drive answers', openAllCopies: 'Open All copies', openPage: 'Open any other page', answerShown: 'Press an answer until it shows', openCopy: 'Open a copy (the compare window)', tabFroze: 'Keep searching or search tab held PageProof up (0.2 seconds or more)', pageFroze: 'PageProof page frozen (only 0.2 seconds or more)', sortShoots: 'Sort big shoots (n = photos)' };
   const lines = [
     'PageProof details for support', 'Made ' + new Date().toString(), '',
     'Version: ' + VERSION,
@@ -149,6 +149,8 @@ async function supportDetails() {
     '  Ask Google Drive if it is there: ' + msText(msDrive) + ' (' + drive + ')', '',
     'How long things took earlier (last time, slowest time, how often)',
     ...(Object.keys(perf).length ? Object.entries(perf).map(([n, v]) => '  ' + (NAME[n] || n) + ': last ' + msText(v.ms) + ', slowest ' + msText(v.max) + ', ' + v.runs + ' times' + (v.ver === VERSION ? ' (on this version: ' + v.vRuns + ', slowest ' + msText(v.vMax) + ')' : ' (none on this version yet)') + (v.n != null ? ', n = ' + Number(v.n).toLocaleString() : '') + ', ' + agoText(v.at)) : ['  Nothing measured yet.']), '',
+    'What froze PageProof (last few, newest first)',
+    ...((st.ppFreezes || []).length ? st.ppFreezes.slice(0, 10).map(f => '  ' + msText(f.ms) + ' · ' + f.where + ' · ' + (f.steps || []).map(([n, ms]) => n + ' ' + ms + ' ms').join(', ') + ' · ' + f.open + ' s after that tab opened · version ' + f.v + ' · ' + agoText(f.at)) : ['  Nothing yet.']), '',
     'Keep searching: ' + (k.on ? 'on' : 'off') + ', pace ' + k.pace + ', hours ' + (k.hours === 'all' ? 'all day' : (k.from ?? 8) + ' to ' + (k.to ?? 18) + (k.weekdays !== false ? ' weekdays' : '')) + ', ' + k.perDay + ' a day' + (k.fiftyAuto ? ' starting by itself at ' + k.fiftyTime : ''),
     'Today: ' + (st.fcToday && st.fcToday.day === new Date().toDateString() ? st.fcToday.searched + ' photos searched, ' + st.fcToday.found + ' new copies' : 'nothing searched yet'),
     'Search sites: ' + RS_JOB.ENGINES.map(e => e + ' ' + JSON.stringify({ lastGood: eng[e] && eng[e].ok ? agoText(eng[e].ok) : 'never', emptyInARow: (eng[e] || {}).zeros || 0, noAnswerInARow: (eng[e] || {}).fails || 0, resting: !!(eng[e] && eng[e].until > Date.now()), tries: (eng[e] || {}).tries || 0, lastFail: (eng[e] || {}).lastWhy || '', lastFailAgo: (eng[e] || {}).lastWhyAt ? agoText(eng[e].lastWhyAt) : '' })).join('; '), '',

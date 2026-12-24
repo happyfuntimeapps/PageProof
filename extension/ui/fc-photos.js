@@ -477,7 +477,7 @@ let PH = null;
 // it at once and the fresh one follows; reading a big client's photos again held up every opening.
 api.storage.onChanged.addListener(ch => { if (PH && (ch.fcChanged || ch.fcQueueDirty)) PH.old = true; });
 async function phRead(client) {
-  const t0 = Date.now(), list = (await FC.DB.by('photos', 'client', client)).filter(p => !p.gone);
+  const t0 = Date.now(), list = (await FC.DB.photosOf(client)).filter(p => !p.gone);
   return { client, list, at: Date.now(), ms: Date.now() - t0 };
 }
 // The fresh list, a while after the last read: at most a tenth of the time goes to reading.
@@ -582,7 +582,7 @@ Object.assign(ACTS, {
     render(true);
   },
   phstopshow: () => { state.phStop = !state.phStop; state.phMore = 50; render(true); },
-  phnotdouble: async v => { const p = await FC.DB.get('photos', v); p.notDouble = true; p.doubleOf = null; await FC.DB.put('photos', p); await FC.findDoubles(); PH = null; FC.queueDirty(); FC.backupSoon(true); toast('Kept as a separate photo. It gets its own searches.'); render(true); },
+  phnotdouble: async v => { const p = await FC.DB.get('photos', v); p.notDouble = true; p.doubleOf = null; await FC.DB.put('photos', p); await FC.findDoubles(); FC.doublesDrop(); PH = null; FC.queueDirty(); FC.backupSoon(true); toast('Kept as a separate photo. It gets its own searches.'); render(true); },
   phsearch: async () => {
     const ids = state.phPicked.slice(0, 50);
     toast('Getting ' + plural(ids.length, 'photo') + ' ready…');

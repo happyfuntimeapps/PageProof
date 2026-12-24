@@ -24,8 +24,9 @@ const FC_RULES = (() => {
     const clients = new Map((await FC.DB.all('clients')).map(c => [c.name, c]));
     const a = await asked();
     const open = k => !(a[k] === true || (typeof a[k] === 'number' && a[k] > now));
-    const sites = new Map();
+    const sites = new Map(), breathe = FC.breather(12, 'looking for sites to approve');
     for (const c of all) {
+      await breathe();
       const base = FC.baseOf(c.site);
       let e = sites.get(base);
       if (!e) sites.set(base, e = { base, lic: {}, fresh: [], social: false });
@@ -35,6 +36,7 @@ const FC_RULES = (() => {
     }
     const out = [];
     for (const e of sites.values()) {
+      await breathe();
       if (e.social) continue;                 // a whole social site can't be approved
       for (const [cl, n] of Object.entries(e.lic)) {
         const c = clients.get(cl);

@@ -118,7 +118,7 @@ async function readFC() {
   (await FC.DB.getMany('photos', idList)).forEach((p, i) => { if (p) photos.set(idList[i], p); });
   const facts = new Map(sites.filter(f => !f.partial).map(f => [f.site, f]));   // partial = only the country was read (4.56.1)
   const ccOf = new Map(sites.filter(f => f.cc).map(f => [f.site, f]));
-  const regs = (await FC.meta.get('regs')) || {}, breathe = FC.breather();
+  const regs = (await FC.meta.get('regs')) || {}, breathe = FC.breather(12, 'reading the copies list');
   for (const c of copies) {
     await breathe();
     if (PEND.has(c.id)) c.status = PEND.get(c.id);   // answered a moment ago, still being saved
@@ -163,8 +163,9 @@ async function readFC() {
   // 4.23: your list of links stolen before. The exact page gets a "Stolen before" tag, and other
   // pages on the same website (or by the same social account) count as a repeat offender.
   try { await RS_STOLEN.load(); } catch (e) { /* folder not reachable: the browser's copy */ }
-  const K = RS_STOLEN.index();
+  const K = await RS_STOLEN.indexReady();
   for (const c of copies) {
+    await breathe();
     c.known = K.pages.size > 0 && [c.url, c.orig, ...(c.alts || [])].filter(Boolean).some(u => K.pages.has(FC.pageKey(u)));
     const n = (isSoc(c) ? (c.acct ? K.accts.get(c.acct.key) || 0 : 0) : K.sites.get(c.site) || 0) - (c.known ? 1 : 0);
     c.knownN = Math.max(n, 0);
@@ -1403,10 +1404,14 @@ V.found = async () => {
   const everyTab = FCD.copies;
   // 4.9: two tabs, Websites and Social media. Each keeps its own filters.
   const tabN = t => everyTab.filter(c => (t === 'social') === isSoc(c) && c.status === 'new' && visible(c) && !ruleHidden(c) && !tagOut(c)).length;
+  // The list is built in turns, so a click in any PageProof tab gets in between (2026-12-24). A newer
+  // redraw that started meanwhile takes over: this one stops, and nothing of it is used.
+  const turn = FC.breather(25, 'building the copies list'), stop = async () => { await turn(); return me !== RENDER_N; };
   htStash();   // the menu, the pop-up and Home count the same New copies as this list
   const nWeb = tabN('web'), nSoc = tabN('social');
   if (state.fTab === 'social' && !everyTab.some(isSoc)) switchTab('web');
   const everything = everyTab.filter(inTab);
+  if (await stop()) return '';
   const asideIn = c => !siteHidden(c) && !countryOut(c) && typeof ppAsideOf === 'function' && !!ppAsideOf(c);
   const all = state.fFilter === 'Set aside' ? everything.filter(c => visible(c) || asideIn(c)) : everything.filter(visible);
   const social = state.fTab === 'social';
@@ -1419,6 +1424,7 @@ V.found = async () => {
   // come before the Maybes (a 62% Maybe used to sit above a sure 91% copy).
   const mb = c => ['act', 'norm'].includes(state.fSort) && c.match === 'maybe' ? 1 : 0;
   // Ben 2026-12-23: the usual order under a client is his own (ui/fc-boxes.js); any other sort picked in View wins.
+  if (await stop()) return '';
   let rows = all.filter(c => passMain(c) && passStatus(c) && rmPass(c));
   rows.sort(state.fSort === 'norm' && state.fView === 'client' ? bxUsualOrder(rows, low) : (a, b) => low(a) - low(b) || mb(a) - mb(b) || srt(a, b));
   rows = holdRows(rows, draw);
@@ -1495,6 +1501,7 @@ V.found = async () => {
   const pile = pileOn();   // the Maybe pile shows pictures instead of the rows (ui/fc-pile.js)
   for (const [k, head, xs, fold, weakN, under] of pile ? [] : groups) {
     if (shown >= state.more) break;
+    if (await stop()) return '';
     const html = typeof head === 'function' ? head(xs, weakN || 0) : head;
     let open = true;
     if (twoSects && k !== 'weak') {
@@ -1535,6 +1542,7 @@ V.found = async () => {
       const held = new Map(holdOrder([...clusters], e => k + '|' + e[0], 'c'));
       for (const [b, cs] of state.fSort === 'norm' && state.fView === 'client' ? held : sisterOrder(held, k)) {
         if (shown >= state.more) break;
+        if (await stop()) return '';
         // Ben (2026-12-01, "Don't auto collapse normal matches"): every box starts open; a click on
         // the name folds it ("m:" in state.exp = folded).
         const mk = 'm:' + k + '|' + b, wide = !state.exp.includes(mk) || cs.some(x => x.id === state.open);
@@ -1751,16 +1759,24 @@ V.found.guard = async () => ((await FC.drive()).done ? null : 'connect');
 function drawPanel() { return panelFast() || render(true); }
 // The list itself catches up a moment later (tab numbers, headings), once, even after several
 // quick answers in a row, so each click only waits for the panel.
-let LIST_SOON = 0;
+let LIST_SOON = 0, DBL_SOON = 0;
 function listSoon() {
   clearTimeout(LIST_SOON);
   LIST_SOON = setTimeout(() => { if (state.shown === 'found') render(true); }, 350);
 }
-function panelFast() {
+// Opening a copy never waits for a fresh list (2026-12-24): the window comes from the list on screen, and
+// the list catches up behind it. The time from the press goes in the support details.
+function openPanel() {
+  const ev = globalThis.event, t0 = ev && ev.isTrusted && ev.timeStamp ? ev.timeStamp : performance.now(), id = state.open;
+  const p = Promise.resolve(panelFast(true) || render(true));
+  p.then(() => { if (state.open === id && document.getElementById('drawer') && document.visibilityState === 'visible') requestAnimationFrame(() => setTimeout(() => FC.perf('openCopy', performance.now() - t0), 0)); }, () => {});
+  return p;
+}
+function panelFast(opening) {
   const row = id => id ? view.querySelector(`.crow[data-v="${CSS.escape(id)}"]`) : null;
   // (a copy you just answered has already left the list: its panel can still be drawn on its own)
-  if (state.shown !== 'found' || route() !== 'found' || !FCD || ((FCD_STALE || FCD_P) && !ppOwnWait()) || FCD_AT !== FCD_GEN || !V.found.morph || (state.open && !row(state.open) && !USER_DONE.has(state.open))) return null;
-  if (FCD_P) listSoon();   // a fresh read is on its way: its redraw may be the one this replaces, so the list still follows
+  if (state.shown !== 'found' || route() !== 'found' || !FCD || (!opening && (((FCD_STALE || FCD_P) && !ppOwnWait()) || FCD_AT !== FCD_GEN)) || !V.found.morph || (state.open && !row(state.open) && !USER_DONE.has(state.open))) return null;
+  if (FCD_P || (opening && (FCD_STALE || FCD_AT !== FCD_GEN))) listSoon();   // a fresh read is on its way: its redraw may be the one this replaces, so the list still follows
   const me = ++RENDER_N, id = state.open;
   const p = (async () => {
     const html = await drawer(LIST);
@@ -1796,7 +1812,7 @@ function panelFast() {
 }
 // Redraws only swap what changed (app.js ppMorph): the list, its groups and the panel are compared piece by piece.
 V.found.morph = 'section.found-card, .toolbar.tidy, .fltw, .fwin, .fwc, .cbody, .pgrp, .clist, .sbox, .srows, .mgrid, .mgg, #drawer, .cpwin, #dscroll, .cp-fold';
-V.found.after = () => { bxAfter(); if (typeof FC_PREV !== 'undefined') FC_PREV.start(); loadOurs(); bindHover(); ppPagePic(); ppKeptLine(); socQueue(); infoQueue(); if (typeof rpQueue === 'function') rpQueue(); };
+V.found.after = () => { clearTimeout(DBL_SOON); DBL_SOON = setTimeout(() => FC.doublesWarm().catch(() => {}), 1500); bxAfter(); if (typeof FC_PREV !== 'undefined') FC_PREV.start(); loadOurs(); bindHover(); ppPagePic(); ppKeptLine(); socQueue(); infoQueue(); if (typeof rpQueue === 'function') rpQueue(); };
 
 // Hovering a copy's thumbnail shows it next to your client's photo.
 // Only one card ever exists. It goes away when the mouse leaves the pictures, and also when the
@@ -2186,14 +2202,14 @@ async function ourBlob(p) {
 }
 
 Object.assign(ACTS, {
-  openrow: v => { state.open = v; drawPanel(); },
+  openrow: v => { state.open = v; openPanel(); },
   dview: async v => { state.dView = v; api.storage.local.set({ fcDView: v }).catch(() => {}); await drawPanel(); },
   dmore: (v, el) => ACTS.rowmenu(v, el, true),
   ftoday: () => { state.fWhen = state.fWhen === 'today' ? 'any' : 'today'; state.fFilter = 'New'; state.more = 250; render(true); },
   fdense: async v => { state.fDense = v === '1'; state.fLarge = v === '2'; api.storage.local.set({ fcDense: state.fDense, fcLarge: state.fLarge }).catch(() => {}); await render(true); },
   fcol: async (v, el) => { state.fCols[v] = !!el.checked; api.storage.local.set({ fcCols: state.fCols }).catch(() => {}); await render(true); const d = document.querySelector('[data-dd="view"]'); if (d) d.open = true; },
   dslide: (v, el) => { const n = Number(el.value); state.slide = Number.isFinite(n) ? n : 50; },
-  dstep: v => { const n = LIST[LIST.indexOf(state.open) + Number(v)]; if (n) { state.open = n; drawPanel(); } },
+  dstep: v => { const n = LIST[LIST.indexOf(state.open) + Number(v)]; if (n) { state.open = n; openPanel(); } },
   dverdict: v => drawerVerdict(v),
   undo: () => undoLast(),
   pickall: (v, el) => { const ids = LIST.slice(); state.picked = el && el.checked ? [...new Set([...state.picked, ...ids])] : state.picked.filter(id => !ids.includes(id)); render(true); },

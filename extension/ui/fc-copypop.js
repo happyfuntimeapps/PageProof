@@ -42,7 +42,8 @@ async function drawer(list) {
   if (state.dTabFor !== c.id) { state.dTabFor = c.id; state.dTab = ''; state.regAdd = ''; state.acctEdit = ''; }
   const soc = isSoc(c);
   const p = FCD.photos.get(c.photo);
-  const [reg, path, doubles] = [p ? await FC.regFor(p) : null, p ? await FC.pathOf(p) : '', p ? await FC.doublesOf(p) : []];
+  const [reg, path, doubles] = [p ? await FC.regFor(p) : null, p ? await FC.pathOf(p) : '', p ? await FC.doublesQuick(p, () => { if (state.open === c.id && state.shown === 'found') drawPanel(); }) || [] : []];
+  PP_STEP('building the copy window');
   const o = FCD.ownerOf.get(c.site);
   const f = FCD.facts.get(c.site);
   const clients = [...FCD.clients.keys()].sort();
