@@ -70,8 +70,8 @@ async function skDoor(n) {
   const connect = '<button class="btn kbtn primary" data-act="skdoor">Connect the short drive letter</button>', get = '<button class="btn kbtn" data-act="skdoorget">1. Get the file</button>';
   if (st === 'prompt') return box(KC.amber, 'The short drive letter needs one click', 'Your browser asks again after a restart. Press Allow, then choose "Allow on every visit".', '<button class="btn kbtn primary" data-act="skdoorok">Allow</button>');
   if (st === 'missing') return box(KC.amber, 'The short drive letter isn\'t there right now', 'Double-click PageProof-short-drive.cmd again, or restart the computer. Photos with a long address wait until then.', get.replace('1. ', ''));
-  if (st === 'granted') return box(KC.blue, 'Still too long, even with the short drive letter', 'These need a shorter folder name in Google Drive, or Drive was busy. PageProof tries them again every work day.', '<button class="klink" data-act="skdoorno">Stop using the short letter</button>');
-  return box(KC.blue, 'Read these without renaming any folder', 'A short drive letter (like S:) makes the address shorter. Nothing in Google Drive changes. <b>1.</b> Get the file and double-click it. <b>2.</b> Press Connect and pick the new S: drive.', get + connect.replace('Connect the', '2. Connect the'));
+  if (st === 'granted') return box(KC.blue, 'Still too long, even with the short drive letter', 'A second letter, for just the shared drive with your client folders, makes the address shorter still. <b>1.</b> Get the file, double-click it and type the number of that shared drive. <b>2.</b> Press Connect and pick the new letter it names.', get + connect.replace('Connect the short', '2. Connect the new') + '<button class="klink" data-act="skdoorno">Stop using short letters</button>');
+  return box(KC.blue, 'Read these without renaming any folder', 'A short drive letter (like S:) makes the address shorter. Nothing in Google Drive changes. <b>1.</b> Get the file, double-click it and type the number of the shared drive with your client folders. <b>2.</b> Press Connect and pick the new letter it names, like S:.', get + connect.replace('Connect the', '2. Connect the'));
 }
 V.skipped = async () => {
   const all = (await FC.skippedShown()).filter(x => SK_KIND[x[3]]);
@@ -177,7 +177,7 @@ Object.assign(ACTS, {
     render(true);
   },
   skdoorok: async () => { const ok = await FC.doorAllow().catch(() => false); toast(ok ? 'Allowed.' : 'Not allowed. Photos with a long address wait.'); render(true); },
-  skdoorno: async () => { await FC.dropDoor(); toast('The short letter is not used any more.'); render(true); },
+  skdoorno: async () => { await FC.dropDoor(); toast('Short letters are not used any more.'); render(true); },
   cskip: v => { state.skArg = ''; location.hash = 'skipped?client=' + encodeURIComponent(v); },
   skfilter: v => { state.skF = state.skF === v ? '' : v; state.skMore = 100; render(true); },
   skclient: () => { state.skClient = ''; render(true); },

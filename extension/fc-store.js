@@ -924,44 +924,63 @@ const FC = (() => {
   // 2026-12-24 (Ben: "It is definitely in Drive"): the browser can't open an address over about 260
   // letters. A short drive letter (S: = H:\Shared drives, made by PageProof-short-drive.cmd) is a
   // second, shorter way in. It is only used when the normal way says "not found", so without the
-  // letter everything works as before. Kept as { h, pre }: pre = the folder it stands for ('' = the top).
-  async function door() { try { const d = await RS_DB.get('handles', 'fcDoor'); return d && d.h ? d : null; } catch (e) { return null; } }
-  // 'none', 'prompt' (one click on Allow), 'missing' (the letter isn't there now) or 'granted'.
+  // letter everything works as before. Each letter is kept as { h, pre }: pre = the folder it stands
+  // for ('' = the top). There can be more than one: S: for all shared drives, R: for one of them, which
+  // saves its name too. The one that starts deepest gives the shortest address, so it goes first.
+  async function doors() {
+    try { const d = await RS_DB.get('handles', 'fcDoor'); return ((d && d.list) || (d && d.h ? [d] : [])).filter(x => x && x.h).sort((a, b) => b.pre.length - a.pre.length); } catch (e) { return []; }
+  }
+  const doorOK = async d => (await RS_LATE(d.h.queryPermission({ mode: 'read' }).catch(() => ''), 4000, '')) === 'granted';
+  // 'none', 'prompt' (one click on Allow), 'missing' (a letter isn't there now) or 'granted'.
   async function doorState() {
-    const d = await door(); if (!d) return 'none';
-    if ((await RS_LATE(d.h.queryPermission({ mode: 'read' }).catch(() => ''), 4000, '')) !== 'granted') return 'prompt';
-    return (await RS_LATE(d.h.keys().next().then(() => true, () => false), 10000, false)) ? 'granted' : 'missing';
+    const all = await doors(); if (!all.length) return 'none';
+    for (const d of all) if (!(await doorOK(d))) return 'prompt';
+    for (const d of all) if (!(await RS_LATE(d.h.keys().next().then(() => true, () => false), 10000, false))) return 'missing';
+    return 'granted';
   }
-  async function doorDir(parts) {
-    const d = await door(); if (!d) return null;
-    const pre = d.pre ? d.pre.split('/') : [];
-    if (pre.some((x, i) => parts[i] !== x) || (await d.h.queryPermission({ mode: 'read' })) !== 'granted') return null;
-    let dir = d.h;
-    for (const x of parts.slice(pre.length)) dir = await dir.getDirectoryHandle(x);
-    return dir;
+  // Runs read(folder) through each letter that leads to this folder, until one works. Null when none does.
+  async function viaDoor(parts, read) {
+    for (const d of await doors()) {
+      const pre = d.pre ? d.pre.split('/') : [];
+      if (pre.some((x, i) => parts[i] !== x) || !(await doorOK(d))) continue;
+      try { let dir = d.h; for (const x of parts.slice(pre.length)) dir = await dir.getDirectoryHandle(x); return await read(dir); } catch (e) { /* the next letter */ }
+    }
+    return null;
   }
+  // A folder that can be listed (its first name is asked for, because a too long folder opens but doesn't list).
+  const doorDir = parts => viaDoor(parts, async dir => { await dir.keys().next(); return dir; });
   // The photo through the short letter, or null.
   async function doorFile(rel) {
-    try { const parts = String(rel).split('/'), name = parts.pop(), dir = await doorDir(parts); return dir ? await (await dir.getFileHandle(name)).getFile() : null; } catch (e) { return null; }
+    const parts = String(rel).split('/'), name = parts.pop();
+    return viaDoor(parts, async dir => (await dir.getFileHandle(name)).getFile());
   }
   // For the support details: when it was connected, how many skipped photos went back, how often a photo was read through it.
   let DOOR_LINE = Promise.resolve();
   function doorNote(fn) { return DOOR_LINE = DOOR_LINE.then(async () => { const d = (await meta.get('doorUse')) || { at: 0, back: 0, reads: 0, last: 0 }; fn(d); await meta.set('doorUse', d); }).catch(() => {}); }
   async function doorUse() { await DOOR_LINE; return (await meta.get('doorUse')) || null; }
-  async function doorAllow() { const d = await door(); return !!d && (await d.h.requestPermission({ mode: 'read' })) === 'granted'; }
+  const tooLong = async () => (await skipped()).filter(x => x[3] === 'blocked').map(x => x[0]);
+  // Allowed after a restart: photos skipped while the letter could not be used go back to the line.
+  async function doorAllow() {
+    let ok = true, back = false; const all = await doors();
+    for (const d of all) { if (await doorOK(d)) continue; if ((await d.h.requestPermission({ mode: 'read' })) === 'granted') back = true; else ok = false; }
+    if (back) await retrySkipped(await tooLong());
+    return ok && !!all.length;
+  }
   // Pick the short drive. It must hold the same folders as the photos folder (or as one folder in it).
   async function pickDoor() {
     const h = await window.showDirectoryPicker({ id: 'pageproof-door', mode: 'read' });
     const root = await rootHandle();
     if (root && await RS_LATE(root.isSameEntry(h).catch(() => false), 4000, false)) return { error: 'same' };
     let pre = (await keepsPicks(h)) ? '' : null;
-    if (pre === null) {
-      const two = new Map();
-      for (const r of (await picked()) || []) { const [a, b] = String(r).split('/'); if (b && !two.has(a)) two.set(a, b); }
-      for (const [a, b] of two) if (await RS_LATE(h.getDirectoryHandle(b).then(() => true, () => false), 8000, false)) { pre = a; break; }
+    // Or one top folder (a shared drive): most of its first folders must be in the picked one too.
+    if (pre === null && root) for (const t of new Set(((await picked()) || []).map(r => String(r).split('/')[0]))) {
+      const names = await RS_LATE((async () => { const out = []; for await (const [n, x] of (await root.getDirectoryHandle(t)).entries()) { if (x.kind === 'directory') out.push(n); if (out.length >= 5) break; } return out; })().catch(() => []), 15000, []);
+      let hit = 0;
+      for (const n of names) if (await RS_LATE(h.getDirectoryHandle(n).then(() => true, () => false), 8000, false)) hit++;
+      if (hit && hit * 2 > names.length) { pre = t; break; }
     }
     if (pre === null) return { error: 'other' };
-    await RS_DB.put('handles', 'fcDoor', { h, pre });
+    await RS_DB.put('handles', 'fcDoor', { list: [...(await doors()).filter(d => d.pre !== pre), { h, pre }] });
     await docsAwayFromPhotos();
     const n = await retrySkipped((await skipped()).filter(x => x[3] === 'blocked' || x[3] === 'gone').map(x => x[0]));
     await doorNote(d => { Object.assign(d, { at: Date.now(), back: n, reads: 0, last: 0 }); });

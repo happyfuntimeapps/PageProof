@@ -107,6 +107,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     window.showDirectoryPicker = async () => S; out.pick = await FC.pickDoor(); out.state = await FC.doorState();
     { const p = await FC.DB.get('photos', id1); out.line = [p.skip || '', p.retry]; const x = await FC.readPhoto(p); out.opened = !x.error; out.use = await FC.doorUse(); }
     await FC.scan({ full: true }); out.folder = !!(await FC.DB.get('photos', id2)); out.unread = (await FC.unreadFolders()).length;
+    // A second letter, for the first folder only (R: = one shared drive): used first, S: stays.
+    { const R = await S.getDirectoryHandle('Client A Media'); window.showDirectoryPicker = async () => R; const got = []; const og = F.getDirectoryHandle;
+      F.getDirectoryHandle = async function (n, o) { got.push(this.name + '>' + n); return og.call(this, n, o); };
+      out.two = [(await FC.pickDoor()).ok, (await RS_DB.get('handles', 'fcDoor')).list.map(x => x.pre).sort().join('|'), (await RS_DOCS.photoHandles()).length >= 3];
+      got.length = 0; out.deep = !(await FC.readPhoto(await FC.DB.get('photos', id1))).error && !got.includes('S>Client A Media'); F.getDirectoryHandle = og; }
     { let x = root; for (const p of DIRS[0].split('/')) x = await x.getDirectoryHandle(p); await x.removeEntry('door Shoot one.jpg'); let y = S; for (const p of DIRS[0].split('/')) y = await y.getDirectoryHandle(p); await y.removeEntry('door Shoot one.jpg'); }
     { const x = await FC.readPhoto(await FC.DB.get('photos', id1)); out.gone = [!!x.error, (await FC.DB.get('photos', id1)).skip]; }
     await FC.dropDoor(); out.end = await FC.doorState(); F.getFileHandle = of; F.entries = oe;
@@ -117,6 +122,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(d.pick.ok && d.pick.n >= 1 && d.state === 'granted' && d.line.join() === ',1' && d.opened, '10. Connected: the photo goes to the front of the line and opens (' + JSON.stringify([d.pick, d.state, d.line, d.opened]) + ')');
   ok(d.use && d.use.back === d.pick.n && d.use.reads >= 1 && d.use.at > 0, '10. The support details can say when it was connected and how often it was used (' + JSON.stringify(d.use) + ')');
   ok(d.folder && !d.unread, '10. A folder with too long an address is read through it too, at the same address (' + [d.folder, d.unread] + ')');
+  ok(d.two.join() === 'true,|Client A Media,true' && d.deep, '10. A second letter for one shared drive is added to the first and used first (' + JSON.stringify([d.two, d.deep]) + ')');
   ok(d.gone.join() === 'true,gone' && d.end === 'none', '10. A photo that is really gone still says so. The letter can be let go (' + [d.gone, d.end] + ')');
 
   // 11. A photo that can't be opened costs almost nothing.
@@ -124,7 +130,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await run.goto(url('runner.html')); await run.waitForTimeout(1500);
   const e = await run.evaluate(async () => {
     S.ticking = true;                                    // only this check runs steps
-    const out = {}, was = await FC.keep(); await FC.setKeep({ ...was, on: true, hours: 'always', weekdays: false, perDay: 50 });
+    const out = {}, was = await FC.keep(); await FC.setKeep({ ...was, on: true, hours: 'all', weekdays: false, perDay: 50 });
     const ids = Array.from({ length: 200 }, (_, i) => ({ id: 'x' + i, name: 'x' + i + '.jpg', client: 'Client A' }));
     const real = [FC.next, FC.readPhoto, RS_JOB.create, RS_JOB.queue, FC.driveState, RCLOCK.after];
     let mode = 'hard', made = 0;
