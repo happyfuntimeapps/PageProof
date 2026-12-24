@@ -291,6 +291,35 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     return { first, again, changed, n };
   });
   ok(rej.first === 1 && rej.again === 0 && rej.changed === 1 && rej.n === 1, 'the removed list is only saved again when it changed (' + JSON.stringify(rej) + ')');
+  // 5j3. One date format for all damages, saved searches read a few at a time, Home shows its last numbers
+  // while new ones are counted, and Health doesn't wait for Google Drive (2026-12-24).
+  const fast = await tab2.evaluate(async () => {
+    let made = 0; const own = Date.prototype.toLocaleDateString; Date.prototype.toLocaleDateString = function (...a) { made++; return own.apply(this, a); };
+    const day = new Date(2021, 4, 9), r = PP_CHECKS.damages({ date: day }, { va: 'VA 1', date: '2021-06-01' }); Date.prototype.toLocaleDateString = own;
+    const same = r.text.includes(new Date(2021, 5, 1).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })) && PP_CHECKS.fmt(day) === day.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }) && PP_CHECKS.fmt(new Date(NaN)) === 'Invalid Date';
+    for (const k of await RS_DB.keys('jobs')) await RS_DB.del('jobs', k);
+    const t0 = Date.now(), mk = (id, i, kind) => RS_DB.put('jobs', id, { id, kind, created: new Date(t0 - i * 6e4).toISOString(), pics: [{}], selftest: i === 0 });
+    for (let i = 0; i < 23; i++) await mk('rs' + (t0 - i * 6e4) + 'abc', i, i % 4 ? 'keep' : 'new');
+    const ids = l => l.map(j => j.id).join(), slow = async (n, f) => ids((await RS_DB.all('jobs')).filter(f).sort((a, b) => b.created.localeCompare(a.created)).slice(0, n));
+    const isNew = j => j.kind === 'new', real = j => !j.selftest;
+    const all = ids(await RS_DB.list('jobs')) === ids(await RS_DB.all('jobs'));
+    const a = ids(await RS_DB.recentJobs(3, isNew)) === await slow(3, isNew), b = ids(await RS_DB.recentJobs(9, real)) === await slow(9, real);
+    await mk('old-name', 2.5, 'new'); const c = ids(await RS_DB.recentJobs(3, isNew)) === await slow(3, isNew);
+    return { made, same, all, a, b, c };
+  });
+  ok(fast.made === 0 && fast.same && fast.all && fast.a && fast.b && fast.c, 'damages use one date format, and saved searches read in parts are the same ones (' + JSON.stringify(fast) + ')');
+  const soft = await tab2.evaluate(async () => {
+    const until = async f => { for (let i = 0; i < 100 && !f(); i++) await new Promise(r => setTimeout(r, 50)); return !!f(); };
+    location.hash = '#help'; await until(() => state.shown === 'help'); await homeSum();
+    const kept = (await chrome.storage.local.get('ppHomeSum')).ppHomeSum; await chrome.storage.local.set({ ppHomeSum: { ...kept, key: 'older', nNew: kept.nNew + 7 } });
+    const own = FC.newShown; let go; const gate = new Promise(r => { go = r; }); FC.newShown = async (...a) => { await gate; return own(...a); };
+    state.draw = { auto: false, keep: false }; const first = (await homeSumSoft()).nNew - kept.nNew;
+    go(); await new Promise(r => setTimeout(r, 600)); FC.newShown = own; const then = (await homeSumSoft()).nNew - kept.nNew;
+    const ask = FC.driveStateSoft; FC.driveStateSoft = () => new Promise(() => {}); const t = performance.now();
+    const d = await healthDrive(true), quick = performance.now() - t < 1500 && d === await FC.driveState(false); FC.driveStateSoft = ask;
+    return { first, then, quick };
+  });
+  ok(soft.first === 7 && soft.then === 0 && soft.quick, 'Home shows the last numbers, then the new ones, and Health does not wait for Google Drive (' + JSON.stringify(soft) + ')');
   await tab2.close(); await tab.bringToFront();
 
   // 5k. A real mouse click on a copy is timed, and a slow page says where its time went.

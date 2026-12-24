@@ -598,7 +598,7 @@ function sxWord(c, text) {
 V.health = async () => {
   const { ic, group, fold, tag } = SX;
   if (routeArg('tab') === 'space') return sxHealthFrame('space', '', sxSpace(), 'sxp-space');
-  const lights = await healthLights();
+  const lights = await healthLights(!(state.draw || {}).keep && !(state.draw || {}).auto);
   const bad = lights.filter(l => l[0] === 'bad'), warn = lights.filter(l => l[0] === 'warn');
   SX.DOT.health = bad.length + warn.length; SX.DOT.at = Math.max(SX.DOT.at, Date.now() - 50000);
   const isSched = t => /^Runs by itself: /.test(t), isSign = t => /^Signed in: /.test(t), isSite = t => /^(Google Lens|Yandex|Bing)/.test(t), isSearch = t => /^(Keep searching|Last photo searched|Skipped photos|Stats)$/.test(t);

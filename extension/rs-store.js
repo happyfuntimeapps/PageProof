@@ -19,6 +19,28 @@ const RS_DB = {
   del: (store, key) => RS_DB.run(store, 'readwrite', s => s.delete(key)),
   all: (store) => RS_DB.run(store, 'readonly', s => s.getAll()),
   keys: (store) => RS_DB.run(store, 'readonly', s => s.getAllKeys()),
+  // Every record, five at a time with pauses (2026-12-24). A saved search holds its photos and all its
+  // links: reading every search in one go froze PageProof for half a second.
+  async list(store, name = 'reading the saved searches') {
+    const keys = await RS_DB.keys(store), out = [], breathe = RS_REST(name);
+    for (let i = 0; i < keys.length; i += 5) { out.push(...await RS_DB.some(store, keys.slice(i, i + 5))); await breathe(); }
+    return out;
+  },
+  some: (store, keys) => RS_DB._db.use(db => new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readonly'), s = tx.objectStore(store), rs = keys.map(k => s.get(k));
+    tx.oncomplete = () => resolve(rs.map(r => r.result).filter(v => v !== undefined));
+    tx.onerror = tx.onabort = () => reject(PP_IDB.stopped(tx));
+  })),
+  // The newest n searches that pass the test. Their keys hold the time they were made, so only the
+  // newest ones are read; any other kind of key means reading them all.
+  async recentJobs(n, keep = () => true) {
+    const keys = await RS_DB.keys('jobs'), newest = l => l.filter(keep).sort((a, b) => b.created.localeCompare(a.created)).slice(0, n);
+    if (!keys.every(k => /^rs\d{13}/.test(k))) return newest(await RS_DB.list('jobs'));
+    keys.sort().reverse();
+    const out = [], breathe = RS_REST('reading the newest searches');
+    for (let i = 0; i < keys.length && out.length < n; i += 5) { out.push(...(await RS_DB.some('jobs', keys.slice(i, i + 5))).filter(keep)); await breathe(); }
+    return newest(out);
+  },
   // Searches made since a time: their keys are 'rs' + the time in ms, so they sort by time.
   since: (store, ms) => RS_DB.run(store, 'readonly', s => s.getAll(IDBKeyRange.lowerBound('rs' + Math.floor(ms)))),
 };
