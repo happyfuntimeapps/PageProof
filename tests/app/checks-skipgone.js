@@ -130,7 +130,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await run.goto(url('runner.html')); await run.waitForTimeout(1500);
   const e = await run.evaluate(async () => {
     S.ticking = true;                                    // only this check runs steps
-    const out = {}, was = await FC.keep(); await FC.setKeep({ ...was, on: true, hours: 'always', weekdays: false, perDay: 50 });
+    const out = {}, was = await FC.keep(); await FC.setKeep({ ...was, on: true, hours: 'all', weekdays: false, perDay: 50 });
     const ids = Array.from({ length: 200 }, (_, i) => ({ id: 'x' + i, name: 'x' + i + '.jpg', client: 'Client A' }));
     const real = [FC.next, FC.readPhoto, RS_JOB.create, RS_JOB.queue, FC.driveState, RCLOCK.after];
     let mode = 'hard', made = 0;
