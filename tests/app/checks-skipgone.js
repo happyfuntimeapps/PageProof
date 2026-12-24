@@ -8,6 +8,7 @@
 //  5. A photo that was skipped at its old address and found at a new one is searched again.
 //  6. Every work day the skipped ones are looked for again. The really gone ones stay on the list.
 //  7. "Stop searching this photo" never puts a photo on this list.
+//  9. The recheck puts an old wrong reason right (2026-12-24: Ben's photo was "definitely in Drive").
 //  8. The Skipped photos page shows the new reason, and only when there is one.
 process.env.NP = 60; process.env.NC = 20;
 const { start } = require('./h.js'); const { seed } = require('./seed.js');
@@ -34,14 +35,20 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const F = FileSystemDirectoryHandle.prototype, orig = F.getFileHandle; let no = {};
     F.getFileHandle = function (n, o) { if (no[n] > 0) { no[n]--; return Promise.reject(new DOMException('A requested file or directory could not be found at the time an operation was processed.', 'NotFoundError')); } return orig.call(this, n, o); };
     const kinds = async () => Object.fromEntries((await FC.skipped()).filter(x => x[0].startsWith('d:' + B)).map(x => [x[1], x[3]]));
+    const later = async n => { const p = await get(n); if (p.softAt) { p.softAt -= 2 * 3600000; await FC.DB.put('photos', p); } };
     const once = async n => { const x = await FC.readPhoto(await get(n)); return x.error ? (x.soft ? 'later' : 'skipped') : 'opened'; };
     // 1
     no = { 'blip.jpg': 1 }; out.blip = [await once('blip.jpg'), (await kinds())['blip.jpg'] || ''];
     // 2
-    no = { 'odd.jpg': 99 }; out.odd = [await once('odd.jpg'), await once('odd.jpg'), await once('odd.jpg'), (await kinds())['odd.jpg'] || ''];
+    no = { 'odd.jpg': 99 }; out.odd = [await once('odd.jpg'), await once('odd.jpg'), await once('odd.jpg')]; await later('odd.jpg'); out.odd.push(await once('odd.jpg')); await later('odd.jpg'); out.odd.push(await once('odd.jpg'), (await kinds())['odd.jpg'] || '');
     const long = 'Client A Media/Registered images/2023/' + 'A long folder name '.repeat(6).trim() + '/' + 'Another long one '.repeat(6).trim() + '/far.jpg';
     await put(long); await read(); no['far.jpg'] = 99;
     const far = await FC.readPhoto(await FC.DB.get('photos', 'd:' + long)); out.far = [!!far.soft, (await FC.DB.get('photos', 'd:' + long)).skip || ''];
+    // 9: skipped by an older version as "moved or deleted" while Drive still lists it
+    const oldMark = async pid => { const p = await FC.DB.get('photos', pid); p.skip = 'gone'; p.unreadable = 'old'; await FC.DB.put('photos', p); await FC.meta.set('skipped', [...(await FC.skipped()).filter(x => x[0] !== pid), [pid, p.name, p.client, 'gone', '2026-12-20T10:00:00.000Z']]); };
+    await oldMark('d:' + long); await oldMark(id('gone.jpg')); await oldMark(id('blip.jpg')); await drop(B + 'gone.jpg'); no['blip.jpg'] = 99;
+    out.look9 = await FC.goneLook(); { const l = await FC.skipped(), k = x => (l.find(y => y[0] === x) || [])[3]; out.nine = [k('d:' + long), (await FC.DB.get('photos', 'd:' + long)).skip, k(id('blip.jpg')), k(id('gone.jpg'))]; }
+    await put(B + 'gone.jpg'); { const p = await get('gone.jpg'); delete p.skip; delete p.unreadable; await FC.DB.put('photos', p); }
     no = {};
     // 3
     { const p = await get('old.jpg'); p.searches = 2; p.lastSearched = '2026-11-02T10:00:00.000Z'; await FC.DB.put('photos', p); }
@@ -68,8 +75,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   });
   ok(r.found, 'The test photos are read from the folder');
   ok(r.blip[0] === 'opened' && !r.blip[1], '1. One "not found" while the photo is there: opened, not skipped (' + r.blip + ')');
-  ok(r.odd[0] === 'later' && r.odd[1] === 'later' && r.odd[2] === 'skipped' && r.odd[3] === 'blocked', '2. In the folder but it never opens: tried 3 times, then it says it can\'t be opened (' + r.odd + ')');
+  ok(r.odd.join() === 'later,later,later,later,skipped,blocked', '2. In the folder but it never opens: 3 tries an hour apart, then it says it can\'t be opened (' + r.odd + ')');
   ok(!r.far[0] && r.far[1] === 'blocked', '2. An address too long for Windows says so at once (' + r.far + ')');
+  ok(r.nine.join() === 'blocked,blocked,blocked,gone' && r.look9.still >= 2, '9. The recheck puts the reason right: still listed by Drive is not "moved or deleted", really gone stays (' + r.nine + ', ' + JSON.stringify(r.look9) + ')');
   ok(['gone.jpg', 'moves.jpg', 'old.jpg', 'daily.jpg'].every(n => r['g_' + n] === 'skipped' && r.kinds3[n] === 'gone'), '3. Really gone photos are still skipped as moved or deleted (' + JSON.stringify(r.kinds3) + ')');
   ok(r.look && r.look.back >= 1 && !r.daily[0] && !r.daily[1] && !r.kinds6['daily.jpg'], '6. The daily look puts a photo that is there back in the line, as never searched (' + JSON.stringify([r.look, r.daily]) + ')');
   ok(r.kinds6['gone.jpg'] === 'gone' && r.kinds6['old.jpg'] === 'gone', '6. The really gone ones stay on the list');

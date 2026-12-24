@@ -141,7 +141,7 @@ async function supportDetails() {
     '  Preview pictures stored: ' + (await FC.pics.count().catch(() => '?')),
     '  Hidden sites: ' + (st.rsHidden || []).length + ', approved sites: ' + (st.rsAllowed || []).length,
     '  Skipped photos: ' + skipped.length + (skipped.length ? ' (' + Object.entries(sk).map(([s, n]) => n + ' ' + (FC.SKIP_LABEL[s] || s).toLowerCase()).join(', ') + ')' : ''),
-    ...(look ? ['  Skipped photos looked for again: ' + new Date(look.at).toLocaleString() + ', ' + look.seen + ' looked for, ' + look.back + ' were there after all and went back to the line' + (look.i ? ' (not finished yet)' : '')] : []), '',
+    ...(look ? ['  Skipped photos looked for again: ' + new Date(look.at).toLocaleString() + ', ' + look.seen + ' looked for, ' + look.back + ' opened after all and went back to the line' + (look.still ? ', ' + look.still + ' are still in their folder but can\'t be opened' : '') + (look.i ? ' (not finished yet)' : '')] : []), '',
     'How long things take right now',
     '  Count the photos: ' + msText(msPhotos),
     '  Read all copies found: ' + msText(msCopies),

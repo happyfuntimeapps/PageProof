@@ -3107,7 +3107,7 @@ const FC = (() => {
   }
   async function noteSkip(p, kind) {
     if (!p.skip) p.wasAt = p.lastSearched || '';      // its last real search, given back by unskip
-    delete p.softNo;
+    delete p.softNo; delete p.softAt;
     p.unreadable = SKIP_WHY[kind] || SKIP_WHY.broken; p.skip = kind;
     p.lastSearched = new Date().toISOString(); delete p.retry;
     await DB.put('photos', p);
@@ -3120,7 +3120,7 @@ const FC = (() => {
   // photo that was never searched would count as already searched.
   function unskip(p) {
     const was = p.skip || p.unreadable;
-    delete p.unreadable; delete p.skip; delete p.softNo;
+    delete p.unreadable; delete p.skip; delete p.softNo; delete p.softAt;
     if (p.wasAt) p.lastSearched = p.wasAt;
     else if (was && (p.wasAt === '' || !p.searches)) delete p.lastSearched;
     delete p.wasAt;
@@ -3128,7 +3128,8 @@ const FC = (() => {
   // 2026-12-23: "not found" from Google Drive is not proof that a photo is gone: Drive says it for a
   // moment while it starts up, and Windows says it for addresses that are too long. So the folder is
   // listed (read only) and the photo only counts as gone when its name, or a folder on the way, is not there.
-  // 'here' (it opens), 'gone', 'blocked' (listed, but the address is too long to open) or 'soft' (no clear answer).
+  // 'here' (it opens), 'gone', 'blocked' (listed, but the address is too long to open), 'shut' (listed,
+  // won't open, address not too long) or 'soft' (no clear answer, also when the folder's list is empty).
   const LISTED = new Map();
   // True when that folder lists that name now. A list from the last 5 minutes only answers "no".
   async function isListed(dir, at, name) {
@@ -3136,6 +3137,8 @@ const FC = (() => {
     if (old && Date.now() - old.at < 300000 && !old.names.has(name)) return false;
     const names = await driveLate((async () => { const g = new Set(); for await (const n of dir.keys()) g.add(n); return g; })(), DRIVE_LIST_MS, 'listing a folder');
     if (LISTED.size > 20) LISTED.clear();
+    // Drive gives an empty list for a moment while it starts up: that proves nothing.
+    if (!names.size) throw new Error('empty list');
     LISTED.set(at, { at: Date.now(), names });
     return names.has(name);
   }
@@ -3154,7 +3157,7 @@ const FC = (() => {
         } catch (e) {
           if (!e || e.name !== 'NotFoundError') return 'soft';
           if (!(await isListed(dir, at, name))) return 'gone';
-          return String((await drive()).label || '').length + 1 + p.rel.length > 240 ? 'blocked' : 'soft';
+          return String((await drive()).label || '').length + 1 + p.rel.length > 240 ? 'blocked' : 'shut';
         }
       }
     } catch (e) { /* the folder can't be listed right now */ }
@@ -3163,19 +3166,26 @@ const FC = (() => {
   // Every work day the photos skipped as "moved or deleted" (or that could not be opened) are looked
   // for again. The ones that are there go back to the line. About a minute at a time; a longer list
   // carries on in the next round (i = where it stopped).
+  // 2026-12-24: the reason is put right too. Photos skipped before 4.174.5 all said "moved or deleted",
+  // also the ones Drive still lists (still = how many of those there are).
   async function goneLook(ms = 60000) {
     const t0 = Date.now(), m = (await meta.get('goneLook')) || {}, start = m.i || 0;
     const rows = (await skipped()).filter(x => x[3] === 'gone' || x[3] === 'blocked').sort((a, b) => String(a[0]).localeCompare(String(b[0])));
-    const back = [];
+    const back = [], kinds = new Map(); let still = 0;
     let i = start;
     for (; i < rows.length && Date.now() - t0 < ms; i++) {
       const p = await DB.get('photos', rows[i][0]);
-      if (!p || p.gone || !p.skip || (await whereIs(p)) !== 'here') continue;
+      if (!p || p.gone || !p.skip) continue;
+      const w = await whereIs(p), kind = w === 'gone' ? 'gone' : w === 'blocked' || w === 'shut' ? 'blocked' : '';
+      if (kind === 'blocked') still++;
+      if (w !== 'here' && (!kind || kind === p.skip)) continue;
       const q = await DB.get('photos', p.id);
       if (!q || (q.skip !== 'gone' && q.skip !== 'blocked')) continue;
+      if (kind) { q.skip = kind; q.unreadable = SKIP_WHY[kind]; await DB.put('photos', q); kinds.set(q.id, kind); continue; }
       unskip(q); await DB.put('photos', q); back.push(q.id);
     }
-    const more = i < rows.length, out = { at: new Date().toISOString(), i: more ? i - back.length : 0, seen: (start ? m.seen || 0 : 0) + i - start, back: (start ? m.back || 0 : 0) + back.length };
+    if (kinds.size) { await meta.set('skipped', (await skipped()).map(x => kinds.has(x[0]) ? [x[0], x[1], x[2], kinds.get(x[0]), x[4]] : x)); touch('skipped'); }
+    const more = i < rows.length, out = { at: new Date().toISOString(), i: more ? i - back.length : 0, seen: (start ? m.seen || 0 : 0) + i - start, back: (start ? m.back || 0 : 0) + back.length, still: (start ? m.still || 0 : 0) + still };
     if (back.length) { await clearSkip(back); queueDirty(); touch('photos'); if (typeof PP_STATS !== 'undefined') PP_STATS.add('drive.skipBack', back.length); }
     await meta.set('goneLook', out);
     return { ...out, more };
@@ -3304,7 +3314,8 @@ const FC = (() => {
         let at = await whereIs(p);
         if (at === 'here') file = await fileFor(p).catch(() => null);
         // In the folder's list but it would not open on 3 different tries: it stops taking turns.
-        else if (at === 'soft') { p.softNo = (p.softNo || 0) + 1; if (p.softNo >= 3) at = 'blocked'; else await DB.put('photos', p); }
+        // (An hour apart at least, so one bad moment of Drive's is not 3 tries.)
+        else if (at === 'shut' && Date.now() - (p.softAt || 0) > 3600000) { p.softAt = Date.now(); p.softNo = (p.softNo || 0) + 1; if (p.softNo >= 3) at = 'blocked'; else await DB.put('photos', p); }
         if (at === 'gone' || at === 'blocked') { await noteSkip(p, at); return { error: SKIP_WHY[at] }; }
       }
       if (!file && typeof PP_STATS !== 'undefined') PP_STATS.add('drive.openFailed');
