@@ -144,6 +144,10 @@ html.glass-blur[data-theme="dark"] .cp-glow{opacity:.42}
 .cp-i{color:var(--faint)}.cp-ok{color:var(--gr)}.cp-bad{color:var(--rd)}.cp-warn{color:var(--am)}
 .cp-add{display:flex;gap:6px;flex:1;min-width:0}
 .cp-add input{flex:1;min-width:0;height:26px;min-height:0;padding:0 8px;font:inherit;border:1px solid var(--accent);border-radius:8px;background:var(--surface);color:var(--ink)}
+/* the date box: small, and its Save lights up once something is typed */
+.cp-add.date{flex:0 1 200px}
+.cp-add.date :is(input,button){height:24px}
+.cp-add input:placeholder-shown+button{background:var(--tn);color:var(--muted)}
 .cp-b{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;padding-top:14px}
 .cp-b :is(button,a){display:inline-flex;align-items:center;height:28px;min-height:0;margin:0;padding:0 12px;border:0;border-radius:999px;background:var(--tn);color:var(--link,var(--accent));font:600 13px/1 var(--f-body);white-space:nowrap;text-decoration:none;cursor:pointer}
 .cp-b .lg{white-space:pre}.cp-b .sm{display:none}
