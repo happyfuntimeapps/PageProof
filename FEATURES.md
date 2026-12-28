@@ -533,7 +533,6 @@ Last updated: version **4.177.2** (28 Dec 2026).
 - **Slow pages say why.** Copy details for support lists the pages that opened slowly with where the time went, and every freeze now has a name, also in search tabs. (4.175.2)
 - **Fewer slow pages.** Site owners and Keep searching open with the last known list and numbers at once, and fresh ones follow by themselves. (4.175.4)
 - **No freeze from saved searches.** Saved searches are read a few at a time, and Home shows its last numbers while it counts new ones. (4.175.5)
-- **Only secure pages in background tabs.** Background tabs open the https version of a page, so the browser's "no secure connection" warning does not come up there. PageProof never clicks past that warning. (4.177.1)
 
 ---
 
