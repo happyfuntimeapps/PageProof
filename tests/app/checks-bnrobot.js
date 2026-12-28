@@ -138,7 +138,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   // ---- Keep searching (Ben, 2026-12-04): Google's robot check shows in front of you when you are at the PC
   const RV = require('fs').readFileSync(require('path').join(__dirname, '../../extension/revsearch.js'), 'utf8');
   ok(/if \(job\.auto && !job\.bigTest && !t\.asked && await youAreHere\(\)\)/.test(RV) && /api\.idle\.queryState\(120/.test(RV) && /AUTO_ASK_MS = 5 \* 60000/.test(RV) && /restAfterRobot\(t, true\)/.test(RV), 'Keep searching shows the robot check when you used the PC in the last 2 minutes, and rests as before if not answered in 5 minutes or you are away');
-  ok(/if \(!BG \|\| job\.auto\) \{ show\(\);/.test(RV), 'the robot tab comes to the front for Keep searching');
+  ok(/if \(job\.auto \? t\.engine !== 'bing' : !BG\) \{ show\(\);/.test(RV), 'the robot tab comes to the front for Keep searching (never for Bing)');
   ok(/function captchaCleared[\s\S]{0,600}hideSearchWindow\(t\.tabId\)/.test(RV) && /state: 'minimized'/.test(RV.slice(RV.indexOf('async function hideSearchWindow'))), 'after you answer the robot check, the searching window is minimized again and your window gets the focus back');
 
   await ctx.close(); srv.close();

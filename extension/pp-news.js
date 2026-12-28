@@ -211,16 +211,19 @@ const PP_NEWS = (() => {
     const [from, to] = String(d).split('..').map(mdy);
     return 'https://www.google.com/search?q=' + encodeURIComponent(q2) + '&tbs=' + encodeURIComponent('cdr:1,cd_min:' + from + ',cd_max:' + (to || from)) + (s ? '&start=' + s : '');
   }))(q, day, start);
-  let lastText = 0;
+  // The time of the last one is kept for every PageProof page (2026-12-28): a refreshed page that
+  // carries on a search, or the look back in the Keep searching tab, never asks Google too soon.
+  const TEXT_KEY = 'bnLastText';
   const textGap = async () => {
-    if (globalThis.PP_NEWS_URL) return;                               // tests: a local page, no wait
+    if (globalThis.PP_NEWS_URL && !globalThis.PP_NEWS_GAP) return;    // tests: a local page, no wait
+    const lastText = Math.min(Date.now(), (await api.storage.local.get(TEXT_KEY).catch(() => ({})))[TEXT_KEY] || 0);
     // 4.133 (Ben, 2026-12-04): Google still asked "are you a robot?" at 20 to 40 seconds, so 45 to 90.
-    const wait = lastText + 45000 + Math.random() * 45000 - Date.now();
+    const wait = lastText + (globalThis.PP_NEWS_GAP || 45000 + Math.random() * 45000) - Date.now();
     // 4.137 (Ben, 2026-12-04: "stuck at 4%"): the wait is shown on the search card with a countdown.
     if (wait > 0 && RUN && !RUN.end) RUN.waitUntil = Date.now() + wait;
     if (wait > 0) await new Promise(r => setTimeout(r, wait));
     if (RUN) RUN.waitUntil = 0;
-    lastText = Date.now();
+    await api.storage.local.set({ [TEXT_KEY]: Date.now() }).catch(() => {});
   };
   // 4.133: several clients on the same news site share one search, ("Name A" OR "Name B") site:x,
   // so 12 clients take about 4 Google searches instead of 14. Fewer searches = fewer robot checks.
@@ -274,6 +277,7 @@ const PP_NEWS = (() => {
     if (typeof PP_SOCIAL === 'undefined' || !PP_SOCIAL.openQuiet || !api.scripting) return { why: 'no tabs here', links: [] };
     if (!o.force && await FC.textResting('google')) return { resting: true, links: [] };
     const links = [];
+    let full = false;                // every page Google had for this news site was read
     for (let p = 0; p < GOOGLE_PAGES; p++) {
       let tab, res = null;
       const u = googleUrl(queryOf(cls, site), day, p * 10);
@@ -307,13 +311,15 @@ const PP_NEWS = (() => {
       }
       const got = (res.links || []).map(l => (typeof FC !== 'undefined' && FC.cleanLink ? FC.cleanLink(l) : l)).filter(l => onSite(l.url, site) || (globalThis.PP_NEWS_URL && /^http:\/\/127\.0\.0\.1[:/]/.test(l.url)));
       links.push(...got);
+      // 2026-12-28: this page's articles are read while waiting to ask Google for the next page.
+      if (o.onLinks) o.onLinks(got);
       // 2026-12-10: the next page is read when Google has one and this page still showed the
       // news site. (It used to stop when fewer than 10 links were worked out, which, with most
       // coded links lost, was nearly always after page 1.)
       if (res.n != null) { stat('bn.google.shown', res.onHost || 0); if (res.onHost != null && res.onHost > got.length) stat('bn.google.lost', res.onHost - got.length); }
-      if (res.more === false || res.onHost === 0 || (res.more == null && (res.links || []).length < 10)) break;
+      if (res.more === false || res.onHost === 0 || (res.more == null && (res.links || []).length < 10)) { full = true; break; }
     }
-    return { links, asked: true };
+    return { links, asked: true, full };
   }
   // The news site's own list of the day: its sitemaps (robots.txt), the news sitemap first.
   // A sitemap index names its parts; the parts with that day (or month) in their address are read.
@@ -378,7 +384,14 @@ const PP_NEWS = (() => {
   let RUN = null;
   const RUN_KEY = 'bnRun', STOP_KEY = 'bnStop';
   async function runInfo() { return (await api.storage.local.get(RUN_KEY).catch(() => ({})))[RUN_KEY] || null; }
-  async function runActive() { const r = await runInfo(); return !!(r && !r.end && Date.now() - (r.beat || 0) < 90000); }
+  // Running on some PageProof page right now. A page that was closed or refreshed lets go of its lock
+  // at once, so the next page need not wait for its heartbeat to go cold (2026-12-28).
+  async function runActive() {
+    const r = await runInfo();
+    if (!r || r.end || Date.now() - (r.beat || 0) >= 90000) return false;
+    if (!r.lock || typeof navigator === 'undefined' || !navigator.locks || !navigator.locks.query) return true;
+    try { return (await navigator.locks.query()).held.some(l => l.name === LIVE_LOCK); } catch (e) { return true; }
+  }
   async function stop() { if (RUN && !RUN.end) RUN.stop = true; await api.storage.local.set({ [STOP_KEY]: Date.now() }).catch(() => {}); }
   const stopAsked = async r => r.stop || (((await api.storage.local.get(STOP_KEY).catch(() => ({})))[STOP_KEY] || 0) > r.start && (r.stop = true));
   const dueFor = (cl, day) => cl.on && cl.sites.length && !(cl.weekdays && weekend(day));
@@ -407,139 +420,254 @@ const PP_NEWS = (() => {
       return { id: p.id, file: p.name, rel, reg: /registered|\bVA\s?\d/i.test(rel) && !/not registered/i.test(rel), dist: hit.dist };
     } catch (e) { return null; }
   }
-  // one: only this client (the Clients tab's Search now). Otherwise every client due that day.
-  async function runDay(day, opts = {}) {
+  // ---------------------------------------------------------------- speed (Ben, 2026-12-28)
+  // "Far too slow to be useful." His stats: 20 to 26 minutes a day searched, nearly all of it the
+  // 45 to 90 seconds between Google searches, nothing to look at until the very end, and about half
+  // the searches wasted because a refreshed or closed page threw the whole run away. The wait stays
+  // (it is what keeps Google from asking "are you a robot?"), but now:
+  //  - each client's articles are read while waiting for the next Google search, and saved at once;
+  //  - a closed or refreshed page carries on with the clients still to do (resume);
+  //  - clients who were in the paper lately are searched first;
+  //  - days next to each other share one Google search with the dates set to all of them (SPAN).
+  const SPAN = 3;                  // days searched together
+  // Days next to each other, at most SPAN together, oldest group first.
+  function groupDays(days) {
+    const out = [];
+    for (const day of [...days].sort()) {
+      const g = out[out.length - 1];
+      if (g && g.length < SPAN && addDays(g[g.length - 1], 1) === day) g.push(day); else out.push([day]);
+    }
+    return out;
+  }
+  // The day in the article's own address (nypost.com/2026/12/22/...), or ''.
+  const urlDay = u => { const m = /\/(20\d\d)\/(\d\d)\/(\d\d)\//.exec(u); return m ? m[1] + '-' + m[2] + '-' + m[3] : ''; };
+  const LIVE_LOCK = 'pageproof-bn-live';
+  const runDay = (day, opts = {}) => runDays([day], opts);
+  // Several days next to each other in one go. Only one search runs at a time, on any PageProof page.
+  async function runDays(days, opts = {}) {
     if (RUN && !RUN.end) return RUN;
     if (!opts.resume && await runActive()) return null;
-    const c = await cfg();
-    const old0 = await getDay(day);
-    // 4.133: a day with clients Google has not searched yet is finished, not searched from scratch:
-    // only those clients, only the sites still missing (Search again on a finished day does them all).
-    const finish = !opts.one && !opts.again && !!old0 && pendingOf(old0).length > 0;
-    let cls = (await clients()).filter(cl => (opts.one ? cl.name === opts.one && cl.sites.length : dueFor(cl, day)));
-    if (finish) cls = cls.filter(cl => missOf(old0.clients[cl.name]).length || !old0.clients[cl.name]).map(cl => ({ ...cl, all: cl.sites, sites: old0.clients[cl.name] ? cl.sites.filter(x => missOf(old0.clients[cl.name]).includes(x)) : cl.sites })).filter(cl => cl.sites.length);
+    if (typeof navigator === 'undefined' || !navigator.locks) return runDaysNow(days, opts);
+    return navigator.locks.request(LIVE_LOCK, { ifAvailable: true }, lock => lock ? runDaysNow(days, opts) : null);
+  }
+  // one: only this client (the Clients tab's Search now). Otherwise every client due that day.
+  async function runDaysNow(days, opts) {
+    days = [...days].sort();
+    const c = await cfg(), all = await clients();
+    // What each day still needs: { day, old0, finish, cls, d, bySite }.
+    const S = new Map();
+    for (const day of days) {
+      const old0 = await getDay(day);
+      // 4.133: a day with clients Google has not searched yet is finished, not searched from scratch:
+      // only those clients, only the sites still missing (Search again on a finished day does them all).
+      const finish = !opts.one && !opts.again && !!old0 && pendingOf(old0).length > 0;
+      let cls = all.filter(cl => (opts.one ? cl.name === opts.one && cl.sites.length : dueFor(cl, day)));
+      if (finish) cls = cls.filter(cl => missOf(old0.clients[cl.name]).length || !old0.clients[cl.name]).map(cl => ({ ...cl, all: cl.sites, sites: old0.clients[cl.name] ? cl.sites.filter(x => missOf(old0.clients[cl.name]).includes(x)) : cl.sites })).filter(cl => cl.sites.length);
+      S.set(day, { day, old0, finish, cls });
+    }
+    const names = new Set([...S.values()].flatMap(s => s.cls.map(cl => cl.name)));
+    const lastDay = days[days.length - 1];
     // 4.133 (Ben, 2026-12-04): Google already resting (robot check) when the search starts: nothing
     // is searched and no try is used up. The day searches by itself 2 minutes after the rest ends.
-    const restUntil = cls.length && !opts.force ? await FC.textResting('google') : 0;
+    const restUntil = names.size && !opts.force ? await FC.textResting('google') : 0;
     if (restUntil) {
       const at = restUntil + 2 * 60000;
       if (!opts.one) {
-        // A day not searched before is saved with every client "not searched yet" (no rows), so the
-        // page shows it waiting for Google instead of nothing.
-        const keep = old0 || { day, by: opts.by || 'you', start: Date.now(), end: Date.now(), ms: 0, gV: 1, done: false, left: [], entered: {},
-          clients: Object.fromEntries(cls.map(cl => [cl.name, { sites: cl.all || cl.sites, arts: [], google: 0, list: 0, sugg: [], gMiss: [...cl.sites] }])) };
-        keep.retryAt = at; await putDay(keep);
-        await api.storage.local.set({ bnRetry: { at, day } }).catch(() => {});
+        for (const { day, old0, cls } of S.values()) {
+          if (!cls.length) continue;
+          // A day not searched before is saved with every client "not searched yet" (no rows), so the
+          // page shows it waiting for Google instead of nothing.
+          const keep = old0 || { day, by: opts.by || 'you', start: Date.now(), end: Date.now(), ms: 0, gV: 1, done: false, left: [], entered: {},
+            clients: Object.fromEntries(cls.map(cl => [cl.name, { sites: cl.all || cl.sites, arts: [], google: 0, list: 0, sugg: [], gMiss: [...cl.sites] }])) };
+          keep.retryAt = at; await putDay(keep);
+        }
+        await api.storage.local.set({ bnRetry: { at, day: lastDay } }).catch(() => {});
       }
       stat('bn.waitRest');
-      return (RUN = { day, start: Date.now(), end: Date.now(), beat: Date.now(), by: opts.by || 'you', clients: cls.length, step: 'done', why: 'resting', until: restUntil, retryAt: opts.one ? 0 : at, gSkip: true, found: 0 });
+      return (RUN = { day: lastDay, days, start: Date.now(), end: Date.now(), beat: Date.now(), by: opts.by || 'you', clients: names.size, step: 'done', why: 'resting', until: restUntil, retryAt: opts.one ? 0 : at, gSkip: true, found: 0 });
     }
-    const r = RUN = { day, range: opts.range || null, start: Date.now(), beat: Date.now(), by: opts.by || 'you', clients: cls.length, step: 'google', gDone: 0, gTotal: 0, read: 0, total: 0, found: 0, now: '', end: 0, why: '' };
+    const r = RUN = { day: lastDay, days, one: opts.one || '', lock: 1, range: opts.range || null, start: Date.now(), beat: Date.now(), by: opts.by || 'you', clients: names.size, ready: 0, step: 'google', gDone: 0, gTotal: 0, read: 0, total: 0, found: 0, now: '', end: 0, why: '' };
     const save = async () => { r.beat = Date.now(); await api.storage.local.set({ [RUN_KEY]: { ...r } }).catch(() => {}); };
     await api.storage.local.remove(STOP_KEY).catch(() => {});
     await save();
     const tick = setInterval(save, 20000);
-    const old = old0 || { day, clients: {}, left: [], entered: {} };
-    const d = { ...old, day, start: r.start, by: r.by, clients: opts.one || finish ? { ...old.clients } : {}, left: opts.one || finish ? old.left || [] : [] };
     let asked = false;               // Google really answered at least once in this run
-    if (finish) for (const n of Object.keys(d.clients)) if (missOf(d.clients[n]).length && !cls.some(cl => cl.name === n)) d.clients[n] = { ...d.clients[n], gMiss: [] };
+    for (const s of S.values()) {
+      const old = s.old = s.old0 || { day: s.day, clients: {}, left: [], entered: {} };
+      const part = opts.one || s.finish;
+      const d = s.d = { ...old, day: s.day, start: r.start, by: r.by, clients: part ? { ...old.clients } : {}, left: part ? [...(old.left || [])] : [] };
+      if (s.finish) for (const n of Object.keys(d.clients)) if (missOf(d.clients[n]).length && !s.cls.some(cl => cl.name === n)) d.clients[n] = { ...d.clients[n], gMiss: [] };
+      // Every client starts with all its sites still to search (gMiss); a site comes off the list
+      // only when Google's results for it were read. A robot check stops Google for this run.
+      s.bySite = new Map();
+      for (const cl of s.cls) {
+        const was = (s.finish && old.clients[cl.name]) || {};
+        d.clients[cl.name] = { sites: cl.all || cl.sites, arts: [], google: was.google || 0, list: 0, sugg: [], gMiss: [...cl.sites] };
+        for (const x of cl.sites) { if (!s.bySite.has(x)) s.bySite.set(x, []); s.bySite.get(x).push(cl); }
+      }
+    }
+    // Saved after every client, so there is something to look at within a minute or two and a closed
+    // page loses nothing. A day that was already finished and is searched again stays finished until
+    // this run ends: a client not reached yet keeps what it had.
+    const checkpoint = async day => {
+      const s = S.get(day), d = s.d;
+      const cur = (await getDay(day)) || s.old;
+      keepReview(d, cur, opts.one);
+      const redo = !!s.old0 && !s.finish;
+      const cl2 = !redo ? d.clients : Object.fromEntries(Object.entries(d.clients).map(([n, x]) => [n, missOf(x).length && (s.old.clients || {})[n] ? { ...x, gMiss: missOf(s.old.clients[n]) } : x]));
+      await putDay({ ...d, clients: cl2, end: Date.now(), ms: (s.old.ms || 0) + Math.round((Date.now() - r.start) / days.length), gV: 1, robot: false, stopped: false, retryAt: 0, done: redo ? !!s.old.done : false });
+    };
+    const suggs = {};
+    // ---- reading. Every article once per run, for every client on that site.
+    const READ = new Map();          // linkKey -> { ok, pub } (read), so a second client's link is only noted
+    const lists = new Map();         // site -> Map(linkKey -> { url, title, day }) (only with bnCfg.lists)
+    const put = (list, l) => { if (!list.some(x => linkKey(x.url) === linkKey(l.url))) list.push({ url: l.url, title: l.title || '' }); };
+    // Which of the run's days an article belongs to: with one day, that day (another published day is
+    // left out, below). With several, its published day; not known = all of the search's days.
+    const note = (link, name, jobDays, got) => {
+      const key = linkKey(link.url), dd = jobDays.length === 1 ? jobDays : got.pub ? jobDays.filter(x => x === got.pub) : jobDays;
+      for (const day of dd) {
+        const x = S.get(day).d.clients[name]; if (!x) continue;
+        if (jobDays.length > 1) x.google++;
+        // Google listed it for this client: kept to show "Google listed it, no credited photo found".
+        if (got.ok) { put(x.listed || (x.listed = []), link); if (x.unread) x.unread = x.unread.filter(l => linkKey(l.url) !== key); } else put(x.unread || (x.unread = []), link);
+      }
+    };
+    // Reads one article; { ok, pub, lost } (lost: a credited photo whose day could not be told).
+    const readOne = async (link, site, via, jobDays) => {
+      const key = linkKey(link.url);
+      if (READ.has(key)) return READ.get(key);
+      r.reading = link.url; r.total++; await save();
+      let html = '';
+      try { html = await get(link.url, 'text', 20000); } catch (err) { html = ''; }
+      // 4.138: a news site that turns away a plain page read is read in a quiet tab instead,
+      // like a person opening it. Still unreadable: those clients get "check by hand", never
+      // No Image Found.
+      if (!html || html.length < 5000) { const t = await readInTab(link.url); if (t && t.length > (html || '').length) { html = t; stat('bn.page.tab'); } }
+      r.read++;
+      const got = { ok: !!html, pub: urlDay(link.url), lost: false };
+      READ.set(key, got);
+      if (!html) { stat('bn.page.fail'); return got; }
+      stat('bn.page');
+      // Quick look first: an article that names none of the clients is not read further.
+      const low = norm(html);
+      const named = cl => cl.words.some(w => low.includes(norm(w))) || (cl.last.length > 3 && low.includes(cl.last.toLowerCase()));
+      const who = [...new Map([...S.values()].flatMap(s => s.bySite.get(site) || []).filter(named).map(cl => [cl.name, cl])).values()];
+      if (!who.length) { const t = days.length > 1 && typeof PP_WATCH !== 'undefined' ? PP_WATCH.articleDay(html) : 0; if (t) got.pub = dayStr(new Date(t)); return got; }
+      const a = readArticle(html, link.url, who);
+      got.pub = a.pub || '';
+      const day = a.pub && S.has(a.pub) ? a.pub : !a.pub && jobDays.length === 1 ? jobDays[0] : '';
+      if (!day) {
+        const has = who.filter(cl => a.per[cl.name].pics.length);
+        if (!a.pub) { got.lost = has.length > 0; if (got.lost) READ.delete(key); return got; }
+        const d = S.get(jobDays[jobDays.length - 1]).d;
+        if (has.length && !d.left.some(l => linkKey(l.url) === key)) d.left.push({ url: link.url, title: a.title, pub: a.pub, clients: has.map(cl => cl.name) });
+        stat('bn.otherDay'); return got;
+      }
+      const s = S.get(day), here = s.bySite.get(site) || [];
+      for (const cl of who) {
+        if (!here.some(x => x.name === cl.name)) continue;
+        const p = a.per[cl.name], x = s.d.clients[cl.name];
+        for (const sg of p.sugg) (suggs[cl.name] || (suggs[cl.name] = new Set())).add(sg);
+        if (!p.pics.length || x.arts.some(y => y.key === key)) continue;
+        const subject = subjectOf(a.title, link.url);
+        const pics = [];
+        for (const [i, pic] of p.pics.entries()) {
+          const hint = await hintFor(pic.img, cl.name);
+          // One of the client's own photos was in the paper: tagged Published (search pick 5).
+          if (hint && hint.id && !pic.pool) await FC.paperPhoto(hint.id, link.url, a.pub || day).catch(() => {});
+          pics.push({ ...pic, hint, status: pic.pool ? 'pool' : 'new', file: fileName(day, subject + (i ? i + 1 : ''), cl.last, pic.pool) });
+        }
+        x.arts.push({ url: link.url, key, title: a.title, site, pub: a.pub, via, pics, subject, known: !!cl.known[key], status: 'look' });
+        r.found += pics.length; stat('bn.photos', pics.length);
+      }
+      return got;
+    };
+    // Reading runs beside the Google searches (in the wait between them), one article at a time.
+    let line = Promise.resolve(), readErr = null;
+    const queue = fn => { line = line.then(() => (readErr ? null : fn())).catch(e => { readErr = e; }); return line; };
     try {
-      if (!cls.length) { r.why = 'none'; return r; }
-      // 1. Links: Google per client and site, the site's own list per site.
-      const bySite = new Map();
-      for (const cl of cls) for (const s of cl.sites) { if (!bySite.has(s)) bySite.set(s, []); bySite.get(s).push(cl); }
+      if (!names.size) { r.why = 'none'; return r; }
+      // One Google search per client and news site (GROUP), for all of its days in this run.
+      const byKey = new Map();
+      for (const s of S.values()) for (const [site, list] of s.bySite) for (let i = 0; i < list.length; i += GROUP) {
+        const g = list.slice(i, i + GROUP), k = site + '|' + g.map(x => x.name).join('|');
+        if (!byKey.has(k)) byKey.set(k, { site, cls: g, days: [] });
+        byKey.get(k).days.push(s.day);
+      }
+      // Clients who were in the paper most lately come first: their photos are ready soonest.
+      const F = (await foundDays().catch(() => ({ found: {} }))).found || {};
+      const newest = j => j.cls.reduce((a, cl) => ((F[cl.name] || '') > a ? F[cl.name] : a), '');
+      const jobs = [...byKey.values()].map((j, i) => ({ ...j, i, f: newest(j) })).sort((a, b) => (a.f < b.f ? 1 : a.f > b.f ? -1 : a.i - b.i));
       // Ben 2026-12-02: reading each news site's whole list of the day (250 NY Post articles
       // after Google was done) took far too long for what it added, and Google is consistent
       // enough. So it is off: only Google's results are read. (bnCfg.lists = true brings it back.)
       const useLists = !!c.lists;
-      // One Google search per news site and group of up to 4 clients (see GROUP).
-      const jobs = [];
-      for (const [s, list] of bySite) for (let i = 0; i < list.length; i += GROUP) jobs.push({ site: s, cls: list.slice(i, i + GROUP) });
-      r.gTotal = jobs.length + (useLists ? bySite.size : 0);
-      const links = new Map();        // site -> Map(key -> { url, title, via:Set, for:Set(client) })
-      const addLink = (site, l, via, who) => {
-        const m = links.get(site) || new Map(); links.set(site, m);
-        const k = linkKey(l.url), e = m.get(k) || { url: l.url, title: l.title || '', via: new Set(), for: new Set() };
-        e.via.add(via); if (who) e.for.add(who); m.set(k, e);
-      };
-      let robot = false, gSkip = false;
-      // Every client starts with all its sites still to search (gMiss); a site comes off the list
-      // only when Google's results for it were read. A robot check stops Google for this run.
-      for (const cl of cls) {
-        const was = (finish && old.clients[cl.name]) || {};
-        d.clients[cl.name] = { sites: cl.all || cl.sites, arts: [], google: was.google || 0, list: 0, sugg: [], gMiss: [...cl.sites] };
-      }
-      for (const j of jobs) {
+      r.gTotal = jobs.length + (useLists ? [...S.values()].reduce((a, s) => a + s.bySite.size, 0) : 0);
+      for (const s of useLists ? S.values() : []) for (const site of s.bySite.keys()) {
         if (await stopAsked(r)) break;
+        r.now = site + ': the day\'s list of articles'; await save();
+        let list = [];
+        try { list = await listDay(site, s.day); } catch (e) { list = []; }
+        const m = lists.get(site) || new Map(); lists.set(site, m);
+        for (const l of list) m.set(linkKey(l.url), { ...l, day: s.day });
+        for (const cl of s.bySite.get(site)) s.d.clients[cl.name].list += list.length;
+        r.gDone++; await save();
+      }
+      const waiting = new Map();     // client -> its jobs not finished yet
+      for (const j of jobs) for (const cl of j.cls) waiting.set(cl.name, (waiting.get(cl.name) || 0) + 1);
+      const viaOf = (site, url) => (lists.has(site) && lists.get(site).has(linkKey(url)) ? ['google', 'list'] : ['google']);
+      let robot = false, gSkip = false;
+      for (let k = 0; k < jobs.length; k++) {
+        const j = jobs[k];
+        if (await stopAsked(r) || readErr) break;
         if (robot) { gSkip = true; break; }
         r.now = 'Google: ' + queryOf(j.cls, j.site); await save();
-        const g = await googleDay(j.cls, j.site, day, { force: !!opts.force, onAsk: on => { r.ask = on; r.now = on ? 'Google asked "are you a robot?". Answer it in the tab that opened; the search carries on after.' : r.now; save(); } });
+        const span = j.days.length > 1, forName = j.cls.length === 1 ? j.cls[0].name : '';
+        j.lost = false;
+        const readLinks = links => queue(async () => {
+          for (const l of links) {
+            if (await stopAsked(r)) { j.cut = true; return; }
+            const got = await readOne(l, j.site, viaOf(j.site, l.url), j.days);
+            if (got.lost) j.lost = true;
+            else for (const cl of j.cls) if (!forName || cl.name === forName) note(l, cl.name, j.days, got);
+          }
+        });
+        const g = await googleDay(j.cls, j.site, span ? j.days[0] + '..' + j.days[j.days.length - 1] : j.days[0], { force: !!opts.force, onLinks: readLinks, onAsk: on => { r.ask = on; r.now = on ? 'Google asked "are you a robot?". Answer it in the tab that opened; the search carries on after.' : r.now; save(); } });
+        if (span) stat('bn.span');
         if (g.asked) asked = true;
         if (g.robot) robot = true;
-        if (g.resting || g.robot || g.why) gSkip = true;
-        for (const l of g.links) addLink(j.site, l, 'google', j.cls.length === 1 ? j.cls[0].name : '');
-        if (!g.resting && !g.robot && !g.why) for (const cl of j.cls) { const x = d.clients[cl.name]; x.gMiss = x.gMiss.filter(z => z !== j.site); x.google += g.links.length; }
+        const failed = g.resting || g.robot || g.why;
+        if (failed) gSkip = true;
         r.gDone++; await save();
+        // The site comes off the client's list once its articles are read too, and the day is saved.
+        const finishJob = async () => {
+          if (j.cut || await stopAsked(r)) return;
+          if (failed) { for (const day of j.days) await checkpoint(day); return; }
+          // Several days in one search: if Google had more than PageProof reads, or a credited photo's
+          // day could not be told, each day is searched by itself after all, so nothing is missed.
+          if (span && (!g.full || j.lost)) {
+            stat('bn.span.redo'); r.gTotal += j.days.length;
+            for (const cl of j.cls) waiting.set(cl.name, waiting.get(cl.name) + j.days.length);
+            jobs.push(...j.days.map(day => ({ site: j.site, cls: j.cls, days: [day] })));
+          } else for (const day of j.days) for (const cl of j.cls) {
+            const x = S.get(day).d.clients[cl.name]; x.gMiss = x.gMiss.filter(z => z !== j.site); if (!span) x.google += g.links.length;
+          }
+          for (const cl of j.cls) { const n = waiting.get(cl.name) - 1; waiting.set(cl.name, n); if (!n) { r.ready++; if (r.ready === 1 && typeof PP_STATS !== 'undefined') PP_STATS.time('bn.first', Date.now() - r.start); } }
+          for (const day of j.days) await checkpoint(day);
+          r.saved = Date.now(); await save();
+        };
+        const done = queue(finishJob);
+        // The last searches wait for their reading: it may add day by day searches.
+        if (k === jobs.length - 1) { r.step = 'read'; await done; if (k < jobs.length - 1) r.step = 'google'; }
       }
-      for (const s of useLists ? bySite.keys() : []) {
-        if (await stopAsked(r)) break;
-        r.now = s + ': the day\'s list of articles'; await save();
-        let list = [];
-        try { list = await listDay(s, day); } catch (e) { list = []; }
-        for (const l of list) addLink(s, l, 'list');
-        for (const cl of bySite.get(s)) d.clients[cl.name].list += list.length;
-        r.gDone++; await save();
-      }
+      r.step = 'read'; r.now = ''; await save();
+      await line;
+      // Articles only on a news site's own list (bnCfg.lists).
+      for (const [site, m] of lists) for (const l of m.values()) { if (readErr || await stopAsked(r)) break; const s = S.get(l.day); if (s) await readOne(l, site, ['list'], [l.day]); }
+      if (readErr) throw readErr;
       if (robot) r.robot = true;
       if (gSkip) r.gSkip = true;
-      // 2. Read each article once, for every client on that site.
-      r.step = 'read';
-      r.total = [...links.values()].reduce((a, m) => a + m.size, 0); await save();
-      const suggs = {};
-      for (const [site, m] of links) {
-        const here = bySite.get(site) || [];
-        for (const e of m.values()) {
-          if (await stopAsked(r)) break;
-          r.now = e.url; await save();
-          const known = here.filter(cl => cl.known[linkKey(e.url)]);
-          let html = '';
-          try { html = await get(e.url, 'text', 20000); } catch (err) { html = ''; }
-          // 4.138: a news site that turns away a plain page read is read in a quiet tab instead,
-          // like a person opening it. Still unreadable: those clients get "check by hand", never
-          // No Image Found.
-          if (!html || html.length < 5000) { const t = await readInTab(e.url); if (t && t.length > (html || '').length) { html = t; stat('bn.page.tab'); } }
-          r.read++;
-          if (!html) {
-            stat('bn.page.fail');
-            for (const cl of here.filter(c => e.for.has(c.name) || !e.for.size)) { const x = d.clients[cl.name]; if (x) (x.unread || (x.unread = [])).push({ url: e.url, title: e.title || '' }); }
-            continue;
-          }
-          stat('bn.page');
-          // Google listed it for these clients: kept to show "Google listed it, no credited photo found".
-          for (const n of e.for) { const x = d.clients[n]; if (x) (x.listed || (x.listed = [])).push({ url: e.url, title: e.title || '' }); }
-          // Quick look first: an article that names none of the clients is not read further.
-          const low = norm(html);
-          const who = here.filter(cl => cl.words.some(w => low.includes(norm(w))) || (cl.last.length > 3 && low.includes(cl.last.toLowerCase())));
-          if (!who.length) continue;
-          const a = readArticle(html, e.url, who);
-          if (a.pub && a.pub !== day) { if (who.some(cl => a.per[cl.name].pics.length) && !d.left.some(l => linkKey(l.url) === linkKey(e.url))) d.left.push({ url: e.url, title: a.title, pub: a.pub, clients: who.filter(cl => a.per[cl.name].pics.length).map(cl => cl.name) }); stat('bn.otherDay'); continue; }
-          for (const cl of who) {
-            const p = a.per[cl.name];
-            for (const sg of p.sugg) (suggs[cl.name] || (suggs[cl.name] = new Set())).add(sg);
-            if (!p.pics.length || d.clients[cl.name].arts.some(x => x.key === linkKey(e.url))) continue;
-            const subject = subjectOf(a.title, e.url);
-            const pics = [];
-            for (const [i, pic] of p.pics.entries()) {
-              const hint = await hintFor(pic.img, cl.name);
-              // One of the client's own photos was in the paper: tagged Published (search pick 5).
-              if (hint && hint.id && !pic.pool) await FC.paperPhoto(hint.id, e.url, a.pub || day).catch(() => {});
-              pics.push({ ...pic, hint, status: pic.pool ? 'pool' : 'new', file: fileName(day, subject + (i ? i + 1 : ''), cl.last, pic.pool) });
-            }
-            d.clients[cl.name].arts.push({ url: e.url, key: linkKey(e.url), title: a.title, site, pub: a.pub, via: [...e.via], pics, subject, known: known.some(k => k.name === cl.name), status: 'look' });
-            r.found += pics.length; stat('bn.photos', pics.length);
-          }
-        }
-      }
       // Wordings not on a client's list, counted across days (pick 21).
       if (Object.keys(suggs).length) {
         const c2 = await cfg();
@@ -547,48 +675,70 @@ const PP_NEWS = (() => {
           const x = c2.clients[n]; if (!x) continue;
           x.suggest = x.suggest || {};
           for (const t of set) if (!(x.no || []).includes(t) && !(x.words || []).includes(t)) x.suggest[t] = (x.suggest[t] || 0) + 1;
-          d.clients[n].sugg = [...set];
+          for (const s of S.values()) if (s.d.clients[n] && s.cls.some(cl => cl.name === n)) s.d.clients[n].sugg = [...set];
         }
         await setCfg(c2);
       }
       r.why = (await stopAsked(r)) ? 'stopped' : '';
-    } catch (e) { r.why = r.why || String(e && e.message || e); console.warn('PageProof Breaking News:', e); }
+    } catch (e) { r.why = r.why || String(e && e.message || e); console.warn('PageProof Breaking News:', e); await line; }
     finally {
       clearInterval(tick);
-      r.end = Date.now(); r.step = 'done'; r.now = '';
+      const end = Date.now(); r.now = '';
       if (r.why !== 'none') {
-        d.end = r.end; d.ms = (d.ms || 0) + (r.end - r.start); d.robot = !!r.robot; d.stopped = r.why === 'stopped';
-        d.gV = 1;
-        // A run that broke (an error) leaves every client it did not search as not searched.
-        if (r.why && r.why !== 'stopped') for (const cl of cls) if (d.clients[cl.name] && !d.clients[cl.name].gMiss) d.clients[cl.name].gMiss = [...cl.sites];
-        // 4.133 (Ben, 2026-12-04): the day is done only when every client's Google search happened.
-        // It used to count as done after 3 robot checks, and the clients Google never searched got
-        // "No Image Found" rows ready for the portal. Now they stay "not searched yet".
-        d.done = opts.one ? !!old.done : !d.stopped && !pendingOf(d).length;
-        if (!opts.one && !d.stopped && pendingOf(d).length) {
-          // Pick 3 (2026-12-02): it runs again by itself once Google's rest is over (alarm bnRetry),
-          // keeping everything found so far. Only a run where Google really answered with a robot
-          // check (or an unreadable page) uses up one of the 3 tries of the day; a run that found
-          // Google already resting does not. After 3, it waits for you or the next morning.
-          d.gTries = (old.gTries || 0) + (asked ? 1 : 0);
-          if (d.gTries < 3) {
-            const until = await FC.textResting('google');
-            d.retryAt = Math.max(until, Date.now()) + (until ? 2 : 30) * 60000;
-            d.gGaveUp = false;
-            await api.storage.local.set({ bnRetry: { at: d.retryAt, day } }).catch(() => {});
-          } else { d.retryAt = 0; d.gGaveUp = true; }
-        } else if (!opts.one && !d.stopped) { d.retryAt = 0; d.gGaveUp = false; d.gTries = 0; }
-        // Bug check 2026-12-02: "Search again" used to start the day from nothing, so your
-        // answers (New / Pool / Recycled / Not theirs, file names, descriptions, Saved, skipped
-        // articles) were lost, and anything marked Entered while it ran was overwritten.
-        // Now the day as it is right now is read again and kept, with the new finds added.
-        try { keepReview(d, (await getDay(day)) || old, opts.one); } catch (e) { console.warn('PageProof Breaking News keep answers:', e); }
-        await putDay(d);
+        let retry = 0;
+        for (const s of S.values()) {
+          if (!s.cls.length) continue;
+          const { d, old, cls, day } = s;
+          d.end = end; d.ms = (old.ms || 0) + Math.round((end - r.start) / days.length); d.robot = !!r.robot; d.stopped = r.why === 'stopped';
+          d.gV = 1;
+          // A run that broke (an error) leaves every client it did not search as not searched.
+          if (r.why && r.why !== 'stopped') for (const cl of cls) if (d.clients[cl.name] && !d.clients[cl.name].gMiss) d.clients[cl.name].gMiss = [...cl.sites];
+          // 4.133 (Ben, 2026-12-04): the day is done only when every client's Google search happened.
+          // It used to count as done after 3 robot checks, and the clients Google never searched got
+          // "No Image Found" rows ready for the portal. Now they stay "not searched yet".
+          d.done = opts.one ? !!old.done : !d.stopped && !pendingOf(d).length;
+          if (!opts.one && !d.stopped && pendingOf(d).length) {
+            // Pick 3 (2026-12-02): it runs again by itself once Google's rest is over (alarm bnRetry),
+            // keeping everything found so far. Only a run where Google really answered with a robot
+            // check (or an unreadable page) uses up one of the 3 tries of the day; a run that found
+            // Google already resting does not. After 3, it waits for you or the next morning.
+            d.gTries = (old.gTries || 0) + (asked ? 1 : 0);
+            if (d.gTries < 3) {
+              const until = await FC.textResting('google');
+              d.retryAt = Math.max(until, Date.now()) + (until ? 2 : 30) * 60000;
+              d.gGaveUp = false;
+              if (!retry || d.retryAt < retry) { retry = d.retryAt; await api.storage.local.set({ bnRetry: { at: d.retryAt, day } }).catch(() => {}); }
+            } else { d.retryAt = 0; d.gGaveUp = true; }
+          } else if (!opts.one && !d.stopped) { d.retryAt = 0; d.gGaveUp = false; d.gTries = 0; }
+          // Bug check 2026-12-02: "Search again" used to start the day from nothing, so your
+          // answers (New / Pool / Recycled / Not theirs, file names, descriptions, Saved, skipped
+          // articles) were lost, and anything marked Entered while it ran was overwritten.
+          // Now the day as it is right now is read again and kept, with the new finds added.
+          try { keepReview(d, (await getDay(day)) || old, opts.one); } catch (e) { console.warn('PageProof Breaking News keep answers:', e); }
+          await putDay(d);
+          if (d.done && typeof PP_STATS !== 'undefined') PP_STATS.time('bn.day', (end - r.start) / days.length);
+        }
       }
+      r.end = Date.now(); r.step = 'done';
       await save();
       stat('bn.run'); if (typeof PP_STATS !== 'undefined') PP_STATS.time('bn.run', r.end - r.start);
     }
     return r;
+  }
+  // The search a closed or refreshed page left part way: carried on by the next PageProof page.
+  // Not one you stopped, not one older than 12 hours.
+  async function resume() {
+    const r = await runInfo();
+    if (!r || r.end || !r.lock || r.stop || r.one || Date.now() - r.start > 12 * 3600000 || await runActive()) return null;
+    if ((((await api.storage.local.get(STOP_KEY).catch(() => ({})))[STOP_KEY]) || 0) > r.start) return null;
+    stat('bn.resume');
+    if (r.range) return runRange(r.range.from, r.range.to, { by: r.by });
+    const days = [];
+    for (const day of r.days || [r.day]) if (!dayDone(await getDay(day))) days.push(day);
+    if (!days.length) return null;
+    const go = () => runDays(days, { by: r.by });
+    if (typeof navigator !== 'undefined' && navigator.locks) return navigator.locks.request('pageproof-bn-run', { ifAvailable: true }, lock => lock ? go() : null);
+    return go();
   }
 
   // What you already did on a day stays when it is searched again: your answers on each article
@@ -596,7 +746,7 @@ const PP_NEWS = (() => {
   // (a stopped search, or Google resting). Clients this search did not cover keep their rows.
   function keepReview(d, cur, one) {
     if (!cur) return;
-    d.entered = { ...(d.entered || {}), ...(cur.entered || {}) };
+    d.entered = { ...(cur.entered || {}) };
     for (const [n, was] of Object.entries(cur.clients || {})) {
       const x = d.clients[n];
       if (!x || (one && n !== one)) { d.clients[n] = was; continue; }
@@ -605,7 +755,7 @@ const PP_NEWS = (() => {
         const p = prev.get(a.key); if (!p) continue;
         prev.delete(a.key);
         for (const f of ['saved', 'savedAt', 'proof', 'subject']) if (p[f] != null) a[f] = p[f];
-        if (p.status && p.status !== 'look') a.status = p.status;
+        if (p.status) a.status = p.status;
         const pics = new Map((p.pics || []).map(q => [linkKey(q.img), q]));
         for (const q of a.pics || []) { const o = pics.get(linkKey(q.img)); if (o) { q.status = o.status; q.file = o.file; q.desc = o.desc; if (o.hint && !q.hint) q.hint = o.hint; } }
       }
@@ -646,9 +796,10 @@ const PP_NEWS = (() => {
     if (!c.auto && why === 'auto') return null;
     const go = async () => {
       if (RUN && !RUN.end) return null;
-      const days = (await missing(new Date(), true)).reverse().slice(0, 3).reverse();
+      // Days next to each other (a weekend) are searched together, the newest ones first.
+      const days = (await missing(new Date(), true)).reverse().slice(0, 3);
       let last = null;
-      for (const day of days) { last = await runDay(day, { by: 'auto' }); if (!last || last.why === 'stopped' || last.why === 'resting' || last.robot || last.gSkip) break; }
+      for (const g of groupDays(days).reverse()) { last = await runDays(g, { by: 'auto' }); if (!last || last.why === 'stopped' || last.why === 'resting' || last.robot || last.gSkip) break; }
       return last;
     };
     if (typeof navigator !== 'undefined' && navigator.locks) return navigator.locks.request('pageproof-bn-run', { ifAvailable: true }, lock => lock ? go() : null);
@@ -699,13 +850,16 @@ const PP_NEWS = (() => {
     const go = async () => {
       if ((RUN && !RUN.end) || await runActive()) return { ...R, busy: true, ran: [], found: 0 };
       const out = { ...R, ran: [], found: 0, why: '' };
-      for (const [i, day] of R.todo.entries()) {
-        const r = await runDay(day, { by: opts.by || 'you', one: opts.one, range: { from: R.from, to: R.to, i: i + 1, n: R.todo.length } });
+      let at = 0;
+      for (const g of groupDays(R.todo)) {
+        const r = await runDays(g, { by: opts.by || 'you', one: opts.one, again: opts.again, range: { from: R.from, to: R.to, i: at + 1, k: g.length, n: R.todo.length } });
         if (!r) { out.why = 'busy'; break; }
+        at += g.length;
         if (r.why === 'none') continue;
         if (r.why === 'resting') { out.why = 'google'; break; }
-        out.ran.push(day); out.found += r.found || 0;
-        if (opts.onDay) { try { opts.onDay(i + 1, R.todo.length, day); } catch (e) { /* page gone */ } }
+        for (const day of g) { const d = await getDay(day); if (dayDone(d) || (opts.one && d && !missOf((d.clients || {})[opts.one]).length)) out.ran.push(day); }
+        out.found += r.found || 0;
+        if (opts.onDay) { try { opts.onDay(at, R.todo.length, g[g.length - 1]); } catch (e) { /* page gone */ } }
         if (r.why === 'stopped') { out.why = 'stopped'; break; }
         if (r.robot || r.gSkip) { out.why = 'google'; break; }
         if (r.why) { out.why = r.why; break; }
@@ -904,7 +1058,7 @@ const PP_NEWS = (() => {
   }
 
   return { get, readInTab, DAY, dayStr, dayOf, yesterday, addDays, dots, slash, weekend, cfg, setCfg, clients, clientCfg, addClient, updClient, dropClient, lastOf, getDay, putDay, dayList,
-    subjectOf, fileName, bigImg, picsOf, credits, suggestion, descOf, readArticle, parseMap, listDay, googleDay, googleUrl, runDay, runInfo, runActive, stop, live: () => RUN,
+    subjectOf, fileName, bigImg, picsOf, credits, suggestion, descOf, readArticle, parseMap, listDay, googleDay, googleUrl, runDay, runDays, groupDays, SPAN, resume, runInfo, runActive, stop, live: () => RUN,
     missing, pendingOf, dayDone, searchName, queryOf, GROUP, autoRun, autoDue, keepReview, rangeLimits, rangeDays, runRange, RANGE_MAX, quiet, checkIn, undoCheckIn, QUIET_DAYS, rowsOf, csv, markEntered, learn, applyLearn, searchSoon, stats, STATUS, linkKey, cleanSite, hostOf, dueFor };
 })();
 if (typeof module !== 'undefined') module.exports = PP_NEWS;
