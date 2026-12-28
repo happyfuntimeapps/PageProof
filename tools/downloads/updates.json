@@ -1,6 +1,16 @@
 {
- "latest": "4.178.2",
+ "latest": "4.178.3",
  "versions": [
+  {
+   "v": "4.178.3",
+   "day": "28 Dec 2026",
+   "items": [
+    [
+     "Plainly different social media posts stay out of New",
+     "When a search site lists a Facebook, Instagram or other social post and its picture is plainly a different photo, the post no longer sits in New as \"Maybe the same, 0%\". It waits under Set aside while PageProof looks at the other pictures in the post, and goes to New by itself only if your client's photo is one of them. A real find now shows the picture that matched. Set aside also says when a post could not be opened. Bring back always sticks, and Stolen copies are never touched."
+    ]
+   ]
+  },
   {
    "v": "4.178.2",
    "day": "28 Dec 2026",
@@ -416,40 +426,6 @@
     [
      "Names from Google ads: who gets the site's ad money",
      "Google publishes a list of the accounts it pays for ads, and about 3 in 10 show a name. PageProof now looks up the ad number on each site (its pages and its ads.txt file) in that list, so a site that names nobody can still give you a company to check. Find the company has a new \"Who gets the ad money\" card with Use as the company, and rows in Copies found say \"Ads paid to: …\" when nothing else names a company. It is a name to check: it can be a company, a person, or someone who runs the ads. The list is about 107 MB and downloads by itself once a week while Keep searching runs, or press Download now in Settings › Site lists. Also fixed: the Archive URL line for the legal portal now gives the Internet Archive copy when there is one (it always said \"None made\")."
-    ]
-   ]
-  },
-  {
-   "v": "4.165.0",
-   "day": "22 Dec 2026",
-   "items": [
-    [
-     "Could not check: exact matches that were hidden",
-     "Copies found has a new tab, Could not check. It lists pages Google calls an exact match but PageProof could not open to compare, with the reason. Press It is a copy or Not a copy."
-    ],
-    [
-     "Helpers you haven't switched on",
-     "Settings › Health lists helpers that are built but not in use yet, each with a button. Not for us takes a line away for good."
-    ],
-    [
-     "Blocked news pages get one more try",
-     "When a website turns PageProof away, the page is opened once in a quiet tab and its pictures are compared. At most 40 a day. If the site asks \"are you a robot?\", the tab closes and that site is left alone for the day. The switch is in Keep searching › Settings."
-    ],
-    [
-     "You removed this before",
-     "A small grey tag shows when you already removed other photos on the same page, or every copy so far from that site or account. It is only a reminder: nothing is answered or hidden."
-    ],
-    [
-     "See which clients pay off most",
-     "Clients has a new column: Stolen copies per 1,000 photos searched. When a client is far above the rest and most of its photos still wait, a hint offers to give it a ★. You decide."
-    ],
-    [
-     "Say why you removed it (if you like)",
-     "After Remove, five short reasons show for a few seconds. Press one, or keys 1 to 5, or ignore them. The Removed tab counts them."
-    ],
-    [
-     "Country of X accounts you marked Stolen",
-     "PageProof reads the country from X's \"About this account\" page, only for X accounts with a Stolen copy."
     ]
    ]
   }

@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.178.2** (28 Dec 2026).
+Last updated: version **4.178.3** (28 Dec 2026).
 
 ---
 
@@ -225,6 +225,7 @@ Last updated: version **4.178.2** (28 Dec 2026).
 - **Test this client, better.** 10 shoots with 15 photos from all over each, the answer counts for the whole shoot, and 10 more shoots can be added. Any client can be tested. (4.168.2)
 - **Remove a client.** Clients and photos: the bin on a row, or tick several and press Remove. Stolen and Licensed copies, captures and photo history stay, unanswered copies leave Copies found, and the Removed tab puts everything back. (4.172)
 - **Breaking News client by client.** Each client is ready to look at as soon as they are searched, a closed or refreshed page carries on where it was, and up to 3 days next to each other share one Google search. (4.178)
+- **Different social posts stay out of New.** A post whose picture is plainly another photo waits under Set aside until every picture in it was looked at. (4.178.3)
 
 ## 5. Review the copies found
 
@@ -913,3 +914,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.178 | 28 Dec | Breaking News shows clients one by one, carries on after a refresh, and searches up to 3 days together |
 | 4.178.1 | 28 Dec | Fix: Actual Damages stands out, and is worked out without a first publication date when the other dates settle it |
 | 4.178.2 | 28 Dec | Fix: New folder alerts removed from Home |
+| 4.178.3 | 28 Dec | Fix: Different social media posts wait under Set aside, not in New |
