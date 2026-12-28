@@ -46,15 +46,18 @@ function bnRunCard(r) {
   if (!r) return '';
   const done = !!r.end;
   if (!done) {
-    const f = r.step === 'read' ? 0.3 + 0.7 * (r.total ? r.read / r.total : 0) : 0.3 * (r.gTotal ? r.gDone / r.gTotal : 0);
+    // 2026-12-28: articles are read between the Google searches, so the searches are the progress.
+    const f = r.gTotal ? Math.min(0.99, r.gDone / r.gTotal) : 0;
+    // About 67 seconds a search (the 45 to 90 seconds between them), from this run once 3 are done.
+    const each = r.gDone >= 3 ? (Date.now() - r.start) / r.gDone : 67000, leftMin = Math.max(1, Math.round((r.gTotal - r.gDone) * each / 60000)), nd = (r.days || []).length;
     const pct = Math.max(3, Math.round(f * 100));
     return `<section class="card bnrun" id="bnLive" aria-label="Searching now"><div class="bnring">${kRing2(f, 96, 9, pct + '%', pct + '% done')}</div>
       <div class="bnrm"><span class="klive"><span class="kpulse2"></span>${r.stop ? 'Stopping…' : 'Searching now'}${r.by === 'auto' ? ' · started by itself' : ''}</span>
-        <h2>${r.range && r.range.n > 1 ? `Day ${r.range.i} of ${r.range.n}: ` : ''}Searching ${esc(bnLong(r.day))} for ${plural(r.clients, 'client')}</h2>
-        ${r.range && r.range.n > 1 ? `<div class="bnrange-bar" aria-label="Date range progress"><span class="kfaint">Date range ${esc(bnShort(r.range.from))} to ${esc(bnShort(r.range.to))}</span><span class="bnrange-dots">${Array.from({ length: r.range.n }, (_, k) => `<i class="${k + 1 < r.range.i ? 'ok' : k + 1 === r.range.i ? 'now' : ''}"></i>`).join('')}</span></div>` : ''}
-        <div class="bnsteps"><span class="${r.step === 'read' ? 'ok' : ''}">${r.step === 'read' ? '✓' : '●'} <b>Find the day's articles</b> ${r.gDone} of ${r.gTotal} (Google, date set to the day)</span>
-          <span>${r.step === 'read' ? '●' : '○'} <b>Read the articles</b> ${r.read} of ${r.total} · ${plural(r.found, 'credited photo')} so far</span></div>
-        ${r.waitUntil > Date.now() && !r.ask ? `<div class="bnnow">Next Google search in <b>${Math.ceil((r.waitUntil - Date.now()) / 1000)} s</b>. Searches are spaced 45 to 90 seconds apart, like a person, so Google does not ask "are you a robot?". Keep this page open while it searches.</div>` : ''}
+        <h2>${r.range && r.range.n > 1 ? (r.range.k > 1 ? `Days ${r.range.i} to ${r.range.i + r.range.k - 1} of ${r.range.n}: ` : `Day ${r.range.i} of ${r.range.n}: `) : ''}Searching ${esc(nd > 1 ? bnShort(r.days[0]) + ' to ' + bnShort(r.days[nd - 1]) : bnLong(r.day))} for ${plural(r.clients, 'client')}</h2>
+        ${r.range && r.range.n > 1 ? `<div class="bnrange-bar" aria-label="Date range progress"><span class="kfaint">Date range ${esc(bnShort(r.range.from))} to ${esc(bnShort(r.range.to))}</span><span class="bnrange-dots">${Array.from({ length: r.range.n }, (_, k) => `<i class="${k + 1 < r.range.i ? 'ok' : k + 1 < r.range.i + (r.range.k || 1) ? 'now' : ''}"></i>`).join('')}</span></div>` : ''}
+        <div class="bnsteps"><span><b>${r.ready || 0} of ${plural(r.clients, 'client')}</b> ready to look at below</span>
+          <span><b>${r.gDone} of ${r.gTotal}</b> Google searches</span><span><b>${r.read}</b> ${r.read === 1 ? 'article' : 'articles'} read · ${plural(r.found, 'credited photo')} so far</span>${r.gTotal > r.gDone ? `<span>about <b>${plural(leftMin, 'min')}</b> left</span>` : ''}</div>
+        ${r.waitUntil > Date.now() && !r.ask ? `<div class="bnnow">Next Google search in <b>${Math.ceil((r.waitUntil - Date.now()) / 1000)} s</b>. Searches are spaced 45 to 90 seconds apart, like a person, so Google does not ask "are you a robot?". You can start on the clients that are ready now.</div>` : ''}
         ${r.now ? `<div class="bnnow mono">${esc(r.now)}</div>` : ''}</div>
       <button class="btn kbtn" data-act="bnstop"${r.stop ? ' disabled' : ''}>${BNI.stop}${r.stop ? 'Stopping…' : 'Stop'}</button></section>`;
   }
@@ -63,11 +66,14 @@ function bnRunCard(r) {
 let BN_T = null;
 function bnWatch() {
   clearInterval(BN_T);
+  let saved = 0;
   BN_T = setInterval(async () => {
     if (state.shown !== 'bn') { clearInterval(BN_T); return; }
     const r = PP_NEWS.live() || await PP_NEWS.runInfo();
     const el = document.getElementById('bnRunBox');
     if (el && r && !r.end) el.innerHTML = bnRunCard(r);
+    // 2026-12-28: another client is ready: shown at once (not while you are typing).
+    if (r && !r.end && r.saved && r.saved !== saved && !/^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '')) { const first = !saved; saved = r.saved; if (!first || !document.querySelector('.bnarts')) render(true); }
     // A search whose page was closed or refreshed stops sending its heartbeat: no more "Searching now".
     if (!r || r.end || Date.now() - (r.beat || 0) > 90000) { clearInterval(BN_T); render(true); }
   }, 1000);
@@ -121,7 +127,7 @@ function bnDayTable(d, cls, openKey) {
     if (unread.length) h += `<tr class="bnnone"><td colspan="2"><b>Check by hand:</b> <span class="kfaint">${plural(unread.length, 'article')} Google listed could not be opened, so no No Image Found row.</span>${unread.map(l => `<div><a href="${safeUrl(l.url)}" target="_blank" rel="noreferrer">${esc(l.title || l.url)}</a></div>`).join('')}</td><td><span class="bntag rec">Check by hand</span></td><td><span class="kfaint">No row yet</span></td></tr>`;
     if (listed.length) h += `<tr class="bnnone"><td colspan="4"><details><summary class="kfaint">${plural(listed.length, 'other article')} Google listed for ${esc(n)}, read with no credited photo found</summary>${listed.map(l => `<div><a href="${safeUrl(l.url)}" target="_blank" rel="noreferrer">${esc(l.title || l.url)}</a></div>`).join('')}</details></td></tr>`;
     if (!arts.length && unread.length) { /* the Check by hand row above */ }
-    else if (!arts.length && wait) h += `<tr class="bnnone"><td class="kfaint" colspan="2">Not searched yet: Google was resting after a robot check (${esc((x.gMiss || []).join(', '))})</td><td><span class="bntag rec">Not searched</span></td><td><span class="kfaint">No row yet</span></td></tr>`;
+    else if (!arts.length && wait) h += `<tr class="bnnone"><td class="kfaint" colspan="2">Not searched yet${d.robot || d.retryAt ? ': Google was resting after a robot check' : ''} (${esc((x.gMiss || []).join(', '))})</td><td><span class="bntag rec">Not searched</span></td><td><span class="kfaint">No row yet</span></td></tr>`;
     else if (!arts.length) h += `<tr class="bnnone"><td class="kfaint" colspan="2">No articles with their credit on ${esc(bnShort(d.day))}</td><td>${bnTag('none')}</td><td>${entered.has(n + '|none') ? '<span class="bntag done">✓ Entered</span>' : '<span class="bntag none">To enter</span>'}</td></tr>`;
   }
   return `<section class="card bntbl bnarts" aria-label="Articles"><table><colgroup><col><col style="width:116px"><col style="width:168px"><col style="width:140px"></colgroup><thead><tr><th>Article (URL Found)</th><th>Their photos</th><th>Found from URL</th><th>Portal</th></tr></thead><tbody>${h}</tbody></table>
@@ -214,9 +220,9 @@ V.bn = async () => {
     const sel = `<label class="bndate">${BNI.cal}<span>Search date</span><select data-act="bnpickday" aria-label="Search date">${[...new Set([y, ...days, day])].sort().reverse().slice(0, 60).map(s => `<option value="${s}" ${s === day ? 'selected' : ''}>${esc(bnLong(s))}${s === y ? ' (yesterday)' : ''}</option>`).join('')}</select></label>`;
     const due = cls.filter(c => PP_NEWS.dueFor(c, day));
     const cmd = `<div class="bncmd">${sel}<button class="btn primary kbtn" data-act="bnsearch" data-v="${day}"${running || !due.length ? ' disabled' : ''}${!due.length ? ' data-why="No client is due that day. Check their news sites on the Clients tab."' : ''}>${KI.search}Search ${esc(day === y ? 'yesterday' : bnShort(day))} for ${plural(due.length, 'client')}</button><button class="btn kbtn" data-act="bnrange"${running ? ' disabled' : ''}>${BNI.cal}Search a date range</button><span class="sp"></span><span class="kfaint">Today is ${esc(new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }))}</span></div>`;
-    const live = running ? `<div id="bnRunBox">${bnRunCard(run)}</div>` : run && !run.end && run.day === day && d && PP_NEWS.pendingOf(d).length ? `<section class="card bnrun" aria-label="Search stopped"><div class="bnrm"><h2>The last search stopped part way</h2><p class="kmuted" style="margin:4px 0 0">Its PageProof page was closed or refreshed, which stops a Breaking News search. Everything found so far is kept. Press Try anyway or Search again to carry on, and keep the page open while it searches.</p></div></section>` : '';
-    const main = d ? bnDoneCard(d, cls) + bnDayTable(d, cls, routeArg('open')) : (running ? '' : ppEmpty(BNI.news, esc(bnLong(day)) + ' is not searched yet', cfg.auto ? 'It runs by itself every morning at ' + esc(bnTime(cfg.time)) + ', or press Search now.' : 'Press Search to run it now.'));
-    body = `${cmd}<div class="bngrid"><div class="kstack">${live}${await bnBackCard(cls).catch(() => '')}${main}</div>${await bnSide(day, cls, d)}</div>`;
+    const live = running ? `<div id="bnRunBox">${bnRunCard(run)}</div>` : run && !run.end && run.day === day && d && PP_NEWS.pendingOf(d).length ? `<section class="card bnrun" aria-label="Search stopped"><div class="bnrm"><h2>The last search stopped part way</h2><p class="kmuted" style="margin:4px 0 0">Its PageProof page was closed or refreshed, which stops a Breaking News search. Everything found so far is kept. It carries on by itself in a few seconds, or press Search again.</p></div></section>` : '';
+    const main = d ? (running && (run.days || [run.day]).includes(day) ? '' : bnDoneCard(d, cls)) + bnDayTable(d, cls, routeArg('open')) : (running ? '' : ppEmpty(BNI.news, esc(bnLong(day)) + ' is not searched yet', cfg.auto ? 'It runs by itself every morning at ' + esc(bnTime(cfg.time)) + ', or press Search now.' : 'Press Search to run it now.'));
+    body = `${cmd}<div class="bngrid"><div class="kstack">${live}${main}${await bnBackCard(cls).catch(() => '')}</div>${await bnSide(day, cls, d)}</div>`;
     if (d && routeArg('open')) panel = bnPanel(d, routeArg('open'));
   } else if (TAB === 'clients') body = await bnClientsTab(cls, cfg), panel = routeArg('client') ? bnClientPanel(cls.find(c => c.name === routeArg('client')), await PP_NEWS.quiet().catch(() => null)) : '';
   else if (TAB === 'rows') body = await bnRowsTab(day, d, cls, days, y);
@@ -362,7 +368,7 @@ async function bnRangeBox(running) {
       <p class="bnrsum"><b>${n ? plural(n, 'day') + ' to search' : 'Nothing to search'}</b>${done && !R.again ? ` · ${plural(done, 'day')} already searched, left alone` : ''}${off ? ` · ${plural(off, 'day')} no client is due` : ''}${n ? ` · about ${plural(mins, 'minute')}` : ''}</p>
       ${G.clipped ? `<p class="kmuted">A range can be up to ${PP_NEWS.RANGE_MAX} days, from ${esc(bnShort(L.min))} to yesterday. The dates were moved to fit.</p>` : ''}
       ${done ? `<label class="bnrow"><input type="checkbox" data-act="bnragain" ${R.again ? 'checked' : ''}> Search the days already searched again too (your answers and Entered marks are kept)</label>` : ''}
-      <p class="kfaint">Days are searched oldest first. You can keep working, and Stop at any time: the days already done stay done. If Google asks for a robot check, it stops and the days left stay to do.</p></div>
+      <p class="kfaint">Days next to each other are searched together, up to 3 at a time, and each day still gets its own portal rows. You can keep working, and Stop at any time: the days already done stay done. If Google asks for a robot check, it stops and the days left stay to do.</p></div>
     <div class="bnpanf"><span class="sp"></span><button class="btn kbtn" data-act="bnrangex">Cancel</button><button class="btn primary kbtn" id="bnRGo" data-act="bnrgo"${!n || running ? ' disabled' : ''}${running ? ' data-why="A Breaking News search is already running."' : ''}>${KI.search}${n ? 'Search ' + plural(n, 'day') : 'Search'}</button></div></div>`;
 }
 const bnRangeSet = (f, t) => { const R = BNS.range || (BNS.range = { again: false }); if (f) R.from = f; if (t) R.to = t; render(true); };
@@ -689,6 +695,10 @@ async function bnLearnBox() {
   } catch (e) { /* no messages here */ }
   setTimeout(async () => {
     try {
+      // A search a closed or refreshed page left part way is carried on first (2026-12-28).
+      const going = PP_NEWS.resume();
+      setTimeout(() => { if (state.shown === 'bn' && PP_NEWS.live() && !PP_NEWS.live().end) { bnWatch(); render(true); } }, 500);
+      if (await going && state.shown === 'bn') render(true);
       if (/[?&]auto=1/.test(location.hash) || await PP_NEWS.autoDue()) {
         const r = PP_NEWS.autoRun('auto');
         setTimeout(() => { if (state.shown === 'bn') { bnWatch(); render(true); } }, 500);

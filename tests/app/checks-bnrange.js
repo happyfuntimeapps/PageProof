@@ -19,7 +19,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   const srv = http.createServer((q, r) => {
     const send = (type, body) => { r.writeHead(200, { 'content-type': type }); r.end(body); };
     const u = new URL(q.url, 'http://x');
-    if (u.pathname === '/search') { const d = u.searchParams.get('d'); return send('text/html', `<html><body><div id="search"><a href="${base}/a/${d}/story/"><h3>story ${d}</h3></a></div></body></html>`); }
+    if (u.pathname === '/search') { const [f, t] = u.searchParams.get('d').split('..'), dd = Array.from({ length: 90 }, (_, i) => ago(i)).filter(x => x >= f && x <= (t || f)); return send('text/html', `<html><body><div id="search">${dd.map(d => `<a href="${base}/a/${d}/story/"><h3>story ${d}</h3></a>`).join('')}</div></body></html>`); }
     const m = /^\/a\/(\d{4}-\d\d-\d\d)\/story\/$/.exec(u.pathname);
     if (m) { const cap = m[1] === ago(2) ? 'Gus Away for Bay News' : 'Wire photo'; return send('text/html', `<html><head><title>Story of ${m[1]}</title><meta property="article:published_time" content="${m[1]}T09:30:00-05:00"></head><body><h1>Story of ${m[1]}</h1><figure><img src="${base}/img/p.jpg"><figcaption>${cap}</figcaption></figure><p>Gus Away was there.</p></body></html>`); }
     if (u.pathname === '/img/p.jpg') { r.writeHead(200, { 'content-type': 'image/jpeg' }); return r.end(Buffer.from([0xff, 0xd8, 0xff, 0xd9])); }
