@@ -532,6 +532,32 @@ const PP_SOCIAL = (() => {
   }
   const quietTitle = what => `🔒 PageProof · ${what} · closes itself`;
   const brandQuiet = (id, what) => api.scripting.executeScript({ target: { tabId: id }, func: brandTab, args: [LOGO, quietTitle(what)], injectImmediately: true }).catch(() => {});
+  // Quiet tabs only open secure (https) addresses (Ben, 2026-12-28): since late 2026 the browser
+  // stops at an old http:// page with a "this site doesn't support a secure connection" warning,
+  // which can bring the minimized searching window up. Asked for as https, a site without it just
+  // fails quietly, and the page counts as not readable. The warning itself is never clicked away.
+  // An address on this PC or the office network keeps http: the browser gives no warning there.
+  const LOCAL = /^http:\/\/(?:[^/:?#.]+|127(?:\.\d+){3}|10(?:\.\d+){3}|192\.168(?:\.\d+){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d+){2})(?:[:/?#]|$)/i;
+  const oldHttp = u => /^http:\/\//i.test(u || '') && !LOCAL.test(u);
+  const secureUrl = u => oldHttp(u) ? String(u).replace(/^http:/i, 'https:') : u;
+  // A page that sends the quiet tab on to an http:// address: its https:// one is opened instead,
+  // once; sent back to http:// again, the tab is closed. Gives { tab(id), loaded(), stop() }.
+  function keepSecure() {
+    let id = null, moved = null; const early = [];
+    const on = d => {
+      if (id == null) { early.push(d); return; }
+      if (d.tabId !== id || !oldHttp(d.redirectUrl)) return;
+      if (moved) { api.tabs.remove(id).catch(() => {}); return; }
+      moved = api.tabs.update(id, { url: secureUrl(d.redirectUrl) }).catch(() => {});
+    };
+    try { api.webRequest.onBeforeRedirect.addListener(on, { urls: ['<all_urls>'], types: ['main_frame'] }); } catch (e) { /* no webRequest here */ }
+    return {
+      tab(t) { id = t; early.splice(0).forEach(on); },
+      // A new tab's empty start and a stopped page also say "complete": only a tab with nothing left to load counts.
+      async loaded() { if (moved) { await moved; await new Promise(r => setTimeout(r, 250)); } const t = await api.tabs.get(id).catch(() => null); return !t || (t.status === 'complete' && !t.pendingUrl); },
+      stop() { try { api.webRequest.onBeforeRedirect.removeListener(on); } catch (e) { /* none */ } }
+    };
+  }
   // Opens url quietly and waits until it has loaded (at most ms). Returns the tab.
   async function openQuiet(url, ms = 25000, what = 'checking owner') {
     // 4.64 : Instagram at most one page every 30 seconds for all of PageProof, none while a
@@ -539,17 +565,22 @@ const PP_SOCIAL = (() => {
     if (globalThis.PP_PACE && !(await PP_PACE.turn(url))) { const e = new Error('paced'); e.paced = true; throw e; }
     let win;
     try { const me = await api.tabs.getCurrent(); if (me) win = me.windowId; } catch (e) { /* not in a tab */ }
-    const tab = await ppOpenSearchTab(url, win);   // the searching window, or pinned (4.57)
+    url = secureUrl(url);
+    const safe = keepSecure();
+    let tab;
+    try { tab = await ppOpenSearchTab(url, win); } catch (e) { safe.stop(); throw e; }   // the searching window, or pinned (4.57)
+    safe.tab(tab.id);
     QUIET.add(tab.id); ppLightTab(tab.id, url);   // lighter page (pick, 2026-11-30)
     await new Promise(res => {
       const t = setTimeout(done, ms);
-      function done() { clearTimeout(t); api.tabs.onUpdated.removeListener(on); res(); }
+      function done() { clearTimeout(t); safe.stop(); api.tabs.onUpdated.removeListener(on); api.tabs.onRemoved.removeListener(gone); res(); }
+      function gone(id) { if (id === tab.id) done(); }
       function on(id, ch) {
         if (id !== tab.id) return;
         if (ch.status === 'loading' || ch.title || ch.favIconUrl) brandQuiet(tab.id, what);
-        if (ch.status === 'complete') { brandQuiet(tab.id, what); done(); }
+        if (ch.status === 'complete') safe.loaded().then(yes => { if (yes) { brandQuiet(tab.id, what); done(); } });
       }
-      api.tabs.onUpdated.addListener(on);
+      api.tabs.onUpdated.addListener(on); api.tabs.onRemoved.addListener(gone);
     });
     return tab;
   }
