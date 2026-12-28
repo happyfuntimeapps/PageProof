@@ -118,7 +118,7 @@ async function ntPortalValues(c, p, reg) {
     sells: pf ? (sells ? 'Yes' : 'No') : '', sellsWhy: sells && pf.sells.price ? 'Price ' + pf.sells.price : '',
     archive: (c.ia && c.ia.url) || '', caseNo: (save && save.caseRef) || '',
     // Statutory: registered or applied, and the window is open. Actual: no number and the 3 months passed.
-    damages: !pub ? 'Cannot Determine Damages' : dmg.lvl === 'ok' ? 'Statutory' : dmg.lvl === 'bad' ? 'Actual' : 'Cannot Determine Damages',
+    damages: dmg.lvl === 'ok' ? 'Statutory' : dmg.lvl === 'bad' ? 'Actual' : 'Cannot Determine Damages',
     damagesWhy: dmg && dmg.title ? dmg.title : '',
     images: imgs, note, screengrab: (save && save.file) || '',
   };

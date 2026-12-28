@@ -24,6 +24,9 @@ const FLAG_ICON = {
   sell: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v18"/><path d="M16.5 7.5c-.8-1.2-2.4-2-4.5-2-2.6 0-4.3 1.3-4.3 3.2 0 4.6 9.1 2.3 9.1 7 0 1.9-1.9 3.3-4.6 3.3-2.3 0-4-.9-4.9-2.3"/></svg>',
 };
 // 4.94: when the copy's post went up (postdate.js), or null.
+// The damages answer, or null when there is none: no publish date (an odd file name), and the
+// registration date and their post's date don't settle it either.
+const dmgOf = (pub, reg, their) => { const d = PP_CHECKS.damages(pub, reg, undefined, their); return d.lvl ? d : null; };
 const pdOf = c => typeof PP_POSTDATE !== 'undefined' ? PP_POSTDATE.ofCopy(c) : null;
 // Speed check (2026-12-01): called for every row on every redraw. The date formats are made once
 // and today/yesterday worked out once a minute (toLocaleDateString made a new format every call).
@@ -230,9 +233,8 @@ async function readFC() {
     const p = photos.get(c.photo);
     c.photoName = p ? p.name : c.photoName || 'Photo';
     c.clientName = (p && p.client) || c.client || '';
-    // 4.7: the Damages column. No publish date (an odd file name) means no damages answer at all.
-    const pub = pubFor(p);
-    c.dmg = pub ? PP_CHECKS.damages(pub, regFor(p), undefined, pdOf(c)) : null;
+    // 4.7: the Damages column.
+    c.dmg = p ? dmgOf(pubFor(p), regFor(p), pdOf(c)) : null;
   }
   lap('risk and damages');
   // 4.58: how popular each website is (Tranco top 1 million list, kept on this computer).
@@ -1117,7 +1119,7 @@ function checksParts(c, reg, kind, hits, pub, capturedAt) {
   const pf = c.pf, busy = PF_BUSY.has(c.id) || !pf;
   const purpose = PP_CHECKS.onPurpose(pf);
   const their = pdOf(c);
-  const dmg = pub ? PP_CHECKS.damages(pub, reg, undefined, their) : null;
+  const dmg = dmgOf(pub, reg, their);
   const tagFor2 = { ok: 'ok', warn: 'warn', bad: 'bad', unk: 'grey', '': 'grey' };
   const legal = c.status === 'stolen' ? PP_CHECKS.legal({ c, reg, pub, kind, hits, pf, capturedAt, their }) : null;
   if (legal && typeof ppEntLegal === 'function') { const e = ppEntLegal(c); if (e) legal.push(e); }    // 5d: an active company found
@@ -1138,11 +1140,11 @@ function checksParts(c, reg, kind, hits, pub, capturedAt) {
         ${pf.yt || pf.embedPost ? `<dt>Embeds</dt><dd>${[pf.yt ? 'YouTube video' : '', pf.embedPost ? 'Social media post' : ''].filter(Boolean).join(', ')} on the page${pf.imgFound ? ' (the photo itself is on the page too)' : ''}</dd>` : ''}
       </dl><span class="faint" style="font-size:12px">Read ${shortDate(pf.at).toLowerCase()} · <a href="#" data-act="readpage">Read again</a></span>`}
   </section>`,
-    // No publish date (an odd file name): no damages section at all (2026-11-23).
+    // No publish date (an odd file name) and no sure answer without it: no damages section (2026-11-23).
     damages: dmg ? `<section class="dsec"><div class="dsh">Dates and damages</div>
     <dl class="facts" style="margin:0">
-      <dt>Published</dt><dd><b>${PP_CHECKS.fmt(pub.date)}</b><br><span class="muted" style="font-size:13px">From ${esc(pub.from)}</span></dd>
-      <dt>3 months</dt><dd>${PP_CHECKS.fmt(dmg.end)}</dd>
+      ${pub ? `<dt>Published</dt><dd><b>${PP_CHECKS.fmt(pub.date)}</b><br><span class="muted" style="font-size:13px">From ${esc(pub.from)}</span></dd>
+      <dt>3 months</dt><dd>${PP_CHECKS.fmt(dmg.end)}</dd>` : '<dt>Published</dt><dd><span class="muted">Not known</span></dd>'}
       ${their && their.ms ? `<dt>Their post</dt><dd><b>${esc(PP_CHECKS.fmt(new Date(their.ms)))}</b><br><span class="muted" style="font-size:13px">${esc(PP_POSTDATE.said(their).replace(/^./, x => x.toUpperCase()))}</span></dd>` : ''}
     </dl>
     <div class="regbox ${dmg.lvl === 'ok' ? '' : 'none'}" style="${dmg.lvl === 'bad' ? 'border-left-color:var(--bad);background:var(--bad-soft)' : ''}"><span><span class="tag ${tagFor2[dmg.lvl]}">${esc(dmg.title)}</span></span><span class="muted" style="font-size:13px">${esc(dmg.text)}</span></div>
@@ -1158,7 +1160,7 @@ function dmgCell(c) {
   if (!d) return '';
   if (d.lvl === 'ok') return `<span class="tag ok" title="${esc(d.text)}">Statutory</span>`;
   if (d.lvl === 'warn') return `<span class="tag warn" title="${esc(d.text)}">Not registered yet, still time</span>`;
-  if (d.lvl === 'bad') return `<span class="tag bad" title="${esc(d.text)}">Actual only</span>`;
+  if (d.lvl === 'bad') return `<span class="tag bad dmgact" title="${esc(d.text)}">Actual Damages</span>`;
   if (d.lvl === 'unk') return `<span class="tag grey" title="${esc(d.title + '. ' + d.text)}">Unknown</span>`;
   return '';
 }
@@ -1763,7 +1765,7 @@ const bxKeyHtml = () => `<section class="key" aria-label="What the icons mean">
         <div class="kitem"><span class="tag bad">Stolen before</span><div><span><b>Stolen before</b>: this exact page is on your list of links stolen before (Settings › Site lists). New ones stay out of New; Filter › Show only › Stolen before shows them.</span></div></div>
         <div class="kitem"><span class="tag ok">${ic('shop', 13)}</span><div><span><b>Selling something</b>: a shop page, product listing or ad.</span></div></div>
         <div class="kitem"><span class="tag warn">${ic('maybe', 13)}</span><div><span><b>Maybe</b>: the checker is not sure it is the same photo.</span></div></div>
-        <div class="kitem"><span class="tag ok">Statutory</span><div><span><b>Damages column</b>: Statutory (registered within 3 months, or before their copy went up), Not registered yet, still time (no number found yet, and the 3 months since publishing aren't over), Actual only (the dates prove it), Unknown (no registration number or date found: hover to see what is missing). Empty when the file name has no date.</span></div></div>
+        <div class="kitem"><span class="tag ok">Statutory</span><div><span><b>Damages column</b>: Statutory (registered within 3 months, or before their copy went up), Not registered yet, still time (no number found yet, and the 3 months since publishing aren't over), Actual Damages (the dates prove it), Unknown (no registration number or date found: hover to see what is missing). Empty when the photo has no publish date and the other two dates don't settle it.</span></div></div>
       </section>`;
 // Grouped by site, each site gets one strip: where it is, what PageProof knows, and buttons
 // that act on the whole site.

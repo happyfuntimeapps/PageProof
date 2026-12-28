@@ -27,6 +27,15 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(lt.lvl === 'unk' && /after November 3, 2020/.test(lt.title), 'Damages: registered 4 months after publishing, their date unknown: ' + lt.title);
   ok(C.damages(pub7, late, now, { ms: Date.UTC(2026, 0, 5) }).lvl === 'ok', 'Damages: registered late but before their copy went up says statutory');
   ok(C.damages(pub7, late, now, { ms: Date.UTC(2020, 8, 1) }).lvl === 'bad', 'Damages: their copy went up before a late registration says actual only');
+  // 2026-12-28 (Ben): first publication, registration date and their date, also with no first publication.
+  const rg = date => ({ va: 'VA 1-111-111', date }), at = (y, m, d) => ({ ms: Date.UTC(y, m - 1, d, 12) });
+  ok(C.damages(pub7, rg('2020-09-20'), now, at(2020, 8, 1)).lvl === 'ok', 'Damages: their copy before the registration is fine when it was registered within 3 months of publishing');
+  const np = (r, t) => C.damages(null, rg(r), now, t).lvl;
+  ok(np('2018-07-25', at(2017, 9, 7)) === 'bad', 'No publish date, registered 10 months after their copy: actual only');
+  ok(np('2018-07-25', at(2019, 1, 5)) === 'ok', 'No publish date, their copy after the registration: statutory');
+  ok(np('2018-07-25', at(2018, 6, 1)) === '' && np('2018-07-25', null) === '' && C.damages(null, { va: 'VA 1-111-111' }, now, at(2017, 9, 7)).lvl === '', 'No publish date, their copy in the 3 months before the registration, or a date missing: nothing is said');
+  const span = C.pubDate({ name: 'x.jpg', folder: 'a/3.28.20-7.9.20' });
+  ok(C.damages(span, rg('2020-08-01'), now, at(2020, 7, 20)).lvl === 'unk' && C.damages(span, rg('2020-11-03'), now, at(2020, 7, 20)).lvl === 'bad', 'Only a date range known: actual only when every day in it was registered too late');
   ok(C.guessKind({ site: 'stmarys-church.org' }) === 'church' && C.guessKind({ site: 'city.gov' }) === 'gov' && C.guessKind({ site: 'shop.com' }) === 'company', 'Guesses church, government and company sites');
   ok(C.rules({ site: 'a.com', use: 'embedded', country: 'DE' }, 'company', {}).some(r => r.lvl === 'stop'), 'An embed from outside the U.S. is a Stop');
   ok(C.rules({ site: 'stmarys-church.org' }, 'church', {}).some(r => r.lvl === 'stop'), 'A church is a Stop');

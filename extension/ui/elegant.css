@@ -101,3 +101,5 @@ button.hln{cursor:pointer}:is(a,button).hln:hover b{color:var(--accent)}
 @media (max-width:1700px){.hr1{gap:24px}.hr3{gap:28px}.hsn{grid-template-columns:230px minmax(0,1fr);gap:20px}.hmost{gap:14px}}
 @media (max-width:1250px){.hr1,.hr3{grid-template-columns:minmax(0,1fr)}.hmost{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:640px){.hsn{grid-template-columns:minmax(0,1fr)}.hmost{grid-template-columns:repeat(2,minmax(0,1fr))}.hjs>div{grid-template-columns:repeat(5,minmax(0,1fr))}.hcov{flex-wrap:wrap}}
+/* Actual Damages keeps its red pill in the list: the firm almost never takes these (2026-12-28, Ben). */
+:root .crow .tag.dmgact{background:var(--bad-soft)!important;color:var(--bad)!important;font-weight:600!important;padding-inline:8px!important}

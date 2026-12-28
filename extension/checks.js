@@ -339,7 +339,9 @@ const PP_CHECKS = (() => {
     // A date range ("1.3.12 - 12.23.12"): its first day is used, the earliest the photo can have
     // been published, so the 3-month window is never stretched.
     const range = /(\d{1,2}[._\-]\d{1,2}[._\-]\d{2,4})\s*(?:-|–|to|thru|through)\s*(\d{1,2}[._\-]\d{1,2}[._\-]\d{2,4})/i.exec(bare);
-    return { date: h.date, from: range && dateIn(range[1]) && dateIn(range[1]).getTime() === h.date.getTime() ? 'the first day of the date range ' + range[1] + ' to ' + range[2] + ' in the folder name (the earliest it can have been published)' : 'the folder name ' + last };
+    const isRange = range && dateIn(range[1]) && dateIn(range[1]).getTime() === h.date.getTime();
+    // last: the latest day it can have been published, so a late registration is only said when it is sure.
+    return { date: h.date, last: isRange ? dateIn(range[2]) || new Date() : null, from: isRange ? 'the first day of the date range ' + range[1] + ' to ' + range[2] + ' in the folder name (the earliest it can have been published)' : 'the folder name ' + last };
   }
   // Bug check 6 (2026-12-17): November 30 plus 3 months used to roll over February's end and
   // land on March 2, which gave two days too many. A month with no such day ends on its last day.
@@ -352,6 +354,7 @@ const PP_CHECKS = (() => {
   function damages(pub, reg, now = new Date(), their = null) {
     const r = damagesBase(pub, reg, now);
     const ms = their && their.ms;
+    if (!pub && ms) return damagesNoPub(r, regDay(reg), reg, ms);
     if (!ms || !pub) return r;
     const td = new Date(ms), say = fmt(td);
     r.their = td;
@@ -360,6 +363,8 @@ const PP_CHECKS = (() => {
     // Registered late: their post's own date settles it.
     if (r.late) {
       if (ms > r.eff.getTime() + DAY) return { ...r, lvl: 'ok', title: 'Statutory: their copy went up after registration', short: 'Registered before their copy', text: r.text.replace(/, so statutory.*$/, '. Their post went up ' + say + ', after the registration, so statutory damages apply.') };
+      // Only a date range is known: the photo may have come out late enough in it to be in time.
+      if (pub.last && ms < r.eff.getTime() - DAY && !lateFor(r.eff, Math.min(pub.last.getTime(), ms))) return { ...r, late: false, title: 'Damages: unknown, publish day not known', short: 'Damages unknown: publish day not known', text: regName(reg) + ', registered ' + fmt(r.eff) + '. Their post went up ' + say + ', before that. Statutory damages still apply if the photo was published in the 3 months before the registration, and only a date range is known (' + fmt(pub.date) + ' to ' + fmt(pub.last) + ').' };
       if (ms < r.eff.getTime() - DAY) return { ...r, lvl: 'bad', title: 'Actual damages only', short: 'Actual damages only', text: r.text.replace(/, so statutory.*$/, '. Their post went up ' + say + ', before the registration, so only actual damages apply.') };
       r.text += ' Their post went up ' + say + ', about the same day. Check the dates.';
       return r;
@@ -367,6 +372,21 @@ const PP_CHECKS = (() => {
     if (r.lvl === 'unk' && (reg && (reg.va || reg.app)) && !r.eff) r.text = regName(reg) + ', but no registration date was found. Their post went up ' + say + '. Statutory damages apply if the certificate\'s effective date is on or before ' + say + (ms > r.end.getTime() ? '' : ', or if it was filed by ' + fmt(r.end)) + '. Check the date on the certificate.';
     else if (r.lvl === 'ok') r.text += ' Their post went up ' + say + '.';
     else r.text += ' Their post went up ' + say + '.';
+    return r;
+  }
+  // Registered more than 3 months after this day.
+  const lateFor = (eff, ms) => eff.getTime() > addMonths(new Date(ms), 3).getTime() + DAY;
+  // 2026-12-28 (Ben: "Not every image we have will have a first pub"): no publish date, but the
+  // registration date and their post's date can still settle it, whatever the publish date was.
+  // Their post after the registration: statutory. The registration more than 3 months after their
+  // post: actual only, because the photo was either out by then (so registered over 3 months late) or
+  // not published yet (17 U.S.C. 412(1): registration has to come first). Their post in the 3 months
+  // before the registration can be either, so nothing is said.
+  function damagesNoPub(r, eff, reg, ms) {
+    if (!eff) return r;
+    const td = new Date(ms), dates = regName(reg) + ', registered ' + fmt(eff) + '. Their post went up ' + fmt(td) + ', ';
+    if (ms > eff.getTime() + DAY) return { lvl: 'ok', title: 'Statutory: their copy went up after registration', short: 'Registered before their copy', eff, their: td, text: dates + 'after the registration, so statutory damages apply.' };
+    if (lateFor(eff, ms)) return { lvl: 'bad', title: 'Actual damages only', short: 'Actual damages only', eff, their: td, text: dates + 'more than 3 months before the registration, so only actual damages apply, whatever day the photo was first published.' };
     return r;
   }
   // The registration's effective date, when PageProof found one ("reg 11.3.20" in the folder name,
