@@ -512,7 +512,9 @@ const spamOut = c => !!c.spam && c.status === 'new' && state.fSpam === 'hide';
 // tracking tags, http/https, www and the end slash ignored) was already pursued: it stays out of
 // New and the new-copies number. The Stolen before quick filter shows it again.
 const knownOut = c => !!c.known && c.status === 'new' && state.fKnown !== 'any' && state.fKnown !== 'only';
-const visible0 = c => !siteHidden(c) && !countryOut(c) && !spamOut(c);
+// 2026-12-28: a post whose picture is plainly another one waits under Set aside until the post check
+// has looked at its other pictures (FC.coverWaits).
+const visible0 = c => !siteHidden(c) && !countryOut(c) && !spamOut(c) && !FC.coverWaits(c);
 const visible = c => visible0(c) && !knownOut(c);
 // On the Set aside tab (the same test as asideIn in the list): used by the weekly spot check (pp-aside.js).
 globalThis.ppAsideShown = c => !siteHidden(c) && !countryOut(c) && typeof ppAsideOf === 'function' && !!ppAsideOf(c);
@@ -720,7 +722,7 @@ const xGoneTag = c => c.xGone ? `<span class="tag ${c.status === 'stolen' ? 'bad
 // is checked, so a photo that is the 3rd picture of an album is not missed. Comments, link
 // previews and suggested posts are left out. Only when every picture is clearly different does
 // the copy go to Removed by itself ("Not seen in the post"; Put back still works).
-const POSTCHK_V = 2;
+const POSTCHK_V = FC.POSTCHK_V;
 const POST_BUSY = new Set();
 const POST_HELD = new Map();     // copy id -> when a check was held by Pause (not tried again for a minute)
 // 4.32: a link to an account page has no "post's own picture" (its picture is the profile photo),
@@ -728,7 +730,7 @@ const POST_HELD = new Map();     // copy id -> when a check was held by Pause (n
 const acctPageLink = c => typeof PP_REPOST !== 'undefined' && PP_REPOST.profileOnly(c);
 const needsPostCheck = c => isSoc(c) && !(Date.now() - (POST_HELD.get(c.id) || 0) < 60000) && !acctPageLink(c)
   && (c.status !== 'removed' || (c.removedBy === 'postcheck' && slidesDue(c)))
-  && (slidesDue(c) || (c.onPage !== 'seen' && !/^https?:/i.test(c.img || '') && (!c.postChk || c.postChk.v !== POSTCHK_V)));
+  && (slidesDue(c) || (c.onPage !== 'seen' && (c.cover || !/^https?:/i.test(c.img || '')) && (!c.postChk || c.postChk.v !== POSTCHK_V)));
 async function bitmapOf(blob, max = 640) {
   const bm = await createImageBitmap(blob);
   const f = Math.min(1, max / Math.max(bm.width, bm.height));
@@ -915,15 +917,21 @@ async function postCheck(c, opts = {}) {
 async function postCheckNow(c, opts = {}) {
   if (POST_BUSY.has(c.id) || typeof PP_ALIGN === 'undefined') return null;
   // 4.64 : the site is resting after "too many requests": checked again after the rest.
-  if (globalThis.PP_PACE && PP_PACE.resting(c.url)) { c._paced = true; return null; }
+  // (POST_HELD: an open copy window asks again a minute later, not over and over.)
+  const wait = () => { c._paced = true; POST_HELD.set(c.id, Date.now()); return null; };
+  if (globalThis.PP_PACE && PP_PACE.resting(c.url)) return wait();
   POST_BUSY.add(c.id);
-  let ours = null;
+  let ours = null, oursErr = '';
   try {
+    try { ours = await bitmapOf(await ourBlob(FCD && FCD.photos.get(c.photo))); } catch (e) { oursErr = String(e && e.message || e).slice(0, 120); }
+    // 2026-12-28: your client's own photo could not be opened (Google Drive not there right now), so
+    // nothing can be compared. A post that waits for this check is looked at again later, not put away.
+    if (!ours && c.cover) return wait();
     const pf = c.pf && c.pf.ok && 'pic' in c.pf ? c.pf : await readTheirPage(c, true).catch(() => null);
-    if (pf && pf.paced) { c._paced = true; return null; }
+    if (pf && pf.paced) return wait();
     const res = { v: POSTCHK_V, at: new Date().toISOString(), pic: '', state: 'unknown' };
     res.video = !!pf && (/^video/i.test(pf.type || '') || /\/(reel|videos?|watch)\b/i.test(pf.url || c.url || ''));
-    try { ours = await bitmapOf(await ourBlob(FCD && FCD.photos.get(c.photo))); } catch (e) { res.err = String(e && e.message || e).slice(0, 120); }
+    if (oursErr) res.err = oursErr;
     if (ours && pf && pf.ok && pf.pic) {
       res.pic = pf.pic;
       const m = await lineUpWith(ours, pf.pic);
@@ -946,15 +954,24 @@ async function postCheckNow(c, opts = {}) {
       }
     }
     await slidesInto(c, res);         // TikTok slideshows: every slide, and which one it is
+    const pic = c.cover && res.state === 'seen' ? await foundPic(res.pic) : null;
     const cc = await FC.DB.get('copies', c.id);
-    if (cc) { cc.postChk = res; await FC.DB.put('copies', cc); }
+    if (cc) {
+      cc.postChk = res;
+      if (cc.cover && res.state === 'seen') { cc.pct = res.pct; if (res.inl != null) cc.inl = res.inl; }
+      if (pic) { cc.w = pic.w; cc.h = pic.h; await FC.setThumb('copies', cc, pic.data); } else await FC.DB.put('copies', cc);
+      // The check takes half a minute: an answer you gave meanwhile (Stolen above all) wins.
+      c.status = PEND.has(c.id) ? PEND.get(c.id) : cc.status; c.backIn = cc.backIn;
+      for (const k of ['pct', 'inl', 'thumb', 'th', 'w', 'h']) c[k] = cc[k];
+    }
     c.postChk = res; FCD_STALE = true;
+    if (c.cover) FC.touch('copies');       // it leaves "still being checked": Home and the menu count again
     // (4.30): only the post's own pictures count, never a picture in its comments or links.
     // Removed by itself only when every picture of the post was looked at and none is the photo.
-    if (res.state === 'card' && c.status === 'new' && !c.cardV && !/by hand/.test(c.by || '')) await cardRemove(c);
+    if (res.state === 'card' && c.status === 'new' && !c.backIn && !c.cardV && !/by hand/.test(c.by || '')) await cardRemove(c);
     // 2026-12-04: the post went up before your client's photo was taken, so it can't hold it.
     else if (c.status === 'new' && earlyOut(c)) await earlyRemove(c);
-    else if (c.status === 'new' && !/by hand/.test(c.by || '') && ((res.state === 'notSeen' && res.browser === 'notSeen' && notInPost(c))
+    else if (c.status === 'new' && !c.backIn && !/by hand/.test(c.by || '') && ((res.state === 'notSeen' && res.browser === 'notSeen' && notInPost(c))
       // 4.52 : a post whose cover is another picture stays only if the post check finds the photo.
       || (c.cover && res.state !== 'seen' && !/^https?:/i.test(c.img || '')))) {
       await FC.answer([c.id], 'removed', { removedBy: 'postcheck' });
@@ -968,6 +985,23 @@ async function postCheckNow(c, opts = {}) {
     if (ours) try { ours.close(); } catch (e) { /* freed */ }
     POST_BUSY.delete(c.id);
   }
+}
+// 2026-12-28: the photo is inside a post whose first picture is another one. The row showed that other
+// picture and 0%, so a real copy looked wrong: now it shows the picture that matched and its number.
+async function foundPic(url) {
+  try {
+    const r = await ppCalmFetch(url, 'pic', { referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000) });
+    if (!r.ok) return null;
+    const full = await createImageBitmap(await r.blob());
+    try {
+      const f = Math.min(1, 480 / Math.max(full.width, full.height));
+      const cv = new OffscreenCanvas(Math.max(1, Math.round(full.width * f)), Math.max(1, Math.round(full.height * f)));
+      cv.getContext('2d').drawImage(full, 0, 0, cv.width, cv.height);
+      const blob = await cv.convertToBlob({ type: 'image/jpeg', quality: 0.8 });
+      const data = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(blob); });
+      return { data, w: full.width, h: full.height };
+    } finally { full.close(); }
+  } catch (e) { return null; /* the old preview stays; the number and "See it" are right */ }
 }
 // 4.35 : only a link preview card of another site's article (LinkedIn, X, Facebook shares).
 const cardSiteOf = c => (c.postChk && c.postChk.cardSite) || (c.pf && c.pf.card && c.pf.card.site) || '';
@@ -1106,8 +1140,11 @@ async function oldArtSweep() {
   return n;
 }
 const earlyDay = ms => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+// The post's first picture is another one, and its other pictures could not all be looked at.
+const coverShut = c => !!c.cover && !c.early && !!c.postChk && c.postChk.state !== 'seen' && c.postChk.state !== 'card' && c.postChk.browser !== 'notSeen';
+const COVER_SHUT = c => (c.postChk.state === 'unsure' ? 'The search site\'s picture of this post is a different photo. One picture in the post looks a little like your client\'s photo, but not enough to call it the same.' : 'The search site\'s picture of this post is a different photo, and PageProof could not look at every picture in the post (a private group, not signed in, or the post is gone).') + (c.removedBy === 'postcheck' ? ' So PageProof set it aside. Bring it back if you see the photo in the post.' : ' Open the post and look before marking Stolen.');
 const EARLY_WHY = c => c.early ? `This post went up on ${earlyDay(c.early.post)}, before your client's photo was taken (${earlyDay(c.early.photo)}, from ${c.early.from}). It can't hold the photo: Google matched a picture elsewhere on that page, often one of the account's newer posts in the "More posts" row.` : '';
-const NOT_IN_POST = c => c.early ? EARLY_WHY(c) + (c.removedBy === 'postcheck' ? ' So PageProof set it aside. Bring it back if you see the photo in the post.' : '') : `${c.postChk.browser === 'notSeen' && c.postChk.n === 0 ? 'The post has only words, no picture' : c.postChk.browser === 'notSeen' ? `None of the post's ${c.postChk.n > 1 ? c.postChk.n + ' pictures' : 'pictures'} is your client's photo` : `The post's own ${c.postChk.video ? 'video cover' : 'picture'} is a different photo`}. Google matched a picture somewhere else on that page (a comment, a link preview, a suggested post), and only the post's own pictures count.${c.removedBy === 'postcheck' ? ' So PageProof moved it to Removed. Put it back if you see the photo in the post.' : ' Open the post and look before marking Stolen.'}`;
+const NOT_IN_POST = c => coverShut(c) ? COVER_SHUT(c) : c.early ? EARLY_WHY(c) + (c.removedBy === 'postcheck' ? ' So PageProof set it aside. Bring it back if you see the photo in the post.' : '') : `${c.postChk.browser === 'notSeen' && c.postChk.n === 0 ? 'The post has only words, no picture' : c.postChk.browser === 'notSeen' ? `None of the post's ${c.postChk.n > 1 ? c.postChk.n + ' pictures' : 'pictures'} is your client's photo` : `The post's own ${c.postChk.video ? 'video cover' : 'picture'} is a different photo`}. Google matched a picture somewhere else on that page (a comment, a link preview, a suggested post), and only the post's own pictures count.${c.removedBy === 'postcheck' ? ' So PageProof moved it to Removed. Put it back if you see the photo in the post.' : ' Open the post and look before marking Stolen.'}`;
 const ruleRow = h => `<div class="rrow ${h.lvl}"><span class="tag ${PP_CHECKS.LVL[h.lvl][1]}">${PP_CHECKS.LVL[h.lvl][0]}</span><span>${esc(h.text)}</span></div>`;
 function kindSelect(c, kind, id) {
   const guess = kind ? '' : PP_CHECKS.guessKind(c, c.pf, FCD && FCD.facts.get(c.site));
@@ -1182,7 +1219,7 @@ function signals(c) {
   if (linkCardOf(c)) s.push(['bad', 'warn', 'Only in a link preview: ' + LINK_CARD(c), 'Link preview only']);
   else if (notInPost(c)) s.push(['bad', 'warn', 'Not seen in the post: ' + NOT_IN_POST(c), 'Not in the post']);
   else if (coverWait(c)) s.push(['warn', 'maybe', COVER_WAIT, 'Checking the post']);
-  if (c.match === 'maybe') { const w = typeof ppMaybeWhy === 'function' ? ppMaybeWhy(c) : ''; s.push(['warn', 'maybe', 'Maybe the same photo. Look closely.' + (w ? ' Why Maybe: ' + w : ''), 'Maybe the same']); }
+  if (c.match === 'maybe' && !coverWait(c)) { const w = typeof ppMaybeWhy === 'function' ? ppMaybeWhy(c) : ''; s.push(['warn', 'maybe', 'Maybe the same photo. Look closely.' + (w ? ' Why Maybe: ' + w : ''), 'Maybe the same']); }
   if (c.risk.level === 'sus') s.push(['bad', 'warn', 'Suspicious site' + (c.risk.why.length ? ': ' + c.risk.why.join(', ') : ''), 'Suspicious site']);
   else if (c.risk.level === 'watch') s.push(['warn', 'warn', 'Worth a look' + (c.risk.why.length ? ': ' + c.risk.why.join(', ') : ''), 'Worth a look' + (c.risk.why.length ? ': ' + FC.riskShort(c.risk.why) : '')]);
   if (c.credit === 'removed') s.push(['copy', 'nocredit', 'Credit removed: your client\'s photo has a copyright line in its hidden data and their copy does not', 'Credit removed']);
@@ -1548,7 +1585,7 @@ V.found = async () => {
   rows = holdRows(rows, draw);
   NF_WAIT = state.fFilter === 'Not finished' && typeof needsCapture === 'function' ? new Set((await needsCapture().catch(() => ({ up: [] }))).up.map(c => c.id)) : new Set();
   const main = all.filter(passMain);
-  const cnt = f => f === CANT_TAB ? cantRows().length : f === 'Set aside' ? (() => { const was = state.fFilter; state.fFilter = f; try { return everything.filter(c => asideIn(c) && passMain(c)).length; } finally { state.fFilter = was; } })() : main.filter(c => passStatus(c, f)).length;
+  const cnt = f => f === CANT_TAB ? cantRows().length : f === 'Set aside' ? (() => { const was = state.fFilter; state.fFilter = f; try { return everything.filter(c => asideIn(c) && passMain(c)).length; } finally { state.fFilter = was; } })() : main.filter(c => passStatus(c, f) && (state.fFilter !== 'Set aside' || visible(c))).length;   // (set-aside copies don't count under New)
   const groups = [];
   const by = (keyFn) => { const m = new Map(); for (const c of rows) { const k = keyFn(c); if (!m.has(k)) m.set(k, []); m.get(k).push(c); } return m; };
   if (state.fView === 'client') {

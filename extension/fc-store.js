@@ -4262,6 +4262,14 @@ const FC = (() => {
     await stolenKeys(list);
     return SB.keys;
   }
+  // 2026-12-28 (Ben: "Are you not able to just immediately know that should be rejected?"): a search
+  // site listed a social post, and the picture it gave for the post is plainly another one. Your photo
+  // may still be the 2nd or 3rd picture of that post, so the post check opens it and looks. Until it
+  // has, the copy waits under Set aside ("Post still being checked"), not in New. It comes to New by
+  // itself when the photo is in the post. Never a copy you answered, added or brought back.
+  const POSTCHK_V = 2;             // the post check's version (ui/fc-found.js)
+  const coverWaits = c => !!c && !!c.cover && c.status === 'new' && c.use === 'social' && !c.backIn && !c.rescued
+    && !/by hand/.test(c.by || '') && !/^https?:/i.test(c.img || '') && !(c.postChk && c.postChk.v === POSTCHK_V);
   async function countNew() { return (await newShown()).length; }
   // Check-up fix 2 (2026-11-29): the new copies Copies found shows, as a list, so Home counts the very same ones.
   async function newShown() {
@@ -4288,7 +4296,7 @@ const FC = (() => {
     // Picks 2026-12-17 (1): New copies hidden by a tag on Copies found (Hide tags) don't count either.
     const tagHid = new Set((st.fcHtOut && st.fcHtOut.ids) || []);
     const keeps = c => {
-      if (spam.has(c.id) || hiddenCopy(c, hidden) || tagHid.has(c.id)) return false;
+      if (spam.has(c.id) || hiddenCopy(c, hidden) || tagHid.has(c.id) || coverWaits(c)) return false;
       // 2026-12-03: a page on the Stolen before links list was already pursued (Copies found hides it too).
       if (known.size && [c.url, c.orig, ...(c.alts || [])].some(u => u && known.has(pageKey(u)))) return false;
       // 4.32: reposts and shares of someone else's post are hidden until you show them.
@@ -4457,6 +4465,10 @@ const FC = (() => {
         if (!base.thumb && c.thumb) base.thumb = c.thumb;
         if (!base.thumb && !c.thumb && c.th) delete base.thumb;      // its preview is already kept
         if (!base.img && c.img) base.img = c.img;
+        // 2026-12-28: this search only saw the post's other picture. What is already known stays: the
+        // photo was found inside the post, or an earlier search matched a picture of it.
+        if (l.cover && ((c.postChk && c.postChk.state === 'seen') || (!c.cover && ['same', 'maybe'].includes(c.match))))
+          for (const k of ['thumb', 'img', 'pct', 'inl', 'tiles', 'str', 'mid', 'match', 'w', 'h', 'from', 'onPage', 'cover', 'coverImg', 'cut', 'scr', 'sky', 'inset', 'cov']) delete base[k];
         Object.assign(c, base, { lastSeen: now, times: (c.times || 1) + 1 });
         out.push(c);
       } else {
@@ -5962,7 +5974,7 @@ const FC = (() => {
   return { newWork, newWorkFirst, newWorkRead, doorUse, doorState, doorAllow, pickDoor, dropDoor, goneLook, whereIs, packAll, dirsOf, moveDirs, removeClients, putBackClients, skippedShown, starPicks, starChange, TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, paperPhoto, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, notCopies, lookOfPixels, findDoublesHere, doublesStep, doublesOf, doublesQuick, doublesAll, doublesWarm, doublesDrop, plan, next, nextHere, sortShootsNow, coverRead, libTodoRead, libFullRead, libLooksMake, heavyRests, heavyLive: () => !!HEAVY, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
-    photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, hiddenKey, hiddenPrime, hiddenReady, spamReady, breather, breath, heavy, freezeWatch, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine, mixGood, yearRates, goodYears, pauseSay, useState, AWAY_SEC,
+    coverWaits, POSTCHK_V, photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, hiddenKey, hiddenPrime, hiddenReady, spamReady, breather, breath, heavy, freezeWatch, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine, mixGood, yearRates, goodYears, pauseSay, useState, AWAY_SEC,
     isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, embedFrom, picHost, ownHosting, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, ADULT_WHY, WALL_WHY, LIST_ADULT_WHY, LIST_GAMBLE_WHY, X_SUSP_WHY, X_DEL_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners, entsIn, siteCompany, siteAdName, readAdsTxt, coSure, cleanFacts, fixSiteNames, readSiteFacebook, ENT_V,
     countDrive, otherKind, backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };
 })();
