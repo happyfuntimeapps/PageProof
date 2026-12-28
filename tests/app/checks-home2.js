@@ -18,7 +18,8 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(!h.prob && !h.needs && !h.upd && h.work, 'all well: no problems box, no Needs you, no update line, Searching shows ' + JSON.stringify(h));
 
   await page.evaluate(async () => {
-    await chrome.storage.local.set({ fcDriveOffline: true, ppClockOff: { off: 300, at: Date.now() }, ppSeenVersion: '0' });
+    await chrome.storage.local.set({ fcDriveOffline: true, ppClockOff: { off: 300, at: Date.now() }, ppSeenVersion: '0', ppTeam: { at: Date.now(), nDisagree: 1 } });
+    // 2026-12-28 (Ben): new Drive folders are never announced, even ones an older version noted.
     await FC.DB.put('meta', [{ rel: 'New client 7', id: '7', at: new Date().toISOString() }], 'newFolders');
   });
   await page.reload(); await page.waitForTimeout(3000);
@@ -28,7 +29,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     return { pj: p ? [...p.querySelectorAll('.job')].map(j => j.id) : [], head: p ? p.querySelector('.hph').textContent : '', nj: n ? [...n.querySelectorAll('.job')].map(j => j.id) : [], upd: u ? u.textContent : '', order, mains: document.querySelectorAll('#homeJobs .btn.primary').length };
   });
   ok(h.pj.join() === 'jobDriveOff,jobClock' && /2 things need fixing/.test(h.head), 'the red box holds the 2 problems: ' + h.pj.join());
-  ok(h.nj.join() === 'jobNewFolders', 'Needs you shows the new Drive folder: ' + h.nj.join());
+  ok(h.nj.join() === 'jobTeamDis', 'Needs you shows the team line and never a new Drive folder: ' + h.nj.join());
   ok(/Updated to/.test(h.upd) && /What's new/.test(h.upd), 'the update notice is one line: ' + h.upd.replace(/\s+/g, ' ').slice(0, 90));
   ok(h.order.every((v, i) => v >= 0 && (!i || v > h.order[i - 1])), 'order: update line, Find copies, problems, Needs you, Searching, photos, clients ' + h.order.join());
   ok(h.mains <= 1, 'at most one solid blue button (' + h.mains + ')');

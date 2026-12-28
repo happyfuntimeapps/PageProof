@@ -278,8 +278,6 @@ async function chores() {
       const r = await FC.scan({ full: false, background: true }).finally(() => { S.reading = false; }); if (r.why) driveHiccup(r.why); if (!r.busy && !r.state) ch.quick = now;
     }
   });
-  // 4.42: new client folders (the top two levels of folder names only), once a week.
-  if (driveOK() && workTime && now - (m.watch || 0) > 6.5 * 86400000) await chore('new client folders', async () => { await FC.watchFolders(); ch.watch = now; });
   // 2026-12-23: photos skipped as "moved or deleted" are looked for again every work day.
   if (driveOK() && workTime && now - (m.goneLook2 || 0) > 20 * 3600000) await chore('skipped photos', async () => { if ((await FC.driveState(true)) !== 'granted') return; const r = await FC.goneLook(); if (!r.more) ch.goneLook2 = now; });
   // 4.43: weak Maybes nobody answered in 30 days put themselves away (once a day).

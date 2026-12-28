@@ -169,7 +169,6 @@ const PP_SELF = (() => {
     };
     add('drive', 'Read Google Drive for new photos', 'Every hour', ch.quick || 0, 'hour', true);
     add('full', 'Weekly read of every folder', 'Once a week, work days', ch.full || 0, 'week', true);
-    add('folders', 'Look for new client folders', 'Once a week, work days', ch.watch || 0, 'week', true);
     const sf = st.ppSelfTest || {};
     if (!sf.off) add('selftest', 'Daily check: search sites', 'Every work day, before the first photo', sf.at || 0, 'day', true);
     const so = st.ppSocialTest || {};

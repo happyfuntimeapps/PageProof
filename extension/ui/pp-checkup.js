@@ -5,7 +5,6 @@
 //    Home then says "everything checked" or exactly what broke.
 //  - A ticked photo folder that Drive can't find any more (renamed, moved or deleted).
 //  - Photos that moved in Drive and kept their history.
-//  - 4.42: new folders in Google Drive (new clients?) that aren't ticked.
 // Loaded after app.js: it adds its lines to the top of Home's "What to do now" list.
 (() => {
   const SITES = [['Google Lens', 'https://www.google.com/imghp?hl=en'], ['Yandex', 'https://yandex.com/images/'], ['Bing', 'https://www.bing.com/images']];
@@ -127,13 +126,6 @@
       // can't change: another program uses them). They are listed at the bottom of the client's
       // own page instead of a warning on Home every day.
       const uj = await unreadJob(); if (uj) out.push(uj);
-      // 4.42: new client folders in Google Drive that nobody ticked yet.
-      const nf = await FC.newFolders();
-      if (nf.length) out.push({ lvl: 'info', id: 'jobNewFolders', icon: 'files', title: nf.length === 1 ? 'A new folder appeared in Google Drive' : nf.length + ' new folders appeared in Google Drive',
-        // 2026-12-04: the folder's own name first. It used to show only the client ID from the
-        // folder's client_info.txt, so a folder showed as just "116.".
-        sub: esc(nf.slice(0, 3).map(f => { const n = f.rel.split('/').pop(); return f.id && f.id !== n ? n + ' (client ID ' + f.id + ')' : n; }).join(', '))
-          + (nf.some(f => /[. ]$/.test(f.rel.split('/').pop())) ? ' (a name that ends in a dot or a space can\'t be opened on Windows: remove it in Google Drive)' : '') + (nf.length > 3 ? ' and more' : '') + '. New clients? Tick them so their photos are searched.', btn: { href: '#folders', label: 'Look at them', main: 1 }, btn2: { act: 'newfoldersseen', label: 'Not clients' } });
       const mv = await FC.movedNote();
       if (mv && !mv.seen && Date.now() - Date.parse(mv.at) < 7 * 864e5) out.push({ lvl: 'info', id: 'jobMoved', icon: 'check', title: mv.n.toLocaleString() + (mv.n === 1 ? ' photo was' : ' photos were') + ' moved or renamed in Google Drive',
         sub: 'PageProof recognised ' + (mv.n === 1 ? 'it' : 'them') + ', so their copies, answers and search dates were kept.', btn2: { act: 'movedseen', label: 'OK' } });
@@ -156,7 +148,6 @@
   Object.assign(ACTS, {
     checkupseen: async () => { const c = (await api.storage.local.get('ppCheckup')).ppCheckup; if (c) await api.storage.local.set({ ppCheckup: { ...c, seen: true } }); render(true); },
     checkupagain: async () => { await api.storage.local.remove('ppCheckup'); toast('Checking again. It takes about a minute.'); checkup(); },
-    newfoldersseen: async () => { await FC.newFoldersSeen(); render(true); },
     movedseen: async () => { const m = await FC.movedNote(); if (m) await FC.meta.set('movedNote', { ...m, seen: true }); render(true); },
   });
   globalThis.PP_CHECKUP = { run: checkup, unreadJob };

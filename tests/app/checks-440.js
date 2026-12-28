@@ -107,32 +107,6 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(kp.input && /On track|Behind|Goal met/.test(kp.text), 'the Keep searching page has the goal date and says on track or behind');
   ok(/goes at half speed while it runs/.test(kp.text), 'Today\'s 50 no longer says Keep searching pauses');
 
-  // ---- 6. new client folders spotted once a week
-  const nf = await page.evaluate(async () => {
-    const root = await navigator.storage.getDirectory();
-    const top = await root.getDirectoryHandle('Shared drives', { create: true });
-    const g = await top.getDirectoryHandle('10. Group G-H', { create: true });
-    await g.getDirectoryHandle('Client G', { create: true });
-    await RS_DB.put('handles', 'fcRoot', top);
-    await FC.meta.set('picked', ['10. Group G-H/Client G']);
-    const first = await FC.watchFolders();                    // remembers what is there
-    await g.getDirectoryHandle('Client H', { create: true });
-    const skip = await g.getDirectoryHandle('Old stuff', { create: true });
-    const w = await (await skip.getFileHandle('client_info_ignore.txt', { create: true })).createWritable(); await w.write('client_id=Old\nignore_client=true'); await w.close();
-    const grp = await top.getDirectoryHandle('11. Group I-J', { create: true });
-    await grp.getDirectoryHandle('Client I', { create: true });
-    const second = await FC.watchFolders();
-    const list = await FC.newFolders();
-    return { first: first.length, second: second.map(f => f.rel), list: list.length };
-  });
-  ok(nf.first === 0, 'the first look only remembers which folders are there');
-  ok(nf.second.includes('10. Group G-H/Client H') && nf.second.includes('11. Group I-J') && !nf.second.some(r => /Old stuff|Client I$/.test(r)), 'a week later the new folders show (a new group once, skipped folders never): ' + nf.second.join(', '));
-  await page.goto(url('app.html#home')); await page.waitForTimeout(3000);
-  const hm = await page.evaluate(() => (document.getElementById('jobNewFolders') || {}).textContent || '');
-  ok(/new folders appeared/.test(hm) && /Client H/.test(hm), 'Home says new folders appeared, with a link to tick them: ' + hm.replace(/\s+/g, ' ').slice(0, 120));
-  await page.evaluate(() => FC.newFoldersSeen());
-  ok((await page.evaluate(() => FC.newFolders())).length === 0, '"Not clients" hides them');
-
   // ---- 7. Keep searching keeps going while a big search runs, and uses the lanes
   const src = fs.readFileSync(path.join(__dirname, '../../extension/runner.js'), 'utf8');
   ok(!/a big search starts'\)/.test(src) && /const big = !!BG\.id \|\| fiftyRunning/.test(src) && /gapG \*= 2; gapF \*= 2/.test(src), 'a big search no longer stops Keep searching; it goes at half speed');

@@ -125,7 +125,6 @@ Last updated: version **4.178.0** (28 Dec 2026).
 - **Hot shoots.** Marking a copy Stolen sends the other photos from that folder and day to the front of the line (Undo puts them back). (4.42)
 - **Bursts.** A frame that looks almost the same as one already searched with nothing found waits until every other photo had its first search, and goes at once if its twin finds copies. (4.42)
 - **Camera dates.** A photo whose folders give no year gets its date from the camera (EXIF). (4.42)
-- **New client folders.** Once a week PageProof lists the folder names in Google Drive (names only) and Home shows new folders that aren't ticked. (4.42)
 - **The match in the Evidence report.** Page 2 shows your client's photo with their copy laid over it where it fits, the matching details marked and the shared area outlined, with one plain sentence: "N details line up across P% of the shared area." (4.47)
 - **Search pages filled out.** A square per photo, time left, per-site cards, copies as pictures, What's happening; All searches by day with weekly numbers. (4.48)
 - **Speed ladder.** On Faster, Keep searching speeds up one step after every calm hour (2 min, 90 s, 60 s, 40 s; 30 s if picked) and drops two steps for the day after a robot check. (4.49)

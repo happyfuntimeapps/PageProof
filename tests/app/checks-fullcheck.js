@@ -45,15 +45,14 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const home = await page.evaluate(() => (document.getElementById('fdUnread') || {}).textContent || '');
   ok(/can't open one folder/.test(home) && /ends in a dot or a space/.test(home) && /2024 › Shoot one\./.test(home), 'Client folders says Google Drive can\'t open the folder and why (' + home.slice(0, 160) + ')');
   // 4. (2026-12-04, Ben's screenshot) A too-long address says how long it is and names the
-  //    longest folder on the way; a new folder shows its own name, not just its client ID.
+  //    longest folder on the way.
   const h2 = await page.evaluate(async () => {
     const c = await FC.DB.get('clients', 'Client A Media');
     const long = 'need photos - 1.2.90 - VA 2-000-000 - (Some song) - created in 1980 - 609 pics reg by Someone on 1.9.17';
     c.badDirs = [{ rel: 'Client A Media/Registered images/' + long + '/1-0000000000 - supp app filed', why: 'long', len: 271 }];
     await FC.DB.put('clients', c);
-    await FC.DB.put('meta', [{ rel: 'New client 116', id: '116.', at: new Date().toISOString() }], 'newFolders');
     location.hash = '#help'; await new Promise(r => setTimeout(r, 400)); location.hash = '#home'; await new Promise(r => setTimeout(r, 2500));
-    const out = { un: (document.getElementById('jobUnread') || {}).textContent || '', nf: (document.getElementById('jobNewFolders') || {}).textContent || '' };
+    const out = { un: (document.getElementById('jobUnread') || {}).textContent || '' };
     // 2026-12-09 (Ben): too-long folders are left out on purpose and listed on the client's page.
     state.phClient = 'Client A Media'; location.hash = '#photos'; await new Promise(r => setTimeout(r, 2500));
     out.left = (document.getElementById('photoLeftOut') || {}).textContent || '';
@@ -61,7 +60,6 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   });
   ok(!h2.un, 'A too-long folder no longer warns on Home (' + h2.un.slice(0, 200) + ')');
   ok(/Folders left out \(1\)/.test(h2.left) && /need photos/.test(h2.left) && /longer than Chrome and Edge can open/.test(h2.left) && /about 271 letters/.test(h2.left), 'The client\'s page lists it under Folders left out with why (' + h2.left.slice(0, 300) + ')');
-  ok(/New client 116 \(client ID 116\.\)/.test(h2.nf), 'A new folder shows its own name with the client ID (' + h2.nf.slice(0, 160) + ')');
   // 3. A crash names its file and line.
   await page.evaluate(() => { window.dispatchEvent(new ErrorEvent('error', { message: "Cannot set properties of null (setting 'textContent')", filename: location.origin + '/ui/fc-found.js', lineno: 812, colno: 5 })); window.dispatchEvent(new ErrorEvent('error', { message: 'Script error.', filename: 'https://example.com/x.js', lineno: 3 })); });
   await page.waitForTimeout(300);
