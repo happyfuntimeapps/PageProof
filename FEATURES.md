@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.177.3** (28 Dec 2026).
+Last updated: version **4.178.0** (28 Dec 2026).
 
 ---
 
@@ -225,6 +225,7 @@ Last updated: version **4.177.3** (28 Dec 2026).
 - **Look back for published photos.** For Breaking News clients, their papers are searched month by month back to 3 years ago. Photos that were in the paper get the tag Published and are searched first. (4.168)
 - **Test this client, better.** 10 shoots with 15 photos from all over each, the answer counts for the whole shoot, and 10 more shoots can be added. Any client can be tested. (4.168.2)
 - **Remove a client.** Clients and photos: the bin on a row, or tick several and press Remove. Stolen and Licensed copies, captures and photo history stay, unanswered copies leave Copies found, and the Removed tab puts everything back. (4.172)
+- **Breaking News client by client.** Each client is ready to look at as soon as they are searched, a closed or refreshed page carries on where it was, and up to 3 days next to each other share one Google search. (4.178)
 
 ## 5. Review the copies found
 
@@ -909,3 +910,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.177.1 | 28 Dec | Fix: Background tabs only open secure pages |
 | 4.177.2 | 28 Dec | Fix: Right-click search sends the photo itself, not its web address |
 | 4.177.3 | 28 Dec | Fix: Bing's robot check no longer pops the searching window up; Background tabs open old http pages again |
+| 4.178 | 28 Dec | Breaking News shows clients one by one, carries on after a refresh, and searches up to 3 days together |

@@ -1,6 +1,16 @@
 {
- "latest": "4.177.3",
+ "latest": "4.178.0",
  "versions": [
+  {
+   "v": "4.178.0",
+   "day": "28 Dec 2026",
+   "items": [
+    [
+     "Breaking News: results from the first minutes, and several days at once",
+     "Each client shows up as soon as their articles are read, so you can start right away instead of waiting for the whole search. Refreshing or closing the page no longer throws the search away: it carries on with the clients still to do. After a weekend or days off, up to 3 days next to each other are searched together, in about half the Google searches. The wait between Google searches stays the same, so Google does not ask \"are you a robot?\"."
+    ]
+   ]
+  },
   {
    "v": "4.177.3",
    "day": "28 Dec 2026",
@@ -460,16 +470,6 @@
     [
      "First searches go to the years that find copies",
      "Progress shows which photo years find copies. 2 of every 3 first searches now go to those years and 1 to the newest photos. One switch goes back to mostly newest."
-    ]
-   ]
-  },
-  {
-   "v": "4.163.1",
-   "day": "22 Dec 2026",
-   "items": [
-    [
-     "Google Lens no longer pauses when it simply has no matches",
-     "Google sometimes answers \"No matches for your search\" for one photo. PageProof took that for a blank page and rested Google Lens. Now Google carries on, and that photo is asked once more a few hours later before it counts as \"nothing found\". Google only rests if it says this for 4 different photos in a row."
     ]
    ]
   }
