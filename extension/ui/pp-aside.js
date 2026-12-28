@@ -25,7 +25,7 @@
     notinpost: 'Not in the post',
     postshut: 'Post could not be checked',
     postclose: 'Only a little alike',
-    postwait: 'Post still being checked',
+    othercover: 'Different picture',
     linkcard: 'Only a link preview',
     weak: 'Weak Maybe, never answered',
     weaksoc: 'Weak social match',
@@ -71,7 +71,7 @@
       return one('spam', sp.join(' · ') + '.');
     }
     if (!showReposts && isSocC(c) && c.rp && c.rp.state === 'repost') return one('repost', 'The account only shared someone else\'s post. The original poster is the lead.');
-    if (FC.coverWaits(c)) return one('postwait', 'The search site\'s picture of this post is a different photo. PageProof still has to look at the other pictures in the post. If your client\'s photo is one of them, it goes to New by itself.');
+    if (FC.coverOut(c)) return one('othercover', 'The search site\'s picture of this post is plainly a different photo. PageProof did not open the post to look for more pictures. Bring back puts it in New and has the post checked.');
     return null;
   }
   // When it was put away (for "since yesterday" and the weekly spot check).
@@ -100,7 +100,7 @@
     const key = [(got.fcChanged && got.fcChanged.at) || 0, new Date().toDateString(), (typeof RS_LISTS !== 'undefined' && RS_LISTS.hidden.length) || 0].join('|');
     const old = got.ppAsideSum;
     if (old && old.key === key && Date.now() - old.at < 30 * 60000) return old;
-    const xs = (await asideList()).filter(x => x.k !== 'postwait'), now = Date.now();
+    const xs = await asideList(), now = Date.now();
     const day = xs.filter(x => x.at > now - 864e5), week = xs.filter(x => x.at > now - 7 * 864e5);
     const use = day.length ? day : week;
     const by = {};
@@ -140,7 +140,7 @@
     if (SPOT && SPOT.week === wk) return SPOT;
     await spotLoad();
     if (SPOT && SPOT.week === wk) return SPOT;
-    const now = Date.now(), xs = (await asideList()).filter(x => x.k !== 'postwait' && x.at > now - 7 * 864e5);   // (still being checked: nothing to judge yet)
+    const now = Date.now(), xs = (await asideList()).filter(x => x.at > now - 7 * 864e5);
     const by = new Map();
     for (const x of xs.sort(() => Math.random() - 0.5)) { if (!by.has(x.k)) by.set(x.k, []); by.get(x.k).push(x); }
     const pick = [];

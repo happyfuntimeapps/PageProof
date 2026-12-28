@@ -145,7 +145,7 @@ let CLN = null, CLN_P = null, CLN_AGAIN = false, CLN_USE = false, CLN_DRAWN = ''
 async function clNumbers() {
   const N = { nNew: {}, nAll: {}, nLic: {}, sk: {} };
   const copies = await FC.allCopies();
-  for (const c of copies) { const k = c.client || ''; if (c.status === 'new') N.nNew[k] = (N.nNew[k] || 0) + 1; if (c.status !== 'removed') N.nAll[k] = (N.nAll[k] || 0) + 1; if (c.status === 'licensed') N.nLic[k] = (N.nLic[k] || 0) + 1; }
+  for (const c of copies) { const k = c.client || ''; if (c.status === 'new' && !FC.coverOut(c)) N.nNew[k] = (N.nNew[k] || 0) + 1; if (c.status !== 'removed') N.nAll[k] = (N.nAll[k] || 0) + 1; if (c.status === 'licensed') N.nLic[k] = (N.nLic[k] || 0) + 1; }
   N.stolen = stolenCounts(copies);
   const sk = await FC.skippedShown(); N.nSk = sk.length; for (const x of sk) N.sk[x[2] || ''] = (N.sk[x[2] || ''] || 0) + 1;
   const F1 = ((await FC.coverageSoft(() => { if (state.shown === 'clients') renderAuto(); }, true).catch(() => null)) || {}).first || {};
@@ -185,7 +185,7 @@ async function clNow() {
 async function askRemove(names) {
   const who = new Set(names), n = names.length, one = n === 1;
   const mine = (await FC.allCopies()).filter(c => who.has(c.client)), log = (await api.storage.local.get('log')).log || [];
-  const open = mine.filter(c => c.status === 'new' || c.status === 'later').length, stolen = mine.filter(c => c.status === 'stolen'), lic = mine.filter(c => c.status === 'licensed').length;
+  const open = mine.filter(c => (c.status === 'new' && !FC.coverOut(c)) || c.status === 'later').length, stolen = mine.filter(c => c.status === 'stolen'), lic = mine.filter(c => c.status === 'licensed').length;
   const nocap = stolen.filter(c => !c.packAt && !(typeof ntCaptureOf === 'function' && ntCaptureOf(c, log).save)).length;
   const stay = [stolen.length ? `${stolen.length.toLocaleString()} Stolen` : '', lic ? `${lic.toLocaleString()} Licensed` : ''].filter(Boolean).join(' and ');
   return new Promise(res => {
@@ -432,7 +432,7 @@ V.photos = async () => {
   const myBig = bigInfo.filter(b => b.client === state.phClient);
   const doubles = all.filter(p => p.doubleOf).length, stopped = all.filter(p => p.stopped).length, withCopies = all.filter(p => p.copies > 0), noNum = withCopies.filter(p => !(rg(p) || {}).va).length;
   const copies = cl ? (await FC.DB.by('copies', 'client', cl.name).catch(() => [])).filter(c => c.status !== 'removed') : [];
-  const nNew = copies.filter(c => c.status === 'new').length;
+  const nNew = copies.filter(c => c.status === 'new' && !FC.coverOut(c)).length;
   // The last numbers at once (2026-12-23): counting every photo again took seconds, and this page waited for it.
   const F1 = ((await FC.coverageSoft(() => { if (state.shown === 'photos') renderAuto(); }, true).catch(() => null)) || {}).first || {}, [d1, t1] = (F1.clients || {})[state.phClient] || [0, 0];
   let by = '';

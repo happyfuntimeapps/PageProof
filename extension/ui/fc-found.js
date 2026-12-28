@@ -512,9 +512,8 @@ const spamOut = c => !!c.spam && c.status === 'new' && state.fSpam === 'hide';
 // tracking tags, http/https, www and the end slash ignored) was already pursued: it stays out of
 // New and the new-copies number. The Stolen before quick filter shows it again.
 const knownOut = c => !!c.known && c.status === 'new' && state.fKnown !== 'any' && state.fKnown !== 'only';
-// 2026-12-28: a post whose picture is plainly another one waits under Set aside until the post check
-// has looked at its other pictures (FC.coverWaits).
-const visible0 = c => !siteHidden(c) && !countryOut(c) && !spamOut(c) && !FC.coverWaits(c);
+// 2026-12-28: a social post whose picture is plainly another one stands under Set aside, not in New (FC.coverOut).
+const visible0 = c => !siteHidden(c) && !countryOut(c) && !spamOut(c) && !FC.coverOut(c);
 const visible = c => visible0(c) && !knownOut(c);
 // On the Set aside tab (the same test as asideIn in the list): used by the weekly spot check (pp-aside.js).
 globalThis.ppAsideShown = c => !siteHidden(c) && !countryOut(c) && typeof ppAsideOf === 'function' && !!ppAsideOf(c);
@@ -728,7 +727,7 @@ const POST_HELD = new Map();     // copy id -> when a check was held by Pause (n
 // 4.32: a link to an account page has no "post's own picture" (its picture is the profile photo),
 // so it is never checked or removed this way. The repost check finds the exact post instead.
 const acctPageLink = c => typeof PP_REPOST !== 'undefined' && PP_REPOST.profileOnly(c);
-const needsPostCheck = c => isSoc(c) && !(Date.now() - (POST_HELD.get(c.id) || 0) < 60000) && !acctPageLink(c)
+const needsPostCheck = c => isSoc(c) && !FC.coverOut(c) && !(Date.now() - (POST_HELD.get(c.id) || 0) < 60000) && !acctPageLink(c)
   && (c.status !== 'removed' || (c.removedBy === 'postcheck' && slidesDue(c)))
   && (slidesDue(c) || (c.onPage !== 'seen' && (c.cover || !/^https?:/i.test(c.img || '')) && (!c.postChk || c.postChk.v !== POSTCHK_V)));
 async function bitmapOf(blob, max = 640) {
@@ -1026,8 +1025,10 @@ async function cardSweep() {
 // 4.52: a website Maybe under 60% nobody has a reason to look at first (see the list below).
 const WEAK_MAYBE = 60;
 const weakMaybe = c => c.status === 'new' && c.match === 'maybe' && c.pct != null && c.pct >= 0 && c.pct < WEAK_MAYBE && !isSoc(c) && !c.repeat && !c.known && !c.rescued && !c.cover;
-const coverWait = c => !!c.cover && isSoc(c) && (!c.postChk || c.postChk.v !== POSTCHK_V);
-const COVER_WAIT = 'The search site listed this post for your photo, but its first picture is a different one. PageProof looks at every picture of the post in your browser, and keeps it only if your photo is one of them.';
+// Brought back to New: the post check looks at every picture of the post. (Under Set aside it is not opened.)
+const coverWait = c => !!c.cover && isSoc(c) && !FC.coverOut(c) && (!c.postChk || c.postChk.v !== POSTCHK_V);
+const COVER_WAIT = 'The search site listed this post for your photo, but its first picture is a different one. PageProof looks at every picture of the post in your browser to see if your photo is one of them.';
+const COVER_OUT = 'The search site\'s picture of this post is plainly a different photo, so it was set aside. PageProof did not open the post to look for more pictures. Bring back puts it in New and has the post checked.';
 const notInPost = c => isSoc(c) && !c.xGone && !acctPageLink(c) && ((c.early && c.removedBy === 'postcheck') || (c.postChk && c.postChk.state === 'notSeen' && !/^https?:/i.test(c.img || '')));
 // 2026-12-04 (Ben's B/R Walk-Off posts): Google listed two Instagram posts for a client's photo,
 // but both posts went up months BEFORE the photo was taken (the date is in the post's own link,
@@ -1218,8 +1219,9 @@ function signals(c) {
   const s = [];
   if (linkCardOf(c)) s.push(['bad', 'warn', 'Only in a link preview: ' + LINK_CARD(c), 'Link preview only']);
   else if (notInPost(c)) s.push(['bad', 'warn', 'Not seen in the post: ' + NOT_IN_POST(c), 'Not in the post']);
+  else if (FC.coverOut(c)) s.push(['grey', 'warn', COVER_OUT, 'Different picture']);
   else if (coverWait(c)) s.push(['warn', 'maybe', COVER_WAIT, 'Checking the post']);
-  if (c.match === 'maybe' && !coverWait(c)) { const w = typeof ppMaybeWhy === 'function' ? ppMaybeWhy(c) : ''; s.push(['warn', 'maybe', 'Maybe the same photo. Look closely.' + (w ? ' Why Maybe: ' + w : ''), 'Maybe the same']); }
+  if (c.match === 'maybe' && !coverWait(c) && !FC.coverOut(c)) { const w = typeof ppMaybeWhy === 'function' ? ppMaybeWhy(c) : ''; s.push(['warn', 'maybe', 'Maybe the same photo. Look closely.' + (w ? ' Why Maybe: ' + w : ''), 'Maybe the same']); }
   if (c.risk.level === 'sus') s.push(['bad', 'warn', 'Suspicious site' + (c.risk.why.length ? ': ' + c.risk.why.join(', ') : ''), 'Suspicious site']);
   else if (c.risk.level === 'watch') s.push(['warn', 'warn', 'Worth a look' + (c.risk.why.length ? ': ' + c.risk.why.join(', ') : ''), 'Worth a look' + (c.risk.why.length ? ': ' + FC.riskShort(c.risk.why) : '')]);
   if (c.credit === 'removed') s.push(['copy', 'nocredit', 'Credit removed: your client\'s photo has a copyright line in its hidden data and their copy does not', 'Credit removed']);
@@ -1416,7 +1418,7 @@ function copyRow(c, under = {}) {
       ${state.fLarge && c.title ? `<div class="ltitle" title="${esc(c.title)}">${esc(c.title)}</div>` : ''}${l3}`}
       ${signs ? `<div class="l4s">${signs}</div>` : ''}
     </div>
-    <div class="ccols">${cell('pct', 'Match', coverWait(c) ? '<span class="faint" title="The post\'s cover is another picture. PageProof is opening the post to look at all its pictures.">Checking…</span>' : luBar(c))}${cell('client', 'Client', c.clientName ? `<span title="${esc(c.clientName)}">${esc(c.clientName)}</span>` : '<span style="color:var(--warn);font-weight:600">Unknown</span>')}${K.dmg ? (dmgCell(c) ? `<span class="cc-dmg"><i>Damages</i>${dmgCell(c)}</span>` : '<span class="cc-dmg" aria-hidden="true"></span>') : ''}${cell('use', 'Use', `<span title="${esc(FC.USE[c.use][0] + ': ' + FC.USE[c.use][1])}">${esc(USE_SHORT[c.use] || FC.USE[c.use][0])}</span>`)}${cell('country', 'Country', `<span>${esc(c.country || 'Not known')}</span>`)}${state.fTab === 'social' ? cell('posted', 'Posted', postedCell(c)) : ''}${cell('found', 'Found', `<span>${esc(shortDate(c.firstSeen))}</span>`)}</div>
+    <div class="ccols">${cell('pct', 'Match', FC.coverOut(c) ? '<span class="faint">Different</span>' : coverWait(c) ? '<span class="faint" title="The post\'s cover is another picture. PageProof is opening the post to look at all its pictures.">Checking…</span>' : luBar(c))}${cell('client', 'Client', c.clientName ? `<span title="${esc(c.clientName)}">${esc(c.clientName)}</span>` : '<span style="color:var(--warn);font-weight:600">Unknown</span>')}${K.dmg ? (dmgCell(c) ? `<span class="cc-dmg"><i>Damages</i>${dmgCell(c)}</span>` : '<span class="cc-dmg" aria-hidden="true"></span>') : ''}${cell('use', 'Use', `<span title="${esc(FC.USE[c.use][0] + ': ' + FC.USE[c.use][1])}">${esc(USE_SHORT[c.use] || FC.USE[c.use][0])}</span>`)}${cell('country', 'Country', `<span>${esc(c.country || 'Not known')}</span>`)}${state.fTab === 'social' ? cell('posted', 'Posted', postedCell(c)) : ''}${cell('found', 'Found', `<span>${esc(shortDate(c.firstSeen))}</span>`)}</div>
     <div class="acts">${state.fFilter === 'Set aside' && typeof ppAsideActs === 'function' && ppAsideOf(c) ? ppAsideActs(c) : c.status === 'removed' ? `<button class="btn sm" data-act="rowans" data-v="new|${esc(c.id)}">Put back</button>` : done ? (nfNext(c) || `<button class="btn sm" data-act="rowans" data-v="new|${esc(c.id)}">Change answer</button>`)
       : `<button class="btn sm stolen" data-act="rowans" data-v="stolen|${esc(c.id)}">Stolen</button><button class="btn sm licensed" data-act="rowans" data-v="licensed|${esc(c.id)}">Licensed</button><button class="btn sm" data-act="rowans" data-v="removed|${esc(c.id)}">Remove</button>`}
       <button class="btn sm icon" data-act="rowmenu" data-v="${esc(c.id)}" aria-label="More choices for ${esc(c.site)}">${ic('dots', 18)}</button></div></div>`;

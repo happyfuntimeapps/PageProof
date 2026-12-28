@@ -85,12 +85,12 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   const kept = await page.evaluate(() => SAVE_FIELDS.includes('cover') && SAVE_FIELDS.includes('coverImg'));
   ok(kept, 'the post cover mark is saved with the link\'s scores');
 
-  // ---- 6. Copies found: such a post says "Checking the post" until the post check has looked.
+  // ---- 6. Copies found: such a post, brought back to New, says "Checking the post" until the post check has looked.
   const app = await ctx.newPage();
   app.on('pageerror', e => { fails++; console.log('PAGEERROR app', String(e.stack || e).slice(0, 600)); });
   await app.goto(url('app.html#help')); await app.waitForTimeout(800);
   const cw = await app.evaluate(() => {
-    const c = { id: 'x', url: 'https://www.instagram.com/p/ABC123/', site: 'instagram.com', use: 'social', cover: 1, img: '', status: 'new', match: 'maybe', risk: { level: '', why: [] } };
+    const c = { id: 'x', url: 'https://www.instagram.com/p/ABC123/', site: 'instagram.com', use: 'social', cover: 1, img: '', status: 'new', backIn: 1, match: 'maybe', risk: { level: '', why: [] } };
     const done = { ...c, postChk: { v: POSTCHK_V, state: 'unsure' } };
     return { wait: coverWait(c), after: coverWait(done), sig: signals(c).map(x => x[3]).join(','), pic: theirImg({ ...c, coverImg: 'https://pics.example/cover.jpg' }) };
   });

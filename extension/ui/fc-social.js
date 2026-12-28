@@ -230,7 +230,7 @@ async function infoQueue() {
       // Accounts with new copies first, then the rest; each account once.
       // Only accounts with a copy still waiting for your answer (answered and removed ones are skipped;
       // opening a copy reads its account then, see acctOnOpen).
-      const due = [...FCD.accts.values()].filter(e => !INFO_BUSY.has(e.key) && ((e.copies.some(x => x.status === 'new' && !FC.coverWaits(x)) && infoDue(info[e.key], e.acct)) || igAboutDue(e, info[e.key]) || xAboutDue(e, info[e.key])));
+      const due = [...FCD.accts.values()].filter(e => !INFO_BUSY.has(e.key) && ((e.copies.some(x => x.status === 'new' && !FC.coverOut(x)) && infoDue(info[e.key], e.acct)) || igAboutDue(e, info[e.key]) || xAboutDue(e, info[e.key])));
       if (!due.length) { await infoSay({ state: 'done', done }); break; }
       const ok = await FC.quietOK();
       if (!ok.ok) { infoHeld = true; await infoSay({ state: 'held', why: ok.why, done, total: done + due.length }); await infoWait(); continue; }
@@ -523,13 +523,11 @@ async function socQueue() {
       if ((await api.storage.local.get('fcPause')).fcPause) break;
       if (!FCD) await loadFC();
       const rested = c => globalThis.PP_PACE && PP_PACE.resting(c.url);     // 4.64: a site resting after a 429 waits
-      const todo = FCD.copies.filter(c => isSoc(c) && !c.acct && c.status !== 'removed' && !FC.coverWaits(c) && !FIND_BUSY.has(c.id) && !rested(c) && (!c.acctTry || Date.now() - c.acctTry > 3 * 864e5)).slice(0, 2);
+      const todo = FCD.copies.filter(c => isSoc(c) && !c.acct && c.status !== 'removed' && !FC.coverOut(c) && !FIND_BUSY.has(c.id) && !rested(c) && (!c.acctTry || Date.now() - c.acctTry > 3 * 864e5)).slice(0, 2);
       if (!todo.length) {
         // 4.30: then each new social copy's own picture is checked against your client's photo
         // (one at a time), so "Not seen in the post" shows in the list without opening it.
-        // The ones you see in New first, then the ones that wait under Set aside.
-        const due = c => (c.status === 'new' || c.removedBy === 'postcheck') && needsPostCheck(c) && !POST_BUSY.has(c.id) && !rested(c) && !(c.postTry && Date.now() - c.postTry < 864e5);
-        const chk = FCD.copies.find(c => !FC.coverWaits(c) && due(c)) || FCD.copies.find(due);
+        const chk = FCD.copies.find(c => (c.status === 'new' || c.removedBy === 'postcheck') && needsPostCheck(c) && !POST_BUSY.has(c.id) && !rested(c) && !(c.postTry && Date.now() - c.postTry < 864e5));
         if (!chk) break;
         chk.postTry = Date.now();
         const r = await postCheck(chk).catch(() => 'err');
@@ -879,7 +877,7 @@ async function rpQueue() {
       if (INFO_BUSY.size) { await new Promise(r => setTimeout(r, 5000)); continue; }
       if (!FCD) await loadFC();
       const L = await siteLimits();
-      const c = FCD.copies.filter(c => isSoc(c) && PP_REPOST.due(c) && !RP_BUSY.has(c.id) && !siteWait(L, rpSite(c)))
+      const c = FCD.copies.filter(c => isSoc(c) && !FC.coverOut(c) && PP_REPOST.due(c) && !RP_BUSY.has(c.id) && !siteWait(L, rpSite(c)))
         .sort((a, b) => (PP_REPOST.profileOnly(b) ? 1 : 0) - (PP_REPOST.profileOnly(a) ? 1 : 0) || String(b.firstSeen || '').localeCompare(String(a.firstSeen || '')))[0];
       if (!c) break;
       const rp = await rpCheck(c);
