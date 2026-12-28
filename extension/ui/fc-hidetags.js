@@ -24,6 +24,7 @@ const HT_TAGS = [
   ['Photo of a screen', 'grey', c => !!c.scr],
   ['Sun or Moon photo', 'grey', c => !!c.sky],
   ['Artwork or sign', 'grey', c => !!c.inset],
+  ['Actual Damages', 'bad', c => !!c.dmg && c.dmg.lvl === 'bad'],
   ['Not a viable entity', 'bad', c => typeof ppEntLow === 'function' && ppEntLow(c)],
   ['Found by credit search', 'blue', c => c.via === 'credit'],
   ['Found by the watch list', 'blue', c => c.via === 'watch'],

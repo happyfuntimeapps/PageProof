@@ -1160,7 +1160,7 @@ function dmgCell(c) {
   if (!d) return '';
   if (d.lvl === 'ok') return `<span class="tag ok" title="${esc(d.text)}">Statutory</span>`;
   if (d.lvl === 'warn') return `<span class="tag warn" title="${esc(d.text)}">Not registered yet, still time</span>`;
-  if (d.lvl === 'bad') return `<span class="tag bad dmgact" title="${esc(d.text)}">Actual Damages</span>`;
+  if (d.lvl === 'bad') return `<span class="tag bad dmgact tagbtn" title="${esc(d.text)}" data-act="tagmenu" data-v="Actual Damages" role="button" tabindex="0">Actual Damages</span>`;
   if (d.lvl === 'unk') return `<span class="tag grey" title="${esc(d.title + '. ' + d.text)}">Unknown</span>`;
   return '';
 }
