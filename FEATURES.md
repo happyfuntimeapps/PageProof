@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.178.0** (28 Dec 2026).
+Last updated: version **4.178.1** (28 Dec 2026).
 
 ---
 
@@ -326,6 +326,7 @@ Last updated: version **4.178.0** (28 Dec 2026).
 - **Maybe pile in All copies.** On the New tab, Maybe pile shows the copies PageProof is not sure about as pictures, 18 at a time: click the real ones, one button removes the rest (Undo works). It replaces One at a time, whose job the copy window now does. (4.173)
 - **Bigger photos in the copy window.** The window fills nearly the whole screen and the two photos take all the room the words leave. Warnings stand on the line under them. Which part of the photo was cut off is no longer shown there; the row keeps its Edge cut off tag. (4.174)
 - **Registration date in the copy window.** It stands under the registration number. Not known: a small box right there takes it, saved for every photo of that registration. A likely date from the folder name waits in the box for a Save. (4.176)
+- **Actual Damages stands out.** A red tag in the Damages column and the first sign in the copy window, also for photos with no first publication date when the registration date and their post's date prove it. (4.178.1)
 
 ## 6. Social media accounts
 
@@ -911,3 +912,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.177.2 | 28 Dec | Fix: Right-click search sends the photo itself, not its web address |
 | 4.177.3 | 28 Dec | Fix: Bing's robot check no longer pops the searching window up; Background tabs open old http pages again |
 | 4.178 | 28 Dec | Breaking News shows clients one by one, carries on after a refresh, and searches up to 3 days together |
+| 4.178.1 | 28 Dec | Fix: Actual Damages stands out, and is worked out without a first publication date when the other dates settle it |
