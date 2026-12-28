@@ -677,12 +677,33 @@
     setInterval(fix, 2000);
   }
 
+  // Right-click › Find copies of it (background.js openPictureSearch): this is your own tab, so the
+  // picture is only handed to the site's upload box, and the results page is left for you to read.
+  async function rightClickSearch() {
+    // A robot check or a cookie question first: the picture waits until you are past it.
+    if (robotCheck() || host.startsWith('consent.')) return;
+    const job = await Promise.resolve(send({ type: 'rcHello', engine })).catch(() => null);
+    if (!job || !job.pic) return;
+    const from = location.href;
+    // Google leaves this page by itself. Yandex and Bing sometimes stay on it: once more, then
+    // the old way, by the picture's web address.
+    for (const wait of engine === 'google' ? [40000] : [15000, 15000]) {
+      try { await upload(job.pic); } catch (e) { break; }
+      const until = Date.now() + wait;
+      while (Date.now() < until) {
+        await sleep(500);
+        if (location.href !== from || robotCheck()) return;
+      }
+    }
+    if (job.byUrl) location.replace(job.byUrl);
+  }
+
   async function main() {
     // The logo goes on straight away when the background says this is one of PageProof's search
     // tabs (it used to wait for the results page's answer, which could come late or not at all).
     send({ type: 'rsIsMine' }).then(r => { if (r && r.mine) { if (document.head) brand(); else document.addEventListener('DOMContentLoaded', brand, { once: true }); } }).catch(() => {});
     const hi = await send({ type: 'rsHello', engine, url: location.href });
-    if (!hi || !hi.task) return;                       // not one of PageProof's search tabs
+    if (!hi || !hi.task) return rightClickSearch();    // not one of PageProof's search tabs
     if (typeof hi.words === 'string') WORDS = hi.words.slice(0, 80);
     if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
     brand();

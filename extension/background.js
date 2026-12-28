@@ -545,6 +545,56 @@ async function largest(item, tab, frameId) {
 
 const blobToDataUrl = b => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); });
 
+// ---------- Right-click › Find copies of it ----------
+// 2026-12-28 (Ben: Google Lens worked once, then "No image at the URL" for the same picture): the
+// search site used to get only the picture's web address and had to download it itself, which
+// fails now and then. Now it gets the picture itself, through its own upload box (rsearch.js,
+// rightClickSearch). The address is only used when PageProof could not download the picture, or
+// when the upload box does not work. The picture waits in session storage under its tab's number,
+// so it survives the background going to sleep (a slow page, or a robot check you have to tick).
+const PIC_SEARCH = {
+  google: { start: 'https://www.google.com/imghp?hl=en', byUrl: 'https://lens.google.com/uploadbyurl?url=' },
+  yandex: { start: 'https://yandex.com/images/search?rpt=imageview', byUrl: 'https://yandex.com/images/search?rpt=imageview&url=' },
+  bing: { start: 'https://www.bing.com/images', byUrl: 'https://www.bing.com/images/search?view=detailv2&iss=sbi&q=imgurl:' }
+};
+// A copy the search sites accept: a small enough JPG or PNG goes as it is, anything else (WebP,
+// AVIF, a very big file) is redrawn as a JPG. Session storage is small, hence the limit.
+async function searchCopy({ blob, bmp }) {
+  const MAX = 1200000;
+  if (/^image\/(jpeg|png)$/.test(blob.type) && blob.size <= MAX) return blobToDataUrl(blob);
+  let out = null;
+  for (const side of [2000, 1400, 1000]) {
+    const k = Math.min(1, side / Math.max(bmp.width, bmp.height));
+    const c = new OffscreenCanvas(Math.max(1, Math.round(bmp.width * k)), Math.max(1, Math.round(bmp.height * k))), g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+    out = await c.convertToBlob({ type: 'image/jpeg', quality: 0.9 });
+    if (out.size <= MAX) break;
+  }
+  return blobToDataUrl(out);
+}
+async function openPictureSearch(engine, pic, url, tab) {
+  const site = PIC_SEARCH[engine], byUrl = url ? site.byUrl + encodeURIComponent(url) : '';
+  const upload = !!(pic && api.storage.session);
+  const t = await api.tabs.create({ url: upload || !byUrl ? site.start : byUrl, index: tab.index + 1, windowId: tab.windowId, openerTabId: tab.id });
+  if (!upload) return;
+  // A plain name: the search sites never see the picture's real file name.
+  try { await api.storage.session.set({ ['rcPic:' + t.id]: { engine, pic: { dataUrl: pic, name: 'photo.jpg' }, byUrl } }); }
+  catch (e) { if (byUrl) await api.tabs.update(t.id, { url: byUrl }); }
+}
+// The search tab asks for its picture. It gets it once.
+api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (!msg || msg.type !== 'rcHello' || !sender.tab || sender.id !== api.runtime.id) return false;
+  if (!api.storage.session) return false;
+  const k = 'rcPic:' + sender.tab.id;
+  api.storage.session.get(k).then(async r => {
+    const job = r[k] && r[k].engine === msg.engine ? r[k] : null;
+    if (job) await api.storage.session.remove(k);
+    sendResponse(job);
+  }).catch(() => sendResponse(null));
+  return true;
+});
+api.tabs.onRemoved.addListener(id => { if (api.storage.session) api.storage.session.remove('rcPic:' + id).catch(() => {}); });
+
 // A short, safe file name: website_picturename.jpg
 function jpgName(url, page) {
   let host = '', base = '';
@@ -649,6 +699,7 @@ try {
       if (id !== 'jpgImage') inFrame(tab, 0, null, () => window.__ppRC && window.__ppRC.hide()).catch(() => {});
       if (big && !big.url.startsWith('data:') && big.url !== item.src) item.best = big.url;
       delete item.others;
+      const pic = big && id.startsWith('rev') ? await searchCopy(big).catch(() => null) : null;
       if (big && id !== 'jpgImage' && big.bmp.close) big.bmp.close();
       if (id === 'inspectImage') return openInspector({ mode: 'one', page: info.pageUrl, title: tab.title, items: [item] }, tab);
       if (id === 'openImage') {
@@ -657,16 +708,12 @@ try {
         return api.tabs.create({ url, index: tab.index + 1, windowId: tab.windowId, openerTabId: tab.id });
       }
       if (id.startsWith('rev')) {
-        // The search sites download the picture from its web address, so it needs a real one.
-        const url = /^https?:/.test(item.best || '') ? item.best : item.src;
-        if (!/^https?:/.test(url)) {
-          return note(tab, 0, { kind: 'bad', title: 'This picture has no web address to search', lines: ['It only exists inside this page. Use Save biggest copy, then drop the file on New search in PageProof.'] });
+        const url = [item.best, item.src].find(u => /^https?:/.test(u || '')) || '';
+        if (!pic && !url) {
+          return note(tab, 0, { kind: 'bad', title: 'PageProof could not read this picture', lines: ['It only exists inside this page. Use Save biggest copy, then drop the file on New search in PageProof.'] });
         }
-        const e = encodeURIComponent(url);
-        const sites = { revGoogle: ['https://lens.google.com/uploadbyurl?url=' + e], revYandex: ['https://yandex.com/images/search?rpt=imageview&url=' + e],
-          revBing: ['https://www.bing.com/images/search?view=detailv2&iss=sbi&q=imgurl:' + e] };
-        sites.revAll = [sites.revBing[0], sites.revYandex[0], sites.revGoogle[0]];
-        for (const s2 of sites[id]) await api.tabs.create({ url: s2, index: tab.index + 1, windowId: tab.windowId, openerTabId: tab.id });
+        const engines = { revGoogle: ['google'], revYandex: ['yandex'], revBing: ['bing'], revAll: ['bing', 'yandex', 'google'] }[id];
+        for (const e of engines) await openPictureSearch(e, pic, url, tab);
         return;
       }
       try { await saveAsJpg(item, info, tab, big); } catch (err) {

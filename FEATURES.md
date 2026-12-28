@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.177.1** (28 Dec 2026).
+Last updated: version **4.177.3** (28 Dec 2026).
 
 ---
 
@@ -533,7 +533,7 @@ Last updated: version **4.177.1** (28 Dec 2026).
 - **Slow pages say why.** Copy details for support lists the pages that opened slowly with where the time went, and every freeze now has a name, also in search tabs. (4.175.2)
 - **Fewer slow pages.** Site owners and Keep searching open with the last known list and numbers at once, and fresh ones follow by themselves. (4.175.4)
 - **No freeze from saved searches.** Saved searches are read a few at a time, and Home shows its last numbers while it counts new ones. (4.175.5)
-- **Only secure pages in background tabs.** Background tabs open the https version of a page, so the browser's "no secure connection" warning does not come up there. PageProof never clicks past that warning. (4.177.1)
+- **Quiet robot checks.** A search site's robot check gets 15 seconds to pass by itself. Bing's never opens the searching window during Keep searching: you get a notice to click. (4.177.3)
 
 ---
 
@@ -907,3 +907,5 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.176 | 24 Dec | Registration date in the copy window, with a box to type it in |
 | 4.177 | 28 Dec | Calmer look on every page, new Home, no more suggested answers |
 | 4.177.1 | 28 Dec | Fix: Background tabs only open secure pages |
+| 4.177.2 | 28 Dec | Fix: Right-click search sends the photo itself, not its web address |
+| 4.177.3 | 28 Dec | Fix: Bing's robot check no longer pops the searching window up; Background tabs open old http pages again |
