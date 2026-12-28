@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.176.0** (24 Dec 2026).
+Last updated: version **4.177.0** (28 Dec 2026).
 
 ---
 
@@ -399,6 +399,9 @@ Last updated: version **4.176.0** (24 Dec 2026).
 - **What's new by day.** Every change under its day and version, with a box to find one. (4.162)
 - **Helpers you haven't switched on.** Settings › Health lists the ones not in use, one step away, with Not for us. (4.165)
 - **The menu folds away.** On every page the menu on the left is a strip of icons until you point at it; a pin keeps it open on this computer. (4.171)
+- **The new Home.** Searching now with the photo and the last ten, Daily routine and this week, six large most copied photos, clients with the most, sites that keep taking (Stolen for two or more clients) and new work from your clients. (4.177)
+- **Find copies from Home.** Drop, paste or choose a photo on Home. It waits on New search until you press Search. (4.177)
+- **You decide.** PageProof shows the signs on a copy and never suggests Stolen, Licensed or Remove. (4.177)
 
 ## 9. Safety nets
 
@@ -901,3 +904,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.175.5 | 24 Dec | Fix: Faster damages check, Home, New search, All searches and Health |
 | 4.175.6 | 24 Dec | Fix: Short drive letter: a second letter for one shared drive reaches photos that were still too long |
 | 4.176 | 24 Dec | Registration date in the copy window, with a box to type it in |
+| 4.177 | 28 Dec | Calmer look on every page, new Home, no more suggested answers |
