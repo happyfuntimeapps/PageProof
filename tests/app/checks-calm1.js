@@ -9,7 +9,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // Every page with its own look loads the shared look last.
   for (const f of ['app.html', 'popup.html', 'runner.html', 'compare.html', 'convert.html', 'inspect.html', 'markup.html', 'revsearch.html', 'verify.html']) {
     const links = [...fs.readFileSync(path.join(ext, f), 'utf8').matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m => m[1]);
-    const own = links.filter(l => !/^ui\/(calm(-[a-z]+)?|copy-pop)\.css$/.test(l) && l !== 'ui/glass.css');   // the glass look (2026-12-21) sits on top of it, switched by Settings   // the page layouts of the calm look (app.html) build on the shared look
+    const own = links.filter(l => !/^ui\/(calm(-[a-z]+)?|copy-pop|elegant)\.css$/.test(l) && l !== 'ui/glass.css');   // the glass look (2026-12-21) sits on top of it, switched by Settings   // the page layouts of the calm look (app.html) build on the shared look
     ok(own[own.length - 1] === 'ui/win11.css' && links.indexOf('ui/calm.css') !== 0, f + ' loads the shared calm look last');
   }
   const { ctx, url } = await start();
@@ -38,7 +38,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(r.bc && /Settings\s*›\s*Site lists/.test(r.h1.replace(/\s+/g, ' ')) && r.eyebrow === 'none', 'The page title reads "Settings › Site lists" on one line: ' + r.h1.replace(/\s+/g, ' ').slice(0, 60));
   ok(r.navRadius === '4px' && r.btnRadius === '4px' && r.cardRadius === '8px', `Controls have 4 px corners and cards 8 px (${r.navRadius}, ${r.btnRadius}, ${r.cardRadius})`);
   ok(r.cog, 'Settings has the cogwheel icon');
-  ok(new Set(r.icons).size === 6, 'Each menu item has its own icon colour');
+  ok(r.icons.length === 6 && new Set(r.icons).size <= 2, 'The menu icons share one quiet colour, only the page you are on stands out (2026-12-28)');
   ok(r.sideBg === 'rgba(0, 0, 0, 0)' || /^rgba\(.*, 0?\.\d+\)$/.test(r.sideBg), 'The menu has no solid panel behind it (clear, or see-through glass): ' + r.sideBg);
   // Status tiles: top right beside the title, name + one line each.
   await page.waitForTimeout(1500);
@@ -49,7 +49,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.goto(url('app.html#inspect')); await page.waitForTimeout(2000);
   ok(await page.evaluate(() => !!document.querySelector('.head .headact #statusLine .stile') && /Inspect a photo/.test((document.querySelector('.head h1') || {}).textContent || '')), 'A tool page has its own title line, with the tiles beside it');
   await page.goto(url('app.html#home')); await page.waitForTimeout(2500);
-  ok(await page.evaluate(() => !!document.querySelector('.head #statusLine .stile') && !document.querySelector('.head h1 .bc')), 'Back on Home the tiles are beside the title again, and Home has no "›" in its title');
+  ok(await page.evaluate(() => !!document.querySelector('.topr #statusLine .stile') && !!document.querySelector('.hhead h1') && !document.querySelector('.hhead h1 .bc')), 'On Home the tiles are in the top bar, and Home has no "›" in its title');
   // Tick boxes are Windows ones.
   await page.goto(url('app.html#found')); await page.waitForSelector('input.cpick', { timeout: 20000 });
   const cb = await page.evaluate(() => { const c = document.querySelector('input.cpick'); const s = getComputedStyle(c); return { w: s.width, r: s.borderTopLeftRadius, a: s.appearance || s.webkitAppearance, o: s.opacity }; });
@@ -58,7 +58,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => chrome.storage.local.set({ ppTheme: 'dark' })); await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark', null, { timeout: 10000 }); await page.waitForTimeout(300);
   ok(await css('--bg') === '#202020' && await css('--surface') === '#2B2B2B' && await css('--accent') === '#60CDFF' && await css('--accent-ink') === '#000000', 'Dark uses the Windows 11 dark colours (grey, not black)');
   await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished.catch(() => {}))));   // colour fades finish first
-  const d = await page.evaluate(() => { const b = document.querySelector('.btn.primary, #capBtn'); const s = getComputedStyle(b); return { bg: s.backgroundColor, ink: s.color }; });
+  const d = await page.evaluate(() => { const b = document.querySelector('#view').appendChild(Object.assign(document.createElement('button'), { className: 'btn primary', textContent: 'Test' })); const s = getComputedStyle(b); return { bg: s.backgroundColor, ink: s.color }; });
   ok(d.bg === 'rgb(96, 205, 255)' && d.ink === 'rgb(0, 0, 0)', `Dark: blue buttons have black words (${d.bg}, ${d.ink})`);
   // The tool pages (their own files) follow the same colours.
   const tool = await ctx.newPage();
