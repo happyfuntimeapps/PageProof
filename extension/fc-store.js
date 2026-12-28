@@ -1856,42 +1856,6 @@ const FC = (() => {
   async function missingPicks() { return (await meta.get('missingPicks')) || []; }
   // Full check (2026-11-30): folders Google Drive could not open on the last read, for Home.
   async function unreadFolders() { const out = []; for (const c of await DB.all('clients')) if (!c.removed) for (const d of c.badDirs || []) out.push({ client: c.name, ...d }); return out; }
-  // 4.42 (pick): new client folders. Once a week the first two levels of the top folder are
-  // listed (names only, nothing inside is read) and compared with last week. A new folder that
-  // isn't ticked (or inside a ticked one) and has no client_info_ignore.txt shows on Home.
-  async function watchFolders() {
-    const names = [];
-    let tops;
-    try { tops = await subfolders(''); } catch (e) { throw driveError(e); }
-    for (const t of tops) {
-      names.push(t.rel);
-      try { for (const s2 of await subfolders(t.rel)) names.push(s2.rel); } catch (e) { /* that folder could not be listed */ }
-    }
-    const base = await meta.get('folderBase');
-    await meta.set('folderBase', names);
-    if (!Array.isArray(base)) return [];               // the first time it only remembers what is there
-    const pk = (await picked()) || [], had = new Set(base);
-    const covered = r => pk.some(x => r === x || r.startsWith(x + '/') || x.startsWith(r + '/'));
-    let fresh = names.filter(n => !had.has(n) && !covered(n));
-    fresh = fresh.filter(n => !fresh.some(o => o !== n && n.startsWith(o + '/')));     // a new group: just the group
-    const out = [];
-    for (const rel of fresh.slice(0, 40)) {
-      const info = await folderInfo(rel).catch(() => ({}));
-      if (info.ignore) continue;
-      out.push({ rel, id: info.id || '', at: new Date().toISOString() });
-    }
-    const was = ((await meta.get('newFolders')) || []).filter(f => names.includes(f.rel) && !covered(f.rel));
-    const all = was.concat(out.filter(o => !was.some(w => w.rel === o.rel)));
-    await meta.set('newFolders', all);
-    if (out.length && typeof PP_STATS !== 'undefined') PP_STATS.add('drive.newFolders', out.length);
-    return out;
-  }
-  async function newFolders() {
-    const pk = (await picked()) || [];
-    const covered = r => pk.some(x => r === x || r.startsWith(x + '/') || x.startsWith(r + '/'));
-    return ((await meta.get('newFolders')) || []).filter(f => !f.seen && !covered(f.rel));
-  }
-  async function newFoldersSeen() { await meta.set('newFolders', ((await meta.get('newFolders')) || []).map(f => ({ ...f, seen: true }))); }
   async function movedNote() { return meta.get('movedNote'); }
   // Just the client folders and a photo count for each (setup step 3). Fast-ish.
   async function quickClients(progress) {
@@ -5997,7 +5961,7 @@ const FC = (() => {
 
   return { newWork, newWorkFirst, newWorkRead, doorUse, doorState, doorAllow, pickDoor, dropDoor, goneLook, whereIs, packAll, dirsOf, moveDirs, removeClients, putBackClients, skippedShown, starPicks, starChange, TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, paperPhoto, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
-    regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, notCopies, lookOfPixels, findDoublesHere, doublesStep, doublesOf, doublesQuick, doublesAll, doublesWarm, doublesDrop, plan, next, nextHere, sortShootsNow, coverRead, libTodoRead, libFullRead, libLooksMake, heavyRests, heavyLive: () => !!HEAVY, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
+    regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, notCopies, lookOfPixels, findDoublesHere, doublesStep, doublesOf, doublesQuick, doublesAll, doublesWarm, doublesDrop, plan, next, nextHere, sortShootsNow, coverRead, libTodoRead, libFullRead, libLooksMake, heavyRests, heavyLive: () => !!HEAVY, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, hiddenKey, hiddenPrime, hiddenReady, spamReady, breather, breath, heavy, freezeWatch, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine, mixGood, yearRates, goodYears, pauseSay, useState, AWAY_SEC,
     isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, embedFrom, picHost, ownHosting, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, ADULT_WHY, WALL_WHY, LIST_ADULT_WHY, LIST_GAMBLE_WHY, X_SUSP_WHY, X_DEL_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners, entsIn, siteCompany, siteAdName, readAdsTxt, coSure, cleanFacts, fixSiteNames, readSiteFacebook, ENT_V,
     countDrive, otherKind, backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };
