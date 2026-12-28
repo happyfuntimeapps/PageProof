@@ -34,7 +34,8 @@ const acctHtml = (a, cls = '') => { const n = acctName(a); return n ? `<b class=
 const acctText = a => { const n = acctName(a); return n ? n + ' (' + a.handle + ')' : a.handle; };
 const acctGroup = key => (FCD && FCD.acctLinkOf && FCD.acctLinkOf.get(key)) || key;
 
-// The tab state: each tab keeps its own filters.
+// The tab state: each tab keeps its own filters. The client is the one filter that comes along when
+// you press the other tab (ftab, 2026-12-28).
 const TAB_KEYS = ['fFilter', 'fq', 'fWhen', 'fMatch', 'fYear', 'fQuarter', 'fPhoto', 'fView', 'fSort', 'fClient', 'fUse', 'fRisk', 'fCredit', 'fShop', 'fCo', 'fRepeat', 'fKnown', 'fOwner', 'fFresh', 'fPlat', 'fAcct', 'more', 'exp', 'sView', 'fVer', 'fFol', 'fType', 'fCountry'];
 const TAB_START = { web: { fView: 'client' }, social: { fView: 'account' } };
 function switchTab(t) {
@@ -727,7 +728,15 @@ Object.assign(ACTS, {
     render(true);
   },
   fgov: async (v, el) => { state.fGov = !!(el && el.checked); await api.storage.local.set({ ppShowGov: state.fGov }).catch(() => {}); render(true); },
-  ftab: v => { switchTab(v); render(true); },
+  ftab: v => {
+    if (v === state.fTab) return;
+    const client = state.fClient;
+    switchTab(v);
+    // A photo picked there earlier belongs to another client, so it would leave an empty list.
+    if (client !== 'Any' && state.fClient !== client) state.fPhoto = '';
+    state.fClient = client;
+    render(true);
+  },
   readinfo: async v => {
     const c = FCD.copies.find(x => x.id === v);
     if (!c || !c.acct) return;
