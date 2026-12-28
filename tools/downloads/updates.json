@@ -1,6 +1,16 @@
 {
- "latest": "4.178.4",
+ "latest": "4.178.5",
  "versions": [
+  {
+   "v": "4.178.5",
+   "day": "28 Dec 2026",
+   "items": [
+    [
+     "Plainly different social posts go straight to Set aside",
+     "A social media post whose picture is plainly a different photo now goes straight to Set aside as \"Different picture\", and PageProof no longer opens the post to look for more pictures. That leaves the daily page limits of Facebook and the others for the strong matches. Bring back puts such a post in New and has every picture in it checked."
+    ]
+   ]
+  },
   {
    "v": "4.178.4",
    "day": "28 Dec 2026",
@@ -416,16 +426,6 @@
     [
      "PageProof pages and answer buttons are quicker",
      "All copies opens in about half the time, pressing Stolen, Licensed or Remove no longer makes the list stutter right after, and Keep searching no longer freezes the PageProof page you are using while it sorts photos. Nothing looks different."
-    ]
-   ]
-  },
-  {
-   "v": "4.167.0",
-   "day": "23 Dec 2026",
-   "items": [
-    [
-     "Clearer copies in All copies",
-     "Each copy is still one row, but its signs (Suspicious site, Selling it, Why Maybe, Suggested) now stand in their own lined-up column on a wide screen. Group: Photo shows your client's photo once, big. Group: Site says the site's name once. New Group choice: When found."
     ]
    ]
   }

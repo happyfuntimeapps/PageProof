@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.178.4** (28 Dec 2026).
+Last updated: version **4.178.5** (28 Dec 2026).
 
 ---
 
@@ -916,3 +916,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.178.2 | 28 Dec | Fix: New folder alerts removed from Home |
 | 4.178.3 | 28 Dec | Fix: Different social media posts wait under Set aside, not in New |
 | 4.178.4 | 28 Dec | Fix: The client stays picked between Websites and Social media |
+| 4.178.5 | 28 Dec | Fix: Different social posts go straight to Set aside and are not opened |
