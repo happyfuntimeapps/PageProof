@@ -247,7 +247,7 @@ Click the PageProof icon, then **🗂️ Open odd files**, and add the file. Cli
 Right-click on a website and point at **PageProof**. On a photo you get the photo choices; on a link, **Capture the linked page**; anywhere else, **Capture this page**.
 
 - **Inspect this photo:** opens the Image Inspector (section 11) for the photo you right-clicked.
-- **Find copies of it ▸ Google Lens / Yandex / Bing / All three:** opens a tab (or three) that searches the web for other copies of the photo (the biggest version PageProof found).
+- **Find copies of it ▸ Google Lens / Yandex / Bing / All three:** opens a tab (or three) that searches the web for other copies of the photo (the biggest version PageProof found). PageProof hands the site the photo itself, so it also works when the site can't open the photo's web address.
 - **Save biggest copy…:** PageProof looks for every size of the same photo on the page, keeps the biggest, and opens the **Save As** window so you can pick the folder and file name. Non-JPG pictures are turned into JPG (see-through parts become white). A JPG is saved untouched.
 - **Open biggest copy in a tab:** just the photo, at the biggest size, in a tab next to the page.
 - **Capture this page / Capture the linked page:** the same full capture as the main button.
