@@ -36,11 +36,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await page.evaluate(() => getComputedStyle(document.querySelector('.kt2 .l')).order === '0' && getComputedStyle(document.body).backgroundColor === 'rgb(255, 255, 255)'), 'on paper: white, and tiles in their old order');
   await page.emulateMedia({ media: 'screen', reducedMotion: 'reduce' });
 
-  // Home at a laptop's size: the words are not squeezed beside the list; the numbers read top to bottom
+  // Home at a laptop's size: nothing sticks out and the two weeks show as bars
   await go('home');
-  const h = await page.evaluate(() => { const p = document.querySelector('.hwp').getBoundingClientRect(), s = document.querySelector('.hsi'); return { w: p.width, top: s.querySelector('.hl').getBoundingClientRect().top < s.querySelector('.hn').getBoundingClientRect().top, line: !!s.querySelector('.gl-spark'), over: document.documentElement.scrollWidth - innerWidth }; });
-  ok(h.w > 300, 'Home: the "Copies waiting" words have room at 1536 px wide (' + Math.round(h.w) + ' px)');
-  ok(h.top && h.line && h.over <= 0, 'Home: the number strip has its label on top and a two-week line');
+  const h = await page.evaluate(() => ({ bars: document.querySelectorAll('.hbars i').length, over: document.documentElement.scrollWidth - innerWidth }));
+  ok(h.bars === 14 && h.over <= 0, 'Home: the last 14 days as bars, nothing wider than the page (' + JSON.stringify(h) + ')');
 
   // 28 the rail counts strong claims with the same rule as Home
   await go('found');

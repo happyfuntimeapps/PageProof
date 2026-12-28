@@ -207,6 +207,7 @@ async function render1(keep, me, auto) {
   ppRenderSide(r);
   document.getElementById('crumb').innerHTML = `<b>PageProof</b> › ${PP_CRUMBS[r] || ''}`;
   document.body.classList.toggle('framed', !!FRAMES[r]);
+  document.body.dataset.page = r;   // the elegant look (ui/elegant.css) sets some pages narrower
   if (V[r] && V[r].guard) { const g = await V[r].guard(); if (g) r = g; }
   if (old()) return RENDER_P;
   state.shown = r; // the page really on screen (a guard can show setup under another page's address)
@@ -387,7 +388,6 @@ V.home = async () => {
   let mainUsed = false;
   const demote = j => { if (j.btn && j.btn.main) { if (mainUsed) j.btn = { ...j.btn, main: 0 }; mainUsed = true; } return j; };
   probs.forEach(demote); needs.forEach(demote);
-  const W = fc.work || { nNew: 0 }, workMain = !mainUsed; if (W.nNew) mainUsed = true;
   routine.forEach(j => { if (j.btn) j.btn = { ...j.btn, main: 0 }; });
   // Pick 10: the update banner and "everything checked" are one line at the very top.
   const ck = fc.jobs.find(j => j.id === 'checkupOk'), ckc = ck ? ((await api.storage.local.get('ppCheckup')).ppCheckup || {}) : null;
@@ -395,24 +395,80 @@ V.home = async () => {
   // Pick 2: problems only when something is broken, above everything else.
   const prob = probs.length ? `<section class="hprob" id="homeProb" aria-label="Problems"><div class="hph">${ic('warn', 18)}<span>${probs.length === 1 ? 'Something needs fixing.' : probs.length + ' things need fixing.'} Fix ${probs.length === 1 ? 'it' : 'these'} first, everything else can wait.</span></div>${probs.map(jobRow).join('')}</section>` : '';
   // Pick 4: Needs you, only when there is something in it.
-  const need = needs.length ? `<div class="hsec" id="homeNeeds"><div class="hch"><h2>Needs you</h2></div><section class="hcard">${needs.map(jobRow).join('')}</section></div>` : '';
-  // Picks 5 and 6: one card for answering new copies (no copy counts, Ben), with the clients that have the most.
+  const need = needs.length ? hSec('homeNeeds', 'Needs you', '', `<section class="hcard">${needs.map(jobRow).join('')}</section>`) : '';
+  // 2026-12-28 (Ben): Home leads with what is going on. Searching now and the day's routine on top, the most
+  // copied photos as large pictures, then three lists. Answering copies lives in All copies only.
+  const W = fc.work || { top: [] };
   const cl = (W.top || []).map(([n, v]) => { const st = (W.strongBy || {})[n] || 0; return `<tr><td><a href="#found?client=${encodeURIComponent(n)}">${esc(n)}</a></td><td class="num"><b>${Number(v).toLocaleString()}</b></td><td class="num">${st ? `<a class="hstr" href="#found?strong=1&amp;client=${encodeURIComponent(n)}">${st.toLocaleString()}</a>` : '–'}</td></tr>`; }).join('');
-  const work = `<div class="hsec" id="homeWork"><div class="hch"><h2>Answer new copies</h2></div><section class="hcard hwork${W.nNew ? '' : ' none'}">${W.nNew ? `<div class="hwl"><div class="hwt">Copies waiting for your answer</div>
-      <p class="hwp">${W.strong ? 'Strong claims come first: the same photo on a site that was stolen from before, sells something or took the credit off.' : 'The first one opens in its window. Answer it and the next one comes up.'}</p>
-      <div class="hwb">${W.strong ? `<a class="btn${workMain ? ' primary' : ''}" href="#found?strong=1" id="homeStrong">Start with the strong claims</a><a class="btn ghost" href="#found?start=1">Answer all in order</a>` : `<a class="btn${workMain ? ' primary' : ''}" href="#found?start=1">Start</a>`}</div></div>
-      ${cl || W.next ? `<div class="hwr">${W.next || ''}${cl ? `<div class="hwey">Clients with the most</div><table class="hwtbl"><thead><tr><th>Client</th><th class="num">New</th><th class="num">Strong</th></tr></thead><tbody>${cl}</tbody></table>${W.more ? `<a class="hwmore" href="#clients">+${W.more} more ${W.more === 1 ? 'client' : 'clients'}</a>` : ''}` : ''}</div>` : ''}`
-    : `<div class="hquiet" id="allDone">${ic('check', 16, 3)}<span>All answered. New copies show up in Copies found as Keep searching finds them.</span></div>`}</section></div>`;
-  // Pick 8: the daily routine, with a tick once a line is done.
-  const rout = routine.length ? `<div class="hsec" id="homeRoutine"><div class="hch"><h2>Daily routine</h2><span class="faint">${routine.filter(j => j.lvl !== 'ok').length ? routine.filter(j => j.lvl !== 'ok').length + ' to do' : 'All done'}</span></div><section class="hcard hrout">${routine.map(jobRow).join('')}</section></div>` : '';
-  // Pick 11: most copied photos at their own height.
-  const most = fc.most ? `<div class="hsec" id="homeMost"><div class="hch"><h2>Most copied photos</h2><span class="faint">Pages each one is on</span></div>${fc.most}</div>` : '';
+  const clients = hSec('homeClients', 'Clients with the most', '<a href="#clients">All clients</a>', cl ? `<table class="hwtbl"><thead><tr><th>Client</th><th class="num">New</th><th class="num" data-gloss="Strong claim">Strong</th></tr></thead><tbody>${cl}</tbody></table>${W.more ? `<a class="hwmore" href="#clients">+${W.more} more ${W.more === 1 ? 'client' : 'clients'}</a>` : ''}`
+    : '<p class="hnone">No new copies right now. They show here as Keep searching finds them.</p>');
+  const body = fc.stats ? `<div class="hr1">${await homeSearching(fc.stats)}${await homeDay(routine)}</div>
+  ${fc.most ? hSec('homeMost', 'Most copied photos', '<a href="#found">All copies</a>', fc.most) : ''}
+  <div class="hr3">${clients}${await homeTakers(fc.takers)}${await homeNewWork()}</div>` : '';
+  const find = `<button class="hfind" data-act="homefind" id="homeFind">${ic('find', 24)}<span><b>Find copies of a photo</b><span>Drop or paste one here to search for it</span></span><u>Choose a photo</u></button>`;
   return `${upd}
-  ${head('', hello + (name ? ', ' + esc(name.split(' ')[0]) : ''), esc(today))}
-  <div class="hnew hv2" id="homeJobs">${prob}${homeTiles(fc.stats)}
-  <div class="hlevel2${most ? '' : ' one'}"><div class="hcol">${need}${work}${rout}</div>${most ? `<div class="hcol">${most}</div>` : ''}</div>
-  </div>${await homePhotoPanel()}`;
+  <div class="hhead"><div><h1>${hello + (name ? ', ' + esc(name.split(' ')[0]) : '')}</h1><p>${esc(today)}</p></div>${find}</div>
+  <div class="hnew hv2" id="homeJobs">${prob}${need}${body}</div>${await homePhotoPanel()}`;
 };
+const hSec = (id, title, right, body) => `<section class="hsec" id="${id}" aria-label="${title}"><div class="hch"><h2>${title}</h2>${right}</div>${body}</section>`;
+// Searching now: the photo being searched (or the last one), the last 14 days, how many photos have had
+// their first search, and the last ten photos searched.
+async function homeSearching(s) {
+  const [k, st] = [await FC.keep(), await api.storage.local.get(['fcStatus', 'fcPause', 'fcRecent'])];
+  const S = st.fcStatus, alive = S && Date.now() - S.beat < 90000, L = alive ? keepLanes(S) : null;
+  const mode = !k.on ? 'off' : st.fcPause ? 'paused' : alive ? S.state : S && S.state === 'closed' ? 'closed' : 'starting';
+  const cur = L && mode === 'running' ? L.g.cur || L.f.cur : null, both = cur && L.g.cur && L.f.cur && L.g.cur.id === L.f.cur.id;
+  const rec = (st.fcRecent || []).filter(r => r && r.at), last = rec[0];
+  const ENG = e => FC.ENGINE_NAME[e] || e;
+  const x = cur ? { name: cur.name, client: cur.client != null ? cur.client : String(cur.sub || '').split(' · ')[0], thumb: cur.thumb, on: both ? 'on Google Lens, Yandex and Bing' : L.g.cur ? 'on Google Lens' : 'on Yandex and Bing' }
+    : last ? { name: last.name, client: last.client, thumb: last.thumb, on: 'last searched ' + (new Date(last.at).toDateString() === new Date().toDateString() ? 'at ' + new Date(last.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : 'on ' + new Date(last.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) + ((last.eng || []).length ? ' on ' + last.eng.map(ENG).join(' and ') : '') } : null;
+  const [word, dot] = mode === 'running' ? ['Working', 'ok'] : mode === 'off' ? ['Off', ''] : mode === 'paused' ? ['Paused', ''] : mode === 'closed' ? ['Stopped', 'bad'] : ['waiting', 'idle'].includes(mode) ? ['Between photos', 'ok'] : [(STATE_TAG[mode] || ['Starting'])[0], 'warn'];
+  const pic = (t, alt = '') => t ? `<img src="${safeImg(t)}" alt="${esc(alt)}">` : `<span class="hnopic" aria-hidden="true">${KI.photo}</span>`;
+  const F = s.first || {}, pct = F.total ? Math.floor(F.done / F.total * 100) : null;
+  const d = (s.days && s.days.searched) || [], mx = Math.max(1, ...d.map(v => v || 0)), day0 = new Date(Date.now() - 13 * 864e5).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const bars = d.some(v => v) ? `<div class="hbars" role="img" aria-label="Photos searched each day, the last 14 days">${d.map((v, i) => { const w = new Date(Date.now() - (13 - i) * 864e5).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }); return `<i style="height:${v ? Math.max(3, Math.round(v / mx * 100)) : 1}%" title="${esc(w)}: ${(v || 0).toLocaleString()}"></i>`; }).join('')}</div><div class="hax"><span>${esc(day0)}</span><span>Today</span></div>` : '';
+  return hSec('homeSearch', cur ? 'Searching now' : 'Searching', '<a href="#keep">Keep searching</a>', `<div class="hpan" id="homeTiles">
+    <div class="hsn${x ? '' : ' none'}">${x ? `<div class="hsnp">${pic(x.thumb, x.name)}</div>` : ''}<div>
+      <div class="hsnt"><div>${x ? `<b title="${esc(x.name)}">${esc(x.name)}</b><span>${esc([x.client, x.on].filter(Boolean).join(', '))}</span>` : `<b>${mode === 'off' ? 'Keep searching is off' : 'No photo searched yet'}</b><span>${mode === 'off' ? 'Turn it on and PageProof searches your clients\' photos while you work.' : 'The first one shows here as soon as its search starts.'}</span>`}</div><span class="hst"><i class="${dot}"></i>${esc(word)}</span></div>
+      <div class="hbig"><b class="hn num">${s.searched.toLocaleString()}</b><span>${s.searched === 1 ? 'photo' : 'photos'} searched today</span></div>${bars}</div></div>
+    <a class="hcov" href="#keep?tab=progress" id="homeFirstTile"><span>Every photo searched once</span><span class="hsbar" aria-hidden="true"><i style="width:${pct || 0}%"></i></span><b class="hn num">${pct == null ? '…' : pct + '%'}</b><span class="hs">${homeFirstLine(F, s.doneBy)}</span></a>
+    ${rec.length > 1 ? `<div class="hjs"><h3>Just searched</h3><div>${rec.slice(0, 10).map(r => `<span title="${esc(r.name + (r.client ? ', ' + r.client : '') + ': ' + (r.fresh > 0 ? plural(r.fresh, 'new copy', 'new copies') : r.links > 0 ? 'only copies seen before' : 'nothing found'))}">${pic(r.thumb, r.name)}</span>`).join('')}</div></div>` : ''}</div>`);
+}
+// Daily routine (with a tick once a line is done), and this week's numbers next to last week's.
+async function homeDay(routine) {
+  const todo = routine.filter(j => j.lvl !== 'ok').length;
+  let week = '';
+  try {
+    const now = FC.weekKey(), before = FC.weekKey(new Date(new Date(now + 'T00:00:00').getTime() - 864e5));
+    const [a, b] = [(await FC.week(now)) || {}, (await FC.week(before)) || {}], reps = (await api.storage.local.get('fcReports')).fcReports || [];
+    const rep = k => reps.filter(r => r.at && FC.weekKey(new Date(r.at)) === k).length, n = v => Number(v || 0).toLocaleString();
+    week = `<div class="hwk" id="homeWeek"><div class="hch"><h2>This week</h2><a href="#weekly">Weekly summary</a></div>${[['Photos searched', a.searched, b.searched], ['Marked Stolen', a.stolen, b.stolen], ['Marked Licensed', a.licensed, b.licensed], ['Evidence reports', rep(now), rep(before)]].map(([l, x, y]) => `<div class="hln"><span>${l}</span><b class="num">${n(x)}</b><small class="num">${n(y)} last week</small></div>`).join('')}</div>`;
+  } catch (e) { week = ''; }
+  return hSec('homeRoutine', 'Daily routine', `<span>${todo ? todo + ' to do' : 'All done'}</span>`, `<div class="hpan">${routine.length ? `<div class="hrout">${routine.map(jobRow).join('')}</div>` : '<p class="hnone">Nothing to do today.</p>'}${week}</div>`);
+}
+// Three small photos beside a line. A photo with no preview yet gets a quiet picture sign.
+const hStack = ps => `<span class="hstk" aria-hidden="true">${ps.slice(0, 3).map(p => p && (p.thumb || p.th) ? `<img src="${oursImg(p)}" alt="">` : `<span class="hnopic">${KI.photo}</span>`).join('')}</span>`;
+// Websites with a copy marked Stolen for two or more clients.
+async function homeTakers(list) {
+  list = list || [];
+  const ps = new Map((await FC.DB.getMany('photos', list.flatMap(t => t.ph)).catch(() => [])).filter(Boolean).map(p => [p.id, p]));
+  return hSec('homeTakers', 'Sites that keep taking', '<a href="#owners">Site owners</a>', list.length ? list.map(t => `<button class="hln" data-act="homesite" data-v="${esc(t.site)}" title="See the ${plural(t.n, 'copy', 'copies')} marked Stolen on ${esc(t.site)}">${hStack(t.ph.map(i => ps.get(i)))}<b>${esc(t.site)}</b><small>${t.cl} clients</small></button>`).join('')
+    : '<p class="hnone">A website shows here once you mark it Stolen for two clients.</p>');
+}
+// New work from your clients: the last photos that landed in each client's folder in Google Drive.
+async function homeNewWork() {
+  let rows = [];
+  try {
+    const known = new Set((await FC.DB.all('clients')).filter(c => !c.removed).map(c => c.name)), seen = new Set();
+    rows = ((await FC.newWork()) || []).filter(w => known.has(w.client) && !seen.has(w.client) && seen.add(w.client)).slice(0, 4);
+  } catch (e) { rows = []; }
+  const ps = new Map((await FC.DB.getMany('photos', rows.flatMap(w => w.ids)).catch(() => [])).filter(Boolean).map(p => [p.id, p]));
+  const day = t => { const d = new Date(t), y = new Date(Date.now() - 864e5); return d.toDateString() === new Date().toDateString() ? 'Today' : d.toDateString() === y.toDateString() ? 'Yesterday' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
+  return hSec('homeNew', 'New work from your clients', '<a href="#clients">Clients and photos</a>', rows.length ? rows.map(w => {
+    const got = w.ids.map(i => ps.get(i)).filter(Boolean).sort((a, b) => (b.thumb || b.th ? 1 : 0) - (a.thumb || a.th ? 1 : 0)), fs = w.folders || [], where = fs.length === 1 ? fs[0] : fs.length > 1 ? fs.length + ' folders' : '';
+    return `<a class="hln" href="#photos?client=${encodeURIComponent(w.client)}">${hStack(got.length ? got : [null])}<span class="hl2"><b>${esc(w.client)}</b><span title="${esc(fs.join(', '))}">${esc([where, plural(w.n, 'photo')].filter(Boolean).join(', '))}</span></span><small>${esc(day(w.at))}</small></a>`; }).join('')
+    : '<p class="hnone">Photos a client adds to Google Drive show here.</p>');
+}
 // 2026-12-10 (Ben): lines taken off Home. The capture reminder, 3-year limit, register in time,
 // goal, While you were away, set aside, weak Maybes, photos moved, first search done, tab reopened,
 // "checking the new version" and "spot check done" (jobSpot once done) lines. Folders Google Drive can't open show on
@@ -422,15 +478,6 @@ const HOME_PROB = new Set(['jobConnect', 'jobDriveOff', 'jobAllow', 'jobKeepStop
 const homeIsProb = j => HOME_PROB.has(j.id) || /^jobEngine/.test(j.id || '');
 const HOME_ROUTINE = new Set(['jobBN', 'jobBNQuiet', 'jobSpot', 'jobQuiet']);
 const HOME_WORK = new Set(['jobStrong', 'jobNew']);
-// Pick 3: the numbers in one slim line (photos searched today, every photo searched once).
-function homeTiles(s) {
-  if (!s) return '';
-  const F = s.first || {}, pct = F.total ? Math.floor(F.done / F.total * 100) : null;
-  return `<section class="hstrip" id="homeTiles" aria-label="Today in numbers">
-    <a class="hsi" href="#keep"><b class="hn num">${s.searched.toLocaleString()}</b><span class="hl">photos searched today</span>${s.days ? glLine(s.days.searched, 'var(--accent)', 'Photos searched') : ''}</a>
-    <a class="hsi" href="#clients" id="homeFirstTile"><b class="hn num">${pct == null ? '…' : pct + '%'}</b><span class="hl">every photo searched once</span><span class="hsbar" aria-hidden="true"><i style="width:${pct || 0}%"></i></span><span class="hs">${homeFirstLine(F, s.doneBy)}</span></a>
-  </section>`;
-}
 const homeFirstLine = (F, by) => F && F.total ? F.done.toLocaleString() + ' of ' + F.total.toLocaleString() + (F.never ? (by && by !== 'Done' ? ' · done ' + esc(String(by).replace(/^~ /, 'about ')) : '') : ' · all done') : 'Counting your photos';
 // Small chips for clients and sites inside a job line.
 const homeChips = list => `<span class="hchips">${list.join('')}</span>`;
@@ -450,7 +497,7 @@ let HOME_SET = '';   // the countries and switches the numbers were counted with
 async function homeSum() {
   const got = await api.storage.local.get(['fcChanged', 'ppHomeSum', 'fcShownCountries', 'fcPursueSites', 'ppShowGov', 'ppShowReposts', 'ppShowPerson', 'fcSpam', 'fcHtOut']), log = await getLog();
   // Check-up fix 2: the shown countries and Show switches change which new copies count, so they are in the key.
-  const key = ['v5', JSON.stringify([got.fcShownCountries || '', got.fcPursueSites || '', !!got.ppShowGov, !!got.ppShowReposts, !!got.ppShowPerson, got.fcSpam || '', (got.fcHtOut && got.fcHtOut.at) || 0]), (got.fcChanged && got.fcChanged.at) || 0, RS_LISTS.hidden.length, log.length, log.reduce((n, e) => n + ((e.saves || []).length), 0), new Date().toDateString()].join('|');
+  const key = ['v6', JSON.stringify([got.fcShownCountries || '', got.fcPursueSites || '', !!got.ppShowGov, !!got.ppShowReposts, !!got.ppShowPerson, got.fcSpam || '', (got.fcHtOut && got.fcHtOut.at) || 0]), (got.fcChanged && got.fcChanged.at) || 0, RS_LISTS.hidden.length, log.length, log.reduce((n, e) => n + ((e.saves || []).length), 0), new Date().toDateString()].join('|');
   const old = got.ppHomeSum, set = HOME_SET = key.split('|').slice(0, 2).join('|') + new Date().toDateString();
   if (old && old.key === key && Date.now() - old.at < 30 * 60000) { if (typeof PP_STATS !== 'undefined') PP_STATS.add('home.sumCached'); return old; }
   const t0 = Date.now();
@@ -465,15 +512,16 @@ async function homeSum() {
   const by = {}, per = new Map(), dayAgo = Date.now() - 86400000;
   let nNew = 0, newToday = 0, strong = 0, answered = 0;
   const todayStr = new Date().toDateString();
-  const strongBy = {}, line = [];
+  const strongBy = {}, take = new Map();
   for (const c of vis) {
     if (c.status === 'new' && shownNew.has(c.id)) {
-      line.push(c);
       nNew++; by[c.client || 'Client unknown'] = (by[c.client || 'Client unknown'] || 0) + 1;
       if (Date.parse(c.firstSeen || '') > dayAgo) newToday++;
       if (typeof FC_RULES !== 'undefined' && FC_RULES.isStrong(c, stolenBases)) { strong++; strongBy[c.client || 'Client unknown'] = (strongBy[c.client || 'Client unknown'] || 0) + 1; }
     }
     if (c.status !== 'new' && c.answered && new Date(c.answered).toDateString() === todayStr) answered++;
+    // Websites marked Stolen for more than one client. A free host's sub-sites (name.blogspot.com) count apart.
+    if (c.status === 'stolen' && c.use !== 'social' && c.client) { const b = bxSite(c.site), t = take.get(b) || { site: b, n: 0, by: new Set(), ph: new Set() }; t.n++; t.by.add(c.client); t.ph.add(c.photo); take.set(b, t); }
     if (c.status !== 'removed' && c.status !== 'licensed') per.set(c.photo, (per.get(c.photo) || 0) + 1);
   }
   const claims = (await FC.meta.get('claims').catch(() => null)) || {};
@@ -500,9 +548,8 @@ async function homeSum() {
   const up = copies.filter(c => c.status === 'stolen' && !c.packAt && !FC.hiddenCopy(c, RS_LISTS.hidden) && ![c.url, ...(c.alts || []), c.rp && c.rp.post].filter(Boolean).some(u => saved.has(FC.pageKey(u))))
     .sort((a, b) => String(a.answered || a.firstSeen).localeCompare(String(b.answered || b.firstSeen)));
   const sum = { key, set, at: Date.now(), regWin, nNew, newToday, answered, strong, strongBy, top: Object.entries(by).sort((a, b) => b[1] - a[1]),
-    most: [...per.entries()].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).slice(0, 5),
-    // The glass look (pick 40): the first three copies in line, strong claims first, then the closest matches.
-    next: line.map(c => [c.id, typeof FC_RULES !== 'undefined' && FC_RULES.isStrong(c, stolenBases) ? 1 : 0, c.pct || 0]).sort((a, b) => b[1] - a[1] || b[2] - a[2]).slice(0, 3).map(x => x[0]),
+    most: [...per.entries()].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).slice(0, 6),
+    takers: [...take.values()].filter(t => t.by.size > 1).sort((a, b) => b.by.size - a.by.size || b.n - a.n || a.site.localeCompare(b.site)).slice(0, 4).map(t => ({ site: t.site, n: t.n, cl: t.by.size, ph: [...t.ph].slice(0, 3) })),
     lim: { n: lim.length, soonest: lim.length ? lim[0].end : 0 },
     caps: { n: up.length, oldest: up.length ? (up[0].answered || up[0].firstSeen) : '', sites: [...new Set(up.map(c => c.site))].slice(0, 3) } };
   await api.storage.local.set({ ppHomeSum: sum }).catch(() => {});
@@ -519,18 +566,6 @@ async function homeSumSoft() {
   if (quick || old.set !== HOME_SET) return quick || fresh;
   fresh.then(() => { if (state.shown === 'home') renderAuto(); }).catch(() => {});
   return old;
-}
-// Home's "Copies waiting" card shows the first three in line, each with both pictures (pick 40).
-async function homeNext(ids) {
-  if (!ids || !ids.length || typeof theirImg !== 'function') return '';
-  try {
-    const cs = (await FC.DB.getMany('copies', ids)).filter(c => c && c.status === 'new');
-    if (!cs.length) return '';
-    const ps = await FC.DB.getMany('photos', cs.map(c => c.photo));
-    return `<div class="hnext" id="homeNext"><div class="hwey">First ${['', 'one', 'two', 'three'][cs.length]} in line</div>${cs.map((c, i) => {
-      const p = ps[i], m = c.match === 'maybe' ? 'Maybe' : 'Same', tag = c.risk === 'sus' ? '<span class="tag bad">Suspicious site</span>' : c.risk === 'watch' ? '<span class="tag warn">Worth a look</span>' : '';
-      return `<a class="hnr" href="#found?open=${encodeURIComponent(c.id)}"><span class="hnp"><img src="${oursImg(p)}" alt=""><img src="${theirImg(c)}" alt="" referrerpolicy="no-referrer"></span><b title="${esc(siteShown(c.site))}">${esc(siteShown(c.site))}</b>${tag}<span class="faint">${m}${c.pct != null && c.pct >= 0 ? ' · ' + c.pct + '%' : ''}</span><span class="faint hnc" title="${esc(c.clientName || c.client || '')}">${esc(c.clientName || c.client || '')}</span><span aria-hidden="true">›</span></a>`; }).join('')}</div>`;
-  } catch (e) { return ''; }
 }
 // The stats alerts for Home, worked out at most every 15 minutes (they read a week of stats).
 async function homeAlerts() {
@@ -630,11 +665,10 @@ async function homeFinds() {
   let mostHtml = '';
   if (most.length) {
     const ps = await FC.DB.getMany('photos', most.map(m => m[0]));
-    const mx = most[0][1];
-    mostHtml = `<section class="card" id="mostCopied" aria-label="Most copied photos">
-      ${most.map(([id, n], i) => { const p = ps[i] || { id, name: 'Photo' }; const src = p.thumb ? esc(p.thumb) : p.th ? (FC.pics.seen(p.id) || `data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-th="${esc(p.id)}`) : 'icons/icon48.png';
-        return `<button class="toprow${state.homePhoto === id ? ' hsel' : ''}" data-act="homephoto" data-v="${esc(id)}" aria-label="${esc(p.name || 'Photo')}, on ${n} pages"><img src="${src}" alt=""><span style="min-width:0"><b>${esc(p.name || 'Photo')}</b><span class="faint" style="font-size:13px">${esc(p.client || 'Client unknown')}</span></span><span class="bar"><i style="width:${n / mx * 100}%"></i></span><b class="num" style="text-align:right">${n}</b><span class="hchev" aria-hidden="true">›</span></button>`; }).join('')}
-    </section>`;
+    mostHtml = `<div class="hmost" id="mostCopied">
+      ${most.map(([id, n], i) => { const p = ps[i] || { id, name: 'Photo' };
+        return `<button class="hmc${state.homePhoto === id ? ' hsel' : ''}" data-act="homephoto" data-v="${esc(id)}" aria-label="${esc(p.name || 'Photo')}, on ${n} pages"><img src="${oursImg(p)}" alt=""><b title="${esc(p.name || 'Photo')}">${esc(p.name || 'Photo')}</b><span><span>${esc(p.client || 'Client unknown')}</span><span class="num">On ${n.toLocaleString()} pages</span></span></button>`; }).join('')}
+    </div>`;
   }
   // The clients board: every client being searched, most new copies first, with how much of
   // its photos have had their first search.
@@ -653,7 +687,7 @@ async function homeFinds() {
   let doneBy = '';
   try { const F = store.fcFirst; if (F && F.never) { const x = await homeSpeed(); doneBy = firstDoneBy(F.never, firstPerDay(k, hw, F.week, x.sp, x.lad)) || ''; } } catch (e) { doneBy = ''; }
   const stats = { days: await glSearchDays().catch(() => null), nNew, newToday: S.newToday, caps: caps.up.length, oldest: caps.up.length ? ppDaysSince(caps.up.oldest || (caps.up[0] && (caps.up[0].answered || caps.up[0].firstSeen))) : 0, searched: today.searched || 0, found: today.found || 0, first: store.fcFirst, answered: S.answered || 0, doneBy };
-  return { jobs, stats, most: mostHtml, board, more: '', work: { next: await homeNext(S.next), nNew, strong: S.strong || 0, top: top.slice(0, 4), more: Math.max(0, top.length - 4), strongBy: S.strongBy || {} } };
+  return { jobs, stats, most: mostHtml, takers: S.takers || [], board, more: '', work: { nNew, strong: S.strong || 0, top: top.slice(0, 4), more: Math.max(0, top.length - 4), strongBy: S.strongBy || {} } };
 }
 function capJob(up) {
   const days = up.length ? ppDaysSince(up.oldest || (up[0] && (up[0].answered || up[0].firstSeen))) : 0;
@@ -665,6 +699,7 @@ function capJob(up) {
 // never reads every photo; a count older than an hour is redone after Home has drawn.
 // This week's speed and the speed ladder's steps, for the done-by date (Speed-ups).
 async function homeSpeed() { try { return { sp: await FC.speed(), lad: (await api.storage.local.get('fcLadder')).fcLadder || null }; } catch (e) { return {}; } }
+let NEW_WORK_T = 0;
 V.home.after = async () => {
   try {
     const F = (await api.storage.local.get('fcFirst')).fcFirst;
@@ -672,9 +707,12 @@ V.home.after = async () => {
       await FC.coverage();
       const n = (await api.storage.local.get('fcFirst')).fcFirst;
       const tl = document.getElementById('homeFirstTile');
-      if (tl && n && n.total && state.shown === 'home') { const p = Math.floor(n.done / n.total * 100); tl.querySelector('.hn').textContent = p + '%'; tl.querySelector('.hs').textContent = n.done.toLocaleString() + ' of ' + n.total.toLocaleString() + (n.never ? '' : ' · all done'); const c = tl.querySelectorAll('circle')[1]; if (c) c.setAttribute('stroke-dasharray', (138.2 * p / 100).toFixed(1) + ' 138.2'); const bar = tl.querySelector('.hsbar i'); if (bar) bar.style.width = p + '%'; }
+      if (tl && n && n.total && state.shown === 'home') { const p = Math.floor(n.done / n.total * 100); tl.querySelector('.hn').textContent = p + '%'; tl.querySelector('.hs').textContent = n.done.toLocaleString() + ' of ' + n.total.toLocaleString() + (n.never ? '' : ' · all done'); const bar = tl.querySelector('.hsbar i'); if (bar) bar.style.width = p + '%'; }
     }
   } catch (e) { /* counted next time */ }
+  // The first time only: what each client sent last is read from the photo list, client by client.
+  // It waits until Home has been open a moment, so it never holds up the first clicks.
+  if (!NEW_WORK_T) NEW_WORK_T = setTimeout(async () => { try { if ((await FC.drive()).done && await FC.newWorkFirst() && state.shown === 'home') renderAuto(); } catch (e) { /* next visit */ } }, 8000);
 };
 
 // Home › Most copied photos: a panel for one photo (four boxes, its newest copies, See all,
@@ -703,7 +741,16 @@ async function homePhotoPanel() {
     ${cs.length ? `<div class="hpstop"><button class="btn hpstopb" data-act="stopphoto" data-v="${esc(cs[0].id)}">${stopped ? 'Search this photo again' : 'Stop searching this photo'}</button><span>${stopped ? 'This photo is not searched any more.' : `For a photo that matches too much or isn't worth pursuing. Its ${n('new')} unanswered ${n('new') === 1 ? 'copy moves' : 'copies move'} to Removed. Stolen ones stay. You can undo it.`}</span></div>` : ''}</div>
   </aside>`;
 }
+// Find copies of a photo, from Home: the photo goes to New search, which waits for you to press Search.
+const homeSearchFor = files => { const pics = [...files].filter(f => /^image\//.test(f.type) || PP_TOOLS.isPhoto(f)); if (pics.length) PP_TOOLS.give('search', pics); else if (files.length) toast('Find copies takes photos. That file is not a photo.'); return pics.length; };
+document.addEventListener('paste', e => {
+  if (state.shown !== 'home' || (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]')) || document.querySelector('dialog[open]')) return;
+  const fs = [...((e.clipboardData || {}).files || [])]; if (fs.length) { e.preventDefault(); homeSearchFor(fs); }
+});
 Object.assign(ACTS, {
+  homefind: () => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = true; i.onchange = () => homeSearchFor(i.files); i.click(); },
+  // A site in "Sites that keep taking": its Stolen copies in All copies.
+  homesite: v => { if (state.fTab !== 'web' && typeof switchTab === 'function') switchTab('web'); state.fq = String(v).toLowerCase(); state.fFilter = 'Stolen'; state.fClient = 'Any'; state.more = 250; state.open = ''; location.hash = 'found'; },
   homephoto: v => { state.homePhoto = state.homePhoto === v ? '' : v; render(true); },
   // Home's update line: ✕ closes it for this version (and the check-up's "everything checked").
   homeupdok: async () => { const c = (await api.storage.local.get('ppCheckup')).ppCheckup; await api.storage.local.set({ ppSeenVersion: VERSION, ...(c && c.ver === VERSION && c.at ? { ppCheckup: { ...c, seen: true } } : {}) }); render(true); },

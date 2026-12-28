@@ -55,8 +55,6 @@ function regSync(p, regs) {
 // click in between still finds its copy.
 let FCD_GEN = 0, FCD_P = null, FCD_AT = -1;   // FCD_AT = FCD_GEN when FCD was read
 function dropFC() { FCD_GEN++; FCD_STALE = true; }
-// Pixmole pick 4: pp-aside.js gives the suggested answer; these stay quiet without it.
-var ppSug = globalThis.ppSug || (() => null), ppSugB = globalThis.ppSugB || (() => '');
 // 4.97 (2026-11-30: Stolen, Licensed and Stop searching felt slow): after one of your own
 // answers is saved, the list in memory already has it (markNow changed it there), so the page may
 // keep showing that list at once while a fresh one is read behind it.
@@ -1381,7 +1379,7 @@ function copyRow(c, under = {}) {
     </div>
     <div class="ccols">${cell('pct', 'Match', coverWait(c) ? '<span class="faint" title="The post\'s cover is another picture. PageProof is opening the post to look at all its pictures.">Checking…</span>' : luBar(c))}${cell('client', 'Client', c.clientName ? `<span title="${esc(c.clientName)}">${esc(c.clientName)}</span>` : '<span style="color:var(--warn);font-weight:600">Unknown</span>')}${K.dmg ? (dmgCell(c) ? `<span class="cc-dmg"><i>Damages</i>${dmgCell(c)}</span>` : '<span class="cc-dmg" aria-hidden="true"></span>') : ''}${cell('use', 'Use', `<span title="${esc(FC.USE[c.use][0] + ': ' + FC.USE[c.use][1])}">${esc(USE_SHORT[c.use] || FC.USE[c.use][0])}</span>`)}${cell('country', 'Country', `<span>${esc(c.country || 'Not known')}</span>`)}${state.fTab === 'social' ? cell('posted', 'Posted', postedCell(c)) : ''}${cell('found', 'Found', `<span>${esc(shortDate(c.firstSeen))}</span>`)}</div>
     <div class="acts">${state.fFilter === 'Set aside' && typeof ppAsideActs === 'function' && ppAsideOf(c) ? ppAsideActs(c) : c.status === 'removed' ? `<button class="btn sm" data-act="rowans" data-v="new|${esc(c.id)}">Put back</button>` : done ? (nfNext(c) || `<button class="btn sm" data-act="rowans" data-v="new|${esc(c.id)}">Change answer</button>`)
-      : `<button class="btn sm stolen${ppSugB(c, 'stolen')}" data-act="rowans" data-v="stolen|${esc(c.id)}">Stolen</button><button class="btn sm licensed${ppSugB(c, 'licensed')}" data-act="rowans" data-v="licensed|${esc(c.id)}">Licensed</button><button class="btn sm${ppSugB(c, 'removed')}" data-act="rowans" data-v="removed|${esc(c.id)}">Remove</button>`}
+      : `<button class="btn sm stolen" data-act="rowans" data-v="stolen|${esc(c.id)}">Stolen</button><button class="btn sm licensed" data-act="rowans" data-v="licensed|${esc(c.id)}">Licensed</button><button class="btn sm" data-act="rowans" data-v="removed|${esc(c.id)}">Remove</button>`}
       <button class="btn sm icon" data-act="rowmenu" data-v="${esc(c.id)}" aria-label="More choices for ${esc(c.site)}">${ic('dots', 18)}</button></div></div>`;
 }
 // 4.56.1: Country for .com and other sites whose ending says nothing. A few sites at a time are read
@@ -2788,8 +2786,6 @@ document.addEventListener('keydown', e => {
     if (k === 'Escape') { ACTS.closedrawer(); return; }
     const c = FCD && FCD.copies.find(x => x.id === state.open);
     if (map[k] && c && c.status !== 'removed' && !(map[k] === 'later' && c.status === 'later')) { e.preventDefault(); drawerVerdict(map[k]); }
-    // Pixmole pick 4: Enter takes the suggested answer (never on a focused button or link).
-    else if (k === 'Enter' && c && !(e.target.closest && e.target.closest('button,a,summary,label,[role=button]'))) { const s = ppSug(c); if (s) { e.preventDefault(); drawerVerdict(s.v); } }
   } else if (r === 'found' && pileOn() && /^[1-9]$/.test(k)) {
     const b = document.querySelectorAll('.mgc')[+k - 1];
     if (b) { e.preventDefault(); ACTS.mgpick(b.dataset.v); }

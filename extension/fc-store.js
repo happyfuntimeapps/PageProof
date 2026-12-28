@@ -1701,6 +1701,7 @@ const FC = (() => {
         // it had already read) lost those clients' registration numbers.
         await meta.set('regs', regs);
         await DB.putMany('photos', batch);
+        if (old && old.scanned && newOnes.length) await noteWork(newOnes, gen).catch(() => {});
         if (back.length) { await clearSkip(back); if (typeof PP_STATS !== 'undefined') PP_STATS.add('drive.skipBack', back.length); }
         if (fullC) {
           // Photos no longer in the folder are kept (their copies matter) but marked gone.
@@ -1752,6 +1753,49 @@ const FC = (() => {
       perf(full ? 'readEveryFolder' : 'readNewFolders', Date.now() - scanT0, total);
       return { clients: folders.length, photos: total, added, removed, moved };
     } finally { if (SCAN.since === scanT0) SCAN.busy = false; }
+  }
+  // 2026-12-28 (Ben, Home's "New work from your clients"): what each client added last. Written down as the
+  // photos are found, so Home never has to read the whole photo list. One line per client per day.
+  const lastFolder = p => { const x = String(p.folder || '').split('/').pop(); return /^registered/i.test(x) ? '' : x; };
+  async function noteWork(photos, at, count) {
+    const list = (await meta.get('newWork')) || [], day = new Date(at).toDateString(), by = new Map();
+    for (const p of photos) { if (!by.has(p.client)) by.set(p.client, []); by.get(p.client).push(p); }
+    for (const [client, ps] of by) {
+      let e = list.find(x => x.client === client && new Date(x.at).toDateString() === day);
+      if (e) list.splice(list.indexOf(e), 1); else e = { client, n: 0, folders: [], ids: [] };
+      e.at = at; e.n += count || ps.length;
+      e.folders = [...new Set([...e.folders, ...ps.map(lastFolder).filter(Boolean)])].slice(0, 20);
+      e.ids = [...ps.slice(0, 6).map(p => p.id), ...e.ids].slice(0, 6);
+      list.push(e);
+    }
+    list.sort((a, b) => b.at - a.at);
+    await meta.set('newWork', list.slice(0, 60));
+  }
+  const newWork = () => meta.get('newWork');
+  // Once per computer: the last photos of every client that came after its first read. One walk through the
+  // photo list, in the library worker, so no page waits for it. Returns true when it wrote something down.
+  let WORK1 = false;
+  async function newWorkFirst() {
+    if (WORK1 || await meta.get('newWorkRead')) return false;
+    WORK1 = true;
+    const have = new Set(((await newWork()) || []).map(w => w.client)), found = await heavy('newWorkRead', [], newWorkRead);
+    for (const w of found) if (!have.has(w.client)) await noteWork(w.ps, w.at, w.n);
+    await meta.set('newWorkRead', 1);
+    return found.length > 0;
+  }
+  async function newWorkRead() {
+    const live = new Set((await DB.all('clients')).filter(c => !c.removed).map(c => c.name)), by = new Map();
+    await DB.each('photos', part => { for (const p of part) {
+      if (p.gone || !p.added || !live.has(p.client)) continue;
+      const day = new Date(p.added).toDateString();
+      let w = by.get(p.client); if (!w) by.set(p.client, w = { client: p.client, first: p.added, at: 0, day: '', n: 0, ps: [] });
+      if (p.added < w.first) w.first = p.added;
+      if (day !== w.day) { if (p.added < w.at) continue; w.day = day; w.n = 0; w.ps = []; }
+      if (p.added > w.at) w.at = p.added;
+      w.n++;
+      if (w.ps.length < 40) w.ps.push({ id: p.id, client: p.client, folder: p.folder });   // enough for its folder names and pictures
+    } });
+    return [...by.values()].filter(w => w.at - w.first > DAY);
   }
   // 4.39 (pick): a photo that disappeared from its old place and turned up in a new one
   // (same file name, one of a kind on both sides) is the same photo moved. The new address is
@@ -4533,7 +4577,7 @@ const FC = (() => {
         const th = String(pic.thumb || '');
         const rec = ((await api.storage.local.get('fcRecent')).fcRecent || []).filter(r => r && r.at);
         rec.unshift({ at: Date.now(), id: p.id, name: p.name || pic.name || '', client: p.client || '', eng: opts.engines || [], fresh, links: links.length, quick: quick ? 1 : 0, by, thumb: th.length <= 24000 ? th : '', ...(opts.crop ? { crop: opts.crop.found, kind: opts.crop.kind || 'mid' } : {}), ...(opts.theirs ? { their: opts.theirs.site } : {}) });
-        set.fcRecent = rec.slice(0, 8);
+        set.fcRecent = rec.slice(0, 10);   // Home shows ten
         // Keep searching › Now (two lane boxes): the last photo each lane finished, kept apart, so
         // Google's last result still shows after many quick looks have filled Last searches.
         const ln = (opts.engines || []).includes('google') ? 'g' : 'f';
@@ -5951,7 +5995,7 @@ const FC = (() => {
     }
   }
 
-  return { doorUse, doorState, doorAllow, pickDoor, dropDoor, goneLook, whereIs, packAll, dirsOf, moveDirs, removeClients, putBackClients, skippedShown, starPicks, starChange, TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, paperPhoto, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { newWork, newWorkFirst, newWorkRead, doorUse, doorState, doorAllow, pickDoor, dropDoor, goneLook, whereIs, packAll, dirsOf, moveDirs, removeClients, putBackClients, skippedShown, starPicks, starChange, TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, paperPhoto, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, notCopies, lookOfPixels, findDoublesHere, doublesStep, doublesOf, doublesQuick, doublesAll, doublesWarm, doublesDrop, plan, next, nextHere, sortShootsNow, coverRead, libTodoRead, libFullRead, libLooksMake, heavyRests, heavyLive: () => !!HEAVY, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, hiddenKey, hiddenPrime, hiddenReady, spamReady, breather, breath, heavy, freezeWatch, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine, mixGood, yearRates, goodYears, pauseSay, useState, AWAY_SEC,

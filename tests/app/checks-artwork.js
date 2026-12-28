@@ -48,8 +48,8 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     for (const c of xs) { c.country = FC.countryOf(c.site); c.use = 'news'; }
     await FC.DB.putMany('copies', xs);
     FCD = null; await loadFC();
-    const get = id => FCD.copies.find(c => c.id === id), sug = id => { const s = ppSug(get(id)); return s ? s.v : ''; };
-    const out = { sugOlder: sug('big'), sugFresh: sug('fresh'), n: await oldArtSweep(), st: {} };
+    const get = id => FCD.copies.find(c => c.id === id);
+    const out = { n: await oldArtSweep(), st: {} };
     for (const c of xs) { const cc = await FC.DB.get('copies', c.id); out.st[c.id] = cc.status + (cc.removedBy ? '/' + cc.removedBy : ''); }
     out.aside = PP_ASIDE.asideOf(await FC.DB.get('copies', 'old'));
     await PP_ASIDE.bringBack(['old']); FCD = null; await loadFC();
@@ -58,7 +58,6 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     out.artAside = PP_ASIDE.asideOf(await FC.DB.get('copies', 'fresh'));
     return out;
   });
-  ok(r.sugOlder === '' && r.sugFresh === 'stolen', 'Stolen is never suggested when their page is older than the photo: ' + j([r.sugOlder, r.sugFresh]));
   ok(r.n === 1 && r.st.old === 'removed/oldart', 'a small part of the photo on a page from years before it is set aside: ' + j(r.st));
   ok(['big', 'nocov', 'back', 'hand', 'fresh', 'server'].every(k => r.st[k] === 'new') && r.st.stolen === 'stolen', 'bigger, unmeasured, brought back, by hand, undated, server-date-only and Stolen copies are left alone');
   ok(r.aside && r.aside.label === 'Artwork older than the photo' && /March 2023|Mar 2023/.test(r.aside.text), 'Set aside says why, with both dates: ' + j(r.aside));

@@ -22,10 +22,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const by = { 'Client A': [200, 5000, 0, 1000], 'Client B': [200, 5000, 0, 1000], 'Client C': [10, 5000, 0, 60], 'Client D': [200, 5000, 0, 1000], 'Client E': [200, 5000, 0, 1000], 'Client F': [990, 1000, 0, 1000] };
     const st = (client, n, photos) => Array.from({ length: n }, (_, i) => ({ status: 'stolen', client, photo: client + (i % photos) }));
     const S = stolenRates(cs, by, [...st('Client A', 12, 5), ...st('Client B', 1, 1), ...st('Client C', 3, 3), ...st('Client D', 12, 6), ...st('Client E', 20, 1), ...st('Client F', 15, 9), { status: 'licensed', client: 'Client A', photo: 'z' }]);
-    return { a: S.by['Client A'].rate, b: S.by['Client B'].rate, c: S.by['Client C'].rate, g: S.by['Client G'], best: S.best.join(), few: stCell(S, cs[2]).replace(/<[^>]*>/g, ''), say: [rateSay(14.24), rateSay(0), rateSay(8)].join() };
+    return { a: S.by['Client A'].rate, b: S.by['Client B'].rate, c: S.by['Client C'].rate, g: S.by['Client G'], best: S.best.join(), few: stCell(S, cs[2]).replace(/<[^>]*>/g, ''), fewSay: stCell(S, cs[2]), say: [rateSay(14.24), rateSay(0), rateSay(8)].join() };
   });
   ok(r.a === 12 && r.b === 1 && r.g === undefined, 'Stolen copies for every 1,000 photos searched: ' + r.a + ' and ' + r.b);
-  ok(r.c === undefined && r.few === 'Too few searched yet', 'Under 100 searched photos it says so instead of a number');
+  ok(r.c === undefined && r.few === '–' && /Too few searched yet/.test(r.fewSay), 'Under 100 searched photos: a dash, with why when pointed at');
   ok(r.best === '', 'Nobody is suggested when nobody is far above the rest');
   const best = await page.evaluate(() => {
     const cs = Array.from({ length: 10 }, (_, i) => ({ name: 'Client ' + i, searching: true, priority: i === 1 })), by = Object.fromEntries(cs.map(c => [c.name, [200, 5000, 0, 1000]])); by['Client 3'] = [990, 1000, 0, 1000];

@@ -226,13 +226,11 @@ async function drawer(list) {
       <span class="faint" style="font-size:13px">Hidden sites never show again in any search. Bring them back from Settings › Site lists.</span></div></details></div>`);
 
   // ---- the answers
-  const ans = (v, name, key, tip) => `<button class="btn ${v}${ppSugB(c, v)}" data-act="dverdict" data-v="${v}" title="${tip}"><b>${name}</b><kbd class="akey" aria-hidden="true">${key}</kbd></button>`;
-  const sug = ppSug(c), SAY = { stolen: 'Stolen', licensed: 'Licensed', removed: 'Remove' };
+  const ans = (v, name, key, tip) => `<button class="btn ${v}" data-act="dverdict" data-v="${v}" title="${tip}"><b>${name}</b><kbd class="akey" aria-hidden="true">${key}</kbd></button>`;
   const answers = c.status === 'removed' ? '<div class="cp-st"><span class="tag grey">Removed</span><span class="muted">Hidden from your results. It won\'t come back for this photo.</span><button class="btn" data-act="putback">Put back</button></div>'
     : ['stolen', 'licensed'].includes(c.status) ? `<div class="cp-st">${tagFor(c)}<button class="btn" data-act="changeans" title="Clear this answer and choose again">Change answer</button></div>${c.status === 'stolen' && typeof clFoot === 'function' ? clFoot(c) : ''}`
       : `<div class="dans" role="group" aria-label="Your answer. Choose one and the next copy opens here">${ans('stolen', 'Stolen', 'Y', 'Stolen (key Y)')}${ans('licensed', 'Licensed', 'L', 'Licensed (key L)')}${ans('removed', 'Remove', 'N', 'Remove (key N)')}${c.status === 'later' ? '' : ans('later', 'Check later', 'C', 'Not sure yet: move it to Check later (key C)')}${ans('skip', 'Skip', '→', 'Skip (key →)')}</div>
-      ${c.status === 'later' ? `<button class="btn" data-act="rowans" data-v="new|${esc(c.id)}">Back to New</button>` : ''}
-      ${sug ? `<div class="sugfoot" title="${esc('Because ' + sug.why)}"><b>Suggested: ${esc(SAY[sug.v] || sug.v)}</b><small>Press Enter</small></div>` : ''}`;
+      ${c.status === 'later' ? `<button class="btn" data-act="rowans" data-v="new|${esc(c.id)}">Back to New</button>` : ''}`;
   return `<aside class="cpop" role="dialog" aria-modal="true" aria-label="Copy details" id="drawer" data-for="${esc(c.id)}" data-st="${esc(c.status)}"><div class="cpwin">
   <img class="cp-glow" data-our="${esc(c.photo)}" src="${ourSrc}" alt="" aria-hidden="true">
   <header class="dhead"><div class="cp-id">${badge}<div><h2 class="dtitle"><span>${title}</span>${tagFor(c)}</h2><div class="cp-u">${sub}</div></div></div>

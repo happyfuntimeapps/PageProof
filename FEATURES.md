@@ -294,7 +294,6 @@ Last updated: version **4.176.0** (24 Dec 2026).
 - **Uploaded date.** The month in their picture's address (like /uploads/2025/03/) and their server's file date show as an Uploaded row and in the Evidence report. (4.117)
 - **Set aside for you.** Home says how many copies PageProof put away by itself and why, and how many need you. The Set aside tab lists each one with its reason and Bring back (that rule then leaves it alone). (4.118)
 - **Weekly spot check.** 10 of the week's set-aside copies, picked across the reasons: Right or Bring back on each. Brought-back ones go into the stats for Claude, so a wrong rule gets fixed. (4.118)
-- **Suggested answer.** New copies show the answer that fits (Stolen for a Same photo with strong signs, Licensed when the credit is kept, Remove for a weak Maybe), outlined, with the reason. Enter takes it. (4.118)
 - **All copies, clearer (two-team review).** Sure copies before Maybes, ★ clients first, To send to legal with the one thing left per row, one Same / Maybe chip, Pick all per client, hidden countries said out loud, Removed by you or by PageProof, filters as pill buttons. (4.119)
 - **Countries by web address ending only.** Only a country ending (.co.uk, .com.au, .de ...) hides a website copy; a country read from the page is shown but never hides. (4.120)
 - **We can pursue this site.** Foreign sites with a US company (like dailymail.co.uk) always show; add one from a copy's details, the Hidden by country list or by typing it under Filters. Kept in your settings backup. (4.120)
@@ -537,7 +536,7 @@ Last updated: version **4.176.0** (24 Dec 2026).
 ## Things we tried and took out
 
 So nobody asks for them again by accident:
-PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine saving (2.6), batch "capture a list of links" (4.0), abuse contacts and takedowns (4.0), the self-updater and Update button (4.2.1, 4.13.1), the "_timestamps.zip" saved next to each evidence report (the report PDF is enough), the "still online" checker (4.15), dark mode switch on old pages (3.2.2), the Breaking News saver (4.53; the team checks by hand and their platform already checks file-name dates), the red "new copies" dot on the toolbar icon (4.5; there are nearly always new copies, so it never went away), the sweep of Stolen sites (30 Nov 2026; 2,786 pictures checked in 30 days, no copies found), Pinterest and Substack (Dec 2026, not worth it).
+PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine saving (2.6), batch "capture a list of links" (4.0), abuse contacts and takedowns (4.0), the self-updater and Update button (4.2.1, 4.13.1), the "_timestamps.zip" saved next to each evidence report (the report PDF is enough), the "still online" checker (4.15), dark mode switch on old pages (3.2.2), the Breaking News saver (4.53; the team checks by hand and their platform already checks file-name dates), the red "new copies" dot on the toolbar icon (4.5; there are nearly always new copies, so it never went away), the sweep of Stolen sites (30 Nov 2026; 2,786 pictures checked in 30 days, no copies found), Pinterest and Substack (Dec 2026, not worth it), suggested answers on copies (4.176).
 
 ---
 

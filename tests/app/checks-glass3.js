@@ -17,12 +17,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const go = async h => { await page.goto(url('app.html#' + h)); await page.reload(); await page.waitForTimeout(3500); };
   await glass('full');
 
-  // 40 Home: the first three copies in line, each with both pictures, opening that copy
-  await go('home');
-  const hn = await page.evaluate(() => { const b = document.getElementById('homeNext'); if (!b) return null; const r = [...b.querySelectorAll('a.hnr')]; return { n: r.length, pics: r.every(a => a.querySelectorAll('img').length === 2), href: r[0] && r[0].getAttribute('href'), head: b.querySelector('.hwey').textContent }; });
-  ok(hn && hn.n >= 1 && hn.n <= 3 && hn.pics, 'Home lists the first copies in line with both pictures (' + JSON.stringify(hn) + ')');
-  ok(hn && /^#found\?open=/.test(hn.href), 'each line opens that copy in Copies found');
-  if (hn && hn.href) { await page.locator('#homeNext a.hnr').first().click(); await page.waitForTimeout(2500); ok(!!(await page.$('#drawer')), 'clicking it opens the copy panel'); }
+  await go('found?start=1');
 
   // 37 the copy window: fact actions are pills
   const facts = await page.evaluate(() => { const d = document.querySelector('#drawer'); if (!d) return null; const pill = d.querySelector('.cp-b button');

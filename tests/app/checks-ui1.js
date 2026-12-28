@@ -12,7 +12,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.goto(url('app.html#help')); await page.waitForTimeout(1200);
   await seed(page); await page.goto(url('app.html#home')); await page.waitForTimeout(2500);
   const r = await page.evaluate(() => ({
-    tiles: document.querySelectorAll('#homeTiles .hsi').length,
+    tiles: document.querySelectorAll('#homeTiles .hn').length,
     ring: !!document.querySelector('#homeFirstTile .hsbar'),
     mains: document.querySelectorAll('#homeJobs .btn.primary').length,
     status: !!document.querySelector('.head #statusLine, .topr #statusLine') && !document.querySelector('#side #statusLine'),
