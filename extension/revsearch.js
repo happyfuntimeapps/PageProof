@@ -584,6 +584,14 @@ async function onCaptcha(t) {
   // 5 minutes, or you are away: the site rests as before.
   if (job.auto && !job.bigTest && !t.asked && await youAreHere()) {
     t.asked = true;
+    // 2026-12-28 (Ben: "another random popup and minimized on its own"): some checks (Bing's most of
+    // all) pass by themselves after a few seconds, so the window came up for nothing and went away
+    // again. Now it waits quietly first, and only a check still there afterwards asks for you.
+    t.captcha = true; t.captchaAt = Date.now();
+    R.paused[t.engine] = true;
+    t.p.runs[t.engine].state = 'captcha'; renderSoon();
+    await new Promise(r => setTimeout(r, globalThis.PP_ROBOT_QUIET ?? 15000));
+    if (!t.captcha || !R.tasks.has(t.tabId)) { if (/^(go|done)$/.test(t.p.runs[t.engine].state)) PP_STATS.add('eng.' + t.engine + '.robotSelf'); return; }
     PP_STATS.add('eng.' + t.engine + '.robotShown');
     askYou(t);
     setTimeout(() => { if (t.captcha && R.tasks.has(t.tabId)) { hideSearchWindow(t.tabId, false); t.captcha = false; restAfterRobot(t, true); } }, AUTO_ASK_MS);
@@ -624,7 +632,7 @@ async function restAfterRobot(t, unanswered) {
   }
 }
 function askYou(t) {
-  t.captcha = true; t.captchaAt = Date.now();
+  t.captcha = true; t.captchaAt = t.captchaAt || Date.now();
   PP_STATS.pause(t.engine, 'robotAsk', { job: job.kind });
   R.paused[t.engine] = true;
   R.captchas[t.engine] = (R.captchas[t.engine] || 0) + 1;
@@ -641,7 +649,8 @@ function askYou(t) {
       (job.engines.length > 1 ? 'The other sites keep searching meanwhile.' : '') + (R.captchas[t.engine] >= 3 ? ' ' + name + ' has asked ' + R.captchas[t.engine] + ' times now; you can skip it and try again later.' : '')),
     h('span', { class: 'sp' }), h('button', { text: 'Show me the tab', onclick: show }),
     h('button', { class: 'btn', text: 'Skip ' + name + ' for now', onclick: () => giveUp(t.engine) })]);
-  if (!BG || job.auto) { show(); if (job.auto && api.notifications) api.notifications.create('rsCaptcha:' + t.tabId, { type: 'basic', iconUrl: api.runtime.getURL('icons/icon128.png'), title: name + ' asks "are you a robot?"', message: 'Keep searching opened it for you. Tick the box (or solve the puzzle) in that tab and it carries on by itself. Leave it, and ' + name + ' rests as usual.', priority: 1 }); return; }
+  // Keep searching never brings the window up for Bing: a notice to click instead (2026-12-28).
+  if (job.auto ? t.engine !== 'bing' : !BG) { show(); if (job.auto && api.notifications) api.notifications.create('rsCaptcha:' + t.tabId, { type: 'basic', iconUrl: api.runtime.getURL('icons/icon128.png'), title: name + ' asks "are you a robot?"', message: 'Keep searching opened it for you. Tick the box (or solve the puzzle) in that tab and it carries on by itself. Leave it, and ' + name + ' rests as usual.', priority: 1 }); return; }
   // In the pinned tab nobody sees this page: a small notice instead of jumping to the tab, so you
   // are not pulled away from your work. Click it (or "Show me the tab" in All searches) when ready.
   saveJob(true);
@@ -782,6 +791,7 @@ async function hideSearchWindow(tabId, focusOwn = true) {
     const { sw, own } = await ppSearchPlaces();
     const tab = await api.tabs.get(tabId);
     if (sw == null || tab.windowId !== sw) return;
+    if ((await api.windows.get(sw)).state === 'minimized') return;   // never came up: nothing to put away, and your window keeps its place
     await new Promise(r => setTimeout(r, 1500));          // let the page show its results first
     await api.windows.update(sw, { state: 'minimized' });
     if (focusOwn && own != null) await api.windows.update(own, { focused: true }).catch(() => {});
