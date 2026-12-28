@@ -1396,9 +1396,8 @@ async function scoreLinkInner(p, l, seen, setTb, getTb) {
 // 4.50 (pick): a post with several pictures (an Instagram carousel, a Facebook album, TikTok
 // slides, an X post with 4 photos). The search site shows the post's cover, so when your photo is
 // picture 3 the cover is "a different photo" and the post used to be thrown out. When a search
-// site listed the post itself as a match, it is kept as a Maybe ("Checking the post") instead, and
-// Copies found's post check looks at every picture in your signed-in browser: it stays only if
-// your photo is one of them, otherwise it is moved to Removed by itself, as post checks do.
+// site listed the post itself as a match, it is kept, marked l.cover. Since 2026-12-28 (Ben) it goes
+// straight to Set aside on All copies (FC.coverOut) and the post is not opened; Bring back checks it.
 const POST_URL = /\/(p|reel|reels|tv|status|posts|videos?|permalink|photos?)\/[^/?#]+|story_fbid=|[?&]fbid=|\/share\/[pr]\//i;
 const COVER_MAX = 8;
 function markCover(p, l) {
