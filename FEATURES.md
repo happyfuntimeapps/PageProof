@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.177.1** (28 Dec 2026).
+Last updated: version **4.177.2** (28 Dec 2026).
 
 ---
 
@@ -907,3 +907,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.176 | 24 Dec | Registration date in the copy window, with a box to type it in |
 | 4.177 | 28 Dec | Calmer look on every page, new Home, no more suggested answers |
 | 4.177.1 | 28 Dec | Fix: Background tabs only open secure pages |
+| 4.177.2 | 28 Dec | Fix: Right-click search sends the photo itself, not its web address |
