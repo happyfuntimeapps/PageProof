@@ -101,7 +101,9 @@ async function drawer(list) {
   // 2026-12-23 (Ben): "Not registered yet, still time" and "No number found" stand on the Registration
   // line under Your client's photo, so they are not repeated here.
   const noNum = !reg || !(reg.va || reg.app || reg.date);
-  if (ck.dmg && ['warn', 'unk', 'bad'].includes(ck.dmg.lvl) && !(noNum && !ck.dmg.their)) look.push([ck.dmg.lvl === 'bad' ? 'bad' : 'warn', 'clock', ck.dmg.title.replace(/^(Damages: unknown),.*/, '$1'), ck.dmg.text, 'dtab', 'Dates', 'our']);
+  // Actual Damages stands first (2026-12-28, Ben: the firm almost never takes these).
+  if (ck.dmg && ck.dmg.lvl === 'bad') look.unshift(['bad', 'clock', 'Actual Damages', 'Registered too late for statutory', 'dtab', 'Dates', 'our']);
+  else if (ck.dmg && ['warn', 'unk'].includes(ck.dmg.lvl) && !(noNum && !ck.dmg.their)) look.push(['warn', 'clock', ck.dmg.title.replace(/^(Damages: unknown),.*/, '$1'), ck.dmg.text, 'dtab', 'Dates', 'our']);
   if (!c.clientName) look.push(['warn', 'who', 'Client unknown', 'Set the client under Your client\'s photo.']);
   // Next round picks 3, 4 and 6.
   if (typeof NX !== 'undefined') {

@@ -25,6 +25,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await FC.DB.put('copies', C('stolenembed.com', 'https://nypost.com/wp-content/uploads/b.jpg', 'stolen'));
     await FC.DB.put('copies', Object.assign(C('harbornews.com', 'https://d1abc.cloudfront.net/a.jpg'), { match: 'maybe', pct: 62 }));
     await FC.DB.put('copies', C('shopsite.com', 'https://shopsite.com/a.jpg', 'new', 'shop'));
+    // 2026-12-28: no publish date, registered 10 months after both copies went up = Actual Damages.
+    const act = 'd:Test Client/VA 1-111-111 reg 7.25.18/rds_1.jpg', pf = { ok: true, sells: {}, ads: [], published: '2017-09-07T12:00:00Z' };
+    await FC.DB.put('photos', { id: act, client: 'Test Client', name: 'rds_1.jpg', folder: 'Test Client/VA 1-111-111 reg 7.25.18', rel: '', searches: 1 });
+    await FC.DB.put('copies', Object.assign(C('actualnew.com', 'https://actualnew.com/a.jpg'), { id: act + '|actualnew.com', photo: act, pf }));
+    await FC.DB.put('copies', Object.assign(C('actualstolen.com', 'https://actualstolen.com/a.jpg', 'stolen'), { id: act + '|actualstolen.com', photo: act, pf }));
     await chrome.storage.local.remove('fcHideTags');
   });
   const go = async h => { await page.goto(url('app.html#' + h)); await page.reload(); await page.waitForTimeout(2500); };
@@ -87,6 +92,16 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await go('found');
   await page.evaluate(() => { state.fView = 'list'; render(true); }); await page.waitForTimeout(800);
   ok(/scraperone/.test(await rows()), 'with Keep hiding off, reopening shows everything');
+  // 2026-12-28 (Ben passes on 99% of these): Actual Damages can be left out, off to start, never a Stolen copy.
+  ok(/actualnew/.test(await rows()) && await page.evaluate(() => !htList('web').includes('Actual Damages')), 'Actual Damages copies show to start');
+  await page.click('.frow .tag.tagbtn[data-v="Actual Damages"]'); await page.waitForTimeout(300);
+  await page.click('#htpop [data-act="htadd"]'); await page.waitForTimeout(800);
+  r = await rows();
+  ok(!/actualnew/.test(r) && /harbornews/.test(r), 'Leaving out Actual Damages takes only those off: ' + r);
+  await page.click('.fltb'); await page.waitForTimeout(300); await page.click('.fwin [data-act="fsetup"][data-v="tags"]'); await page.waitForTimeout(400);
+  ok(await page.evaluate(() => [...document.querySelectorAll('.fwset .fwtags label')].some(l => /Actual Damages/.test(l.textContent) && l.querySelector('input').checked)), 'Filter › Other tags has it, ticked');
+  await page.keyboard.press('Escape'); await page.evaluate(() => { state.fFilter = 'Stolen'; render(true); }); await page.waitForTimeout(800);
+  ok(/actualstolen/.test(await rows()), 'a Stolen Actual Damages copy never hides');
   console.log(fails ? fails + ' FAILED' : 'ALL PASS');
   await ctx.close(); process.exit(fails ? 1 : 0);
 })();
