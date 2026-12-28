@@ -23,6 +23,9 @@
     notsame: 'Not the same photo',
     notonpage: 'Not on their page',
     notinpost: 'Not in the post',
+    postshut: 'Post could not be checked',
+    postclose: 'Only a little alike',
+    postwait: 'Post still being checked',
     linkcard: 'Only a link preview',
     weak: 'Weak Maybe, never answered',
     weaksoc: 'Weak social match',
@@ -36,13 +39,18 @@
     if (!c || c.status === 'stolen') return null;
     const one = (k, text) => ({ k, label: k === 'approved' && /account/i.test(c.auto || '') ? 'Approved account' : KINDS[k], text });
     if (c.status === 'removed') {
-      const k = RM[c.removedBy];
+      let k = RM[c.removedBy];
       if (!k) return null;
+      // 2026-12-28: say so when the post's pictures could not all be looked at.
+      const pc = c.postChk;
+      if (k === 'notinpost' && c.cover && !c.early && pc && pc.browser !== 'notSeen') k = pc.state === 'unsure' ? 'postclose' : 'postshut';
       return one(k, {
         oldart: 'Their page' + (c.oldArt && c.oldArt.their ? ' (' + c.oldArt.their + ')' : '') + ' is older than your client\'s photo' + (c.oldArt && c.oldArt.cam ? ' (' + c.oldArt.cam + ')' : '') + ', and only a small part of the photo lines up. It is most likely artwork, a sign, a logo or a flag that is in the photo.',
         notsame: c.art ? 'Only artwork, a sign, a logo or a flag in your client\'s photo lines up. Their picture is that artwork itself, not your client\'s photo of it.' : c.otherShot ? 'The photo check found another shot of the same place or moment, not your client\'s photo.' : 'The photo check found too few matching details to call it the same photo.',
         notonpage: 'Their picture is on another website, and none of the pictures on their own page is your client\'s photo.',
         notinpost: c.early && c.early.post ? 'The post went up on ' + new Date(c.early.post).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + ', before your client\'s photo was taken (' + new Date(c.early.photo).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + '), so it can\'t hold it. Google matched a picture elsewhere on that page.' : 'None of the post\'s own pictures is your client\'s photo (Google matched a comment, a link preview or a suggested post).',
+        postclose: 'The search site\'s picture of this post is a different photo. One picture in the post looks a little like your client\'s photo, but not enough to call it the same.',
+        postshut: 'The search site\'s picture of this post is a different photo, and PageProof could not look at every picture in the post (a private group, not signed in, or the post is gone).',
         linkcard: 'The photo is only in a link preview of another site\'s article. The account didn\'t post it.',
         weaksoc: ({ post: 'The post\'s own picture is a different photo. Google only had its small preview, and matched a picture elsewhere on that page.', date: 'The post\'s date is before your client\'s photo was taken, and Google only had its small preview.', low: 'Under 90% lines up on Google\'s small preview only, and the post itself never showed the photo.' })[c.weakSoc] || 'Google only had its small preview, and the post itself did not show the photo.',
         weak: 'A Maybe under ' + (typeof FC_RULES !== 'undefined' ? FC_RULES.WEAK_PCT : 50) + '% that nobody answered for ' + (typeof FC_RULES !== 'undefined' ? FC_RULES.WEAK_DAYS : 30) + ' days.',
@@ -63,6 +71,7 @@
       return one('spam', sp.join(' · ') + '.');
     }
     if (!showReposts && isSocC(c) && c.rp && c.rp.state === 'repost') return one('repost', 'The account only shared someone else\'s post. The original poster is the lead.');
+    if (FC.coverWaits(c)) return one('postwait', 'The search site\'s picture of this post is a different photo. PageProof still has to look at the other pictures in the post. If your client\'s photo is one of them, it goes to New by itself.');
     return null;
   }
   // When it was put away (for "since yesterday" and the weekly spot check).
@@ -91,7 +100,7 @@
     const key = [(got.fcChanged && got.fcChanged.at) || 0, new Date().toDateString(), (typeof RS_LISTS !== 'undefined' && RS_LISTS.hidden.length) || 0].join('|');
     const old = got.ppAsideSum;
     if (old && old.key === key && Date.now() - old.at < 30 * 60000) return old;
-    const xs = await asideList(), now = Date.now();
+    const xs = (await asideList()).filter(x => x.k !== 'postwait'), now = Date.now();
     const day = xs.filter(x => x.at > now - 864e5), week = xs.filter(x => x.at > now - 7 * 864e5);
     const use = day.length ? day : week;
     const by = {};
@@ -131,7 +140,7 @@
     if (SPOT && SPOT.week === wk) return SPOT;
     await spotLoad();
     if (SPOT && SPOT.week === wk) return SPOT;
-    const now = Date.now(), xs = (await asideList()).filter(x => x.at > now - 7 * 864e5);
+    const now = Date.now(), xs = (await asideList()).filter(x => x.k !== 'postwait' && x.at > now - 7 * 864e5);   // (still being checked: nothing to judge yet)
     const by = new Map();
     for (const x of xs.sort(() => Math.random() - 0.5)) { if (!by.has(x.k)) by.set(x.k, []); by.get(x.k).push(x); }
     const pick = [];

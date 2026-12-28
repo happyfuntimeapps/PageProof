@@ -258,6 +258,7 @@ function ppMaybeWhy(c) {
   if (c.via === 'library' && !c.full) return 'Matched by its small fingerprint only, while searching another photo. Compare the two pictures.';
   if (c.via === 'credit' && !c.full) return 'Matched by its small fingerprint only, on a page that prints your client\'s credit.';
   if (c.via === 'watch') return 'Matched by its small fingerprint only, on a site you watch.';
+  if (c.cover && c.postChk && c.postChk.state === 'seen') return `Your photo is inside the post, behind another picture. That picture lines up ${c.postChk.pct}%. Compare the two.`;
   if (c.cover) return 'The post\'s cover is another picture. Your photo may be inside the post.';
   if (c.scr) return 'Your client\'s photo shows a TV or screen, and their picture is what was on that screen. It is probably the video itself (another frame), not your client\'s photo.';
   if (c.sky) return 'Your client\'s photo is the Sun or the Moon on a plain sky. Everyone\'s photo of it shows the same craters or sunspots, so check the edges, the light and the date.';
@@ -278,7 +279,7 @@ function ppMaybeWhy(c) {
   if (c.pct != null && c.pct < 50) return `Only ${c.pct}% of the picture lines up: cropped, edited, or another photo of the same scene.`;
   return 'Parts line up, but not clearly enough to be sure.';
 }
-const ppMaybeLine = c => { const w = ppMaybeWhy(c); return w ? `<div class="l4 mwhy"><span class="tag warn">Why Maybe</span> <span class="faint">${esc(w)}</span></div>` : ''; };
+const ppMaybeLine = c => { const w = FC.coverWaits(c) ? '' : ppMaybeWhy(c); return w ? `<div class="l4 mwhy"><span class="tag warn">Why Maybe</span> <span class="faint">${esc(w)}</span></div>` : ''; };
 // Copies found: the row tags, the order, and the Ready for legal line.
 // 4.121: one row per page for frames of one shoot (FC.foldFrames).
 function ppFrameTag(c) {

@@ -79,7 +79,7 @@ async function drawer(list) {
   // "Look at these": only problems, each with where to go next.
   const look = [];
   if (linkCardOf(c)) look.push(['bad', 'warn', 'Only in a link preview', LINK_CARD(c), 'openpost', 'Open post']);
-  else if (notInPost(c)) look.push(['bad', 'warn', 'Not seen in the post', NOT_IN_POST(c), 'openpost', 'Open post']);
+  else if (notInPost(c) || (coverShut(c) && c.removedBy === 'postcheck')) look.push(['bad', 'warn', 'Not seen in the post', NOT_IN_POST(c), 'openpost', 'Open post']);
   else if (coverWait(c)) look.push(['warn', 'maybe', 'Checking the post', COVER_WAIT, 'openpost', 'Open post']);
   // 2026-12-02 (Ben): "Maybe the same" sits in the line under the pictures; the yellow box is for real problems.
   if (c.risk.level === 'sus') look.push(['bad', 'warn', 'Suspicious site', c.risk.why.join(' · '), 'dtab', 'See why', 'site']);
@@ -137,7 +137,7 @@ async function drawer(list) {
   const why = maybe && typeof ppMaybeWhy === 'function' ? ppMaybeWhy(c) : '';
   const emb = typeof embedOf === 'function' ? embedOf(c) : '';
   const how = why || [emb ? 'Embed from ' + emb : FC.USE[c.use][0], sz].filter(Boolean).join(', ');
-  const same = `<div class="cp-match${maybe ? ' maybe' : ''}"><span class="cp-ring" style="--v:${hasPct ? c.pct : 100}%"${hasPct ? ` data-gloss="Lines up" aria-label="${c.pct}% lines up"` : ''}><b class="num">${hasPct ? c.pct + '%' : maybe ? '?' : ic('check', 20, 3)}</b></span><div><b>${maybe ? 'Maybe the same' : 'Same photo'}</b><small title="${esc(how + (why ? '' : '. ' + FC.USE[c.use][1]))}">${esc(how)}</small></div></div>`;
+  const same = `<div class="cp-match${maybe ? ' maybe' : ''}"><span class="cp-ring" style="--v:${hasPct ? c.pct : 100}%"${hasPct ? ` data-gloss="Lines up" aria-label="${c.pct}% lines up"` : ''}><b class="num">${hasPct ? c.pct + '%' : maybe ? '?' : ic('check', 20, 3)}</b></span><div><b>${coverWait(c) ? 'Different picture so far' : maybe ? 'Maybe the same' : 'Same photo'}</b><small title="${esc(how + (why ? '' : '. ' + FC.USE[c.use][1]))}">${esc(how)}</small></div></div>`;
   // They stand on the line beside "Same photo". When their names need more than that line has (by the
   // letters, and the icon and button of each), they get a row of their own: many = on every screen,
   // mid = up to 2199 wide, some = on a laptop. A laptop shows the names alone: the reason is in the
