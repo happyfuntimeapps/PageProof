@@ -536,14 +536,17 @@ const PP_SOCIAL = (() => {
   // stops at an old http:// page with a "this site doesn't support a secure connection" warning,
   // which can bring the minimized searching window up. Asked for as https, a site without it just
   // fails quietly, and the page counts as not readable. The warning itself is never clicked away.
-  const secureUrl = u => String(u || '').replace(/^http:\/\//i, 'https://');
+  // An address on this PC or the office network keeps http: the browser gives no warning there.
+  const LOCAL = /^http:\/\/(?:[^/:?#.]+|127(?:\.\d+){3}|10(?:\.\d+){3}|192\.168(?:\.\d+){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d+){2})(?:[:/?#]|$)/i;
+  const oldHttp = u => /^http:\/\//i.test(u || '') && !LOCAL.test(u);
+  const secureUrl = u => oldHttp(u) ? String(u).replace(/^http:/i, 'https:') : u;
   // A page that sends the quiet tab on to an http:// address: its https:// one is opened instead,
   // once; sent back to http:// again, the tab is closed. Gives { tab(id), loaded(), stop() }.
   function keepSecure() {
     let id = null, moved = null; const early = [];
     const on = d => {
       if (id == null) { early.push(d); return; }
-      if (d.tabId !== id || !/^http:\/\//i.test(d.redirectUrl || '')) return;
+      if (d.tabId !== id || !oldHttp(d.redirectUrl)) return;
       if (moved) { api.tabs.remove(id).catch(() => {}); return; }
       moved = api.tabs.update(id, { url: secureUrl(d.redirectUrl) }).catch(() => {});
     };
