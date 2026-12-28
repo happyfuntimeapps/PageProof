@@ -1557,7 +1557,7 @@ V.found = async () => {
   if (routeArg('lim')) { state.fLim = true; state.fFilter = 'Stolen'; state.fView = 'list'; state.fSort = 'newest'; history.replaceState(null, '', '#found'); }
   if (routeArg('photo')) { state.fPhoto = routeArg('photo'); state.fFilter = 'All'; state.fView = 'list'; history.replaceState(null, '', '#found'); }
   const everyTab = FCD.copies;
-  // 4.9: two tabs, Websites and Social media. Each keeps its own filters.
+  // 4.9: two tabs, Websites and Social media. Each keeps its own filters, only the client goes along.
   const tabN = t => everyTab.filter(c => (t === 'social') === isSoc(c) && c.status === 'new' && visible(c) && !ruleHidden(c) && !tagOut(c)).length;
   // The list is built in turns, so a click in any PageProof tab gets in between (2026-12-24). A newer
   // redraw that started meanwhile takes over: this one stops, and nothing of it is used.

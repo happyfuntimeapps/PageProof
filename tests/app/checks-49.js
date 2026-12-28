@@ -65,15 +65,17 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(web.tabs.length === 2 && /^Websites \d+$/.test(web.tabs[0]) && /^Social media \d+$/.test(web.tabs[1]), 'Two tabs with counts (' + web.tabs.join(' | ') + ')');
   ok(web.social === 0 && web.w1, 'The Websites tab has no social posts, and keeps the website with an embedded post');
   ok(/Embedded post by @harbor\.light/.test(web.emb), 'A website showing an embedded post names its account');
-  await page.evaluate(() => { state.fClient = 'Client B Media'; });
+  await page.evaluate(() => { state.fClient = 'Client B Media'; state.fUse = 'embedded'; });
 
   // ---- Social media tab
   await page.click('.bigtabs [data-v="social"]'); await page.waitForTimeout(900);
-  await page.evaluate(() => { state.fView = 'list'; state.fFilter = 'All'; return render(true); }); await page.waitForTimeout(600);
+  const came = await page.evaluate(() => ({ fClient: state.fClient, fUse: state.fUse, chip: (document.getElementById('glClient') || {}).textContent || '', other: LIST.filter(id => (FCD.copies.find(c => c.id === id) || {}).clientName !== 'Client B Media').length }));
+  ok(came.fClient === 'Client B Media' && !came.other && /Client B Media/.test(came.chip), 'The client picked on Websites is still picked on Social media ' + JSON.stringify(came));
+  ok(came.fUse === 'Any', 'The other filters stay on their own tab');
+  await page.evaluate(() => { state.fClient = 'Any'; state.fView = 'list'; state.fFilter = 'All'; return render(true); }); await page.waitForTimeout(600);
   await page.click('.fltb'); await page.waitForTimeout(400);
   const s0 = await page.evaluate(() => ({ dbg: state.fView + ' rows:' + [...document.querySelectorAll('.crow')].map(r => r.dataset.v).join(',') + ' boxes:' + [...document.querySelectorAll('.sbox .ssn')].map(r => r.textContent.trim()).join('|'), list: LIST.slice(), fClient: state.fClient, chips: [...document.querySelectorAll('.fwin select[data-v="fPlat"] option')].map(b => b.textContent.replace(/\s+/g, ' ').trim()), tiles: [...document.querySelectorAll('.fwin .frw')].map(b => b.textContent.replace(/\s+/g, ' ').trim()) }));
   ok(s0.list.every(id => /^s[1-6]$/.test(id)) && s0.list.includes('s4') && !s0.list.includes('w1'), 'The Social media tab shows only social posts (' + s0.list.join(',') + ') ' + s0.dbg);
-  ok(s0.fClient === 'Any', 'Each tab keeps its own filters (the Websites client filter is not on Social media)');
   ok(s0.chips.some(t => /Instagram \(4\)$/.test(t)) && s0.chips.some(t => /TikTok \(1\)/.test(t)), 'Filter › Platform with counts (' + s0.chips.join(' | ') + ')');
   ok(s0.tiles.some(t => /Known stolen accounts/.test(t)), 'The Social media tab counts known stolen accounts');
   await page.keyboard.press('Escape');
@@ -171,8 +173,9 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   // ---- 4.25.0: only the 17 fixed platforms are social; nothing is asked any more
   await page.evaluate(() => { state.open = ''; return render(true); }); await page.waitForTimeout(500);
   await page.click('.bigtabs [data-v="web"]'); await page.waitForTimeout(800);
-  const back = await page.evaluate(() => ({ ask: !!document.querySelector('.socask'), fClient: state.fClient }));
-  ok(back.fClient === 'Client B Media', 'Back on Websites, its own filters are still there');
+  const back = await page.evaluate(() => ({ ask: !!document.querySelector('.socask'), fClient: state.fClient, fUse: state.fUse }));
+  ok(back.fUse === 'embedded' && back.fClient === 'Any', 'Back on Websites its own filters are still there, and a client cleared on Social media is cleared here too ' + JSON.stringify(back));
+  await page.evaluate(() => { state.fUse = 'Any'; return render(true); });
   ok(!back.ask, 'No "is this social?" question any more');
   const fixed = await page.evaluate(() => ({
     yes: ['m.facebook.com', 'youtu.be', 'twitter.com', 'x.com', 'threads.com', 'threads.net', 'www.behance.net', 'nextdoor.co.uk', 'truthsocial.com', 'player.vimeo.com', 'bsky.app', 'lnkd.in', 'story.snapchat.com', 'foo.tumblr.com', 'vm.tiktok.com', 'instagr.am', 'rumble.com', 'www.rumble.com'].filter(s => !PP_SOCIAL.isSocial(s)),

@@ -229,7 +229,7 @@ Object.assign(ACTS, {
   // The copies that stayed with a removed client: its Stolen ones, else its Licensed ones.
   ckept: async v => {
     const mine = (await FC.allCopies()).filter(c => c.client === v), st = mine.some(c => c.status === 'stolen') ? 'stolen' : 'licensed', cs = mine.filter(c => c.status === st);
-    state.fClient = v; switchTab(cs.length && cs.every(isSoc) ? 'social' : 'web');
+    switchTab(cs.length && cs.every(isSoc) ? 'social' : 'web'); state.fClient = v;   // after the switch, which puts back that tab's own filters
     location.hash = 'found?filter=' + (st === 'stolen' ? 'Stolen' : 'Licensed');
   },
   cback: async v => {
