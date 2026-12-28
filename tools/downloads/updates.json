@@ -1,6 +1,20 @@
 {
- "latest": "4.177.2",
+ "latest": "4.177.3",
  "versions": [
+  {
+   "v": "4.177.3",
+   "day": "28 Dec 2026",
+   "items": [
+    [
+     "Bing no longer brings the searching window up",
+     "When Bing checks that you are not a robot, Keep searching now waits quietly, because that check often passes by itself. If it doesn't, you get a small notice to click instead of a window popping up. Google and Yandex also get 15 seconds to clear before their check is shown."
+    ],
+    [
+     "Old websites without https are read again",
+     "Version 4.177.1 stopped background tabs from opening old http pages. That was not what brought the searching window up, so those pages can be opened in the background again and copies on them are not missed."
+    ]
+   ]
+  },
   {
    "v": "4.177.2",
    "day": "28 Dec 2026",
@@ -456,16 +470,6 @@
     [
      "Google Lens no longer pauses when it simply has no matches",
      "Google sometimes answers \"No matches for your search\" for one photo. PageProof took that for a blank page and rested Google Lens. Now Google carries on, and that photo is asked once more a few hours later before it counts as \"nothing found\". Google only rests if it says this for 4 different photos in a row."
-    ]
-   ]
-  },
-  {
-   "v": "4.163.0",
-   "day": "21 Dec 2026",
-   "items": [
-    [
-     "Search fewer photos",
-     "Tools › Search fewer photos (the new name of Big shoots test) shows in one sentence how many photos of each shoot are worth searching, worked out from searches already done, with a plain answer for every client. Turn it on for a client and the first 5 photos of each shoot are searched first: a copy opens the whole shoot, and the photos left over are searched last, never dropped. 1 in 10 of those shoots is still searched in full to check it stays right. Test this client gives an answer for a new client in about 2 hours."
     ]
    ]
   }
