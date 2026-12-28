@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.178.1** (28 Dec 2026).
+Last updated: version **4.178.2** (28 Dec 2026).
 
 ---
 
@@ -912,3 +912,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.177.3 | 28 Dec | Fix: Bing's robot check no longer pops the searching window up; Background tabs open old http pages again |
 | 4.178 | 28 Dec | Breaking News shows clients one by one, carries on after a refresh, and searches up to 3 days together |
 | 4.178.1 | 28 Dec | Fix: Actual Damages stands out, and is worked out without a first publication date when the other dates settle it |
+| 4.178.2 | 28 Dec | Fix: New folder alerts removed from Home |
