@@ -64,6 +64,7 @@ FILES.push('checks-doubles.js'); TIMES['checks-doubles.js'] = 35;
 FILES.push('checks-heavy.js'); TIMES['checks-heavy.js'] = 40;
 FILES.push('checks-stability.js'); TIMES['checks-stability.js'] = 75;
 FILES.push('checks-skipgone.js'); TIMES['checks-skipgone.js'] = 30;
+FILES.push('checks-elegant.js'); TIMES['checks-elegant.js'] = 40;
 const RUN = pick();
 let bad = 0;
 for (const f of RUN) {

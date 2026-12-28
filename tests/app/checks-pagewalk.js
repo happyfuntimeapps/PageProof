@@ -17,7 +17,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('home', 3000);
   // 2026-12-10 Home redesign (Ben): the Clients board left Home; the clients with the most new
   // copies sit in a small table in Answer new copies, and every client is on the Clients page.
-  ok(!(await page.$('#hBoard')) && await page.locator('#homeWork .hwtbl tbody tr').count() > 0, 'Home: no Clients board, a small client table in Answer new copies instead');
+  ok(!(await page.$('#hBoard')) && await page.locator('#homeClients .hwtbl tbody tr').count() > 0, 'Home: no Clients board, a small client table instead');
 
   // 3 menu headings
   await go('found', 3000);

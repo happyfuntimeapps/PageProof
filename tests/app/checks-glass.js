@@ -34,7 +34,7 @@ const alpha = c => { const m = /rgba?\(([^)]+)\)/.exec(c || ''); if (!m) return 
 
   // Home: cards are see-through, the faint grey is one step darker
   await page.goto(url('app.html#home')); await page.waitForTimeout(2500);
-  const home = await page.evaluate(() => { const e = document.querySelector('.hcard, .card'); return { card: e ? getComputedStyle(e).backgroundColor : null, faint: getComputedStyle(document.documentElement).getPropertyValue('--faint').trim() }; });
+  const home = await page.evaluate(() => { const e = document.querySelector('#homeTiles'); return { card: e ? getComputedStyle(e).backgroundColor : null, faint: getComputedStyle(document.documentElement).getPropertyValue('--faint').trim() }; });
   ok(home.card && alpha(home.card) < 1 && alpha(home.card) > 0.3, 'Home cards are frosted glass (' + home.card + ')');
   ok(home.faint.toUpperCase() === '#575757', 'faint grey is darker on glass so it still reads (' + home.faint + ')');
 

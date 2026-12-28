@@ -139,7 +139,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.goto(url('app.html#found?filter=Not%20finished')); await page.waitForSelector('.ansbar', { timeout: 60000 }); await T(900);
   ok(await page.evaluate(() => state.fFilter === 'Stolen' && !document.querySelector('.ansbar [data-v="Not finished"]') && !document.querySelector('#nfWait')), 'An old Not finished link opens the Stolen tab, with no Not finished tab');
   // 2026-12-10 (Ben): the capture reminder is off Home (they enter everything when they press Stolen); Not finished keeps it.
-  await page.goto(url('app.html#home')); await page.waitForSelector('#homeWork', { timeout: 60000 }); await T(900);
+  await page.goto(url('app.html#home')); await page.waitForSelector('#homeSearch', { timeout: 60000 }); await T(900);
   ok(!(await page.$('#jobCapture')) && !(await page.$('a[href="#tocapture"]')), 'Home has no capture reminder (taken off 2026-12-10)');
 
   // ---- narrow, dark, empty

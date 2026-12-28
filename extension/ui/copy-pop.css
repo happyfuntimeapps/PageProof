@@ -188,12 +188,7 @@ html.glass-blur[data-theme="dark"] .cp-glow{opacity:.42}
 .cpwin .dfoot .dans .btn.stolen{color:var(--rd)}.cpwin .dfoot .dans .btn.licensed{color:var(--gr)}.cpwin .dfoot .dans .btn.later{color:var(--link,var(--accent))}
 .cpwin .dfoot .dans .btn b{color:inherit}
 .cpwin .dfoot .dans .btn:hover{background:color-mix(in srgb,currentColor 16%,var(--tn2))}
-.cpwin .dfoot .dans .btn.sugg{box-shadow:none!important;color:#fff;background:var(--rs)}
-.cpwin .dfoot .dans .btn.sugg.licensed{background:#107c10}.cpwin .dfoot .dans .btn.sugg.removed{background:#4a5264}
-.cpwin .dfoot .dans .btn.sugg:hover{filter:brightness(1.12)}
 .cpwin .dans .akey{position:static;font:600 12px/18px var(--f-body);color:inherit;opacity:.8;background:color-mix(in srgb,currentColor 14%,transparent);border:0;border-radius:5px;padding:0 6px}
-.cpwin .sugfoot{display:block;margin:0 0 0 10px;font-size:var(--t3);line-height:1.35;color:var(--muted);white-space:nowrap}
-.cpwin .sugfoot b{display:block;color:var(--ink)}.cpwin .sugfoot small{font-size:inherit}
 .cp-st{display:flex;align-items:center;gap:12px;min-height:var(--ab)}
 .cpwin .dfoot .clfoot{margin:0}
 .cpwin .dfoot>.btn,.cp-st .btn,.cpwin .dfoot .clfoot .btn{height:var(--b);min-height:0;padding:0 14px;gap:7px;border:0;border-radius:999px;background:var(--tn2);color:var(--ink);box-shadow:none;font:600 var(--t3)/1 var(--f-body);white-space:nowrap}
@@ -232,7 +227,7 @@ html.glass-blur[data-theme="dark"] .cp-glow{opacity:.42}
   .cp-cols{grid-template-columns:1fr;gap:var(--g)}.cp-c,.cp-c:last-child{padding:0;border:0}
   .cp-p{grid-template-columns:minmax(0,1fr)}
   .cpwin .dview{flex-basis:300px}
-  .cpwin .dfoot,.cpwin .dans{flex-wrap:wrap}.cpwin .sugfoot{margin:0}
+  .cpwin .dfoot,.cpwin .dans{flex-wrap:wrap}
 }
 
 /* ---------- the rest of the page while the window is open ---------- */

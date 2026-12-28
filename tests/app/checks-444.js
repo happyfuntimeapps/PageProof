@@ -31,9 +31,8 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
 
   // ---- Home: strong claims, since you were last here, falling behind
   await page.goto(url('app.html#home')); await page.waitForTimeout(4500);
-  const h = await page.evaluate(() => ({ strong: (document.getElementById('homeStrong') || {}).textContent || '', nw: (document.getElementById('homeWork') || {}).textContent || '', since: (document.getElementById('jobSince') || {}).textContent || '', behind: (document.getElementById('jobBehind') || {}).textContent || '' }));
-  ok(/Start with the strong claims/.test(h.strong) && (await page.getAttribute('#homeStrong', 'href')) === '#found?strong=1', 'Home starts with the strong claims');
-  ok(/Answer all in order/.test(h.nw), 'and offers to answer all the others in order');
+  const h = await page.evaluate(() => ({ since: (document.getElementById('jobSince') || {}).textContent || '', behind: (document.getElementById('jobBehind') || {}).textContent || '' }));
+  ok((await page.locator('#homeClients .hstr').count()) > 0 && /^#found\?strong=1&client=/.test(await page.locator('#homeClients .hstr').first().getAttribute('href')), 'Home counts the strong claims per client, one click from All copies');
   ok(!h.since, 'no "While you were away" line on Home (taken off 2026-12-10)');
   ok(/2 ★ priority clients are falling behind/.test(h.behind) && /not searched for 12 days/.test(h.behind) && /switched off/.test(h.behind), 'priority clients falling behind are named with the reason: ' + h.behind.replace(/\s+/g, ' ').slice(0, 160));
 

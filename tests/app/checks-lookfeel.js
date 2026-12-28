@@ -13,11 +13,11 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
     await Promise.all(document.getAnimations().filter(a => a.animationName === 'pagein').map(a => a.finished.catch(() => {})));
     return document.documentElement.scrollHeight - innerHeight;
   });
-  // 1 Home: the work card is never squeezed
-  for (const w of [1410, 1440, 1490, 1600]) {
-    await open('home', w, 800, '#homeWork .hwl');
-    const b = await page.evaluate(() => { const l = document.querySelector('.hwl').getBoundingClientRect(), r = document.querySelector('.hwr'); const q = r && r.getBoundingClientRect(); return { w: l.width, clash: !!q && q.left < l.right - 1 && q.top < l.bottom - 1, t: document.querySelector('.hwt').offsetHeight }; });
-    ok(b.w > 380 && !b.clash && b.t < 60, `Home at ${w} wide: the work card has room (${Math.round(b.w)} px, title ${b.t} px tall)`);
+  // 1 Home: Searching and Daily routine are never squeezed
+  for (const w of [1410, 1600]) {
+    await open('home', w, 800, '#homeSearch .hsn');
+    const b = await page.evaluate(() => { const l = document.getElementById('homeSearch').getBoundingClientRect(), r = document.getElementById('homeRoutine').getBoundingClientRect(); return { w: l.width, r: r.width, clash: r.left < l.right - 1 && r.top < l.bottom - 1 }; });
+    ok(b.w > 380 && b.r > 380 && !b.clash, `Home at ${w} wide: both boxes have room (${Math.round(b.w)} and ${Math.round(b.r)} px)`);
   }
   // 3 the menu: one line per name and no scroll bar of its own
   // (kept open with its pin: since 2026-12-23 it folds to a strip of icons)

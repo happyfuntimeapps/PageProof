@@ -92,10 +92,6 @@
 .clhead .clsel select{background-image:none!important;padding-right:4px!important}
 
 /* Home, first three in line: the site name is read whole, the client name gives way first */
-.hnext .hnr{display:flex}
-.hnext .hnr>b{flex:1 1 auto;min-width:90px}
-.hnext .hnr>:not(b){flex:none}
-.hnext .hnr>.hnc{flex:0 9 auto;min-width:0}
 /* Settings on a laptop: choices drop under the words instead of squeezing them, and the title keeps the find box beside it */
 #sxTint,#sxGlass,#textsize{flex-wrap:wrap;row-gap:8px}
 :is(#sxTint,#sxGlass,#textsize)>.sx-tt{flex:1 1 170px}

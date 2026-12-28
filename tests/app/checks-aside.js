@@ -1,6 +1,6 @@
 // Checks for "Set aside for you" (Pixmole picks 1-4, 2026-12-03): the Set aside tab with the reason
 // and Bring back (the rule then leaves the copy alone), Home's set-aside line and the weekly spot
-// check, and the suggested answer (outlined button, Enter takes it). Made-up names only.
+// check, and that nothing suggests an answer. Made-up names only.
 const { start } = require('./h.js');
 process.env.NP = 200; process.env.NC = 40;
 const { seed } = require('./seed.js');
@@ -23,9 +23,9 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     Object.assign(d, { status: 'licensed', auto: 'Approved site for this client', answered: now });
     Object.assign(e, { status: 'new', pageGone: now });
     Object.assign(f, { status: 'removed', removedBy: 'stopped', answered: now });           // you stopped the photo: not "set aside"
-    Object.assign(g, { status: 'new', match: 'same', pct: 97, credit: 'removed' });       // suggested Stolen
-    Object.assign(h, { status: 'new', match: 'maybe', pct: 40 });                           // suggested Remove
-    Object.assign(k, { status: 'new', match: 'maybe', pct: 75 });                           // no suggestion
+    Object.assign(g, { status: 'new', match: 'same', pct: 97, credit: 'removed' });       // a strong claim
+    Object.assign(h, { status: 'new', match: 'maybe', pct: 40 });                           // a weak Maybe
+    Object.assign(k, { status: 'new', match: 'maybe', pct: 75 });
     await FC.DB.putMany('copies', all); FC.touch('copies');
     await chrome.storage.local.remove(['ppAsideSum', 'ppSpot', 'ppHomeSum']);
     // 2026-12-03: only the web address ending hides a copy, so every country is shown here.
@@ -39,11 +39,10 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     await FC.goneLoad();
     const spam = FC.spamMarks(all);
     const k = id => (PP_ASIDE.asideOf(by(id), spam.get(id) || null) || {}).k || '';
-    return { a: k(ids.a), b: k(ids.b), d: k(ids.d), e: k(ids.e), f: k(ids.f), g: k(ids.g), sg: (PP_ASIDE.sug(by(ids.g)) || {}).v, sh: (PP_ASIDE.sug(by(ids.h)) || {}).v, sk: PP_ASIDE.sug(by(ids.k)) };
+    return { a: k(ids.a), b: k(ids.b), d: k(ids.d), e: k(ids.e), f: k(ids.f), g: k(ids.g) };
   }, ids);
   ok(r.a === 'notonpage' && r.b === 'notsame' && r.d === 'approved' && r.e === 'gone', 'each rule gives its reason ' + JSON.stringify(r));
   ok(!r.f && !r.g, 'a photo you stopped, and a normal new copy, are not "set aside"');
-  ok(r.sg === 'stolen' && r.sh === 'removed' && r.sk === null, 'suggested answers: Same photo, credit taken off = Stolen, Maybe 40% = Remove, Maybe 75% = none');
 
   // ---- 2. the Set aside tab
   await page.goto(url('app.html#found?filter=Set+aside')); await page.waitForTimeout(2500);
@@ -69,7 +68,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   let home = '';
   for (let i = 0; i < 20 && !/Weekly spot check/.test(home); i++) { await page.waitForTimeout(500); home = await page.evaluate(() => (document.getElementById('homeJobs') || document.body).innerText); }
   ok(!/PageProof set aside/.test(home), 'Home: no set-aside line (taken off Home, 2026-12-10)');
-  ok(/Weekly spot check: was PageProof right to set these 3 aside\?/.test(home), 'Home: the weekly spot check');
+  ok(/Weekly spot check\s+Was PageProof right to set these 3 aside\?/.test(home), 'Home: the weekly spot check');
   const spot = await page.evaluate(() => ({ ...PP_ASIDE.spot, wk: PP_ASIDE.weekOf() }));
   ok(spot && spot.ids.length === 3 && spot.week === spot.wk, 'the spot check picked this week\'s 3 set-aside copies');
   // the spot check on Copies found
@@ -98,22 +97,22 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.waitForTimeout(3000); home = await page.evaluate(() => (document.getElementById('homeJobs') || document.body).innerText);
   ok(!/Spot check done/.test(home) && !/Weekly spot check/.test(home), 'Home drops the spot check once it is done (2026-12-10)');
 
-  // ---- 4. the suggested answer
+  // ---- 4. no suggested answers
   await page.goto(url('app.html#found?filter=New')); await page.waitForTimeout(2500);
   t = await page.evaluate(ids => {
     const row = id => [...document.querySelectorAll('.frow.crow')].find(r => r.dataset.v === id);
     const g = row(ids.g), h = row(ids.h), k = row(ids.k);
-    return { g: g && g.querySelector('.sugg') && g.querySelector('.sugg').textContent.trim(), gl: g && (g.querySelector('.sugline') || {}).innerText, h: h && h.querySelector('.sugg') && h.querySelector('.sugg').textContent.trim(), k: k && !k.querySelector('.sugg') && !k.querySelector('.sugline') };
+    return { n: [g, h, k].filter(Boolean).length, sugg: document.querySelectorAll('.sugg, .sugline, .sugtag, .sugfoot').length, words: /Suggested/.test(document.querySelector('#view').innerText) };
   }, ids);
-  ok(t.g === 'Stolen' && /same photo, your client's credit was taken off/.test(t.gl || ''), 'the Stolen button is outlined, with the reason ' + JSON.stringify(t));
-  ok(t.k, 'nothing suggested for the 75% Maybe');
-  await page.goto(url('app.html#found?open=' + encodeURIComponent(ids.h))); await page.waitForTimeout(2500);   // weak Maybes sit in their fold at the bottom
-  ok(await page.evaluate(() => { const b = document.querySelector('.dans .sugg b'); return b && b.textContent.trim(); }) === 'Remove', 'the panel outlines Remove for the weak Maybe');   // the label only: the button also shows its key letter
-  const foot = await page.evaluate(() => { const f = document.querySelector('.sugfoot'); return f ? f.innerText + ' | ' + f.title : ''; });
-  ok(/Suggested:\s*Remove\s+Press Enter \| Because only 40% lines up/.test(foot), 'the window says the suggestion and that Enter takes it, and why when you point at it (' + foot.replace(/\s+/g, ' ') + ')');
+  // 2026-12-28 (Ben): PageProof gives the information, the user decides. Nothing suggests an answer.
+  ok(t.n >= 2 && !t.sugg && !t.words, 'no suggested answer on any row ' + JSON.stringify(t));
+  await page.goto(url('app.html#found?open=' + encodeURIComponent(ids.h))); await page.waitForTimeout(2500);
+  ok(await page.evaluate(() => !!document.querySelector('.dans .btn.stolen') && !document.querySelector('.cpwin .sugg, .cpwin .sugfoot') && !/Suggested|Press Enter/.test(document.querySelector('.cpwin').innerText)), 'the copy window suggests nothing');
   await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
-  await page.keyboard.press('Enter'); await page.waitForTimeout(2000);
-  ok(await page.evaluate(async id => (await FC.DB.get('copies', id)).status, ids.h) === 'removed', 'Enter took the suggested Remove');
+  await page.keyboard.press('Enter'); await page.waitForTimeout(1500);
+  ok(await page.evaluate(async id => (await FC.DB.get('copies', id)).status, ids.h) === 'new', 'Enter answers nothing');
+  await page.keyboard.press('n'); await page.waitForTimeout(2000);
+  ok(await page.evaluate(async id => (await FC.DB.get('copies', id)).status, ids.h) === 'removed', 'N still answers Remove');
 
   await ctx.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');

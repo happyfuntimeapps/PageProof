@@ -5,8 +5,7 @@
 //   2. Copies found › Set aside tab: every copy PageProof put away by itself, the reason in words,
 //      and Bring back (it goes to New and is never put away again by the same rule).
 //   3. A weekly spot check: up to 10 of the week's set-aside copies, Right or Bring back on each.
-//   4. A suggested answer on each new copy (outlined button + reason). Enter takes it; nothing is
-//      ever answered by itself.
+// (2026-12-28, Ben: PageProof gives the information, you decide. No suggested answers: don't add them back.)
 // Loaded after fc-found.js and pp-home.js. Never answers Stolen; never hides a Stolen copy.
 (() => {
   // ---------------------------------------------------------------- 1/2. what counts as set aside
@@ -170,30 +169,6 @@
   }
   const spotRight = () => SPOT.ids.filter(id => SPOT.ans[id] === 'right').length;
 
-  // ---------------------------------------------------------------- 4. suggested answer
-  const VERB = { stolen: 'Stolen', licensed: 'Licensed', removed: 'Remove' };
-  function sug(c) {
-    if (!c || (c.status !== 'new' && c.status !== 'later') || asideOf(c)) return null;
-    // Stolen only for a Same photo (never a Maybe): the same signs as Home's "strong claim".
-    // 2026-12-21 (Ben): never when their page is older than the photo itself.
-    const older = typeof NX !== 'undefined' && typeof FCD !== 'undefined' && FCD && FCD.photos && NX.beforeCam(c, FCD.photos.get(c.photo));
-    if (!older && c.match === 'same' && typeof FC_RULES !== 'undefined' && FC_RULES.isStrong(Object.assign({}, c, { status: 'new' }))) {
-      const why = ['same photo'];
-      if (c.repeat > 0 || c.known) why.push('stolen before on ' + (isSocC(c) ? 'this account' : 'this site'));
-      let use = c.use;
-      try { use = FC.useOf(c); } catch (e) { /* the saved one */ }
-      if (use === 'shop') why.push('they sell something with it');
-      if (c.credit === 'removed') why.push('your client\'s credit was taken off');
-      return { v: 'stolen', why: why.join(', ') };
-    }
-    if (c.credit === 'kept' && c.match === 'same' && !c.repeat && !c.known) return { v: 'licensed', why: 'their copy still carries your client\'s copyright line, which licensed copies usually do' };
-    if (c.match === 'maybe' && c.pct != null && c.pct >= 0 && c.pct < 60 && !c.repeat && !c.known && c.use !== 'shop' && c.credit !== 'removed') return { v: 'removed', why: 'only ' + c.pct + '% lines up, and nothing else points to a real copy' };
-    return null;
-  }
-  globalThis.ppSug = sug;
-  globalThis.ppSugB = (c, v) => { const s = sug(c); return s && s.v === v ? ' sugg' : ''; };
-  globalThis.ppSugFoot = c => { const s = sug(c); return s ? `<div class="sugfoot"><span class="tag sugtag">Suggested</span><span><b>${VERB[s.v]}</b>, because ${esc(s.why)}.</span><span class="faint"><kbd>Enter</kbd> takes it</span></div>` : ''; };
-
   // ---------------------------------------------------------------- Copies found
   const when = t => { if (!t) return ''; const d = new Date(t), days = Math.floor((Date.now() - t) / 864e5); return days < 1 ? 'today' : days < 2 ? 'yesterday' : days < 7 ? days + ' days ago' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
   globalThis.ppAsideOf = c => asideOf(c, undefined, !!state.fRepost);
@@ -213,7 +188,7 @@
     const soc = left.filter(isSocC).length;
     return soc > left.length - soc ? 'social' : left.length ? 'web' : cur;
   };
-  // Under each row: on the Set aside tab, why it was put away; elsewhere, the suggested answer.
+  // Under each row: on the Set aside tab, why it was put away.
   globalThis.ppAsideRow = c => {
     if (state.fFilter === 'Set aside') {
       const a = ppAsideOf(c);
@@ -221,8 +196,7 @@
       const sp = spotOn() && SPOT.ids.includes(c.id) ? SPOT.ans[c.id] : '';
       return `<div class="l4 asideline"><span class="tag grey">${esc(a.label)}</span><span class="faint">${esc(a.text)}${asideAt(c, a.k) ? ' Set aside ' + esc(when(asideAt(c, a.k))) + '.' : ''}</span>${sp === 'right' ? '<span class="tag ok">✓ You said right</span>' : ''}</div>`;
     }
-    const s = sug(c);
-    return s && !state.fDense ? `<div class="l4 sugline"><span class="tag sugtag">Suggested</span><b>${VERB[s.v]}</b><span class="faint">because ${esc(s.why)}</span></div>` : '';
+    return '';
   };
   globalThis.ppAsideActs = c => {
     const spot = spotOn() && state.fSpot && SPOT.ids.includes(c.id);
@@ -280,8 +254,8 @@
       }
       if (spotOn()) {
         const n = sp.ids.length, done = spotDone();
-        if (done < n) add.push({ lvl: 'info', id: 'jobSpot', icon: 'check', title: 'Weekly spot check: was PageProof right to set these ' + n + ' aside?',
-          sub: (done ? done + ' of ' + n + ' done. ' : '') + 'Picked at random from this week\'s set-aside copies. About 2 minutes. If you bring one back, PageProof notes which rule set it aside so it can be fixed.',
+        if (done < n) add.push({ lvl: 'info', id: 'jobSpot', icon: 'check', title: 'Weekly spot check',
+          sub: (done ? done + ' of ' + n + ' done. ' : '') + 'Was PageProof right to set these ' + n + ' aside? About 2 minutes.',
           btn: { href: '#found?spot=1', label: done ? 'Carry on' : 'Start' }, btn2: { act: 'spotskip', label: 'Not this week' } });
         else if (sp.finished && Date.now() - sp.finished < 864e5) {   // says it is done for a day, then goes away
           const back = sp.ids.filter(id => sp.ans[id] === 'back');
@@ -301,5 +275,5 @@
     return r;
   };
 
-  globalThis.PP_ASIDE = { KINDS, asideOf, asideAt, asideList, summary, bringBack, sug, weekOf, spotEnsure, spotLoad, spotAnswer, get spot() { return SPOT; } };
+  globalThis.PP_ASIDE = { KINDS, asideOf, asideAt, asideList, summary, bringBack, weekOf, spotEnsure, spotLoad, spotAnswer, get spot() { return SPOT; } };
 })();

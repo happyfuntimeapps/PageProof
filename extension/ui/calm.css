@@ -922,15 +922,6 @@ button.olr{padding-left:10px!important;padding-right:6px!important;border-radius
 .hchip:hover{background:var(--hover)}
 .hchip b{font-weight:600!important;font-size:13px!important;font-variant-numeric:tabular-nums}
 .hchip.hmore{color:var(--accent)!important;background:transparent}
-.hnew #mostCopied{flex:1;display:flex;flex-direction:column;justify-content:space-between;padding:10px 22px;gap:0}
-.hnew #mostCopied .toprow{grid-template-columns:auto minmax(0,1fr) 90px 34px 18px;border:0;border-top:1px solid var(--line);border-radius:4px;margin:0 -10px;padding:10px;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;width:calc(100% + 20px)}
-.hnew #mostCopied .toprow:first-child{border-top-color:transparent}
-.hnew #mostCopied .toprow:hover{background:var(--hover)}
-.hnew #mostCopied .toprow.hsel{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
-.hnew #mostCopied .toprow b{font-weight:400}
-.hnew #mostCopied .toprow>b.num{font-weight:600}
-.hnew .toprow .bar{height:6px}
-.hnew .toprow .bar i{background:var(--accent)}
 .hchev{color:var(--faint);font-size:20px;line-height:1;text-align:right}
 .hbgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 @media (min-width:2200px){.hbgrid{grid-template-columns:repeat(6,minmax(0,1fr))}}
@@ -2312,19 +2303,9 @@ body.ppbusy::before{content:"";position:fixed;left:0;top:0;height:3px;width:30%;
 /* pick 15: long filter lists scroll */
 .fpdd .ddm{max-height:min(420px,60vh);overflow-y:auto}
 
-/* Set aside for you (Pixmole picks 1-4, 2026-12-03): the reason line on the Set aside tab,
-   the suggested answer (outlined button with a small "Suggested" above it, and a line). */
-.l4.asideline,.l4.sugline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;margin-top:4px}
-.l4.sugline b{font-weight:600}
-.tag.sugtag{background:color-mix(in srgb,var(--accent) 14%,var(--surface));color:var(--accent)}
-.btn.sugg{position:relative;box-shadow:0 0 0 2px var(--accent);overflow:visible}
-.btn.sugg::before{content:"Suggested";position:absolute;left:50%;top:-17px;transform:translateX(-50%);font-size:12px;font-weight:600;color:var(--accent);white-space:nowrap;pointer-events:none}
-.dans .btn.sugg::before{top:-18px}
-.sugfoot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;margin-top:8px}
-.sugfoot kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--surface)}
+/* Set aside for you (Pixmole picks 1-4, 2026-12-03): the reason line on the Set aside tab. */
+.l4.asideline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;margin-top:4px}
 .asidebar .hchips{margin-top:6px}
-.dans .btn.sugg{box-shadow:inset 0 0 0 2px var(--accent)!important}
-.dans .btn.sugg::before{content:none}
 /* 2026-12-10 (Ben's picks 1-6): Keep searching › Now in two boxes, Google Lens | Yandex + Bing.
    Same card height as before; each lane has its photo, Skip for now, countdown and Up next. */
 .klanes{padding:20px 22px 14px;display:flex;flex-direction:column;height:100%;box-sizing:border-box}

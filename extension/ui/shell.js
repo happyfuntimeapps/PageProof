@@ -205,6 +205,7 @@ const GLOSS = {
   'Light': 'An older or busy computer: PageProof does one thing at a time.',
   'Normal': 'A typical computer: two photo checks and two search tabs at once.',
   'Strong': 'A fast computer: up to four photo checks and three search tabs at once.',
+  'Strong claim': 'Your client\'s same photo, on a site you marked Stolen before, that sells something, or that took the credit off.',
   'Gentle': '1 photo every 10 minutes. Barely noticeable.',
   'Steady': '1 photo every 5 minutes.',
   'Faster': '1 photo every 2 minutes, quicker after each calm hour. What PageProof starts on. It drops to Steady for the rest of the day if Google asks "are you a robot?".',

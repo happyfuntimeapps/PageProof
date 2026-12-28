@@ -114,7 +114,7 @@ const rateSay = r => r >= 100 ? Math.round(r).toLocaleString() : r ? String(Math
 function stCell(S, c) {
   const x = S.by[c.name];
   if (!x) return '<span class="st1k"></span>';
-  if (x.rate == null) return `<span class="st1k kfaint" title="${x.seen.toLocaleString()} photos searched so far. The number shows from ${ST_MIN}.">Too few searched yet</span>`;
+  if (x.rate == null) return `<span class="st1k kfaint" title="${x.seen.toLocaleString()} photos searched so far. The number shows from ${ST_MIN}." aria-label="Too few searched yet">–</span>`;
   return `<span class="st1k" title="${plural(x.stolen, 'Stolen copy', 'Stolen copies')} from ${x.seen.toLocaleString()} photos searched"><i class="${x.rate >= S.usual && x.rate ? 'hi' : ''}" style="width:${S.max ? Math.round(x.rate / S.max * 62) : 0}%"></i><b class="num">${rateSay(x.rate)}</b></span>`;
 }
 async function starHint(S) {
@@ -287,7 +287,7 @@ V.clients = async () => {
       <input type="checkbox" data-act="cpick" data-v="${esc(c.name)}" ${sel ? 'checked' : ''} aria-label="Pick ${esc(c.name)}">
       <span class="cname">${clAv(c.name, 32)}<a href="#photos" data-act="cphotos" data-v="${esc(c.name)}"><b>${esc(c.name)}</b></a>${ktOn ? KT.bell(c.name) : ''}<button class="cpri${c.priority ? ' on' : ''}" data-act="cstar" data-v="${esc(c.name)}" aria-pressed="${!!c.priority}" aria-label="Priority client" title="${c.priority ? 'Priority client: searched right after High priority photos' : 'Make a priority client'}">${c.priority ? CLI.starf : CLI.star}</button>${c.extra ? '<span class="ktag">Own folder</span>' : ''}${skBy[c.name] ? `<a class="skchip" href="#skipped?client=${encodeURIComponent(c.name)}" data-act="cskip" data-v="${esc(c.name)}" title="Photos PageProof could not search. See why.">${skBy[c.name].toLocaleString()} skipped ›</a>` : ''}<button class="clrm" data-act="crm" data-v="${esc(c.name)}" aria-label="Remove ${esc(c.name)}" title="Remove this client from PageProof">${CLI.bin}</button></span>
       <span class="r num">${(c.photos || 0).toLocaleString()}</span>
-      ${t ? `<span class="clbar" title="${d.toLocaleString()} of ${t.toLocaleString()} photos searched at least once"><span class="cbar"><i style="width:${pct}%"></i></span><b class="num">${pct}%</b></span>` : `<span class="kfaint">${N ? N.once ? 'Not counted yet' : 'Counting…' : '…'}</span>`}
+      ${t ? `<span class="clbar${d ? '' : ' zero0'}" title="${d.toLocaleString()} of ${t.toLocaleString()} photos searched at least once"><span class="cbar"><i style="width:${pct}%"></i></span><b class="num">${d ? pct + '%' : '–'}</b></span>` : `<span class="kfaint">${N ? N.once ? 'Not counted yet' : 'Counting…' : '…'}</span>`}
       <span class="kfaint num cdone">${!o ? 'Paused' : t ? esc(String(doneBy[c.name] || '').replace('~ ', '')) : ''}</span>
       <span class="r num">${num(nAll[c.name] || 0)}</span>
       <span>${nNew[c.name] ? `<a class="ktag acc" href="#found" data-act="cfound" data-v="${esc(c.name)}">${nNew[c.name].toLocaleString()} new</a>` : ''}</span>
