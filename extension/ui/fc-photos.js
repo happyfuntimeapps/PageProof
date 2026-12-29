@@ -639,8 +639,10 @@ function firstClientRows(F) {
   const rows = Object.entries(F.clients || {}).filter(([, [, t]]) => t > 0).map(([name, [d, t, cant]]) => ({ name, d, t, cant: cant || 0, left: t - d, pri: (F.pri || []).includes(name) }));
   const pri = rows.filter(r => r.pri), rest = rows.filter(r => !r.pri);
   const before = pri.reduce((a, r) => a + r.left, 0);
-  for (const r of pri) r.need = pri.reduce((a, o) => a + Math.min(o.left, r.left), 0);
-  for (const r of rest) r.need = before + rest.reduce((a, o) => a + Math.min(o.left, r.left), 0);
+  // 1 in 5 first searches goes to clients without a ★ (Ben 2026-12-29), until one side is done.
+  const after = rest.reduce((a, r) => a + r.left, 0);
+  for (const r of pri) { const n = pri.reduce((a, o) => a + Math.min(o.left, r.left), 0); r.need = Math.min(Math.ceil(n * 5 / 4), n + after); }
+  for (const r of rest) { const n = rest.reduce((a, o) => a + Math.min(o.left, r.left), 0); r.need = Math.min(n * 5, n + before); }
   return rows.sort((a, b) => a.d / a.t - b.d / b.t || b.left - a.left);
 }
 
