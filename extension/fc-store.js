@@ -2428,7 +2428,7 @@ const FC = (() => {
     if (client && client.priority) return { tier: 1, due: due || (since > 7 && age <= 3) };
     return { tier: age <= 3 ? 2 : 4, due };
   }
-  let QUEUE = null, QUEUE_AT = 0, HOT = [], BY_YEARS = false, FIRST = [], QUICKED = new Set(), BN_SOON = new Set(), REST_Q = [], REST_TURN = 0;
+  let QUEUE = null, QUEUE_AT = 0, HOT = [], BY_YEARS = false, FIRST = [], QUICKED = new Set(), BN_SOON = new Set(), REST_Q = [], REST_TURN = 0, SIDE = null, STAR_N = 0;
   // 2026-12-09 (team stats: a 450,000-photo library rebuilt this list about 450 times a day, 14 s
   // and over a gigabyte of memory each time, about 1.8 hours a day): a quiet change (one photo
   // was just searched, answered or dated) no longer throws the list away. next() already skips a
@@ -2467,6 +2467,7 @@ const FC = (() => {
     // least one photo searched once.
     const allShoots = new Set(), looked = new Set();
     let nth = 0, nAll = 0;
+    const turnOf = new Map();                         // client -> its last first search, last quick look, photos searched once
     await DB.each('photos', part => { nAll += part.length; for (const p of part) {
       if (p.gone) continue;
       const once = searchedOnce(p), c = clients.get(p.client), on = !!c && c.searching === true && !p.doubleOf;
@@ -2474,6 +2475,11 @@ const FC = (() => {
       const sk = shootKey(p);
       if (once) shotIn.set(sk, (shotIn.get(sk) || 0) + 1);
       if (!on) continue;
+      const tn = turnOf.get(c.name) || { at: '', quickAt: '', n: 0 };
+      if ((p.firstAt || '') > tn.at) tn.at = p.firstAt;
+      if ((p.quickAt || '') > tn.quickAt) tn.quickAt = p.quickAt;
+      if (once) tn.n++;
+      turnOf.set(c.name, tn);
       const cant = cantSearch(p);
       if (!cant) { allShoots.add(sk); if (once) looked.add(sk); }
       if (p.stopped) continue;
@@ -2510,6 +2516,8 @@ const FC = (() => {
     HOT = out.filter(q => q.tier === 3 && q.last).sort((a, b) => (b.st || 0) - (a.st || 0) || a.last.localeCompare(b.last)).map(q => q.id);
     const good = await goodYears(k).catch(() => null);
     BY_YEARS = !!(good && good.size);
+    STAR_N = [...fresh].reduce((a, [n, l]) => a + (clients.get(n).priority ? l.length : 0), 0);   // the ★ clients' photos are the first part of FIRST
+    SIDE = sideLine(fresh, clients, turnOf, shotIn, few ? few.early : undefined, good);
     FIRST = firstLine(fresh, clients, shotIn, few ? few.early : undefined, good).concat([waitBurst, parkQ].flatMap(l => l.sort((a, b) => (b.order || 0) - (a.order || 0)).map(p => p.id)));
     QUICKED = quicked; REST_Q = restQ;
     api.storage.local.set({ fcShoots: { at: Date.now(), total: allShoots.size, looked: looked.size } }).catch(() => {});
@@ -2696,10 +2704,16 @@ const FC = (() => {
     for (const [key, s] of shoots) { const r = fewShoot(s.ps, f.on[s.ps[0].client].k, s.hit, key); for (const p of r.early) early.add(p.id); for (const p of r.parked) parked.add(p.id); }
     return { early, parked };
   }
+  // One client's never-searched photos in order. Smart big shoots: likely frames (edited, captioned,
+  // picked...) go first.
+  function clientLine(list, shotIn, early = new Set()) {
+    const l = shootFirst(list.sort((a, b) => (b.order || 0) - (a.order || 0)), shotIn);
+    const m = l.filter(p => likelyOf(p).length).concat(l.filter(p => !likelyOf(p).length));
+    return early.size ? m.filter(p => early.has(p.id)).concat(m.filter(p => !early.has(p.id))) : m;
+  }
   function firstLine(fresh, clients, shotIn, early = new Set(), good = null) {
     const turns = names => {
-      // Smart big shoots: likely frames (edited, captioned, picked...) go first inside each client.
-      const lists = names.map(n => { const l = shootFirst(fresh.get(n).sort((a, b) => (b.order || 0) - (a.order || 0)), shotIn); const m = l.filter(p => likelyOf(p).length).concat(l.filter(p => !likelyOf(p).length)); return early.size ? m.filter(p => early.has(p.id)).concat(m.filter(p => !early.has(p.id))) : m; });
+      const lists = names.map(n => clientLine(fresh.get(n), shotIn, early));
       const ps = [];
       for (let i = 0, any = true; any; i++) { any = false; for (const l of lists) if (i < l.length) { ps.push(l[i]); any = true; } }
       return (good && good.size ? mixGood(ps, good) : mixLine(ps)).map(p => p.id);
@@ -2707,6 +2721,51 @@ const FC = (() => {
     const names = [...fresh.keys()].sort();
     const pri = names.filter(n => clients.get(n) && clients.get(n).priority);
     return turns(pri).concat(turns(names.filter(n => !pri.includes(n))));
+  }
+  // Clients without a ★ (Ben 2026-12-29): the ★ clients' tens of thousands of photos all came first,
+  // so a client without a ★ waited months for its first search. Now 1 in SIDE_SHARE first searches
+  // goes to them, always to the client that has waited longest since its last one. The line is made
+  // again every few minutes, so whose turn it is comes from the photos' own dates, not from a place
+  // in the line. Only needed while both kinds of client have photos left (null otherwise).
+  const SIDE_SHARE = 5;
+  function sideLine(fresh, clients, turnOf, shotIn, early, good) {
+    const names = [...fresh.keys()].sort(), star = n => !!(clients.get(n) && clients.get(n).priority);
+    const rest = names.filter(n => !star(n));
+    if (!rest.length || rest.length === names.length) return null;
+    return rest.map(n => {
+      const list = clientLine(fresh.get(n), shotIn, early), t = turnOf.get(n) || { at: '', quickAt: '', n: 0 };
+      const ids = (good && good.size ? mixGood(list, good) : mixLine(list)).slice(0, 500).map(p => p.id);
+      // The year mix repeats every 3 photos: carry on where this client's last search left it.
+      const at = t.n % 3;
+      if (at && at < ids.length) ids.unshift(ids.splice(at, 1)[0]);
+      return { ids, at: t.at, quickAt: t.quickAt };
+    });
+  }
+  // Picks for one call of pickLine. take() counts one first search, and gives the id of a photo of a
+  // client without a ★ when it is their turn (null = the normal line). real = searched now (not a
+  // look ahead or a batch), so the turn is remembered.
+  async function sideTurns(quick, real) {
+    const line = SIDE, key = quick ? 'fcSideTurnQ' : 'fcSideTurn', by = quick ? 'quickAt' : 'at';
+    if (!line) return { take: () => null, save: () => {} };
+    let n = real ? ((await api.storage.local.get(key))[key] || 0) : 0, moved = false;
+    const last = new Map(line.map(c => [c, c[by]]));
+    return {
+      // i = how far the normal line is: once the ★ clients' part is done, everyone just takes turns.
+      take(used, i) {
+        if (i >= STAR_N) return null;
+        moved = true;
+        if (n % SIDE_SHARE !== SIDE_SHARE - 1) { n++; return null; }
+        for (const c of line.slice().sort((a, b) => (last.get(a) < last.get(b) ? -1 : last.get(a) > last.get(b) ? 1 : 0))) {
+          const id = c.ids.find(x => !used.has(x) && !(quick && QUICKED.has(x)));
+          if (!id) continue;
+          n++; last.set(c, new Date().toISOString() + String(n).padStart(6, '0'));
+          if (real) c[by] = last.get(c);
+          return id;
+        }
+        return null;
+      },
+      save() { if (real && moved) api.storage.local.set({ [key]: n % (SIDE_SHARE * 1000) }).catch(() => {}); },
+    };
   }
   // Years that find copies (improvement pick 9, 2026-12-22). For each photo year: how many of its
   // photos had any search (a quick look counts, because quick looks take the photos in line, hit
@@ -2801,7 +2860,7 @@ const FC = (() => {
         used.add(p.id);
         // Searched (or quick-looked) by another page since this line was made: skip it.
         if ((p.lastSearched || '') > since || (p.quickAt || '') > since || (p.alikeAt || '') > since) { stale = true; STALE.add(p.id); continue; }
-        out.push(p);
+        out.push(p); if (got.took) got.took();   // only a photo that is really searched counts as a turn
       }
       // Only photos searched since the list was made came up: make the list again, once.
       if (stale && out.length < n && round === 5 && !remade) { remade = true; QUEUE = null; round = -1; }
@@ -2829,11 +2888,16 @@ const FC = (() => {
       const ids = [];
       // Google resting or off: ⚑ High priority photos (and "Try again") are not left waiting.
       if (opts.high) for (const q of line) { if (ids.length >= n || q.tier > 0) break; if (!used.has(q.id)) { ids.push(q.id); used.add(q.id); } }
-      for (const id of FIRST) { if (ids.length >= n) break; if (!used.has(id) && !QUICKED.has(id)) { ids.push(id); used.add(id); } }
+      const side = await sideTurns(true, solo);
+      for (let i = 0; i < FIRST.length; i++) {
+        const id = FIRST[i];
+        while (ids.length < n && !used.has(id) && !QUICKED.has(id)) { const o = side.take(used, i) || id; ids.push(o); used.add(o); }
+        if (ids.length >= n) break;
+      }
       // Smart big shoots safety net: every 4th quick look (once the never-searched are done) goes to
       // a resting frame whose yearly look is due.
       if (ids.length < n && REST_Q.length && REST_TURN++ % 4 === 0) for (const id of REST_Q) { if (ids.length >= n) break; if (!used.has(id)) { ids.push(id); used.add(id); } }
-      if (ids.length) return (await DB.getMany('photos', ids)).filter(Boolean);
+      if (ids.length) return Object.assign((await DB.getMany('photos', ids)).filter(Boolean), { took: side.save });
       opts = { ...opts, repeat: true };
     }
     if (opts.repeat) {
@@ -2846,20 +2910,21 @@ const FC = (() => {
     let hi = 0;
     const nh = () => { while (hi < HOT.length && used.has(HOT[hi])) hi++; return HOT[hi]; };
     const hotAt = share === 2 ? 8 : 9;                 // with 1 in 2, the odd turns are the first searches
-    const ids = [];
+    const ids = [], side = await sideTurns(false, solo);
     while (ids.length < n) {
       const q = nq(), f = nf();
       if (!q && !f) break;
       let id;
       if (q && q.tier === 0) id = q.id;
       else if (!opts.first && turn % 10 === hotAt && nh()) { id = nh(); turn++; }
-      else if (f && (opts.first || !q || turn % share === share - 1 || (BY_YEARS && !q.last && !q.must && q.tier < 5))) { id = f; turn++; }
-      else { id = q.id; turn++; }
+      else if (f && (opts.first || !q || turn % share === share - 1 || (BY_YEARS && !q.last && !q.must && q.tier < 5))) { id = side.take(used, fi) || f; turn++; }
+      else { id = (!q.last && !q.must && side.take(used, fi)) || q.id; turn++; }
       used.add(id); ids.push(id);
     }
     if (solo && ids.length) api.storage.local.set({ fcFirstTurn: turn % 1200 }).catch(() => {});
     const got = [];
     for (const id of ids) { const p = await DB.get('photos', id); if (p) got.push(p); }
+    got.took = side.save;
     return got;
   }
   // How up to date each group is ("Where the searches go").

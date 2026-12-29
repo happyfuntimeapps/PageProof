@@ -51,6 +51,7 @@ FILES.push('checks-improve13a.js'); TIMES['checks-improve13a.js'] = 45;
 FILES.push('checks-improve13b.js'); TIMES['checks-improve13b.js'] = 50;
 FILES.push('checks-improve13c.js'); TIMES['checks-improve13c.js'] = 40;
 FILES.push('checks-search1223.js'); TIMES['checks-search1223.js'] = 45;
+FILES.push('checks-nostar.js'); TIMES['checks-nostar.js'] = 20;
 FILES.push('checks-lookback.js'); TIMES['checks-lookback.js'] = 40;
 FILES.push('checks-uispeed.js'); TIMES['checks-uispeed.js'] = 35;
 FILES.push('checks-adowners.js'); TIMES['checks-adowners.js'] = 30;
