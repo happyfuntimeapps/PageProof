@@ -1,6 +1,16 @@
 {
- "latest": "4.179.0",
+ "latest": "4.179.1",
  "versions": [
+  {
+   "v": "4.179.1",
+   "day": "29 Dec 2026",
+   "items": [
+    [
+     "X posts show the account that really posted them",
+     "Search sites sometimes link an X post as x.com/twitter/…, so posts were listed under @twitter. PageProof now asks X who really posted each one, shows the real account and link, and tags reposts with the original poster. Copies already in your list are put right too, and your answers stay."
+    ]
+   ]
+  },
   {
    "v": "4.179.0",
    "day": "29 Dec 2026",
@@ -416,16 +426,6 @@
     [
      "YouTube subscriber counts are read again",
      "YouTube now often shows a small icon in place of the word \"subscribers\", so PageProof found no count and the daily check said \"YouTube: no followers found\". It reads the new page now."
-    ]
-   ]
-  },
-  {
-   "v": "4.168.0",
-   "day": "23 Dec 2026",
-   "items": [
-    [
-     "Google searches the right photos, and looks in new ways",
-     "Google now really follows the photo years that find copies, and photos that had a Stolen copy are searched again every 7 days. When you mark a copy Stolen, the thief's version is searched too. Photos where Google finds nothing sometimes get a second try in four ways, and each way is counted. For Breaking News clients, PageProof looks back 3 years for photos that were in the paper and searches those first."
     ]
    ]
   }
