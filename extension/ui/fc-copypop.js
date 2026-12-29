@@ -209,7 +209,8 @@ async function drawer(list) {
       ${c.alts && c.alts.length ? `<dt>Same page at</dt><dd class="mono altlist" style="font-size:12px;overflow-wrap:anywhere">${c.alts.map(u => `<a href="${safeUrl(u)}" target="_blank" rel="noreferrer">${esc(u)}</a>`).join('<br>')}<div class="faint" style="font-family:inherit;font-size:12px">Other addresses for this one page (phone version, share links). One answer covers them all.</div></dd>` : ''}
       ${c.orig && c.orig !== c.url ? `<dt>Link as found</dt><dd class="mono" style="font-size:12px;overflow-wrap:anywhere"><a href="${safeUrl(c.orig)}" target="_blank" rel="noreferrer">${esc(c.orig)}</a><div class="faint" style="font-family:inherit;font-size:12px">The address exactly as the search site gave it. PageProof took the tracking tags off the end (like ?utm_source=…); it is the same page.</div></dd>` : ''}
       ${c.credit ? `<dt>Hidden data</dt><dd>${CREDIT[c.credit]}</dd>` : ''}
-      <dt>Page</dt><dd class="mono" style="font-size:12px;overflow-wrap:anywhere"><a href="${safeUrl(c.url)}" target="_blank" rel="noreferrer">${esc(c.url)}</a></dd>`)}
+      ${c.rp && c.rp.x ? `<dt>Real post</dt><dd class="mono" style="font-size:12px;overflow-wrap:anywhere"><a href="${safeUrl(c.rp.post)}" target="_blank" rel="noreferrer">${esc(c.rp.post)}</a><div class="faint" style="font-family:inherit;font-size:12px">X says this account posted it. The name in a search site\'s link can be wrong.</div></dd>` : ''}
+      <dt>${c.rp && c.rp.x ? 'Link as found' : 'Page'}</dt><dd class="mono" style="font-size:12px;overflow-wrap:anywhere"><a href="${safeUrl(c.url)}" target="_blank" rel="noreferrer">${esc(c.url)}</a></dd>`)}
     ${typeof NX !== 'undefined' ? NX.iaLine(c) : ''}</div><div>${soc && (view !== 'page' || livePage) ? postCard(c) : ''}${ck.page}</div>`);
   const paneWho = soc ? pane('acct', 'The account', `<div>${acctPane(c)}</div><div>${ck.rules}</div>`)
     : pane('site', 'The site', `<div><dl class="facts">

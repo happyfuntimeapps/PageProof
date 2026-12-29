@@ -408,7 +408,7 @@ const folOf = c => { const i = infoOf(c); return i && i.ok ? i.followers : null;
 function passAcct(c) {
   if (state.fVer !== 'Any') { const v = verOf(c); if (state.fVer === 'real' ? !REAL_V.includes(v) : v !== state.fVer) return false; }
   if (!state.fGov && state.fType !== 'Government' && typeOf(c) === 'Government') return false;
-  if (!state.fRepost && c.rp && c.rp.state === 'repost' && !c.backIn && state.fFilter !== 'Set aside') return false;
+  if (!state.fRepost && c.status === 'new' && c.rp && c.rp.state === 'repost' && !c.backIn && state.fFilter !== 'Set aside') return false;
   // 4.35 : a person's own account (just a name, no company or contact) is hidden too.
   if (!state.fPerson && state.fType !== 'Person' && typeOf(c) === 'Person' && c.status !== 'stolen') return false;
   if (state.fFol !== 'Any' && PP_SOCIAL.folBand(folOf(c)) !== state.fFol) return false;
@@ -419,7 +419,7 @@ function passAcct(c) {
 // 4.36.x ("Socials shows 9 matches but I see none"): copies hidden by the Show government,
 // Show reposts and shares and Show personal accounts ticks. The Social media tab number and the
 // Quick filter numbers leave them out, so a number never counts copies you can't see.
-const ruleHidden = c => !!c && isSoc(c) && ((!state.fGov && state.fType !== 'Government' && typeOf(c) === 'Government') || (!state.fRepost && !!c.rp && c.rp.state === 'repost' && !c.backIn && state.fFilter !== 'Set aside') || (!state.fPerson && state.fType !== 'Person' && typeOf(c) === 'Person' && c.status !== 'stolen'));
+const ruleHidden = c => !!c && isSoc(c) && ((!state.fGov && state.fType !== 'Government' && typeOf(c) === 'Government') || (!state.fRepost && c.status === 'new' && !!c.rp && c.rp.state === 'repost' && !c.backIn && state.fFilter !== 'Set aside') || (!state.fPerson && state.fType !== 'Person' && typeOf(c) === 'Person' && c.status !== 'stolen'));
 // The little badges on a row: check mark, followers, type, company.
 function acctBadges(c) {
   const k = kindOfC(c);
@@ -848,6 +848,8 @@ async function rpCheckNow(c) {
   RP_BUSY.add(c.id);
   try {
     PP_SOCIAL.halt.on = false;
+    // An X post: X says who posted it, no tab needed.
+    if (PP_SOCIAL.xIdOf(c.url)) { await xWhoOne(c); return c.rp || null; }
     const rp = await PP_REPOST.check(c).catch(() => ({ at: new Date().toISOString(), state: 'failed' }));
     // Paused or switched off half way: nothing is saved, so it is checked again after Resume.
     if (!rp || PP_SOCIAL.halt.on) return null;
@@ -858,6 +860,56 @@ async function rpCheckNow(c) {
     c.rp = rp; FCD_STALE = true;
     return rp;
   } finally { RP_BUSY.delete(c.id); }
+}
+// 2026-12-29 (Ben: posts by one account were listed under @twitter, and were reposts of someone else's):
+// every X post copy is asked once who really posted it (PP_SOCIAL.xWho, no tab opened).
+//   - the account from the link is replaced by the real one (never one you typed or found in your browser)
+//   - a repost gets the same tag and rules as reposts elsewhere, with the original post as the lead
+//   - rp.post = the post's real link, which rows, captures and claims already use before c.url
+// c.url and c.key stay as the search found them, so the next search still knows the copy. Answers
+// are never changed, except that a New copy of an account you approved becomes Licensed as always.
+const XWHO_V = 1, XWHO_MAX = 60, XWHO_AGAIN = 3 * 864e5;
+let XWHO_BUSY = false;
+const xWhoDue = c => isSoc(c) && !!PP_SOCIAL.xIdOf(c.url) && c.status !== 'removed'
+  && (!c.xWho || c.xWho.v !== XWHO_V || (c.xWho.state !== 'ok' && Date.now() - (Date.parse(c.xWho.at) || 0) > XWHO_AGAIN));
+async function xWhoOne(c) {
+  const r = await PP_SOCIAL.xWho(c.url), at = new Date().toISOString();
+  let cc = await FC.DB.get('copies', c.id);
+  if (!cc) return false;
+  let changed = false;
+  if (r.state === 'ok' && !(cc.acct && ['you', 'browser'].includes(cc.acct.from)) && !(cc.acct && cc.acct.key === r.acct.key)) {
+    await FC.setAcct(c.id, { ...r.acct, from: 'public', sure: 'sure', at });
+    cc = await FC.DB.get('copies', c.id);
+    if (!cc) return false;
+    changed = true;
+  }
+  // No answer from X: "twitter" is still nobody's name, so the row says "Account not found yet".
+  else if (r.state !== 'ok' && cc.acct && cc.acct.from === 'link' && !PP_SOCIAL.fromUrl(c.url)) { delete cc.acct; changed = true; }
+  cc.xWho = { v: XWHO_V, at, state: r.state };
+  if (r.state === 'ok') {
+    const moved = FC.pageKey(r.post) !== FC.pageKey(String(c.url).replace(/\/(photo|video)\/\d+.*$/i, ''));
+    const rp = r.orig ? { at, x: 1, state: 'repost', kind: 'repost', orig: r.orig, origPost: r.origPost, post: r.post, sure: 'sure' }
+      : moved ? { at, x: 1, state: 'own', post: r.post } : null;
+    if (rp) { cc.rp = rp; changed = true; } else if (cc.rp && cc.rp.x) { delete cc.rp; changed = true; }
+  }
+  await FC.DB.put('copies', cc);
+  for (const k of ['acct', 'rp', 'xWho']) if (cc[k]) c[k] = cc[k]; else delete c[k];
+  if (changed) FCD_STALE = true;
+  return changed;
+}
+async function xWhoSweep(copies) {
+  if (XWHO_BUSY || (navigator.webdriver && !globalThis.PP_SWEEP_ON)) return 0;     // the automatic checks never ask the real X
+  // Links with the stand-in name first, then the newest.
+  const none = c => /\/twitter\/status/i.test(c.url) ? 1 : 0;
+  const todo = copies.filter(xWhoDue).sort((a, b) => none(b) - none(a) || String(b.firstSeen || '').localeCompare(String(a.firstSeen || ''))).slice(0, XWHO_MAX);
+  if (!todo.length) return 0;
+  XWHO_BUSY = true;
+  let n = 0, i = 0;
+  try {
+    await Promise.all([0, 1].map(async () => { while (i < todo.length) { const c = todo[i++]; try { if (await xWhoOne(c)) n++; } catch (e) { /* asked again next time */ } } }));
+    if (n) FC.touch('copies');
+  } finally { XWHO_BUSY = false; }
+  return n;
 }
 // New social copies that need it are checked quietly, one at a time, while Copies found is open.
 // Same rules as the account reader (4.30.2): only while Keep searching is on, not paused and inside
@@ -894,7 +946,7 @@ api.storage.onChanged.addListener(ch => {
 // Tags on the row.
 function rpTags(c) {
   if (isRepost(c)) return `<span class="tag warn" title="${esc(rpWord(c))} of ${esc(origName(c))}'s post. The original post is the lead.${c.rp.sure === 'likely' ? ' Read from the page: check it once.' : ''}">${esc(rpWord(c))} of ${esc(c.rp.orig ? c.rp.orig.handle : 'another account')}</span>`;
-  if (exactPost(c)) return '<span class="tag blue" title="The link went to the account page. PageProof found the post that holds the photo.">Exact post found</span>';
+  if (exactPost(c) && !c.rp.x) return '<span class="tag blue" title="The link went to the account page. PageProof found the post that holds the photo.">Exact post found</span>';
   if (PP_REPOST.profileOnly(c)) return `<span class="tag grey" title="The search engine linked the account page, not one post.">${RP_BUSY.has(c.id) ? 'Finding the post…' : 'Link goes to the account page'}</span>`;
   return '';
 }
