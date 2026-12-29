@@ -297,6 +297,8 @@ async function readFC() {
   pageSweepSoon();
   // 2026-12-10: X posts from a suspended account, or deleted: hidden (new) or tagged (answered).
   xSweep(copies).then(n => { if (n) { FCD_STALE = true; if (state.shown === 'found') renderAuto(); } }).catch(() => {});
+  // 2026-12-29: who really posted each X post (the name in the link can be wrong), and reposts.
+  xWhoSweep(copies).then(n => { if (n) { FCD_STALE = true; if (state.shown === 'found') renderAuto(); } }).catch(() => {});
   await FC.hiddenReady(copies, RS_LISTS.hidden); lap('hidden sites check');   // so drawing the list only looks the answers up
   let unhid = [];
   try { unhid = (await (globalThis.browser || chrome).storage.local.get('ppSocialUnhid')).ppSocialUnhid || []; } catch (e) { /* none */ }
@@ -447,7 +449,7 @@ function passMore(c) {
   // 4.45: "Look at these first" on Home (strong claims).
   if (state.fStrong && !(typeof FC_RULES !== 'undefined' && FC_RULES.isStrong(c))) return false;
   if (state.fLim && !(typeof ppLimit === 'function' && ppLimit(c))) return false;   // Home: near the 3-year limit
-  if (state.fq && !(c.site + ' ' + c.url + ' ' + (c.acct ? c.acct.handle + ' ' + acctName(c.acct) : '') + ' ' + c.photoName + ' ' + (c.clientName || '') + ' ' + (c.title || '')).toLowerCase().includes(state.fq)) return false;
+  if (state.fq && !(c.site + ' ' + c.url + ' ' + exactPost(c) + ' ' + (c.acct ? c.acct.handle + ' ' + acctName(c.acct) : '') + ' ' + c.photoName + ' ' + (c.clientName || '') + ' ' + (c.title || '')).toLowerCase().includes(state.fq)) return false;
   if (state.fWhen !== 'any') {
     const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (WHEN[state.fWhen][1] - 1));
     if (!c.firstSeen || new Date(c.firstSeen) < d) return false;
@@ -1397,10 +1399,11 @@ const bxTitle = c => { const t = String(c.title || '').replace(/\s+/g, ' ').trim
 function copyRow(c, under = {}) {
   const p = FCD.photos.get(c.photo), done = c.status !== 'new' && c.status !== 'later', K = state.fCols;
   const cell = (k, label, html) => K[k] && !(k === 'client' && NO_CLIENT[state.fView]) && !(k === 'dmg' && DMG_EMPTY) ? `<span class="cc-${k}"><i>${label}</i>${html}</span>` : '';
-  const addr = String(c.url || '').replace(/^https?:\/\/(www\.)?/, '');
+  const real = c.rp && c.rp.x ? linkOf(c) : c.url;      // an X post under its real account
+  const addr = String(real || '').replace(/^https?:\/\/(www\.)?/, '');
   // Under its site's heading a copy leads with its page: /2026/12/story, not the site again.
   const bare = !!under.site && addr.indexOf('/') > 0 && addr.slice(0, addr.indexOf('/')).toLowerCase() === under.site;
-  const link = `<a class="curl" href="${safeUrl(c.url)}" target="_blank" rel="noreferrer" data-act="openlink" title="Open this page in a new tab"><span>${esc(bare ? addr.slice(addr.indexOf('/')) : addr)}</span>${ic('ext', 13)}</a>`;
+  const link = `<a class="curl" href="${safeUrl(real)}" target="_blank" rel="noreferrer" data-act="openlink" title="Open this page in a new tab"><span>${esc(bare ? addr.slice(addr.indexOf('/')) : addr)}</span>${ic('ext', 13)}</a>`;
   // Under its site's name (Ben 2026-12-23, pick 12): the article's headline first, its address under it.
   const inBox = !!under.box || !!under.site, socBox = inBox && isSoc(c), ttl = socBox || !inBox || under.page ? '' : bxTitle(c);
   const tags = isSoc(c) ? '' : `${limTag(c)}${ctryTag(c)}${under.pop ? '' : popTag(c)}${(done || c.status === 'later') && !oneLine() ? tagFor(c) : ''}${embedTag(c)}${sigIcons(c, under.skip)}${typeof ppRowTags === 'function' ? ppRowTags(c) : ''}${rmTag(c)}${typeof clRowTag === 'function' ? clRowTag(c) : ''}${nfTag(c)}${c.status === 'removed' && c.removedBy === 'stopped' ? '<span class="tag grey" title="Removed when you stopped searching this photo. Search again on the client\'s photos page brings it back.">Photo stopped</span>' : ''}${c.status === 'removed' && c.removedBy === 'pagecheck' ? '<span class="tag grey" title="Their picture is on another website, and none of the pictures on their own page is your client\'s photo. Put back if you see it there.">Not on their page</span>' : ''}${c.status === 'removed' && c.removedBy === 'weakmaybe' ? '<span class="tag grey" title="A Maybe under 50% that nobody answered for 30 days. Put back if it is a copy.">Weak Maybe, never answered</span>' : ''}${c.status === 'removed' && c.removedBy && !['stopped', 'pagecheck', 'weakmaybe'].includes(c.removedBy) ? `<span class="tag grey" title="PageProof moved this to Removed by itself. Put back if it is a copy.">${c.removedBy === 'postcheck' ? 'Not in the post' : c.removedBy === 'weaksocial' ? 'Weak social match' : c.removedBy === 'linkcard' ? 'Link preview only' : c.otherShot ? 'Another shot of the same place' : c.foldedInto ? 'Same page as a better frame' : 'Removed by PageProof'}</span>` : ''}`;

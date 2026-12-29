@@ -106,7 +106,7 @@ function bxLeftOut(everything) {
   };
   const has = {
     country: c => c.status !== 'stolen' && !!ctryHides(c), spam: c => !!c.spam && c.status === 'new', before: c => !!c.known && c.status === 'new',
-    gov: c => typeOf(c) === 'Government', repost: c => !!c.rp && c.rp.state === 'repost' && !c.backIn, person: c => typeOf(c) === 'Person' && c.status !== 'stolen',
+    gov: c => typeOf(c) === 'Government', repost: c => c.status === 'new' && !!c.rp && c.rp.state === 'repost' && !c.backIn, person: c => typeOf(c) === 'Person' && c.status !== 'stolen',
     tags: c => c.status !== 'stolen' && htTags(c).some(t => tags.includes(t)),
   };
   const ks = Object.keys(K).filter(k => K[k].on), base = bxLift(() => everything.filter(c => !siteHidden(c) && passStatus(c) && passMain(c)));

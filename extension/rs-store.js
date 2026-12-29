@@ -191,6 +191,8 @@ const RS_SITE = {
           try { p = new URL(url).pathname; } catch (e) { return undefined; }
           try { p = decodeURIComponent(p); } catch (e) { /* keep */ }
           p = p.toLowerCase().replace(/\/+$/, '');
+          // x.com/twitter/status/123: the name is a stand-in, not the account (social.js fromUrl).
+          if (/^\/twitter\/status(es)?\//.test(p) && /(^|\.)(x|twitter)\.com$/.test(site)) return undefined;
         }
         for (let q = p; q; q = q.slice(0, q.lastIndexOf('/'))) if (ps.has(q)) return host + q;
       }

@@ -104,6 +104,8 @@ const PP_SOCIAL = (() => {
         return at ? mk(d, at, 'https://www.' + d + '/' + at) : null;
       case 'x.com': case 'twitter.com':
         if (seg[0] === 'i' || !okName(seg[0]) || !/^\w{1,15}$/.test(seg[0])) return null;
+        // 2026-12-29: search sites write x.com/twitter/status/123 when they don't know who posted it.
+        if (/^twitter$/i.test(seg[0]) && /^status(es)?$/.test(seg[1] || '')) return null;
         return mk('x.com', '@' + seg[0], 'https://x.com/' + seg[0], '', seg[0]);
       case 'facebook.com': case 'fb.com': {
         const id = q('id');
@@ -270,6 +272,30 @@ const PP_SOCIAL = (() => {
       }
       if (j && (j.__typename === 'Tweet' || j.id_str)) return { state: 'up' };
       return { state: 'unknown' };
+    } catch (e) { return { state: 'unknown' }; }
+  }
+  // 2026-12-29 (Ben: x.com/twitter/status/… turned into another account's post): X only looks at the
+  // post's number, so the name in a link can be anyone's. X's public oEmbed answer names the account
+  // that really posted it. For a repost it also shows the original post, which has another number.
+  //   { state: 'ok', acct, post, orig, origPost } (orig only for a repost) | { state: 'unknown' }
+  const X_BYLINE = /&mdash;\s*([^<]*?)\s*\(@(\w{1,15})\)\s*<a href="https?:\/\/(?:www\.)?(?:x|twitter)\.com\/\w{1,15}\/status\/(\d+)/g;
+  async function xWho(url) {
+    const id = xIdOf(url);
+    if (!id) return { state: 'unknown' };
+    try {
+      const r = await get(OEMBED['x.com']('https://x.com/twitter/status/' + id));
+      if (!r.ok) return { state: 'unknown' };
+      const j = await r.json(), acct = fromUrl(j.author_url || '');
+      // Only believed when the answer is about this very post.
+      if (!acct || acct.plat !== 'x.com' || xIdOf(j.url) !== id) return { state: 'unknown' };
+      if (j.author_name) acct.name = String(j.author_name).slice(0, 80);
+      const out = { state: 'ok', acct, post: acct.url + '/status/' + id };
+      const by = [...String(j.html || '').matchAll(X_BYLINE)].pop();
+      if (by && by[3] !== id) {
+        const orig = fromUrl('https://x.com/' + by[2]);
+        if (orig && orig.key !== acct.key) { orig.name = strip(by[1]).slice(0, 80); out.orig = orig; out.origPost = orig.url + '/status/' + by[3]; }
+      }
+      return out;
     } catch (e) { return { state: 'unknown' }; }
   }
   // Numbers like "1,204" or "12.5K".
@@ -887,7 +913,7 @@ const PP_SOCIAL = (() => {
   const folBand = n => n == null ? 'nk' : String(FOL_BANDS.findIndex(([a, b]) => n >= a && n < b));
   const shortNum = n => n == null ? '' : n >= 1e9 ? (n / 1e9).toFixed(n >= 1e10 ? 0 : 1).replace(/\.0$/, '') + 'B' : n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'M' : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e4 ? 0 : 1).replace(/\.0$/, '') + 'k' : String(n);
 
-  return { SITES, ready, listed, isSocial, platform, postKind, fromUrl, fromTyped, isShort, unshort, publicInfo, xPostState, xIdOf, xTombstone, hasPublic: url => !!OEMBED[listed(host(url))], fromTags, shapeOf, pageSigns, askFor, setMine, mine: () => mine, mineFor, ELSEWHERE, plainName, bareName, host,
+  return { SITES, ready, listed, isSocial, platform, postKind, fromUrl, fromTyped, isShort, unshort, publicInfo, xPostState, xWho, xIdOf, xTombstone, hasPublic: url => !!OEMBED[listed(host(url))], fromTags, shapeOf, pageSigns, askFor, setMine, mine: () => mine, mineFor, ELSEWHERE, plainName, bareName, host,
     big, quickType, kindOf, cardPic, personName, isGovText, profilePages, readProfileInTab, readProfile, openQuiet, closeQuiet, stopQuiet, halt, profileFacts, xAboutText, addShopSign, FOL_BANDS, folBand, shortNum };
 })();
 if (typeof self !== 'undefined') self.PP_SOCIAL = PP_SOCIAL;

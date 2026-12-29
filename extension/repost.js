@@ -222,8 +222,8 @@ const PP_REPOST = (() => {
     return { ...base, state: wall ? 'blocked' : 'notfound' };
   }
   // Which copies are worth opening: account-page links on all seven, and post links only where a
-  // repost gets its own link (Facebook shares, Tumblr reblogs). On X, Instagram, Threads, TikTok and
-  // Bluesky a post link already names the real poster.
+  // repost gets its own link (Facebook shares, Tumblr reblogs). On Instagram, Threads, TikTok and
+  // Bluesky a post link already names the real poster. X posts are asked without a tab (xWhoSweep).
   const worth = c => { const p = plat(c.site); return !!p && (profileOnly(c) || p === 'fb' || p === 'tb'); };
   const due = c => worth(c) && c.status === 'new' && (!c.rp || (c.rp.state !== 'repost' && c.rp.state !== 'own' && Date.now() - Date.parse(c.rp.at || 0) > 7 * 864e5));
   return { PLAT, plat, WORD, isPostLink, profileOnly, stem, scanInTab, judge, postUrlOf, check, worth, due };
