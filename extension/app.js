@@ -897,6 +897,7 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['Suspended and deleted X posts are spotted again', 'X closed the page PageProof used to see whether a post is still up, so suspended and deleted posts stayed in New. It now asks X another way, and Home warns you if X ever stops answering again. Only New and Check later copies are checked, never Stolen ones.', '4.180.1', '2026-12-29'],
   ['See every folder of a client and switch any of them on', 'Open a client on Clients › Client folders to see all of its folders, also the ones next to its Registered images folder. Each folder (and the folders inside it) has a switch: Search anyway adds it to that client\'s search, and Save changes starts it.', '4.180.0', '2026-12-29'],
   ['X posts show the account that really posted them', 'Search sites sometimes link an X post as x.com/twitter/…, so posts were listed under @twitter. PageProof now asks X who really posted each one, shows the real account and link, and tags reposts with the original poster. Copies already in your list are put right too, and your answers stay.', '4.179.1', '2026-12-29'],
   ['Clients without a star get their turn', '1 in 5 first searches now goes to clients without a ★, starting with the client that has waited longest. Before, they waited until every ★ client\'s photos were done. The "Done by" dates count with it.', '4.179.0', '2026-12-29'],
