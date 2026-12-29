@@ -1,6 +1,16 @@
 {
- "latest": "4.179.1",
+ "latest": "4.180.0",
  "versions": [
+  {
+   "v": "4.180.0",
+   "day": "29 Dec 2026",
+   "items": [
+    [
+     "See every folder of a client and switch any of them on",
+     "Open a client on Clients › Client folders to see all of its folders, also the ones next to its Registered images folder. Each folder (and the folders inside it) has a switch: Search anyway adds it to that client's search, and Save changes starts it."
+    ]
+   ]
+  },
   {
    "v": "4.179.1",
    "day": "29 Dec 2026",
@@ -412,20 +422,6 @@
     [
      "Test this client gives an answer you can trust",
      "Tools › Search fewer photos now works out its answer for the whole shoot, also when only part of it was searched, so some numbers go down. Test this client picks 10 shoots and 15 photos from all over each, only stops early when the answer is clear, can go on with 10 more shoots, and works for every client."
-    ]
-   ]
-  },
-  {
-   "v": "4.168.1",
-   "day": "23 Dec 2026",
-   "items": [
-    [
-     "Hover help can be read again",
-     "The small help box that comes up when you rest the mouse on an ⓘ had dark words on a dark box (and white on white in light mode) with the glass look. Its words are clear again in both."
-    ],
-    [
-     "YouTube subscriber counts are read again",
-     "YouTube now often shows a small icon in place of the word \"subscribers\", so PageProof found no count and the daily check said \"YouTube: no followers found\". It reads the new page now."
     ]
    ]
   }

@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.179.1** (29 Dec 2026).
+Last updated: version **4.180.0** (29 Dec 2026).
 
 ---
 
@@ -227,6 +227,7 @@ Last updated: version **4.179.1** (29 Dec 2026).
 - **Breaking News client by client.** Each client is ready to look at as soon as they are searched, a closed or refreshed page carries on where it was, and up to 3 days next to each other share one Google search. (4.178)
 - **Different social posts stay out of New.** A post whose picture is plainly another photo waits under Set aside until every picture in it was looked at. (4.178.3)
 - **Every client gets a turn.** ★ priority clients still get most first searches, and 1 in 5 goes to the other clients, the one that has waited longest first. (4.179)
+- **Every folder has a switch.** Open a client on Client folders: every folder inside it shows, at any depth, and Search anyway adds one that is normally left out (like a folder next to Registered images). (4.180)
 
 ## 5. Review the copies found
 
@@ -921,3 +922,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.178.5 | 28 Dec | Fix: Different social posts go straight to Set aside and are not opened |
 | 4.179 | 29 Dec | 1 in 5 first searches goes to clients without a ★ |
 | 4.179.1 | 29 Dec | Fix: X posts under their real account, X reposts spotted |
+| 4.180 | 29 Dec | Every folder of a client shows, with a switch to search it |
