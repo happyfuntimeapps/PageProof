@@ -49,8 +49,8 @@ const G = 'Client Photos/15. Group R-S';
   // Open a ticked client: only Registered images is searched; a year chip leaves a year out.
   await page.click(`#fdMain [data-act="fdgo"][data-v="${G}/Rita Stone - Ben"]`); await page.waitForTimeout(2000);
   const ins = await page.evaluate(() => document.getElementById('fdMain').innerText);
-  ok(/Nothing else in this folder, because it has a Registered images folder/.test(ins) && /Case Evidence/.test(ins) && /RSTONE/.test(ins), 'The client view says only Registered images is searched, shows Case Evidence as not searched and the client ID');
-  await page.click(`[data-act="fdyear"][data-v="${G}/Rita Stone - Ben/Registered images/2025"]`); await page.waitForTimeout(500);
+  ok(/The other folders are not searched, unless you switch them on below/.test(ins) && /Case Evidence/.test(ins) && /RSTONE/.test(ins), 'The client view says only Registered images is searched, shows Case Evidence as not searched and the client ID');
+  await page.click(`.fdyears [data-act="fdflip"][data-v="${G}/Rita Stone - Ben/Registered images/2025"]`); await page.waitForTimeout(500);
   ok(await page.evaluate(() => /1 of 2 years/.test(document.getElementById('fdMain').innerText) && /folder switched/.test(document.getElementById('fdSave').innerText)), 'Clicking a year leaves it out and the Save bar counts it');
   // Find a client in every folder.
   await page.fill('#fdQ', 'mill'); await page.waitForTimeout(2500);

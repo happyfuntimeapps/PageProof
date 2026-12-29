@@ -204,7 +204,7 @@ const FC = (() => {
   }
   // What a folder read may change on a client. Everything else (★, on/off, approved sites, where
   // they sell, big shoots) belongs to the person and stays as it is now.
-  const READ_FIELDS = ['folder', 'rel', 'baseName', 'extra', 'pick', 'photos', 'scanned', 'ignored', 'readErrors', 'nDirs', 'badDirs'];
+  const READ_FIELDS = ['folder', 'rel', 'baseName', 'extra', 'pick', 'photos', 'scanned', 'ignored', 'readErrors', 'nDirs', 'badDirs', 'also'];
   const readPut = client => clientPut(client.name, now => {
     if (!now) return client;
     const out = { ...now };
@@ -1270,17 +1270,26 @@ const FC = (() => {
   // Skipped in setup), unless ticked there by hand. "No longer monitoring" is NOT set aside: the team searches it in ticked clients.
   const SET_ASIDE = /\b(not to use|do not use|don'?t use|recycled?|recycle bin|should not have been)\b/i;
   async function forced() { const p = await meta.get('forced'); return Array.isArray(p) ? p : []; }
+  // The client's own folder for a ticked folder: a ticked year or "Registered images" folder belongs
+  // to the client folder above it. 2026-12-29 (Ben): any folder inside the client's own folder can be
+  // switched on by hand (forced), also next to a Registered images folder.
+  function clientDir(rel) {
+    const ps = rel.split('/');
+    if (ps.length > 1 && YEAR_ONLY.test(ps[ps.length - 1])) ps.pop();
+    if (ps.length > 1 && /^registered/i.test(ps[ps.length - 1])) ps.pop();
+    return ps.join('/');
+  }
   async function setPicked(list, unlist, forceList) {
     // A folder inside another ticked folder is already included.
     const clean = tidyRels(list);
     const keep = clean.filter(r => !clean.some(o => o !== r && r.startsWith(o + '/')));
     await meta.set('picked', keep);
     if (unlist) {
-      // Only unticks that sit inside a ticked folder (and not inside another untick) matter.
-      const un = tidyRels(unlist).filter(r => keep.some(o => r.startsWith(o + '/')));
-      await meta.set('unpicked', un.filter(r => !un.some(o => o !== r && r.startsWith(o + '/'))));
+      // Only unticks that sit inside a ticked client (and not inside another untick) matter.
+      const un = tidyRels(unlist).filter(r => keep.some(o => r.startsWith(clientDir(o) + '/')));
+      await meta.set('unpicked', un.filter(r => !un.some(o => o !== r && r.startsWith(o + '/') && !tidyRels(forceList).some(f => f.startsWith(o + '/') && r.startsWith(f + '/')))));
     }
-    if (forceList) await meta.set('forced', tidyRels(forceList).filter(r => keep.some(o => r.startsWith(o + '/'))));
+    if (forceList) await meta.set('forced', tidyRels(forceList).filter(r => keep.some(o => r.startsWith(clientDir(o) + '/'))));
     queueDirty(); backupSoon();
     return keep;
   }
@@ -1344,7 +1353,7 @@ const FC = (() => {
         let info = await readInfo(uh);
         if (inReg) { try { info = { ...(await readInfo(await dirAt(ups.slice(0, -1).join('/')))), ...info }; } catch (e) { /* only the Registered images folder's own client_info.txt */ } }
         const name = infoName(info, ups[ups.length - (inReg ? 2 : 1)]);
-        out.push({ numWas: idOnly(info.id) ? info.id : '', skip: unpick.filter(r => yrs.some(([rel]) => r.startsWith(rel + '/'))), force: force.filter(r => yrs.some(([rel]) => r.startsWith(rel + '/'))), name: tidyClient(name), folder: inReg ? ups.slice(0, -1).join('/') : up, base: uh, baseName: inReg ? ups[ups.length - 1] : '', rel: up, pick: yrs[0][0],
+        out.push({ numWas: idOnly(info.id) ? info.id : '', name: tidyClient(name), folder: inReg ? ups.slice(0, -1).join('/') : up, base: uh, baseName: inReg ? ups[ups.length - 1] : '', rel: up, pick: yrs[0][0],
           roots: yrs.map(([rel, h]) => ({ base: h, rel, year: yearOf(rel.split('/').pop()) })), years: yrs.map(([rel]) => rel.split('/').pop()), was: yrs.map(([rel]) => tidyClient(rel.split('/').pop())) });
       }
       const grouped = new Set([...groups.values()].flat().map(([rel]) => rel));
@@ -1359,7 +1368,18 @@ const FC = (() => {
         // 4.97: no Registered images folder, so the whole client folder is read. Its "Case Evidence"
         // folder (your own captures of the copies) is left out, so they are never searched as photos.
         const noReg = !base;
-        out.push({ skip: unpick.filter(r => r.startsWith(rel + '/')), force: force.filter(r => r.startsWith(rel + '/')), name: tidyClient(name), folder: folderRel, base: base || h, baseName: base === h ? '' : baseName, rel: rel + (baseName && base !== h ? '/' + baseName : ''), pick: rel, noReg, numWas: idOnly(info.id) ? info.id : '' });
+        out.push({ name: tidyClient(name), folder: folderRel, base: base || h, baseName: base === h ? '' : baseName, rel: rel + (baseName && base !== h ? '/' + baseName : ''), pick: rel, noReg, numWas: idOnly(info.id) ? info.id : '' });
+      }
+      // What was switched off and on by hand inside each client's own folder. "also" = switched on, but
+      // outside the folder that is read for this client (next to Registered images, 2026-12-29).
+      const first = new Set();
+      for (const c of out) {
+        const mine = r => r.startsWith(c.folder + '/'), tops = c.roots ? c.roots.map(x => x.rel) : [c.rel];
+        const under = (r, o) => r === o || r.startsWith(o + '/');
+        c.skip = unpick.filter(mine); c.force = force.filter(mine);
+        // Not a folder that is ticked as a client of its own, and only once for each client folder.
+        c.also = first.has(c.folder) ? [] : c.force.filter(r => !tops.some(o => under(r, o) || under(o, r)) && !(picks || []).some(o => clientDir(o) !== c.folder && under(r, o)));
+        first.add(c.folder);
       }
       // Two ticked folders with the same name: add the folder above to tell them apart.
       const count = {};
@@ -1415,7 +1435,12 @@ const FC = (() => {
   // looks at this quarter and last quarter only). onFile(photoFields) for each photo.
   async function walkClient(cf, onFile, only, onDir) {
     const regs = {};
+    // Folders read, and folders left out (a folder switched on inside one of those is still read).
+    const seen = new Set(), shut = [];
+    const out = (rel, why) => { shut.push(rel); if (onDir) onDir(rel, 0, why); };
     const walk = async (dir, rel, depth, ctx) => {
+      if (seen.has(rel)) return;
+      seen.add(rel);
       if (cf.check) await cf.check();
       let files = [], dirs = [], txt = [], other = {};
       // 4.47.1: one folder Google Drive can't list (a hiccup) no longer stops the whole read.
@@ -1476,7 +1501,7 @@ const FC = (() => {
       }
       if (txt.length) {
         const info = await readInfo(dir, txt);
-        if (info.ignore && !(cf.force || []).includes(rel)) { if (onDir) onDir(rel, 0, 'ignore'); return; }
+        if (info.ignore && !(cf.force || []).includes(rel)) { out(rel, 'ignore'); return; }
         if (info.id) {
           // 2026-12-10: a number names no one: the folder does (the client's own folder = this client).
           let nm = info.id;
@@ -1499,11 +1524,11 @@ const FC = (() => {
       if (depth >= 8) return;
       for (const [name, h] of dirs) {
         // 4.47.3: a folder you unticked in setup is left out, with everything inside it.
-        if (cf.skip && cf.skip.includes(rel + '/' + name)) { if (onDir) onDir(rel + '/' + name, 0, 'left'); continue; }
+        if (cf.skip && cf.skip.includes(rel + '/' + name)) { out(rel + '/' + name, 'left'); continue; }
         // 4.51.1: set-aside folders ("Image not to use", "recycled") are left
         // out unless ticked by hand in setup.
-        if (SET_ASIDE.test(name) && !(cf.force || []).includes(rel + '/' + name)) { if (onDir) onDir(rel + '/' + name, 0, 'aside'); continue; }
-        if (cf.noReg && depth === 0 && EVIDENCE.test(name) && !(cf.force || []).includes(rel + '/' + name)) { if (onDir) onDir(rel + '/' + name, 0, 'evidence'); continue; }
+        if (SET_ASIDE.test(name) && !(cf.force || []).includes(rel + '/' + name)) { out(rel + '/' + name, 'aside'); continue; }
+        if (cf.noReg && depth === 0 && EVIDENCE.test(name) && !(cf.force || []).includes(rel + '/' + name)) { out(rel + '/' + name, 'evidence'); continue; }
         const c2 = { ...ctx };
         const y = yearOf(name), q = quarterOf(name), d = dayOf(name);
         // A folder that is clearly a year ("2024", "2024 Q1", "Year 2024"), at any depth. Right
@@ -1524,14 +1549,43 @@ const FC = (() => {
     // 4.97: a client made of ticked year folders is read one year folder at a time (each keeps
     // its own address, so photo ids and search history stay the same). The hourly look only
     // opens this and last quarter's years.
+    // 2026-12-29 (Ben: "let us see all folders for every client and we can still force select"): folders
+    // switched on by hand that the normal read doesn't reach: next to Registered images, or inside a
+    // folder that is left out.
+    const byHand = async () => {
+      for (const rel of [...(cf.force || [])].sort((a, b) => a.length - b.length)) {
+        if (seen.has(rel) || !((cf.also || []).includes(rel) || shut.some(o => rel === o || rel.startsWith(o + '/')))) continue;
+        const ctx = { year: 0, quarter: 0, day: 0 };
+        let old = false;
+        for (const seg of rel.slice(cf.folder.length + 1).split('/')) {
+          const y = yearOf(seg), q = quarterOf(seg), d = dayOf(seg);
+          if (y && !ctx.year) { ctx.year = y; if (YEAR_DIR.test(seg)) ctx.yearDir = true; }
+          if (q) ctx.quarter = q;
+          if (d && (ctx.quarter || ctx.year)) ctx.day = d;
+        }
+        if (only && ctx.yearDir) old = !only.some(k => k.year === ctx.year && (!k.quarter || !ctx.quarter || k.quarter === ctx.quarter));
+        if (old) continue;
+        let h;
+        try { h = await dirAt(rel); } catch (e) { h = await driveLate(doorDir(rel.split('/')), DRIVE_DIR_MS, 'opening a folder').catch(() => null); if (!h) {
+          cf.errors = (cf.errors || 0) + 1;
+          (cf.badDirs || (cf.badDirs = [])).push({ rel, why: e && e.name === 'NotFoundError' ? 'gone' : 'other', len: (cf.driveLabel || '').length + 1 + rel.length });
+          continue;
+        } }
+        await walk(h, rel, 1, ctx);
+      }
+    };
     if (cf.roots) {
       for (const r of cf.roots) {
         if (only && r.year && !only.some(k => k.year === r.year)) continue;
         await walk(r.base, r.rel, 1, { year: r.year, quarter: 0, day: 0, yearDir: true });
       }
+      await byHand();
       return regs;
     }
-    await walk(cf.base, cf.rel, 0, { year: 0, quarter: 0, day: 0 });
+    // The Registered images folder itself can be switched off too.
+    if ((cf.skip || []).includes(cf.rel)) out(cf.rel, 'left');
+    else await walk(cf.base, cf.rel, 0, { year: 0, quarter: 0, day: 0 });
+    await byHand();
     return regs;
   }
   const YEAR_DIR = /^\s*(?:year|fy)?[\s._-]*(?:19|20)\d{2}(?!\d)/i;
@@ -1577,6 +1631,11 @@ const FC = (() => {
     };
     if (cf.roots) for (const r of cf.roots) { out.roots.push(r.rel); await walk(r.base, r.rel, 1); }
     else { out.roots.push(cf.rel); await walk(cf.base, cf.rel, 0); }
+    for (const rel of (cf.also || []).filter((r, i, a) => !a.some(o => r.startsWith(o + '/')))) {
+      out.roots.push(rel);
+      let h; try { h = await dirAt(rel); } catch (e) { out.bad.push(rel); continue; }
+      await walk(h, rel, 1);
+    }
     return out;
   }
   // Look through the folders and update the photo list. full = every folder (the weekly check, or
@@ -1629,14 +1688,14 @@ const FC = (() => {
           photos: old ? old.photos : 0, licensed: old ? old.licensed || [] : [], scanned: old && old.scanned, lastSearched: old && old.lastSearched,
           // Full check (2026-11-30): accounts approved for this client (4.9) and the folders Drive
           // couldn't open were dropped by every read of the folders, so an approved account came back.
-          licensedAcc: old ? old.licensedAcc || [] : [], badDirs: old ? old.badDirs || [] : [], nDirs: old ? old.nDirs : undefined };
+          licensedAcc: old ? old.licensedAcc || [] : [], badDirs: old ? old.badDirs || [] : [], nDirs: old ? old.nDirs : undefined, also: cf.also || [] };
         if (onlyClients && !onlyClients.includes(cf.name)) { await readPut(client); continue; }
         // The hourly look skips clients nobody searches. A ticked folder that holds several
         // clients (each named by its client_info.txt) is still read if any of those is searched.
         if (!full && client.searching !== true && !watched.has(cf.name) && ![...known.values()].some(c => c.from === cf.name && (c.searching === true || watched.has(c.name)))) continue;
         // 4.64: a weekly check that was cut off carries on: clients already read all the way
         // through since it started are not read again.
-        if (full && since && old && old.scanned && Date.parse(old.scanned) >= since) { pres.push('d:' + (cf.extra ? '+' : '') + cf.rel + '/'); total += old.photos || 0; continue; }
+        if (full && since && old && old.scanned && Date.parse(old.scanned) >= since) { pres.push('d:' + (cf.extra ? '+' : '') + cf.rel + '/', ...(cf.also || []).map(r => 'd:' + r + '/')); total += old.photos || 0; continue; }
         // 4.47.1: a client whose folders were never read all the way through (the first read was
         // cut short: page closed, Drive busy) gets a full read now, every year, not just the
         // hourly look at this and last quarter. Before, such a client only ever showed its two
@@ -1644,7 +1703,10 @@ const FC = (() => {
         const fullC = full || !(old && old.scanned);
         cf.errors = 0; cf.badDirs = []; cf.driveLabel = driveLabel;
         const pre = 'd:' + (cf.extra ? '+' : '') + cf.rel + '/';
-        pres.push(pre);
+        // Also the folders switched on by hand outside it, now or at the last read (so photos of one
+        // that is switched off again leave the search).
+        const alsoNow = (cf.also || []).map(r => 'd:' + r + '/'), wasBy = ((old && old.also) || []).filter(r => !(cf.also || []).some(o => r === o || r.startsWith(o + '/')) && !folders.some(f => f !== cf && !f.extra && (r === f.rel || r.startsWith(f.rel + '/')))), alsoWas = wasBy.map(r => 'd:' + r + '/');
+        pres.push(pre, ...alsoNow);
         const seen = new Set(), batch = [], subs = {}, subsNew = {}, found = [], newOnes = [], back = [];
         let n = 0, skipped = 0, mineNew = 0;
         if (progress) progress('Reading ' + cf.name + '…');
@@ -1665,7 +1727,7 @@ const FC = (() => {
         // look only reads the few it found, not the whole library.
         // 4.39: photos that moved (folder renamed or moved) keep their first address as their id.
         for (const f of found) { const id0 = 'd:' + (cf.extra ? '+' : '') + f.rel; f.id = alias[id0] || id0; }
-        const have = fullC ? new Map((await DB.prefix('photos', pre)).map(p => [p.id, p]))
+        const have = fullC ? new Map((await Promise.all([...new Set([pre, ...alsoNow, ...alsoWas])].map(x => DB.prefix('photos', x)))).flat().map(p => [p.id, p]))
           : new Map((await DB.getMany('photos', found.map(f => f.id))).filter(Boolean).map(p => [p.id, p]));
         const away = found.filter(f => f.id !== 'd:' + (cf.extra ? '+' : '') + f.rel && !have.has(f.id));
         if (away.length) for (const p of (await DB.getMany('photos', away.map(f => f.id))).filter(Boolean)) have.set(p.id, p);
@@ -1711,12 +1773,15 @@ const FC = (() => {
           // 2026-12-10 (Ben's pick 9): Google Drive can give an empty or short list while it starts
           // up, or after a folder is moved. When a lot of a client's photos vanish at once (and about as
           // many new ones did not appear, which is a renamed folder), they are NOT marked gone: they keep being searched, and Home asks if the change is real.
-          const knew = [...have.values()].filter(p => !p.gone || gone.includes(p)).length;
-          if (knew >= 20 && gone.length >= Math.max(20, knew * 0.2) && newOnes.length < gone.length * 0.8 && !(dropOk[cf.name] && Date.now() - dropOk[cf.name] < 2 * 864e5)) {
-            for (const p of gone) p.gone = false;
-            dropHeld[cf.name] = { was: knew, now: knew - gone.length, n: gone.length, at: Date.now(), ids: gone.map(p => p.id).slice(0, 60000) };
+          // Folders you switched off yourself are never a surprise: their photos leave at once.
+          const offBy = [...(cf.skip || []), ...wasBy].map(r => r + '/'), meant = p => offBy.some(o => String(p.rel || '').startsWith(o));
+          const lost = gone.filter(p => !meant(p));
+          const knew = [...have.values()].filter(p => !p.gone || lost.includes(p)).length;
+          if (knew >= 20 && lost.length >= Math.max(20, knew * 0.2) && newOnes.length < lost.length * 0.8 && !(dropOk[cf.name] && Date.now() - dropOk[cf.name] < 2 * 864e5)) {
+            for (const p of lost) p.gone = false;
+            dropHeld[cf.name] = { was: knew, now: knew - lost.length, n: lost.length, at: Date.now(), ids: lost.map(p => p.id).slice(0, 60000) };
             if (typeof PP_STATS !== 'undefined') PP_STATS.add('drive.dropHeld');
-            gone.length = 0;
+            gone.splice(0, gone.length, ...gone.filter(meant));
           } else if (dropHeld[cf.name]) delete dropHeld[cf.name];
           removed += gone.length;
           await DB.putMany('photos', gone);

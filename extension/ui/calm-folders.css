@@ -72,7 +72,12 @@
 .fdsub .r{display:grid;grid-template-columns:24px minmax(180px,1fr) minmax(220px,1.4fr) 170px;align-items:center;gap:0 12px;min-height:54px;padding:6px 16px;border-bottom:1px solid var(--line);font-size:14px}
 .fdsub .r:last-child{border-bottom:0}
 .fdsub .r .why{font-size:13px;color:var(--muted)}
-.fdsub .r.off>span:nth-child(2){color:var(--faint);text-decoration:line-through}
+.fdsub .r.off .nm{color:var(--muted)}
+.fdsub .r[style]{padding-left:calc(16px + var(--d,0) * 26px)}
+.fdsub .nm{display:flex;align-items:center;gap:8px;min-width:0;font-weight:600}
+.fdsub .nm>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fdsub .nm svg{flex-shrink:0}
+.fdsub .chev{border:0;background:none;color:var(--muted);cursor:pointer;font:inherit;padding:4px;width:24px}
 .fdsw{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:13px;color:var(--muted);border:0;background:none;cursor:pointer;padding:4px 0;justify-self:start}
 .fdsw i{width:40px;height:20px;border-radius:10px;border:1.5px solid var(--faint);position:relative;display:inline-block;flex-shrink:0}
 .fdsw i::after{content:'';position:absolute;top:3px;left:3px;width:11px;height:11px;border-radius:50%;background:var(--faint)}
