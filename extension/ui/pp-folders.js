@@ -119,6 +119,8 @@ function fdWhat(rel) {
   let w = reg || (ck && !ck.noReg && ck.years && ck.years.length) ? 'Registered images' : kids ? 'Everything in the folder' : 'The client\'s photos';
   if (fdYear(fdName(rel)) || fdReg(fdName(rel))) w = 'This folder';
   if (ck && ck.years && ck.years.length) w += ' ' + Math.min(...ck.years) + (ck.years.length > 1 ? '–' + Math.max(...ck.years) : '');
+  const hand = fdByHand(rel).filter(f => !fdTops(rel).some(t => fdUnder(f, t)));
+  if (hand.length) w += ' + ' + (hand.length === 1 ? fdName(hand[0]) : plural(hand.length, 'more folder', 'more folders'));
   if (out) w += ' · ' + plural(out, 'folder', 'folders') + ' left out';
   if (!s.saved.pick.has(rel)) w += ' · just ticked';
   return w;
@@ -177,6 +179,68 @@ function fdFind(q) {
   return out.sort((a, b) => a.rel.localeCompare(b.rel)).slice(0, 200);
 }
 const fdMark = (name, q) => { const i = q ? name.toLowerCase().indexOf(q.trim().toLowerCase()) : -1; return i < 0 ? esc(name) : esc(name.slice(0, i)) + '<span class="fdmark">' + esc(name.slice(i, i + q.trim().length)) + '</span>' + esc(name.slice(i + q.trim().length)); };
+
+// ---------------------------------------------------------------- every folder of one client
+// 2026-12-29 (Ben: "let us see all folders for every client and we can still force select things"):
+// a client's own view lists every folder inside it, each with a switch, at any depth. The folder's
+// own switch wins, then the nearest folder above it.
+const fdPicksOf = rel => [...fdS().pick].filter(p => fdClientOf(p) === rel);
+// The folders read for this client without any switch: Registered images, the ticked years, or the whole folder.
+function fdTops(rel) {
+  if (!fdS().pick.has(rel)) return fdPicksOf(rel);
+  const reg = (fdKids(rel) || []).find(k => fdReg(k.name));
+  return [reg ? reg.rel : rel];
+}
+function fdSkipWhy(rel, client, tops) {
+  const D = FDC.data[client], d = D && D.c && D.c.dirs && D.c.dirs[rel];
+  if (fdInfo(rel).ignore || (d && d.s === 'ignore')) return 'it has client_info_ignore.txt';
+  if (FC.SET_ASIDE.test(fdName(rel))) return 'its name says not to use it';
+  if (tops[0] === client && fdParent(rel) === client && fdEvidence(fdName(rel))) return 'evidence, not client photos';
+  return '';
+}
+// { on, why, at }: is this folder searched, and which folder decides it.
+function fdOn(rel, client, tops = fdTops(client)) {
+  const s = fdS();
+  for (let r = rel; r === client || fdUnder(r, client); r = fdParent(r)) {
+    if (r !== client && s.force.has(r)) return { on: true, why: 'hand', at: r };
+    if (r !== client && s.unpick.has(r)) return { on: false, why: 'left', at: r };
+    if (tops.includes(r)) return { on: true, why: 'top', at: r };
+    const auto = r !== client && fdSkipWhy(r, client, tops);
+    if (auto) return { on: false, why: 'auto', at: r, text: auto };
+    if (r === client) break;
+  }
+  return { on: false, why: 'none', at: '' };
+}
+// Folders switched on by hand that the normal read leaves alone, for the lines that say what is searched.
+const fdByHand = client => [...fdS().force].filter(f => fdUnder(f, client));
+function fdFolderRows(client) {
+  const s = fdS(), tops = fdTops(client), any = tops.length > 0, rows = [];
+  if (!s.sub || s.sub.client !== client) {
+    // Opened down to every folder that was switched by hand, so it is never out of sight.
+    s.sub = { client, open: new Set() };
+    for (const r of [...s.force, ...s.unpick, ...tops]) for (let p = fdParent(r); fdUnder(p, client); p = fdParent(p)) s.sub.open.add(p);
+  }
+  const walk = (rel, d) => {
+    const kids = state.csTree.get(rel);
+    if (kids === undefined || kids === 'loading') { if (kids === undefined) fdLoad(rel); rows.push(`<div class="r" style="--d:${d}"><span></span><span class="why">Opening…</span><span></span><span></span></div>`); return; }
+    if (kids.error) { rows.push(`<div class="r" style="--d:${d}"><span></span><span class="fdbad">Could not be opened.</span><span></span><button class="fdbtn sm" data-act="fdreload" data-v="${esc(rel)}">Try again</button></div>`); return; }
+    if (!kids.length) { rows.push(`<div class="r" style="--d:${d}"><span></span><span class="why">${rel === client ? 'No folders inside: the photos in it are searched.' : 'No folders inside.'}</span><span></span><span></span></div>`); return; }
+    for (const k of kids) {
+      const o = fdOn(k.rel, client, tops), op = s.sub.open.has(k.rel), self = o.at === k.rel, ev = fdEvidence(k.name);
+      const why = !any ? 'Tick the client first.'
+        : o.why === 'hand' ? (self ? 'Searched: you switched it on.' : 'Searched with ' + fdName(o.at) + '.')
+        : o.why === 'left' ? (self ? 'Left out: you switched it off.' : 'Left out with ' + fdName(o.at) + '.')
+        : o.why === 'auto' ? (self ? o.text + '.' : 'Skipped with ' + fdName(o.at) + '.')
+        : o.on ? (self && fdReg(k.name) ? 'The client\'s photos. Everything inside is searched.' : fdYear(k.name) ? 'A year of photos.' : 'Searched with the rest of the client.')
+        : ev ? 'Not searched: evidence, not client photos.' : 'Not searched. Switch it on to search it too.';
+      const only = o.on && self && o.why === 'top' && !s.pick.has(client) && fdPicksOf(client).length < 2;
+      rows.push(`<div class="r${o.on ? '' : ' off'}" style="--d:${d}" data-sub="${esc(k.rel)}"><button class="chev" data-act="fdsub" data-v="${esc(k.rel)}" aria-expanded="${op}" aria-label="${op ? 'Close' : 'Open'} ${esc(k.name)}">${op ? '▾' : '▸'}</button><span class="nm" title="${esc(k.name)}">${CLI.folder}<span>${esc(k.name)}</span></span><span class="why">${o.why === 'auto' && self ? '<span class="fdskip">Skipped</span> ' : ''}${esc(why)}</span><button class="fdsw${o.on ? ' on' : ''}" data-act="fdflip" data-v="${esc(k.rel)}" role="switch" aria-checked="${o.on}" aria-label="Search ${esc(k.name)}"${!any || only ? ` disabled title="${any ? 'This is the only folder ticked for this client. Use Untick to stop searching the client.' : 'Tick the client first'}"` : ''}><i></i>${o.on ? (o.why === 'hand' && self ? 'Searched anyway' : 'Searched') : o.why === 'left' ? 'Left out' : 'Search anyway'}</button></div>`);
+      if (op) walk(k.rel, d + 1);
+    }
+  };
+  walk(client, 0);
+  return `<div class="fdsub" id="fdSub">${rows.join('')}</div>`;
+}
 
 // ---------------------------------------------------------------- drawing
 const fdStarSvg = on => on ? CLI.starf : CLI.star;
@@ -246,39 +310,34 @@ function fdResults() {
 }
 function fdInside() {
   const s = fdS(), rel = s.client, name = fdName(rel), info = fdInfo(rel), kids = state.csTree.get(rel);
-  const picked = s.pick.has(rel), years = [...s.pick].filter(p => fdClientOf(p) === rel && p !== rel);
+  const picked = s.pick.has(rel), picks = fdPicksOf(rel), years = picks.filter(p => p !== rel);
+  // Ticked by its Registered images folder: that is the whole client, the same as ticking it.
+  const regPick = picks.find(p => p !== rel && fdReg(fdName(p))), whole = picked || !!regPick;
   const reg = Array.isArray(kids) ? kids.find(k => fdReg(k.name)) : null;
-  const regKids = reg ? state.csTree.get(reg.rel) : null;
-  const sw = (on, act, v, label, dis) => `<button class="fdsw${on ? ' on' : ''}" data-act="${act}" data-v="${esc(v)}" role="switch" aria-checked="${on}"${dis ? ' disabled' : ''}><i></i>${label}</button>`;
-  const yearChips = (list, mode) => list.length ? `<div class="fdyears">${list.map(k => { const on = mode === 'unpick' ? !s.unpick.has(k.rel) : s.pick.has(k.rel); return `<button class="${on ? '' : 'off'}" data-act="${mode === 'unpick' ? 'fdyear' : 'fdpk'}" data-v="${esc(k.rel)}" aria-pressed="${on}" title="${on ? 'Searched. Click to leave this year out.' : 'Left out. Click to search it.'}">${esc(k.name)}</button>`; }).join('')}<span class="hint">${mode === 'unpick' ? 'Click a year to leave it out.' : 'Only the years you click are searched.'}</span></div>` : '';
-  let sum = 'Opening…', rows = '';
-  const loading = '<div class="fdsub"><div class="r"><span></span><span class="why">Opening…</span><span></span><span></span></div></div>';
-  if (!Array.isArray(kids)) rows = kids && kids.error ? `<div class="empty" style="padding:16px;color:var(--bad)">This folder could not be opened. <button class="fdbtn sm" data-act="fdreload" data-v="${esc(rel)}">Try again</button></div>` : loading;
-  if (picked) {
-    if (reg) {
-      const yrs = Array.isArray(regKids) ? regKids.filter(k => fdYear(k.name) || /\d{4}/.test(k.name)) : [];
-      const outN = yrs.filter(k => s.unpick.has(k.rel)).length;
-      sum = `<b>PageProof searches:</b> ${esc(reg.name)}${yrs.length ? ' › ' + (yrs.length - outN) + ' of ' + yrs.length + ' years' : ''}. Nothing else in this folder, because it has a ${esc(reg.name)} folder.`;
-      rows = `<div class="fdsub"><div class="r">${CLI.folder}<b>${esc(reg.name)}</b><span class="why">The client's photos. Everything inside is searched${outN ? ', except the years you left out' : ''}.</span>${sw(true, '', '', 'Searched', 1)}</div></div>${Array.isArray(regKids) ? yearChips(yrs, 'unpick') : loading}
-        <div class="fdsub">${kids.filter(k => k !== reg).map(k => `<div class="r off">${CLI.folder}<span>${esc(k.name)}</span><span class="why">Not searched: only ${esc(reg.name)} is searched when a client has one.</span><span></span></div>`).join('')}</div>`;
-    } else if (Array.isArray(kids)) {
-      const outs = kids.filter(k => s.unpick.has(k.rel)).length;
-      sum = `<b>PageProof searches:</b> everything in this folder${outs ? ', except ' + plural(outs, 'folder', 'folders') + ' you switched off' : ''}. It has no Registered images folder${kids.some(k => fdEvidence(k.name)) ? ', so its Case Evidence folder is left out by itself' : ''}.`;
-      rows = `<div class="fdsub">${kids.map(k => {
-        const i = fdInfo(k.rel), auto = i.ignore ? 'it has client_info_ignore.txt' : FC.SET_ASIDE.test(k.name) ? 'its name says not to use it' : fdEvidence(k.name) ? 'evidence, not client photos' : '';
-        const on = auto ? s.force.has(k.rel) : !s.unpick.has(k.rel);
-        return `<div class="r${on ? '' : ' off'}">${CLI.folder}<span>${esc(k.name)}</span><span class="why">${auto ? `<span class="fdskip">Skipped</span> ${esc(auto)}.` : fdYear(k.name) ? 'A year of photos.' : 'Searched with the rest of the client.'}</span>${auto ? sw(on, 'fdforce', k.rel, on ? 'Searched anyway' : 'Search anyway') : sw(on, 'fdyear', k.rel, on ? 'Searched' : 'Left out')}</div>`; }).join('') || '<div class="r"><span></span><span class="why">No folders inside: the photos in it are searched.</span><span></span><span></span></div>'}</div>`;
-    }
+  const yearChips = (list, mode) => list.length ? `<div class="fdyears">${list.map(k => { const on = mode === 'unpick' ? fdOn(k.rel, rel).on : s.pick.has(k.rel); return `<button class="${on ? '' : 'off'}" data-act="${mode === 'unpick' ? 'fdflip' : 'fdpk'}" data-v="${esc(k.rel)}" aria-pressed="${on}" title="${on ? 'Searched. Click to leave this year out.' : 'Left out. Click to search it.'}">${esc(k.name)}</button>`; }).join('')}<span class="hint">${mode === 'unpick' ? 'Click a year to leave it out.' : 'Only the years you click are searched.'}</span></div>` : '';
+  let sum = 'Opening…', chips = '';
+  if (kids && kids.error) sum = 'This folder could not be opened.';
+  const hand = fdByHand(rel).filter(f => !fdTops(rel).some(t => fdUnder(f, t)));
+  const plus = hand.length ? ` It also searches ${hand.map(f => `<b>${esc(fdName(f))}</b>`).join(', ')}, because you switched ${hand.length === 1 ? 'it' : 'them'} on.` : '';
+  if (whole && (reg || regPick)) {
+    const r = reg ? reg.rel : regPick, rk = state.csTree.get(r);
+    if (!Array.isArray(rk)) fdLoad(r);
+    const yrs = Array.isArray(rk) ? rk.filter(k => fdYear(k.name) || /\d{4}/.test(k.name)) : [], inN = yrs.filter(k => fdOn(k.rel, rel).on).length;
+    sum = fdOn(r, rel).on ? `<b>PageProof searches:</b> ${esc(fdName(r))}${yrs.length ? ' › ' + inN + ' of ' + yrs.length + ' years' : ''}.${plus || ' The other folders are not searched, unless you switch them on below.'}`
+      : `<b>PageProof searches:</b> ${esc(fdName(r))} is switched off.${plus || ' Nothing is searched for this client.'}`;
+    chips = yearChips(yrs, 'unpick');
+  } else if (picked && Array.isArray(kids)) {
+    const outs = kids.filter(k => s.unpick.has(k.rel)).length;
+    sum = `<b>PageProof searches:</b> everything in this folder${outs ? ', except ' + plural(outs, 'folder', 'folders') + ' you switched off' : ''}. It has no Registered images folder${kids.some(k => fdEvidence(k.name) && !s.force.has(k.rel)) ? ', so its Case Evidence folder is left out by itself' : ''}.`;
   } else if (years.length || (Array.isArray(kids) && kids.some(k => fdYear(k.name)))) {
-    const yrs = Array.isArray(kids) ? kids.filter(k => fdYear(k.name)) : [];
-    sum = years.length ? `<b>PageProof searches:</b> only the years you clicked (${esc(years.map(fdName).join(', '))}). Tick the whole client to search every year.` : 'Not ticked. Click years to search only those, or tick the whole client.';
-    rows = yearChips(yrs, 'pick');
-  } else sum = 'Not ticked. Tick it to search this client\'s photos.';
-  const ck = fdCheckFor(rel);
+    sum = years.length ? `<b>PageProof searches:</b> only the years you clicked (${esc(years.map(fdName).join(', '))}).${plus} Tick the whole client to search every year.` : 'Not ticked. Click years to search only those, or tick the whole client.';
+    chips = yearChips(Array.isArray(kids) ? kids.filter(k => fdYear(k.name)) : [], 'pick');
+  } else if (Array.isArray(kids)) sum = 'Not ticked. Tick it to search this client\'s photos.';
+  const ck = fdCheckFor(rel), key = picked ? rel : regPick;
   return `<section class="fdpane" id="fdMain">${fdCrumb(rel, `<button class="fdbtn ghost sm" data-act="fdgo" data-v="${esc(fdParent(rel))}">← Back</button>`)}
     <div class="fdinside"><div class="top">${clAv(name, 44)}<span class="t"><b>${esc(name)}</b><span>${info.id ? 'Client ID ' + esc(info.id) + ' (from client_info.txt)' : 'No client_info.txt, so the client is called by the folder\'s name'}${ck ? ' · ' + esc(csCheckSay(ck)[1]) : ''}</span></span>
-      ${picked ? `<button class="fdstar${s.star.has(rel) ? ' on' : ''}" data-act="fdstar" data-v="${esc(rel)}" aria-pressed="${s.star.has(rel)}" title="Priority client" aria-label="Priority client">${fdStarSvg(s.star.has(rel))}</button><button class="fdbtn" data-act="fdpk" data-v="${esc(rel)}">${CLI.x} Untick</button>` : `<button class="fdbtn pri" data-act="fdpk" data-v="${esc(rel)}">${CLI.check} Tick ${years.length ? 'every year' : 'this client'}</button>`}</div>
-    <div class="sum">${sum}</div></div>${rows}${picked ? fdcHtml(rel) : ''}</section>`;
+      ${whole ? `<button class="fdstar${s.star.has(key) ? ' on' : ''}" data-act="fdstar" data-v="${esc(key)}" aria-pressed="${s.star.has(key)}" title="Priority client" aria-label="Priority client">${fdStarSvg(s.star.has(key))}</button><button class="fdbtn" data-act="fdunclient" data-v="${esc(rel)}">${CLI.x} Untick</button>` : `<button class="fdbtn pri" data-act="fdpk" data-v="${esc(rel)}">${CLI.check} Tick ${years.length ? 'every year' : 'this client'}</button>`}</div>
+    <div class="sum">${sum}</div></div>${chips}${fdFolderRows(rel)}${picks.length ? fdcHtml(rel) : ''}</section>`;
 }
 async function fdBasket() {
   const s = fdS(), items = [];
@@ -286,7 +345,7 @@ async function fdBasket() {
   const nowRels = new Set(now.map(c => c.rel));
   const missing = FD.missing || new Set();
   const goneOf = c => c.picks.some(p => missing.has(p) || ((k => k && !k.some(x => x.rel === p))(fdKids(fdParent(p)))));
-  const sub = c => { const g = fdName(fdParent(c.rel)), id = fdInfo(c.rel).id; const ys = c.picks.filter(p => p !== c.rel).map(fdName); const out = [...s.unpick].filter(u => fdUnder(u, c.rel)).length; return [g, id ? 'ID ' + id : '', ys.length ? (ys.length > 1 ? ys.slice(0, -1).join(', ') + ' and ' + ys[ys.length - 1] : ys[0]) + ' only' : '', out ? plural(out, 'folder', 'folders') + ' left out' : ''].filter(Boolean).join(' · '); };
+  const sub = c => { const g = fdName(fdParent(c.rel)), id = fdInfo(c.rel).id; const ys = c.picks.filter(p => p !== c.rel).map(fdName); const out = [...s.unpick].filter(u => fdUnder(u, c.rel)).length; return [g, id ? 'ID ' + id : '', ys.length ? (ys.length > 1 ? ys.slice(0, -1).join(', ') + ' and ' + ys[ys.length - 1] : ys[0]) + ' only' : '', fdByHand(c.rel).length ? plural(fdByHand(c.rel).length, 'folder', 'folders') + ' switched on' : '', out ? plural(out, 'folder', 'folders') + ' left out' : ''].filter(Boolean).join(' · '); };
   const cnt = await fdcBasketCounts();
   const cline = c => { const x = cnt[c.rel]; if (!x) return ''; return `<small class="fdccnt"><b>${plural(x.photos, 'photo')}</b>${x.folders != null ? ' in ' + plural(x.folders, 'folder') : ''}${x.bad ? ` · <span class="fdbad">✕ ${x.bad === 1 ? '1 folder can\'t' : x.bad + ' folders can\'t'} be opened</span>` : ''}</small>`; };
   const it = (c, cls, ck, acts = true) => `<div class="it ${cls}">${clAv(fdName(c.rel), 32)}<button class="nm" data-act="fdgo" data-v="${esc(c.rel)}" title="Open ${esc(fdName(c.rel))}"><b>${esc(fdName(c.rel))}</b><small>${esc(sub(c))}</small>${cls === 'rem' ? '' : cline(c)}</button>${acts ? `<span class="acts"><button class="fdstar${s.star.has(c.picks[0]) ? ' on' : ''}" data-act="fdstar" data-v="${esc(c.picks[0])}" aria-pressed="${s.star.has(c.picks[0])}" title="Priority client" aria-label="Priority client">${fdStarSvg(s.star.has(c.picks[0]))}</button><button class="x" data-act="fdunclient" data-v="${esc(c.rel)}" title="Untick" aria-label="Untick ${esc(fdName(c.rel))}">${CLI.x}</button></span>` : '<span></span>'}<span class="ck">${ck}</span></div>`;
@@ -432,6 +491,18 @@ Object.assign(ACTS, {
     render(true);
   },
   fdyear: v => { const s = fdS(); if (s.unpick.has(v)) s.unpick.delete(v); else s.unpick.add(v); render(true); },
+  fdsub: v => { const o = fdS().sub; if (!o) return; if (o.open.has(v)) o.open.delete(v); else { o.open.add(v); fdLoad(v); } render(true); },
+  // One switch for every folder of a client: on = searched, wherever it is.
+  fdflip: v => {
+    const s = fdS(), c = s.client, was = fdOn(v, c).on;
+    const drop = set => { for (const o of [...set]) if (o === v || fdUnder(o, v)) set.delete(o); };
+    drop(s.force); drop(s.unpick);
+    // A client searched by its ticked years: a year (or the folder that holds them) is ticked or unticked.
+    const byYear = !s.pick.has(c) && !fdPicksOf(c).some(p => fdReg(fdName(p)));
+    if (s.pick.has(v) || (byYear && !was && !fdOn(v, c).on && ((fdYear(fdName(v)) && fdClientOf(v) === c) || fdPicksOf(c).some(p => fdUnder(p, v))))) { ACTS.fdpk(v); return; }
+    if (fdOn(v, c).on === was) (was ? s.unpick : s.force).add(v);
+    render(true);
+  },
   fdforce: v => { const s = fdS(); if (s.force.has(v)) s.force.delete(v); else s.force.add(v); render(true); },
   fdstar: v => { const s = fdS(); if (s.star.has(v)) s.star.delete(v); else s.star.add(v); render(true); },
   fdundo: () => { const s = fdS(); s.pick = new Set(s.saved.pick); s.unpick = new Set(s.saved.unpick); s.force = new Set(s.saved.force); s.star = new Set(s.saved.star); toast('Changes undone. Nothing was saved.'); render(true); },
@@ -475,6 +546,7 @@ Object.assign(ACTS, {
     const s = fdS();
     if (s.busy) return;
     s.busy = 'Saving…'; render(true);
+    const wasForce = new Set(s.saved.force), wasUnpick = new Set(s.saved.unpick);
     try {
       const picks = await FC.setPicked([...s.pick], [...s.unpick], [...s.force]);
       const list = await FC.quickClients();
@@ -499,7 +571,9 @@ Object.assign(ACTS, {
         const searching = isNew ? true : old.searching === false ? false : picks.includes(c.pick) ? true : old.searching;
         // Only a ★ you changed on this page is saved; every other client keeps its own.
         const star = FC.starChange(c, s.saved.star, s.star, s.pick);
-        await FC.DB.put('clients', { ...old, ...c, searching, priority: star === undefined ? !!old.priority : star });
+        // A folder switched on or off inside it: every year is read again, not only the newest folders.
+        const flipped = [[s.force, wasForce], [s.unpick, wasUnpick]].some(([a, b]) => [...a].some(r => fdUnder(r, c.folder) && !b.has(r)) || [...b].some(r => fdUnder(r, c.folder) && !a.has(r)));
+        await FC.DB.put('clients', { ...old, ...c, ...(flipped ? { scanned: '' } : {}), searching, priority: star === undefined ? !!old.priority : star });
       }
       s.star = await FC.starPicks();
       FC.queueDirty();
@@ -539,8 +613,10 @@ async function fdcLoad(rel, force) {
 // The roots that are read for this client: its ticked years, or the folder that is read (Registered images or the client folder).
 function fdcRoots(rel, c) {
   const s = fdS(), yrs = [...s.saved.pick].filter(p => fdClientOf(p) === rel && p !== rel);
-  if (yrs.length) return yrs.sort().reverse();
-  return [c && c.rel && (c.rel === rel || fdUnder(c.rel, rel)) ? c.rel : rel];
+  const tops = yrs.length ? yrs.sort().reverse() : [c && c.rel && (c.rel === rel || fdUnder(c.rel, rel)) ? c.rel : rel];
+  // And the folders switched on by hand next to those.
+  for (const f of [...((c && c.also) || [])].sort((a, b) => a.length - b.length)) if (!tops.some(t => f === t || fdUnder(f, t))) tops.push(f);
+  return tops;
 }
 // Every folder as a tree: own photos, other files, why skipped, can't open, photos that won't open.
 function fdcTree(rel) {
@@ -610,7 +686,7 @@ function fdcRows(rel, T) {
   const status = n => {
     if (n.bad) return `<span class="fdcchip bad">✕ Couldn't open</span> ${esc(FDC_BAD[n.bad] || FDC_BAD.other)}`;
     if (n.s) {
-      const act = n.s === 'left' ? `<button class="fdbtn sm" data-act="fdyear" data-v="${esc(n.rel)}">Search it again</button>` : `<button class="fdbtn sm" data-act="fdforce" data-v="${esc(n.rel)}">Search anyway</button>`;
+      const act = n.s === 'left' ? `<button class="fdbtn sm" data-act="fdflip" data-v="${esc(n.rel)}">Search it again</button>` : `<button class="fdbtn sm" data-act="fdflip" data-v="${esc(n.rel)}">Search anyway</button>`;
       return `<span class="fdcchip grey">Skipped</span> ${esc(FDC_SKIP[n.s] || 'left out')} ${act}`;
     }
     if (n.kids.length) return chips(n);
@@ -648,7 +724,7 @@ function fdcHtml(rel) {
   const R = FDC.read && FDC.read.rel === rel ? FDC.read : null, C = FDC.cmp[rel];
   const tiles = `<div class="fdcsum">
     <div class="fdct"><b>${total.toLocaleString()}</b><span>Photos PageProof read</span></div>
-    <div class="fdct"><b>${folders.toLocaleString()}</b><span>${folders === 1 ? 'Folder' : 'Folders'} read${T.tops.length > 1 ? ' · ' + T.tops.length + ' years ticked' : ''}</span></div>
+    <div class="fdct"><b>${folders.toLocaleString()}</b><span>${folders === 1 ? 'Folder' : 'Folders'} read${T.tops.filter(t => fdYear(t.name)).length > 1 ? ' · ' + T.tops.filter(t => fdYear(t.name)).length + ' years ticked' : ''}</span></div>
     <div class="fdct"><b>${skips}</b><span>${skips === 1 ? 'Folder' : 'Folders'} skipped on purpose</span></div>
     <div class="fdct${bads ? ' bad' : ''}"><b>${bads}</b><span>${bads === 1 ? 'Folder' : 'Folders'} Google Drive can't open</span></div>
     <div class="fdct${on ? ' warn' : ''}"><b>${on}</b><span title="${esc(fdcOther(other))}">${on === 1 ? 'File that isn\'t a photo' : 'Files that aren\'t photos'}${on ? ' (' + esc(fdcOther(other)) + ')' : ' (RAW, .psd, video)'}</span></div></div>`;

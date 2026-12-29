@@ -10,6 +10,7 @@ pretend Google Drive folder, pretend copies found). No real photos, clients or w
 
 | File | What it checks |
 | --- | --- |
+| `checks-allfolders.js` | Every folder of a client on Client folders (2026-12-29): all its folders show at any depth with a switch, a folder next to Registered images joins the same client's search, a folder inside a left-out one can be switched on alone, switched off again its photos leave, the hourly look finds new photos in it |
 | `checks-nostar.js` | Clients without a ★ (2026-12-29): 1 in 5 first searches and quick looks goes to them, the longest-waiting client first, also when the search line is made again every few searches; a look ahead uses up no turn; the Done by dates count with it |
 | `checks-coverwait.js` | Different social posts stay out of New (2026-12-28): a post whose picture is plainly another photo goes straight to Set aside and is not opened; Bring back puts it in New and has every picture of the post checked; Stolen is never touched |
 | `checks-bnfast.js` | Breaking News is faster (2026-12-28): each client is saved and ready while the rest are searched, clients in the paper lately come first, answers given during a search stay, a closed page's search is carried on by the next page without searching a client twice and without asking Google too soon, 3 days in one search give the very same articles as day by day, and are searched day by day when Google has more than it reads or an article's day is not known |
