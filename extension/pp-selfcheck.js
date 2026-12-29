@@ -20,8 +20,8 @@ const PP_SELF = (() => {
   // ---------------------------------------------------------------- sites and readers
   const SOC = { 'x.com': 'x', 'twitter.com': 'x', 'instagram.com': 'instagram', 'facebook.com': 'facebook', 'fb.com': 'facebook', 'fb.watch': 'facebook', 'threads.net': 'threads', 'threads.com': 'threads', 'tiktok.com': 'tiktok', 'youtube.com': 'youtube', 'youtu.be': 'youtube', 'linkedin.com': 'linkedin' };
   const SITE_NAME = { x: 'X', instagram: 'Instagram', facebook: 'Facebook', threads: 'Threads', tiktok: 'TikTok', youtube: 'YouTube', linkedin: 'LinkedIn', social: 'other social sites', web: 'websites' };
-  const READ_NAME = { profile: 'Account details', post: 'Post pictures', date: 'Post dates', page: 'Their page' };
-  const READ_WHAT = { profile: 'profile pages opened but showed no name or followers', post: 'posts opened but no picture could be read', date: 'posts opened but no post date could be found', page: 'pages opened but no picture could be found' };
+  const READ_NAME = { profile: 'Account details', post: 'Post pictures', date: 'Post dates', page: 'Their page', xup: 'The "is this post still up" check' };
+  const READ_WHAT = { profile: 'profile pages opened but showed no name or followers', post: 'posts opened but no picture could be read', date: 'posts opened but no post date could be found', page: 'pages opened but no picture could be found', xup: 'site was asked about posts but gave no clear answer' };
   const LABEL_NAME = { type: 'account type', country: 'country' };
   function hostOf(u) { try { return new URL(u).hostname.toLowerCase().replace(/^(www\.|m\.|mobile\.|web\.)/, ''); } catch (e) { return String(u || '').toLowerCase(); } }
   // The short site name a count is kept under: x, instagram ... social (another social site), web.

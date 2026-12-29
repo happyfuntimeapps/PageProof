@@ -677,19 +677,53 @@ async function pageSweep(copies, photos) {
   return changed;
 }
 // 2026-12-10 (Ben: an X post in Copies found now says "This post is from a suspended account"):
-// every X post copy is asked once whether it is still up (X's public embed answer, no tab opened,
-// PP_SOCIAL.xPostState). A post from a suspended account, or a deleted post:
+// every New or Check later X post copy is asked whether it is still up (X's public answer, no tab,
+// PP_SOCIAL.xPostState). When X says it can't find the post, the post is opened in a quiet tab (inside
+// the X limits) and X's own words decide: suspended account, or deleted.
 //   - a New copy is hidden with the spam blogs and listed in Set aside ("Account suspended" or
 //     "Post deleted", with Bring back); nothing is answered for you
-//   - an answered copy (Stolen, Licensed, Check later...) only gets the tag, so you know the
-//     evidence may be gone. Stolen copies are never hidden.
-// New, Check later and Stolen copies are asked again once a week (an account can be suspended
-// after it was found, or come back). A post that is up again loses the tag.
-const XSWEEP_V = 1, XSWEEP_MAX = 40, XSWEEP_AGAIN = 7 * 864e5;
+//   - a Check later copy only gets the tag
+// They are asked again once a week (an account can be suspended after it was found, or come back).
+// A post that is up again loses the tag. Stolen and other answered copies are never asked: Ben had
+// the "still online" checks on Stolen pages taken out (2026-11-23). An older tag on them stays.
+const XSWEEP_V = 2, XSWEEP_MAX = 40, XSWEEP_AGAIN = 7 * 864e5, XSWEEP_MISS = 10 * 60000;
 let XSWEEP_BUSY = false;
 const xPostCopy = c => isSoc(c) && typeof PP_SOCIAL !== 'undefined' && !!PP_SOCIAL.xIdOf && !!PP_SOCIAL.xIdOf(c.url);
-const xDue = c => xPostCopy(c) && c.status !== 'removed' && (!c.xChk || c.xChk.v !== XSWEEP_V
-  || (['new', 'later', 'stolen'].includes(c.status) && Date.now() - (Date.parse(c.xChk.at) || 0) > XSWEEP_AGAIN));
+const xDue = c => xPostCopy(c) && ['new', 'later'].includes(c.status) && (!c.xChk || c.xChk.v !== XSWEEP_V
+  || Date.now() - (Date.parse(c.xChk.at) || 0) > (c.xChk.state === 'missing' ? XSWEEP_MISS : XSWEEP_AGAIN));
+// Saves one answer. true when what the list shows changed.
+async function xSave(c, state) {
+  const cc = await FC.DB.get('copies', c.id);
+  if (!cc) return false;
+  const at = new Date().toISOString(), was = (cc.xGone && cc.xGone.k) || '';
+  cc.xChk = c.xChk = { v: XSWEEP_V, at, state };
+  if (state === 'suspended' || state === 'deleted') { if (was !== state) cc.xGone = c.xGone = { k: state, at, said: '' }; }
+  else if (state === 'up' && was) { delete cc.xGone; delete c.xGone; }
+  await FC.DB.put('copies', cc);
+  if (typeof PP_STATS !== 'undefined') PP_STATS.add('job.xchk.' + state);
+  return ((cc.xGone && cc.xGone.k) || '') !== was;
+}
+// Opens a post X can't find and reads what X says about it: 'suspended', 'deleted', 'unknown' (other
+// words, or a sign-in page: never hidden for that), or '' when it must wait.
+async function xLook(c) {
+  if (siteWait(await siteLimits(), 'x') || INFO_BUSY.size) return '';
+  if ((await api.storage.local.get('ppAcctRead')).ppAcctRead === false) return '';
+  try { if (!(await FC.quietOK()).ok) return ''; } catch (e) { return ''; }
+  PP_SOCIAL.halt.on = false;
+  let tab;
+  try {
+    tab = await PP_SOCIAL.openQuiet(postAddr(c.url));
+    let words = '';
+    for (let i = 0; i < 4 && !words; i++) {
+      await new Promise(r => setTimeout(r, globalThis.PP_XLOOK_MS || 2000));
+      if (PP_SOCIAL.halt.on) return '';
+      const [r] = await api.scripting.executeScript({ target: { tabId: tab.id }, func: () => ((document.querySelector('main') || document.body).innerText || '').slice(0, 3000) });
+      words = PP_SOCIAL.xWords(r && r.result);
+    }
+    await siteNote('x', true);
+    return words || 'unknown';
+  } catch (e) { return ''; } finally { if (tab) PP_SOCIAL.closeQuiet(tab); }
+}
 async function xSweep(copies) {
   if (XSWEEP_BUSY || typeof PP_SOCIAL === 'undefined' || !PP_SOCIAL.xPostState) return 0;
   if (navigator.webdriver && !globalThis.PP_SWEEP_ON) return 0;     // the automatic checks never ask the real X (checks-xgone.js turns it on)
@@ -698,20 +732,20 @@ async function xSweep(copies) {
   if (!todo.length) return 0;
   XSWEEP_BUSY = true;
   let changed = 0, i = 0;
+  const missing = [];
   const one = async c => {
     const r = await PP_SOCIAL.xPostState(c.url);
-    const cc = await FC.DB.get('copies', c.id);
-    if (!cc) return;
-    const at = new Date().toISOString();
-    cc.xChk = c.xChk = { v: XSWEEP_V, at, state: r.state };
-    if (r.state === 'suspended' || r.state === 'deleted') {
-      if (!cc.xGone || cc.xGone.k !== r.state) { cc.xGone = c.xGone = { k: r.state, at, said: r.said || '' }; changed++; }
-    } else if (r.state === 'up' && cc.xGone) { delete cc.xGone; delete c.xGone; changed++; }
-    await FC.DB.put('copies', cc);
-    if (typeof PP_STATS !== 'undefined') PP_STATS.add('job.xchk.' + r.state);
+    if (r.net) return;                                // no connection: asked again next time
+    // Early warning: X changing or closing this answer shows on Home instead of passing unnoticed.
+    if (typeof PP_SELF !== 'undefined') PP_SELF.reader('xup', c.url, r.state === 'unknown');
+    // Already known to be gone, and still gone: nothing to open.
+    if (r.state === 'missing' && c.xGone) { await xSave(c, c.xGone.k); return; }
+    if (await xSave(c, r.state)) changed++;
+    if (r.state === 'missing') missing.push(c);
   };
   try {
     await Promise.all([0, 1].map(async () => { while (i < todo.length) { const c = todo[i++]; try { await one(c); } catch (e) { /* asked again next time */ } } }));
+    for (const c of missing) { const k = await xLook(c); if (!k) break; if (await xSave(c, k)) changed++; }
   } finally { XSWEEP_BUSY = false; }
   return changed;
 }
