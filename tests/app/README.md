@@ -10,6 +10,7 @@ pretend Google Drive folder, pretend copies found). No real photos, clients or w
 
 | File | What it checks |
 | --- | --- |
+| `checks-driveoff.js` | Google Drive for desktop off or starting (2026-12-30): no ticked folder is called missing, the folder check, Home and Client folders say Drive isn't answering, Save changes saves nothing and drops no client, a folder that really was renamed is still found out, everything clears by itself when Drive is back |
 | `checks-allfolders.js` | Every folder of a client on Client folders (2026-12-29): all its folders show at any depth with a switch, a folder next to Registered images joins the same client's search, a folder inside a left-out one can be switched on alone, switched off again its photos leave, the hourly look finds new photos in it |
 | `checks-nostar.js` | Clients without a ★ (2026-12-29): 1 in 5 first searches and quick looks goes to them, the longest-waiting client first, also when the search line is made again every few searches; a look ahead uses up no turn; the Done by dates count with it |
 | `checks-coverwait.js` | Different social posts stay out of New (2026-12-28): a post whose picture is plainly another photo goes straight to Set aside and is not opened; Bring back puts it in New and has every picture of the post checked; Stolen is never touched |

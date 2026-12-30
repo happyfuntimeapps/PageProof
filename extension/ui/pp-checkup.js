@@ -118,6 +118,7 @@
         else if (!c.seen) out.push({ lvl: 'info', id: 'checkupOk', icon: 'check', title: 'Updated to ' + VERSION + ': everything checked', sub: c.items.map(i => esc(i[0])).join(' · '), btn2: { act: 'checkupseen', label: 'OK' } });
       }
       const miss = await FC.missingPicks();
+      if (miss.length) FC.missingAgain().catch(() => {});
       if (miss.length) out.push({ lvl: 'bad', id: 'jobMissing', title: miss.length === 1 ? 'A photo folder you ticked can\'t be found in Google Drive' : miss.length + ' photo folders you ticked can\'t be found in Google Drive',
         sub: esc(miss.slice(0, 3).map(m => m.rel.split('/').pop()).join(', ')) + (miss.length > 3 ? ' and more' : '') + '. Renamed or moved? Pick it again so its photos keep being searched.', btn: { href: '#folders', label: 'Find it', main: 1 } });
       // Full check (2026-11-30): folders inside a ticked client that Google Drive can't open. Their

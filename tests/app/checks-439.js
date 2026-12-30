@@ -92,7 +92,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(mv.copies === 1, 'its copies (a Stolen one) still belong to it');
   ok(mv.img, 'a file name used more than once (IMG_0001.jpg) is never guessed');
   ok(mv.note && mv.note.n === 1, 'Home is told how many photos moved');
-  await page.evaluate(() => FC.meta.set('missingPicks', [{ rel: 'Photos/24. Lakeside Weekly', since: new Date().toISOString() }]));
+  await page.evaluate(() => FC.meta.set('missingPicks', [{ rel: 'Photos/24. Lakeside Weekly', since: new Date().toISOString(), sure: 1 }]));
   await page.goto(url('app.html#home')); await page.waitForTimeout(2500);
   const jobs = await page.evaluate(() => [...document.querySelectorAll('#homeJobs .job')].map(j => j.id + ' ' + j.className + ' ' + j.textContent.replace(/\s+/g, ' ').slice(0, 90)));
   ok(jobs.some(j => /^jobMissing .*lvl-bad.*can't be found.*Lakeside Weekly/.test(j)), 'Home shows a red line for a ticked folder that went missing');
