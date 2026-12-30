@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.184.0** (30 Dec 2026).
+Last updated: version **4.185.0** (30 Dec 2026).
 
 ---
 
@@ -226,6 +226,7 @@ Last updated: version **4.184.0** (30 Dec 2026).
 - **Best stills ticked for you.** Two clear ones from different moments. Dark, blurry, repeated and talking-to-camera stills are left unticked, and you can tick others. (4.183)
 - **New videos shelf.** Every account on a video client's card is looked at once a day (YouTube every 6 hours), and new videos wait on Their videos until you search them. (4.183)
 - **Search any client by hand.** Credit search takes photo and video clients, also ones the weekly search leaves out, with extra words and how far back (the past 2 months unless you change it). (4.184)
+- **All your lists in Credit search.** Hidden and approved sites and accounts, Stolen before, adult and gambling sites, spam blogs and the countries you show are left out, counted in one line you can open. Hide or approve a site from the ⋯ menu on a result; pages marked Stolen always stay. (4.185)
 
 ## 5. Review the copies found
 
@@ -933,3 +934,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.183 | 30 Dec | Video search with covers and stills, or a dropped-in video; A shelf of each video client's new videos, looked for once a day |
 | 4.183.1 | 30 Dec | Fix: The check after an update waits for Google Drive |
 | 4.184 | 30 Dec | Credit search and Video search joined into one page, with any client by hand; any channel link or name works |
+| 4.185 | 30 Dec | Credit search reads all your lists, and a site is hidden or approved from its ⋯ menu |

@@ -1,6 +1,16 @@
 {
- "latest": "4.184.0",
+ "latest": "4.185.0",
  "versions": [
+  {
+   "v": "4.185.0",
+   "day": "30 Dec 2026",
+   "items": [
+    [
+     "Hide or approve a site right from a Credit search result",
+     "Every Credit search result has a ⋯ menu now with the same Hide and Approve choices as All copies, on the same shared lists. Credit search also reads all your lists: hidden and approved sites and accounts, Stolen before, adult and gambling sites, spam blogs and the countries you show. Pages they leave out are counted in one line at the bottom with a Show button, and pages you marked Stolen always stay. Odd codes in the text, such as &mdash;, are gone."
+    ]
+   ]
+  },
   {
    "v": "4.184.0",
    "day": "30 Dec 2026",
@@ -412,16 +422,6 @@
     [
      "Look-alike photos are no longer skipped or matched by mistake",
      "PageProof used a quick look to spot doubles in a client's folder, and to add copies from Credit search and Watching. Photos that only looked alike could be skipped, or listed as copies. Now the full photo check decides. Photos skipped before are back in line to be searched, and real doubles are found again in the background, slowly while you use your PC."
-    ]
-   ]
-  },
-  {
-   "v": "4.170.0",
-   "day": "23 Dec 2026",
-   "items": [
-    [
-     "Copy details open in a window in the middle of the screen",
-     "The copy details are no longer a panel on the right. A copy now opens in a window in the middle that sizes itself to your screen: big pictures on top with a magnifier on both, a big \"See it on their website\" button, and three clear columns under it (Your client's photo with the registration or application number, Their copy with the picture's own link, and The site). The answer buttons always stay in the same place. Close it with Esc or a click beside it."
     ]
    ]
   }
