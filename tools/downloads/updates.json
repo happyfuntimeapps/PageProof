@@ -1,6 +1,16 @@
 {
- "latest": "4.183.0",
+ "latest": "4.183.1",
  "versions": [
+  {
+   "v": "4.183.1",
+   "day": "30 Dec 2026",
+   "items": [
+    [
+     "The check after an update waits for Google Drive",
+     "If Google Drive for desktop is closed right after an update, the check of the new version no longer says that opening a photo failed. It tries again by itself when Drive is back."
+    ]
+   ]
+  },
   {
    "v": "4.183.0",
    "day": "30 Dec 2026",
@@ -416,16 +426,6 @@
     [
      "The status menu opens on top of the page",
      "Pressing \"All working\" at the top right could open its list half hidden behind the page. It now always opens on top."
-    ]
-   ]
-  },
-  {
-   "v": "4.169.2",
-   "day": "23 Dec 2026",
-   "items": [
-    [
-     "Remove no longer asks why",
-     "The \"Why?\" question with five reasons after Remove is gone, and so are the counts on the Removed tab. You only see the short \"removed\" note with Undo."
     ]
    ]
   }

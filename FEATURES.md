@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.183.0** (30 Dec 2026).
+Last updated: version **4.183.1** (30 Dec 2026).
 
 ---
 
@@ -929,3 +929,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.181 | 30 Dec | Breaking News search removed; its old records can be saved as a spreadsheet |
 | 4.182 | 30 Dec | Video search: names and handles searched on demand, sorted by how sure, weekly repeat, its own stats |
 | 4.183 | 30 Dec | Video search with covers and stills, or a dropped-in video; A shelf of each video client's new videos, looked for once a day |
+| 4.183.1 | 30 Dec | Fix: The check after an update waits for Google Drive |
