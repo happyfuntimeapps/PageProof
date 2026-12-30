@@ -348,7 +348,7 @@ const PP_REPORT = (() => {
       L.push('', 'Extra searches');
       for (const r of ntExtraRows(D)) L.push('  ' + r.name + ': ' + r.work + ' · copies found ' + num(r.found) + ' · time ' + r.mins + ' min (' + r.worth + ')');
     }
-    if (m.videoLines && m.videoLines.length) L.push('', 'Video search, 30 days', ...m.videoLines);
+    if (m.videoLines && m.videoLines.length) L.push('', 'Credit search, video clients, 30 days', ...m.videoLines);
     L.push('', 'Computer strain');
     L.push('  Searches slowed down: busy ' + num(c(D, 'strain.eased.busy')) + ', memory ' + num(c(D, 'strain.eased.memory')) + ', battery ' + num(c(D, 'strain.eased.battery')) + ' · Keep searching waited for a busy computer ' + Math.round((km.by.busy || 0)) + ' min · search pages restarted ' + num(c(D, 'strain.resumed')) + ' · highest page memory ' + ((D.x || {})['mem.page'] ? num(D.x['mem.page']) + ' MB' : 'not known'));
     // the chosen picks (2026-11-30): the stutter meter, and the gentle mode while you use the PC.

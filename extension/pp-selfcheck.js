@@ -180,7 +180,7 @@ const PP_SELF = (() => {
     }
     if (!(st.ppStats || {}).weeklyOff) add('stats', 'Weekly stats file', 'Fridays 5:30 PM', weekly ? weekly.at : 0, 'week', false);
     // Only while a video client is set to repeat (pp-video.js).
-    try { if (R.video && (((await FC.meta.get('vidCfg')) || {}).clients || []).some(x => x.every && x.every !== 'off')) add('video', 'Video search, by itself', 'As often as you chose for each client', R.video, 'week', true); } catch (e) { /* fine */ }
+    try { if (R.video && (((await FC.meta.get('vidCfg')) || {}).clients || []).some(x => x.every && x.every !== 'off')) add('video', 'Credit search for video clients, by itself', 'As often as you chose for each client', R.video, 'week', true); } catch (e) { /* fine */ }
     if (R.watch) add('watch', 'Watching', 'A little every hour', R.watch, 'hour', true);
     // 2026-12-23: Google's list of ad sellers. Three failed downloads in a row = red, whatever the date.
     const ad = st.ppAds || {};

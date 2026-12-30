@@ -103,6 +103,21 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(/Google listed 6/.test(fin) && /Bing listed 6/.test(fin) && /6 found by both \(read once\)/.test(fin), 'Google and Bing both searched; links both found (a Bing redirect, a trailing slash, a #) are merged: ' + (fin.match(/Google listed \d+/) || [''])[0]);
   ok(/finished/i.test(fin) && /3 of 3 wordings/.test(fin) && /2 of 2 new pages read/.test(fin) && /already in Copies found/.test(fin) && ksTabs === 0 && c1 === 1 && c2 === 1, 'it finishes there with counts (3 wordings, 2 pages read once each, the known copy noted), no Keep searching tab needed: ' + fin.replace(/\s+/g, ' ').slice(0, 220));
 
+  // Any client by hand (Ben, 2026-12-30): the ticked wordings, extra words and how far back; a new copy
+  // is marked as found by hand, and a narrower search does not count as the weekly one.
+  const hand = await page.evaluate(async () => {
+    const s = await PP_WATCH.creditState(); s.seen = {}; s.done = {}; s.nomatch = []; s.queue = []; await FC.meta.set('creditState', s); await chrome.storage.local.remove('fcCreditRun');
+    for (const c of (await FC.allCopies()).filter(c => c.via === 'credit')) await FC.DB.del('copies', c.id);
+    const b = await PP_WATCH.creditCfg(); b.clients['Harbor Times'] = { on: false }; await PP_WATCH.setCreditCfg(b);
+    const was = globalThis.PP_CREDIT_URL, asked = []; globalThis.PP_CREDIT_URL = (q, f, e) => { asked.push(q); return was(q, f, e); };
+    const w = PP_WATCH.wordsFor(b, 'Harbor Times')[0], r = await PP_WATCH.creditRun('Harbor Times', null, { words: [w, '"Harbor Times"'], extra: 'pier', when: 'm2' });
+    globalThis.PP_CREDIT_URL = was; b.clients['Harbor Times'] = {}; await PP_WATCH.setCreditCfg(b);
+    const N = await PP_WATCH.creditNumbers(30), st = await PP_WATCH.creditState();
+    return { words: r.words, found: r.found, asked: [...new Set(asked)].join('|'), w, done: Object.keys(st.done).length, tag: (await FC.allCopies()).filter(c => c.via === 'credit').map(c => c.hand).join(), n: N.hand, log: st.log.slice(-1)[0].hand };
+  });
+  ok(hand.words === 2 && hand.asked === hand.w + ' pier|"Harbor Times" pier' && hand.done === 0 && hand.log === 1, 'a client that is off can be searched by hand, with the ticked wordings and extra words: ' + JSON.stringify(hand));
+  ok(hand.found === 1 && hand.tag === '1' && hand.n.found === 1 && hand.n.runs >= 1 && hand.n.pages >= 1, 'its copy counts as found by hand in Is it working?');
+
   // Stop (calm look): the wording in hand is finished, then it ends; the pages it listed wait for later.
   await page.evaluate(async () => { const s = await PP_WATCH.creditState(); s.seen = {}; s.done = {}; s.nomatch = []; s.queue = []; await FC.meta.set('creditState', s); await chrome.storage.local.remove('fcCreditRun'); });
   const stp = await page.evaluate(async () => { const p = PP_WATCH.creditRun('Harbor Times'); for (let i = 0; i < 200 && !(PP_WATCH.live() && PP_WATCH.live().now); i++) await new Promise(r => setTimeout(r, 10)); await PP_WATCH.creditStop(); const r = await p; const s = await PP_WATCH.creditState(); return { why: r.why, wDone: r.wDone, words: r.words, read: r.read, left: r.left, q: s.queue.length, end: !!r.end }; });
@@ -138,7 +153,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
 
   // ---- Progress and stats for the extra searches (Ben: "We need stats for almost everything")
   const sx = await page.evaluate(async () => { await PP_STATS.flush(); const D = await ntStatsDays(1); return { c: D.c, t: Object.keys(D.t) }; });
-  ok(sx.c['credit.search'] >= 3 && sx.c['credit.page'] >= 2 && sx.c['credit.none'] >= 1 && sx.c['credit.known'] >= 1 && sx.c['credit.now'] === 3 && sx.c['credit.stopped'] === 1 && sx.t.includes('credit.step') && sx.c['watch.check'] >= 1 && sx.c['watch.post'] >= 1 && sx.c['watch.pic'] >= 1,
+  ok(sx.c['credit.search'] >= 3 && sx.c['credit.page'] >= 2 && sx.c['credit.none'] >= 1 && sx.c['credit.known'] >= 1 && sx.c['credit.now'] === 4 && sx.c['credit.stopped'] === 1 && sx.t.includes('credit.step') && sx.c['watch.check'] >= 1 && sx.c['watch.post'] >= 1 && sx.c['watch.pic'] >= 1,
     'Credit search and Watching count what they did and how long it took: ' + JSON.stringify(Object.fromEntries(Object.entries(sx.c).filter(([k]) => /^(credit|watch)\./.test(k)))));
   await page.evaluate(() => { location.hash = '#keep'; }); await page.waitForTimeout(2000);
   const kx = await page.evaluate(() => document.body.innerText + ' ' + [...document.querySelectorAll('#keepExtras .kxr')].map(a => a.title).join(' '));
@@ -147,7 +162,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   const tx = await page.evaluate(() => document.body.innerText);
   ok(/Extra searches: are they worth it\?/i.test(tx) && /Time per copy/i.test(tx), 'How PageProof is doing has an "are they worth it?" table');
   const rep = await page.evaluate(async () => PP_REPORT.text(await PP_REPORT.model('today')));
-  ok(/Extra searches/.test(rep) && /Credit search: \d+ searches \(Google \d+, Bing \d+\)/.test(rep), 'the stats file for Claude has the extra searches too');
+  ok(/Extra searches/.test(rep) && /Credit search, photo clients: \d+ searches \(Google \d+, Bing \d+\)/.test(rep), 'the stats file for Claude has the extra searches too');
 
   // ---- 3 Registrations
   await page.goto(url('app.html#regs')); await page.waitForSelector('#regPanel', { timeout: 60000 }); await page.waitForTimeout(800);

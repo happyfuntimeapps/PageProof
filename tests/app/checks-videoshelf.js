@@ -18,6 +18,13 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
       return send(200, `<a href="https://www.instagram.com/skyline.storm/reel/Pinned1/"><svg aria-label="Pinned post"></svg>${img(9)}</a>${more ? reel(20) : ''}${[1, 2, 3, 4, 5, 6, 7, 8].map(reel).join('')}<a href="https://www.instagram.com/skyline.storm/p/Photo1x/">${img(3)}</a><a href="https://www.instagram.com/skyline.storm/p/Clip99x/"><svg aria-label="Clip"></svg>${img(4)}</a>`);
     }
     if (P === '/tt/skylinelive') return send(200, `<a href="https://www.tiktok.com/@skylinelive/video/7300000000000000001" style="display:block;width:200px;height:200px;background-image:url('http://${q.headers.host}/pic/5.jpg')">x</a>`);
+    if (P === '/x/SkyX') {
+      const post = (who, id, inner) => `<article><div>${who}</div><a href="https://x.com/${who}/status/${id}">4h</a><div lang="en">Post ${id}</div>${inner}</article>`, vid = n => `<video poster="http://${q.headers.host}/pic/ext_tw_video_thumb/${n}.jpg"></video>`;
+      if (mode === 'xnone') return send(200, post('SkyX', '2138000000000000009', 'words only'));
+      if (mode === 'xodd') return send(200, '<script>document.cookie = "twid=u1"</script><p>Something went wrong. Try reloading.</p>');
+      if (mode === 'xout') return send(200, '<p>Log in or sign up to see posts</p>');
+      return send(200, post('SkyX', '2138281763533185116', vid(1)) + post('skyx', '2138272546772373651', `<img src="http://${q.headers.host}/pic/ext_tw_video_thumb/2.jpg">`) + post('Other', '2138268545788068283', vid(3)) + post('SkyX', '2138041071963636009', 'a photo'));
+    }
     if (P === '/@SkylineTV') return send(200, '<script>var d={"externalId":"UCabcdefghijklmnopqrstuv"}</script>');
     if (P === '/feeds/videos.xml') return U.searchParams.get('channel_id') === 'UCabcdefghijklmnopqrstuv' ? send(200, `<?xml version="1.0"?><feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns="http://www.w3.org/2005/Atom"><entry><yt:videoId>abcdefghij1</yt:videoId><title>Pier at dawn</title><link rel="alternate" href="https://www.youtube.com/shorts/abcdefghij1"/><published>2026-12-20T10:00:00+00:00</published></entry></feed>`, 'text/xml') : send(404, 'no');
     if (P === '/post') return send(200, '<meta property="og:title" content="Hail night"><meta property="og:image" content="/pic/1.jpg">');
@@ -41,6 +48,16 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   more = true;
   u = await page.evaluate(async id => { const r = await PP_SHELF.lookNow(id), l = await PP_CLIPS.list(id); return [r.n, r.bad, r.of, l[0].post, l.length].join(); }, id);
   ok(u === '1,0,3,Reel20x,9', 'the next look brings only the new one: ' + u);
+
+  // ---- X (Ben, 2026-12-30): its Media tab asks for a sign-in, so the profile's own posts with a player are read
+  u = await page.evaluate(async () => { const was = globalThis.PP_SHELF_URL; globalThis.PP_SHELF_URL = null; const p = PP_SHELF.pageOf({ net: 'x', h: 'SkyX' }); globalThis.PP_SHELF_URL = was; const c = await PP_VIDEO.add('X Client'); await PP_VIDEO.edit(c.id, y => { y.acc.x.push({ h: 'SkyX', url: '' }); }); const r = await PP_SHELF.look(await PP_VIDEO.client(c.id), { net: 'x', h: 'SkyX' }), l = await PP_CLIPS.list(c.id); return { id: c.id, p, n: r.n, posts: l.map(v => v.post).sort().join(), t: l[0].title, day: new Date(Math.max(...l.map(v => v.pub))).toISOString().slice(0, 10) }; });
+  const xid = u.id;
+  ok(u.p === 'https://x.com/SkyX' && u.n === 2 && u.posts === '2138272546772373651,2138281763533185116' && /^Post 21382/.test(u.t) && u.day === '2026-12-30', 'X: their own posts with a video, not a repost or a photo, with their words and date ' + JSON.stringify(u));
+  for (const [m, re, say] of [['xnone', /No videos among its latest posts/, 'no recent videos'], ['xout', /Signed out there/, 'signed out'], ['xodd', /could not read it\. You are signed in/, 'signed in, but not readable']]) {
+    mode = m; await page.evaluate(async id => { await PP_SHELF.look(await PP_VIDEO.client(id), { net: 'x', h: 'SkyX' }); VS.cl = id; location.hash = '#video?tab=videos'; await render(true); }, xid); await page.waitForTimeout(400);
+    u = await page.innerText('#vsReads'); ok(re.test(u), 'it says apart: ' + say + ' (' + u.split('\n').slice(-3).join(' ') + ')');
+  }
+  mode = ''; await page.evaluate(async ([id, first]) => { await PP_VIDEO.remove(id); VS.cl = first; }, [xid, id]);
 
   // ---- the page
   await page.goto(url('app.html#video?tab=videos')); await page.reload(); await page.waitForSelector('.vs-new1');

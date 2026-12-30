@@ -52,7 +52,7 @@ const PAGES = {
 
   // ---- 1, 2 the page and the client card
   await page.goto(url('app.html#video')); await page.waitForSelector('#vsEmpty');
-  ok(await page.evaluate(() => /Video search/.test(document.getElementById('side').textContent)), 'Video search is in the menu, and an empty page asks for the first client');
+  ok(await page.evaluate(() => { const t = document.getElementById('side').textContent; return /Credit search/.test(t) && !/Video search/.test(t); }), 'Credit search is the one menu item for photo and video clients, and an empty page asks for the first client');
   await page.fill('#vsNewClient', 'Skyline Storm Media'); await page.press('#vsNewClient', 'Enter');
   await page.waitForSelector('#vsCard');
   const put = async (k, v) => { await page.fill(`[data-vsadd="${k}"]`, v); await page.press(`[data-vsadd="${k}"]`, 'Enter'); await page.waitForTimeout(350); };
@@ -161,7 +161,7 @@ const PAGES = {
   ok(r.w.had === 'had' && r.w.listed === 'notlisted' && r.w.named === 'notnamed' && r.hand.n === 3, 'a page found by hand says if PageProof had it, and why not ' + JSON.stringify(r.w));
   ok(r.st === 1 && ['handles', 'names', 'credit', 'embed'].every(g => r.grp[g]) && r.eng.bing.n && r.eng.google.n && r.saved === 1 && r.runs.robot === 1 && r.runs.odd === 1 && r.src.length === 8, 'every page remembers which searches listed it, and the runs add up ' + JSON.stringify([r.grp, r.eng, r.runs, r.saved, r.src.length]));
   ok(r.help.includes('pictures') && r.help.includes('wider') && !r.leak && /Would help/.test(r.L), 'What would help names only what the numbers show; the stats file has no names, handles or sites\n' + r.L);
-  ok(await page.evaluate(async () => { const t = await PP_REPORT.text(await PP_REPORT.model('30')).catch(e => String(e)); return /Video search, 30 days/.test(t) && /Search handles:/.test(t); }), 'Save stats for Claude has them too');
+  ok(await page.evaluate(async () => { const t = await PP_REPORT.text(await PP_REPORT.model('30')).catch(e => String(e)); return /Credit search, video clients, 30 days/.test(t) && /Search handles:/.test(t); }), 'Save stats for Claude has them too');
   await page.goto(url('app.html#video?tab=stats')); await page.reload(); await page.waitForSelector('#vsTiles');
   await page.fill('#vsChkUrl', 'https://www.instagram.com/p/abc/'); await page.press('#vsChkUrl', 'Enter'); await page.waitForSelector('#vsChkOut');
   ok(/On social media/.test(await page.evaluate(() => document.getElementById('vsChkOut').innerText)) && await page.evaluate(() => /1 of 4/.test(document.getElementById('vsTiles').innerText)), 'the page checks an address and counts it');

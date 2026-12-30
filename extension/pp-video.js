@@ -69,25 +69,121 @@ const PP_VIDEO = (() => {
     return async () => { if (clips) await clips(); if (look) await look(); await FC.meta.set('vidRes:' + id, res || { items: {} }); await change(l => { l.push(c); }); };
   }
   // What was typed for a network: "@name", "name" or a link. A link goes under its own network.
+  // Nothing is asked here. find() below also looks up what the words alone can't tell.
+  const isId = h => /^(?:\d+|UC[\w-]{22})$/.test(h);      // an account's number, not a name anyone writes
+  const at = a => isId(a.h) ? a.name || a.h : '@' + a.h;
+  const LINK = /^(?:https?:\/\/|(?:[\w-]+\.)*(?:instagram\.com|instagr\.am|tiktok\.com|facebook\.com|fb\.com|fb\.me|fb\.watch|youtube\.com|youtu\.be|x\.com|twitter\.com)(?:[/?]|$))/i;
+  const asUrl = t => { try { return new URL(/^https?:/i.test(t) ? t : 'https://' + t); } catch (e) { return null; } };
+  const plain = s => { try { return decodeURIComponent(s); } catch (e) { return s; } };
   function account(net, text) {
-    const t = String(text || '').trim();
+    let t = String(text || '').trim();
     if (!t) return null;
+    const u = LINK.test(t) ? asUrl(t) : null;
+    if (u ? isYt(u) : net === 'yt') { const r = ytRef(t); return r && r.path ? ytGuess(r.path) : null; }
     const site = (NETS.find(n => n[0] === net) || [])[2];
-    let a = null;
-    if (/^https?:\/\/|^(www\.|m\.)?(instagram|tiktok|facebook|youtube|x|twitter)\.com\//i.test(t)) a = PP_SOCIAL.fromTyped(t, site);
-    else if (/^@?[\w.\-]{1,60}$/.test(t)) a = PP_SOCIAL.fromTyped(t, site);
-    if (!a) return null;
-    const own = NETS.find(n => n[2] === a.plat);
+    if (u) {
+      const h = hostOf(u.href), seg = u.pathname.split('/').filter(Boolean).map(plain), num = (/(\d{6,})$/.exec(seg[seg.length - 1] || '') || [])[1];
+      // Facebook's other shapes of a page's link: /p/Name-123, /pages/Name/123 and /pages/category/Kind/Name-123.
+      if (/(^|\.)(facebook|fb)\.com$/.test(h)) {
+        if (seg[0] === 'groups') return null;
+        if ((seg[0] === 'p' || seg[0] === 'pages') && num) t = 'https://www.facebook.com/profile.php?id=' + num;
+      }
+      if (/(^|\.)(x|twitter)\.com$/.test(h) && seg[0] === 'intent' && u.searchParams.get('screen_name')) t = 'https://x.com/' + u.searchParams.get('screen_name');
+      // instagram.com/@name, x.com/@name and tiktok.com/name are all written by people.
+      else if (/(^|\.)(instagram|facebook|x|twitter)\.com$/.test(h) && /^@/.test(seg[0] || '')) t = 'https://' + h + '/' + seg[0].slice(1);
+      else if (/^(m\.)?tiktok\.com$/.test(h) && seg.length === 1 && /^[\w.]{2,24}$/.test(seg[0]) && !/^(t|explore|foryou|following|live|upload|search|login|about|discover|tag|music)$/i.test(seg[0])) t = 'https://www.tiktok.com/@' + seg[0];
+    } else if (!/^@?[\w.\-]{1,60}$/.test(t)) return null;
+    const a = PP_SOCIAL.fromTyped(t, site), own = a && NETS.find(n => n[2] === a.plat);
     if (!own) return null;
-    const h = String(a.handle || '').replace(/^.*\//, '').replace(/^@/, '');
+    const h = String(a.handle || '').replace(/^.*\//, '').replace(/^(@|profile )/, '');
     return h ? { net: own[0], h, url: a.url } : null;
+  }
+
+  // ---- YouTube (Ben, 2026-12-30). A channel has a number that never changes, a handle and a name, and old
+  // links come in four shapes. youtube.com/user/abc and youtube.com/@abc can be two DIFFERENT channels, so a
+  // link is always followed as it was written, and the channel it opens is shown by its name.
+  const isYt = u => /(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be)$/.test(hostOf(u.href));
+  const YT_NOT = /^(watch|playlist|results|feed|hashtag|shorts|embed|live|v|post|clip|gaming|premium|account|redirect|about|t|howyoutubeworks|channel|c|user|music|movies|kids|oembed|feeds|signin|login|ads|creators|trending)$/i;
+  // { path } the channel's page, { vid } one of its videos, or { q } words to look for.
+  function ytRef(text) {
+    const t = String(text || '').trim(), u = LINK.test(t) ? asUrl(t) : null;
+    if (u) {
+      const seg = u.pathname.split('/').filter(Boolean).map(plain), v = /youtu\.be$/.test(hostOf(u.href)) ? seg[0] : /^(shorts|embed|live|v)$/.test(seg[0] || '') ? seg[1] : u.searchParams.get('v');
+      if (/^[\w-]{11}$/.test(v || '') && !/^@/.test(seg[0] || '')) return { vid: v };
+      if (/^@./.test(seg[0] || '')) return { path: seg[0] };
+      if (/^(channel|c|user)$/i.test(seg[0] || '') && seg[1]) return { path: seg[0].toLowerCase() + '/' + seg[1] };
+      return seg[0] && !YT_NOT.test(seg[0]) ? { path: seg[0] } : null;
+    }
+    if (/^UC[\w-]{22}$/.test(t)) return { path: 'channel/' + t };
+    const m = /^\/?(channel|c|user)\/([^/\s]+)\/?$/i.exec(t); if (m) return { path: m[1].toLowerCase() + '/' + m[2] };
+    if (/^@?[\p{L}\p{N}_.\-·]{1,60}$/u.test(t)) return { path: '@' + t.replace(/^@/, '') };
+    return /[\p{L}\p{N}]/u.test(t) ? { q: t.replace(/^@/, '').slice(0, 100) } : null;
+  }
+  const ytGuess = path => ({ net: 'yt', h: path.replace(/^.*\//, '').replace(/^@/, ''), url: 'https://www.youtube.com/' + path.split('/').map(encodeURIComponent).join('/').replace(/%40/g, '@') });
+  const ytBase = () => globalThis.PP_SHELF_YT || 'https://www.youtube.com';
+  async function ytGet(path, again) {
+    const u = ytBase() + '/' + path;
+    if (globalThis.PP_PACE && !(await PP_PACE.turn(u, 60000))) return { err: 'rest' };
+    try { const r = await late(fetch(u, { credentials: 'omit' }), 25000); return r.ok ? { t: await late(r.text(), 25000) } : { err: r.status === 404 ? 'gone' : 'open', code: r.status }; } catch (e) { return again ? { err: 'open' } : ytGet(path, true); }   // a dropped connection is tried once more
+  }
+  const words = s => { try { return JSON.parse('"' + s + '"'); } catch (e) { return s; } };
+  // The channel a page of YouTube belongs to: { cid, h, name }, or { err }.
+  async function ytChannel(path) {
+    const g = ytGuess(path), r = await ytGet(g.url.replace('https://www.youtube.com/', '')); if (r.err) return r;
+    const cid = (/"externalId":"(UC[\w-]{22})"/.exec(r.t) || /channel_id=(UC[\w-]{22})/.exec(r.t) || /<link rel="canonical" href="[^"]*\/channel\/(UC[\w-]{22})/.exec(r.t) || [])[1];
+    if (!cid) return { err: 'read' };
+    const h = plain(words((/"vanityChannelUrl":"[^"]*?\/@([^"/]+)"/.exec(r.t) || [])[1] || '')), n = /"channelMetadataRenderer":\{"title":"((?:[^"\\]|\\.)*)"/.exec(r.t);
+    return { cid, h: h || (path[0] === '@' ? path.slice(1) : ''), name: n ? words(n[1]).trim().slice(0, 100) : '' };
+  }
+  const ytAcc = c => ({ net: 'yt', h: c.h || c.cid, url: c.h ? ytGuess('@' + c.h).url : 'https://www.youtube.com/channel/' + c.cid, cid: c.cid, ...(c.name ? { name: c.name } : {}) });
+  // Channels YouTube finds for a name, the first 5.
+  async function ytSearch(q) {
+    const r = await ytGet('results?sp=EgIQAg%253D%253D&search_query=' + encodeURIComponent(q)); if (r.err) return r;
+    const out = [];
+    for (const s of r.t.split('"channelRenderer":{"channelId":"').slice(1)) {
+      const cid = (/^(UC[\w-]{22})"/.exec(s) || [])[1], b = s.slice(0, 12000), n = /"title":\{"simpleText":"((?:[^"\\]|\\.)*)"/.exec(b);
+      if (!cid || out.some(x => x.cid === cid)) continue;
+      out.push({ ...ytAcc({ cid, h: plain(words((/"(?:url|canonicalBaseUrl)":"\/@([^"/]+)"/.exec(b) || [])[1] || '')), name: n ? words(n[1]).trim().slice(0, 100) : '' }), subs: (/"([\d.,]+\s?[KMB]? subscribers?)"/.exec(b) || [])[1] || '' });
+      if (out.length > 4) break;
+    }
+    return { list: out };
+  }
+  // Works out whose account was typed or pasted. { a } it is this one, { pick, q } one of these, or { why } not.
+  async function find(net, text) {
+    const t = String(text || '').trim(), u = LINK.test(t) ? asUrl(t) : null, done = (k, r) => { stat('video.find.' + k); return r; };
+    if (u ? isYt(u) : net === 'yt') {
+      const ref = ytRef(t); if (!ref) return done('none', { why: 'That YouTube link is not a channel or a video. Paste their channel\'s link, or type its name.' });
+      let path = ref.path, q = ref.q;
+      if (ref.vid) {
+        const r = await ytGet('oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + ref.vid));
+        let by = null; try { by = new URL(JSON.parse(r.t).author_url); } catch (e) { /* private, gone or no answer */ }
+        const p = by && ytRef(by.href); if (!p || !p.path) return done('none', { why: 'YouTube does not say whose video that is. Paste their channel\'s link, or type its name.' });
+        path = p.path;
+      }
+      if (path) {
+        const c = await ytChannel(path); if (!c.err) return done('ok', { a: ytAcc(c) });
+        // YouTube says 404 for a handle nobody has, and 500 for a short link nobody has.
+        if (c.err !== 'gone' && !(c.code === 500 && !/^@|\//.test(path))) return done('wait', { a: { ...ytGuess(path), wait: 1 } });
+        q = path.replace(/^.*\//, '').replace(/^@/, '');
+        if (isId(q)) return done('none', { why: 'YouTube has no channel with that number.' });
+      }
+      const s = await ytSearch(q); if (s.err) return done('none', { why: 'YouTube did not answer just now. Try again in a minute, or paste their channel\'s link.' });
+      return s.list.length ? done('pick', { pick: s.list, q }) : done('none', { why: 'YouTube has no channel called ' + q + '.' });
+    }
+    let a = account(net, t); if (a) return done('ok', { a });
+    if (u && (PP_SOCIAL.isShort(u.href) || /\/share\//.test(u.pathname))) {
+      const real = await PP_SOCIAL.unshort(u.href); a = real ? account(net, real) : null;
+      return a ? done('ok', { a }) : done('none', { why: 'That short link does not show whose account it is. Open it, then paste the address of their profile.' });
+    }
+    if (u) return done('none', { why: /\/groups\//.test(u.pathname) ? 'That is a group, not an account.' : NETS.some(n => PP_SOCIAL.listed(hostOf(u.href)) === n[2]) || /twitter\.com$/.test(hostOf(u.href)) ? 'That link does not say whose account it is. Paste a link to their profile, or type their handle.' : 'That link is not on ' + NETS.map(n => n[1]).join(', ').replace(/, X$/, ' or X') + '.' });
+    return done('none', { why: `“${t.slice(0, 60)}” is not a handle. Handles have no spaces. You can also paste a link to their profile.` });
   }
   const allHandles = c => NETS.flatMap(([net]) => ((c.acc || {})[net] || []).map(a => ({ ...a, net })));
   // The same handle on the networks where this client has none like it, to look at and add by hand.
   function moreAccounts(c) {
     const have = new Set(allHandles(c).map(a => a.net + '|' + a.h.toLowerCase())), out = [];
     const no = new Set(c.notAcc || []);
-    for (const h of new Set(allHandles(c).filter(a => !/^\d+$/.test(a.h) && a.h.length > 2).map(a => a.h.toLowerCase()))) {
+    for (const h of new Set(allHandles(c).filter(a => !isId(a.h) && a.h.length > 2).map(a => a.h.toLowerCase()))) {
       for (const [net, name, site] of NETS) {
         if (have.has(net + '|' + h) || no.has(net + '|' + h) || (net === 'x' && !/^\w{1,15}$/.test(h)) || (net === 'ig' && !/^[\w.]{1,30}$/.test(h))) continue;
         const go = PP_SOCIAL.ELSEWHERE.find(e => e[0] === site);
@@ -114,7 +210,7 @@ const PP_VIDEO = (() => {
   // [{ g, label, qs: ['...'] }]: the exact words, shown on the page. extra = words for this search only.
   function plan(c, extra = '') {
     const e = cleanExtra(extra), q = s => '"' + tidy(s) + '"';
-    const names = uniq((c.names || []).map(tidy)), hs = uniq(allHandles(c).filter(a => !/^\d+$/.test(a.h)).map(a => a.h));
+    const names = uniq((c.names || []).map(tidy)), hs = uniq(allHandles(c).filter(a => !isId(a.h)).map(a => a.h));
     const ig = ((c.acc || {}).ig || []).map(a => a.h);
     const g = [
       { g: 'names', label: 'Names in articles', qs: join(names.map(q), e) },
@@ -211,15 +307,15 @@ const PP_VIDEO = (() => {
     for (const e of embeds) {
       let who = e.h, name = '';
       if (e.net === 'yt' && ((c.acc || {}).yt || []).length + (c.names || []).length && yt++ < 6) { const w = await ytWho(e.id).catch(() => null); if (w) { who = w.h; name = w.name; e.h = w.h || w.name; } }
-      const mine = who && ((c.acc || {})[e.net] || []).find(a => sameH(a.h, who));
+      const mine = who && ((c.acc || {})[e.net] || []).find(a => sameH(a.h, who) || (a.cid && String(who).endsWith(a.cid)));
       const byName = !mine && e.net === 'yt' && name && (c.names || []).some(n => flat(n) === flat(name));
-      if (mine || byName) return { ...out, kind: 'embed', net: e.net, who: mine ? '@' + mine.h : name, post: e.url, term: mine ? '@' + mine.h : name, pic: out.pic || (e.net === 'yt' ? 'https://i.ytimg.com/vi/' + e.id + '/hqdefault.jpg' : ''), quote: quote(best) };
+      if (mine || byName) return { ...out, kind: 'embed', net: e.net, who: mine ? at(mine) : name, post: e.url, term: mine ? at(mine) : name, pic: out.pic || (e.net === 'yt' ? 'https://i.ytimg.com/vi/' + e.id + '/hqdefault.jpg' : ''), quote: quote(best) };
       if (!who && !unknown) unknown = e;
     }
     // Pages about someone else with the same name: your "Leave out pages with" words.
     if ((c.not || []).some(w => tidy(w) && nameRe(w).test(low))) return { ...out, kind: 'words' };
     if (!best) return { ...out, kind: 'none' };
-    const linked = hs.map(a => ({ a, m: new RegExp('href=["\'][^"\']*(?:' + { ig: 'instagram\\.com/', tt: 'tiktok\\.com/@', fb: 'facebook\\.com/', yt: 'youtube\\.com/@', x: '(?:twitter|x)\\.com/' }[a.net] + ')' + rx(a.h) + '(?=[/"\'?])[^"\']*', 'i').exec(h) })).find(x => x.m);
+    const linked = hs.map(a => ({ a, m: new RegExp('href=["\'][^"\']*(?:' + { ig: 'instagram\\.com/', tt: 'tiktok\\.com/@', fb: 'facebook\\.com/', yt: 'youtube\\.com/(?:@|c/|channel/)?', x: '(?:twitter|x)\\.com/' }[a.net] + ')' + rx(a.h) + '(?=[/"\'?])[^"\']*', 'i').exec(h) })).find(x => x.m);
     const o = { ...out, term: best.term, quote: quote(best), un: unknown ? unknown.net : '', link: linked ? linked.a.net : '' };
     if (best.cr || linked) return { ...o, kind: PLAYER.test(h) ? 'own' : 'credit' };
     return { ...o, kind: 'name', player: PLAYER.test(h) ? 1 : 0 };
@@ -640,6 +736,7 @@ const PP_VIDEO = (() => {
     L.push('  Would not open ' + O.unread.n + ', opened later ' + O.unread.saved + '. Only on page 2 or later ' + O.page2.n + ', stolen ' + O.page2.stolen + '. Published to found ' + (O.lag == null ? 'not known' : Math.round(O.lag) + ' days'));
     L.push('  Left out: ' + (Object.entries(O.left).map(([k, n]) => k + ' ' + n).join(', ') || 'none'));
     L.push('  Pages found by hand and checked: ' + Object.entries(O.hand).map(([k, n]) => (k === 'n' ? 'all' : k) + ' ' + n).join(', '));
+    if (typeof PP_WATCH !== 'undefined' && PP_WATCH.creditNumbers) { const P = await PP_WATCH.creditNumbers(days).catch(() => null); if (P) for (const [k, o] of Object.entries(P)) L.push('  Photo clients, ' + (k === 'hand' ? 'by hand (' + o.runs + ' searches)' : 'by itself') + ': pages read ' + o.pages + ', copies found ' + o.found + ', stolen ' + o.stolen + ', licensed ' + o.licensed + ', removed ' + o.removed); }
     L.push('  Would help: ' + (O.help.map(h => h[0]).join(', ') || 'nothing yet'));
     return L;
   }
@@ -648,13 +745,13 @@ const PP_VIDEO = (() => {
   async function alerts(D) {
     const out = [], o = (await api.storage.local.get('vidOdd').catch(() => ({}))).vidOdd || {}, n = k => (D && D.c && D.c[k]) || 0;
     if (typeof PP_SHELF !== 'undefined') out.push(...await PP_SHELF.alerts());
-    for (const [k, name] of NETS) if ((o['clip.' + k] || 0) >= 3) out.push(['warn', 'Video search can\'t read covers on ' + name, 'The last ' + o['clip.' + k] + ' ' + name + ' videos gave no picture. Check that this browser is signed in there. If it is, save stats for Claude and send the file.']);
-    for (const e of ENGINES) if ((o[e] || 0) >= 3) out.push(['bad', 'Video search can\'t read ' + (e === 'bing' ? 'Bing' : 'Google') + '\'s results', 'The last ' + o[e] + ' searches opened, but nothing on the page could be read. ' + (e === 'bing' ? 'Bing' : 'Google') + ' may have changed its page. Save stats for Claude and send the file.']);
-    if (n('video.page') >= 30 && n('video.pageFail') / n('video.page') >= 0.7) out.push(['warn', 'Video search could not open most articles', n('video.pageFail') + ' of ' + n('video.page') + ' pages in the last 7 days. Save stats for Claude and send the file.']);
+    for (const [k, name] of NETS) if ((o['clip.' + k] || 0) >= 3) out.push(['warn', 'Credit search can\'t read covers on ' + name, 'The last ' + o['clip.' + k] + ' ' + name + ' videos gave no picture. Check that this browser is signed in there. If it is, save stats for Claude and send the file.']);
+    for (const e of ENGINES) if ((o[e] || 0) >= 3) out.push(['bad', 'Credit search can\'t read ' + (e === 'bing' ? 'Bing' : 'Google') + '\'s results', 'The last ' + o[e] + ' searches opened, but nothing on the page could be read. ' + (e === 'bing' ? 'Bing' : 'Google') + ' may have changed its page. Save stats for Claude and send the file.']);
+    if (n('video.page') >= 30 && n('video.pageFail') / n('video.page') >= 0.7) out.push(['warn', 'Credit search could not open most articles', n('video.pageFail') + ' of ' + n('video.page') + ' pages in the last 7 days. Save stats for Claude and send the file.']);
     return out;
   }
 
-  return { NETS, NET_NAME, ENGINES, KINDS, WHEN, WHEN0, inTime, EVERY, clients, client, add, remove, edit, account, allHandles, moreAccounts, plan, searchUrl, embedsIn, readPage, results, answer, countKinds, linkKey, hostOf, resChange, onePage, ytWho, mergeKind,
+  return { NETS, NET_NAME, ENGINES, KINDS, WHEN, WHEN0, inTime, EVERY, clients, client, add, remove, edit, account, find, cleanExtra, ytChannel, at, allHandles, moreAccounts, plan, searchUrl, embedsIn, readPage, results, answer, countKinds, linkKey, hostOf, resChange, onePage, ytWho, mergeKind,
     start, carryOn, nextPages, resume, stop, live: () => RUN, isLive, runInfo, step, nextAt, alerts, tidy, checkPage, numbers, helps, statLines, GROUP };
 })();
 if (typeof module !== 'undefined') module.exports = PP_VIDEO;

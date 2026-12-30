@@ -1,9 +1,27 @@
-// Copies found › Credit search in the calm look (design batch 8). Three tabs: Overview (the live
+// Copies found › Credit search in the calm look (design batch 8). Tabs: Search now (any client by hand, the live
 // search, the search sites, four tiles, the last searches, wordings that find copies), Clients
 // (every client with its wordings, a panel per client) and Credit but no photo.
 // The searching itself is PP_WATCH in fc-watch.js; this file only shows it and saves the settings.
-const CREDIT_TABS = ['overview', 'clients', 'nophoto'];
-const CR = { cf: 'all', sort: 'pri', q: '', nq: '', ncl: '', nsort: 'new', usualEdit: false, barOff: false, how: false, allLog: false };
+const CREDIT_TABS = ['overview', 'clients', 'nophoto', 'stats'];
+// 2026-12-30 (Ben): one Credit search page for every client. This file is the photo clients' half (#credit),
+// ui/pp-video.js the video clients' half (#video). Photo clients are found by their credit, then by comparing
+// the page's pictures with their photos; video clients by names, handles, embedded posts and stills.
+const crHalf = who => `<div class="wseg kseg cr-half" role="group" aria-label="Whose work">${[['photo', 'Photo clients', '#credit'], ['video', 'Video clients', '#video']].map(([v, l, h]) => `<a href="${h}" class="${v === who ? 'on' : ''}"${v === who ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</div>`;
+// Every client, for "Search now": video clients by id, photo clients as "p:name". Also the ones the weekly
+// search leaves out.
+const crPhotoClients = async () => (await FC.DB.all('clients')).filter(c => !c.removed).sort((a, b) => a.name.localeCompare(b.name));
+const crClientOptions = async (videos, cur) => {
+  const p = await crPhotoClients(), o = (v, n) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(n)}</option>`;
+  return (videos.length ? `<optgroup label="Video clients">${videos.map(x => o(x.id, x.name)).join('')}</optgroup>` : '') + (p.length ? `<optgroup label="Photo clients">${p.map(x => o('p:' + x.name, x.name)).join('')}</optgroup>` : '');
+};
+const crPickClient = v => { if (/^p:/.test(v)) { CR.cl = v.slice(2); CR.skip = []; if (state.shown === 'credit') render(true); else location.hash = '#credit'; } else { VS.cl = v; if (state.shown === 'video') vsGo('search'); else location.hash = '#video'; } };
+// Photo and video clients side by side, so it shows where searching by credit pays off.
+async function crCompare(days) {
+  const P = await PP_WATCH.creditNumbers(days), V0 = await PP_VIDEO.numbers(days), n = x => x == null ? '' : (x || 0).toLocaleString();
+  const rows = [['Photo clients, by hand', P.hand], ['Photo clients, by itself', P.self], ['Video clients', { runs: V0.runs.n, pages: V0.runs.read, found: V0.found, ...V0.by }]];
+  return `<section class="card vs-card cr-both" id="crBoth"><h2>Photo and video clients side by side</h2><p>Photo clients count copies that show one of their photos. Video clients count pages that name, credit or embed them. Last ${days === 365 ? 'year' : days + ' days'}.</p><div class="vs-scroll"><table class="vs-tbl"><thead><tr><th></th><th>Searches</th><th>Pages read</th><th>Found</th><th>Stolen</th><th>Licensed</th><th>Removed</th><th>Pages read for each Stolen</th></tr></thead><tbody>${rows.map(([l, o]) => `<tr><th>${l}</th><td>${n(o.runs) || (o.runs === null ? 'Weekly' : '0')}</td><td>${n(o.pages)}</td><td>${n(o.found)}</td><td>${n(o.stolen)}</td><td>${n(o.licensed)}</td><td>${n(o.removed)}</td><td>${o.stolen && o.pages ? n(Math.round(o.pages / o.stolen)) : 'Not yet'}</td></tr>`).join('')}</tbody></table></div></section>`;
+}
+const CR = { cf: 'all', sort: 'pri', q: '', nq: '', ncl: '', nsort: 'new', usualEdit: false, barOff: false, how: false, allLog: false, cl: '', extra: '', when: PP_VIDEO.WHEN0, skip: [], solo: false };
 const CRI = (() => {
   const s = (p, z = 16) => `<svg viewBox="0 0 16 16" width="${z}" height="${z}" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
   return {
@@ -47,7 +65,7 @@ function crRunCard(r) {
           <div class="crs ${s1 ? 'done' : 'now'}">${kSq(s1 ? KC.green : KC.blue, s1 ? CRI.check : KI.search, 28)}<span class="kn1"><b>Ask Google and Bing</b><span>${r.wDone || 0} of ${r.words || 0} wordings searched · ${esc(lst)}${r.both ? ', ' + r.both + ' by both' : ''}</span></span></div>
           <div class="crs ${s1 ? 'now' : ''}">${kSq(s1 ? KC.blue : KC.grey, CRI.page, 28)}<span class="kn1"><b>Read the credited pages</b><span>${r.read || 0} of ${r.pages || 0} new pages read · pages read before are skipped</span></span></div>
         </div>
-        ${r.now ? `<div class="cnow">${s1 ? CRI.page : KI.search}<span class="mono">${esc(r.now)}</span></div>` : ''}
+        ${r.now ? `<div class="cnow">${s1 ? CRI.page : KI.search}<span class="mono">${esc(r.now)}</span>${!s1 && r.waitUntil > Date.now() ? `<span class="kfaint">Google in ${Math.ceil((r.waitUntil - Date.now()) / 1000)} seconds, so it is not asked too fast</span>` : ''}</div>` : ''}
       </div>
       <div class="crr">${boxes('Copies found', 'Credit but no photo')}
         <div class="crb"><button class="btn kbtn" data-act="creditstop"${stopping ? ' disabled' : ''} title="Finish the page in hand, then stop. Pages not read yet are read later.">${CRI.stop}${stopping ? 'Stopping…' : 'Stop'}</button></div></div>
@@ -95,7 +113,7 @@ V.credit = async () => {
   if (!CREDIT_TABS.includes(routeArg('tab') || 'overview')) history.replaceState(null, '', '#credit');
   const TAB = state.creditTab = CREDIT_TABS.includes(routeArg('tab')) ? routeArg('tab') : 'overview';
   const [cfg, S] = [await PP_WATCH.creditCfg(), await PP_WATCH.creditState()];
-  const clients = (await FC.DB.all('clients')).filter(c => c.searching !== false).sort((a, b) => (b.priority ? 1 : 0) - (a.priority ? 1 : 0) || a.name.localeCompare(b.name));
+  const clients = (await FC.DB.all('clients')).filter(c => c.searching !== false && !c.removed).sort((a, b) => (b.priority ? 1 : 0) - (a.priority ? 1 : 0) || a.name.localeCompare(b.name));
   // 4.127: Credit search uses Google and Bing TEXT searches, which rest on their own (FC.textResting).
   const R = {}, RW = {}, RS = await api.storage.local.get(['fcRestWhy', 'fcRestAt']).catch(() => ({}));
   for (const e of PP_WATCH.ENGINES) { R[e] = await FC.textResting(e); RW[e] = (await FC.textRestWords(e)) || (R[e] ? FC.restWords(e, R[e], RS) : ''); }
@@ -110,9 +128,9 @@ V.credit = async () => {
   const openCl = openName ? clients.find(c => c.name === openName) : null;
 
   // ---- the tab line: tabs, then On, How it works, See what it found
-  const tabs = [['overview', 'Overview'], ['clients', 'Clients', clients.length], ['nophoto', 'Credit but no photo', nm.length]];
-  const ctl = `<div class="rvn-ctl kctl"><div class="utabs" role="tablist" aria-label="Credit search">${tabs.map(([v, l, c]) => `<button role="tab" aria-selected="${v === TAB}" class="${v === TAB ? 'on' : ''}" data-act="credittab" data-v="${v}">${l}${c ? ` <span>${c}</span>` : ''}</button>`).join('')}</div><span class="sp"></span>
-    <div class="konoff">${kSwitch('data-act="crediton"', cfg.on, 'Credit search on')}</div>
+  const tabs = [['overview', 'Search now'], ['clients', 'Clients', clients.length], ['nophoto', 'Credit but no photo', nm.length], ['stats', 'Is it working?']];
+  const ctl = `<div class="rvn-ctl kctl"><div class="utabs" role="tablist" aria-label="Credit search">${tabs.map(([v, l, c]) => `<button role="tab" aria-selected="${v === TAB}" class="${v === TAB ? 'on' : ''}" data-act="credittab" data-v="${v}">${l}${c ? ` <span>${c}</span>` : ''}</button>`).join('')}</div><span class="sp"></span>${crHalf('photo')}
+    <div class="konoff" title="Searches every photo client's credit by itself, once a week">${'<span class="vs-m">Weekly searches</span>'}${kSwitch('data-act="crediton"', cfg.on, 'Weekly searches on')}</div>
     </div>`;   // 2026-12-02 (Ben): How it works and See what it found are on the page itself
 
   // ---- info bar: why the weekly searches are waiting
@@ -132,7 +150,18 @@ V.credit = async () => {
   const how = CR.how && TAB !== 'overview' ? crHow() : '';
 
   let body = '', panel = '';
-  if (TAB === 'overview') {
+  const wkPages = Object.values(W7).reduce((a, o) => a + o.pages, 0);
+  if (TAB === 'stats') {
+    const tiles = `<div class="ktiles2" id="creditTiles">${[[KC.green, KI.copies, (S.found || 0).toLocaleString(), 'Copies found by a credit', '<a href="#found?via=credit">See them in All copies ›</a>'], [KC.blue, CRI.page, (S.pages || 0).toLocaleString(), 'Credited pages read', wkPages.toLocaleString() + ' this week'],
+      [KC.amber, CRI.queue, S.queue.length.toLocaleString(), 'Pages waiting to be read', S.queue.length ? 'Read one at a time, alongside Keep searching' : 'Nothing waiting'], [KC.purple, KI.acct, onCount + ' of ' + clients.length, 'Clients searched every week', `${clients.length - onCount} off · ${ownCount} with their own wordings`]]
+      .map(([c, i, b, l, s]) => `<div class="card kt2">${kSq(c, i, 40)}<span><b class="num">${b}</b><span class="l">${l}</span><span class="s">${s}</span></span></div>`).join('')}</div>`;
+    const bestRows = Object.entries(W30).map(([k, o]) => ({ client: k.split('\n')[0], words: k.split('\n')[1] || '', ...o })).sort((a, b) => b.found - a.found || b.pages - a.pages).slice(0, 5);
+    const mx = Math.max(1, ...bestRows.map(b => b.found));
+    const best = `<section class="card cbest" id="creditBest" aria-label="Wordings that find copies"><div class="kh2">Wordings that find copies <span class="kfaint">last 30 days</span></div>
+      ${bestRows.length ? bestRows.map(b => `<div class="cbr">${crChip(b.words, 1)}<span class="kfaint cbc">${esc(b.client)}</span><span class="cbar"><i style="width:${Math.round(b.found / mx * 100)}%"></i></span><b class="num">${b.found}</b><span class="kfaint num">${plural(b.pages, 'page')}</span></div>`).join('') + '<p class="kfoot">A wording that finds nothing for a month could be changed or switched off.</p>'
+        : '<p class="kmuted">This fills in as credited pages are read: which wordings lead to copies, and which find nothing.</p>'}</section>`;
+    body = `<div class="vs"><div class="vs-bar1">${kSeg('How far back', 'creditdays', [['30', '30 days'], ['90', '90 days'], ['365', '1 year']], String(VS.days))}</div>${await crCompare(VS.days)}</div>${tiles}${best}`;
+  } else if (TAB === 'overview') {
     const run = PP_WATCH.live() || await PP_WATCH.runInfo();
     const showRun = run && (!run.end || Date.now() - run.end < 30 * 60000);
     if (showRun && !run.end) crRunWatch();
@@ -147,30 +176,33 @@ V.credit = async () => {
     const sites = `<section class="card csites" id="creditSites" aria-label="Search sites"><div class="kh2">Search sites</div>${PP_WATCH.ENGINES.map(site).join('')}
       <div class="ksr">${kSq(KC.grey, KI.clock)}<span class="kn1"><b>Next ${slow ? 'monthly' : 'weekly'} search</b><span>One wording at most every ${cfg.every} min, in your hours</span></span><span class="cst plain" id="creditNext">${esc(next)}</span></div>
       <p class="kfoot">PageProof never tries to get past a robot check. That site rests and the other carries on.</p></section>`;
-    const wkPages = Object.values(W7).reduce((a, o) => a + o.pages, 0);
-    const tiles = `<div class="ktiles2" id="creditTiles">${[[KC.green, KI.copies, (S.found || 0).toLocaleString(), 'Copies found by a credit', '<a href="#found?via=credit">See them in All copies ›</a>'], [KC.blue, CRI.page, (S.pages || 0).toLocaleString(), 'Credited pages read', wkPages.toLocaleString() + ' this week'],
-      [KC.amber, CRI.queue, S.queue.length.toLocaleString(), 'Pages waiting to be read', S.queue.length ? 'Read one at a time, alongside Keep searching' : 'Nothing waiting'], [KC.purple, KI.acct, onCount + ' of ' + clients.length, 'Clients searched', `${clients.length - onCount} off · ${ownCount} with their own wordings`]]
-      .map(([c, i, b, l, s]) => `<div class="card kt2">${kSq(c, i, 40)}<span><b class="num">${b}</b><span class="l">${l}</span><span class="s">${s}</span></span></div>`).join('')}</div>`;
     const logAll = S.log.slice().reverse(), week = logAll.filter(l => Date.now() - Date.parse(l.at) < 7 * 864e5).length, last = logAll.slice(0, CR.allLog ? 60 : 7);
     const lastC = `<section class="card clast" id="creditLast" aria-label="Last searches"><div class="kh2">Last searches <span class="kfaint">${week} this week</span>${logAll.length > 7 ? `<a data-act="creditalllog" href="#credit" role="button">${CR.allLog ? 'Show fewer ›' : 'All of them ›'}</a>` : ''}</div>
       ${last.length ? `<div class="clh"><span>When</span><span>Client</span><span>Wording</span><span class="r">Google</span><span class="r">Bing</span><span class="r">By both</span><span class="r">New to read</span></div>
       ${last.map(l => `<div class="clr"><span class="kfaint num">${esc(crWhen(l.at))}</span><span class="cname">${kAv(l.client)}<b>${esc(l.client)}</b></span><span class="cw1">${crChip(l.words, 1)}</span><span class="r num">${(l.per || {}).google || 0}</span><span class="r num">${(l.per || {}).bing || 0}</span><span class="r num kfaint">${l.both || 0}</span><span class="r">${l.added ? `<span class="ktag acc">${l.added} new</span>` : '<span class="ktag">Nothing new</span>'}</span></div>`).join('')}`
         : '<div class="kempty"><div><b>No searches yet</b><span>Press Search now next to a client, or leave it on: it runs within about 15 minutes alongside Keep searching.</span></div><a class="btn kbtn" href="#credit?tab=clients">Open Clients</a></div>'}</section>`;
-    const bestRows = Object.entries(W30).map(([k, o]) => ({ client: k.split('\n')[0], words: k.split('\n')[1] || '', ...o })).sort((a, b) => b.found - a.found || b.pages - a.pages).slice(0, 5);
-    const mx = Math.max(1, ...bestRows.map(b => b.found));
-    const best = `<section class="card cbest" id="creditBest" aria-label="Wordings that find copies"><div class="kh2">Wordings that find copies <span class="kfaint">last 30 days</span></div>
-      ${bestRows.length ? bestRows.map(b => `<div class="cbr">${crChip(b.words, 1)}<span class="kfaint cbc">${esc(b.client)}</span><span class="cbar"><i style="width:${Math.round(b.found / mx * 100)}%"></i></span><b class="num">${b.found}</b><span class="kfaint num">${plural(b.pages, 'page')}</span></div>`).join('') + '<p class="kfoot">A wording that finds nothing for a month could be changed or switched off.</p>'
-        : '<p class="kmuted">This fills in as credited pages are read: which wordings lead to copies, and which find nothing.</p>'}</section>`;
     const nmSmall = `<section class="card cnms" id="creditNmSmall" aria-label="Credit but no photo"><div class="kh2">Credit but no photo <span class="kfaint">${nm.length} to look at</span>${nm.length ? '<a data-act="credittab" data-v="nophoto" href="#credit?tab=nophoto">See all ›</a>' : ''}</div>
       ${nm.length ? nm.slice(0, 4).map(n => `<a class="cnr" href="${safeUrl(n.url)}" target="_blank" rel="noreferrer" title="Open this page"><span class="kn1"><b>${esc(n.title || n.url)}</b><span><span class="csite">${esc(crHost(n.url))}</span> · ${esc(n.client)} · ${crChip(n.words)}</span></span><span class="kfaint">${esc(crAgo(Date.parse(n.at)))}</span>${KI.chev}</a>`).join('')
         : '<p class="kmuted">Pages that name a client but show none of their photos are listed here to look at by hand.</p>'}</section>`;
     // Page walk pick 7: after the first visit How it works is one slim line, and the search
     // sites card moves down beside Last searches.
+    // Search any client by hand (Ben, 2026-12-30), switched off or not in the weekly search too.
+    const every = await crPhotoClients(), videos = (await PP_VIDEO.clients()).slice().sort((a, b) => a.name.localeCompare(b.name));
+    if (!every.some(c => c.name === CR.cl)) CR.cl = (run && every.some(c => c.name === run.client) ? run.client : (clients.find(c => every.some(e => e.name === c.name)) || every[0] || {}).name) || '';
+    const cw = CR.cl ? PP_WATCH.wordsFor(cfg, CR.cl) : [], solo = '"' + CR.cl + '"', busy = !!(run && !run.end), pickN = cw.filter(w => !CR.skip.includes(w)).length + (CR.solo && !cw.includes(solo) ? 1 : 0);
+    const ask = CR.cl ? `<div class="vs cr-ask"><section class="card vs-card" id="creditAsk"><h2>Search for any client</h2><p>Pick a client and press Search now. PageProof reads the pages that credit them and compares the pictures with their photos.</p>
+      <div class="vs-ask"><select id="creditClient" data-act="creditpick" aria-label="Client">${await crClientOptions(videos, 'p:' + CR.cl)}</select>
+      <input id="creditExtra" value="${esc(CR.extra)}" placeholder="Extra words for this search only" aria-label="Extra words for this search only" maxlength="100">
+      <select id="creditWhen" data-act="creditwhen" aria-label="How far back">${Object.entries(PP_VIDEO.WHEN).map(([v, l]) => `<option value="${v}"${CR.when === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
+      <button class="btn primary" id="creditGo" data-act="creditgo"${busy || !pickN ? ' disabled' : ''}${busy ? ' title="A search is already running"' : ''}>Search now</button></div>
+      <div class="cr-words" role="group" aria-label="Wordings to search">${cw.map(w => `<label><input type="checkbox" data-act="creditskip" data-v="${esc(w)}"${CR.skip.includes(w) ? '' : ' checked'}><span class="mono">${esc(w)}</span></label>`).join('')}${cw.includes(solo) ? '' : `<label title="Finds more pages, and many that only mention them"><input type="checkbox" data-act="creditsolo"${CR.solo ? ' checked' : ''}><span class="mono">${esc(solo)}</span><span class="vs-m">just the name, more pages to read</span></label>`}</div>
+      <p class="vs-foot">Change the wordings, or add an @handle as one, on <a href="#credit?tab=clients&amp;client=${encodeURIComponent(CR.cl)}">their card</a>. Pages read before are skipped.</p></section></div>`
+      : ppEmpty(KI.search, 'No photo clients yet', 'Connect your photos folder first, or search for a video client.', '<a class="btn kbtn" href="#video">Video clients</a>');
     const howC = ppHow('credit', 'How it works', ppHowLine(['Ask Google and Bing for credited pages', 'Read each page once', 'Compare its pictures']), crHow());
-    if (!showRun && howC.includes('howline')) body = `<div id="creditrun" hidden></div>${howC}${tiles}
-      <div class="kgrid now2"><div class="kstack">${lastC}${best}${nmSmall}</div><div class="kstack">${sites}</div></div>`;
-    else body = `<div class="kgrid cg1"><div id="creditrun">${showRun ? crRunCard(run) : ''}</div>${showRun ? '' : howC}<div>${sites}</div></div>${tiles}
-      <div class="kgrid now2"><div class="kstack">${lastC}${best}</div><div class="kstack">${nmSmall}${showRun ? howC : ''}</div></div>`;
+    if (!showRun && howC.includes('howline')) body = `<div id="creditrun" hidden></div>${ask}${howC}
+      <div class="kgrid now2"><div class="kstack">${lastC}${nmSmall}</div><div class="kstack">${sites}</div></div>`;
+    else body = `${ask}<div class="kgrid cg1"><div id="creditrun">${showRun ? crRunCard(run) : ''}</div>${showRun ? '' : howC}<div>${sites}</div></div>
+      <div class="kgrid now2"><div class="kstack">${lastC}</div><div class="kstack">${nmSmall}${showRun ? howC : ''}</div></div>`;
     if (!showRun) body = body.replace('<div id="creditrun"></div>', '<div id="creditrun" hidden></div>');
   } else if (TAB === 'clients') {
     const words = cl => PP_WATCH.wordsFor(cfg, cl.name);
@@ -199,7 +231,7 @@ V.credit = async () => {
         <button class="cwords cbt" data-act="creditopen" data-v="${v}" tabindex="-1" aria-hidden="true">${own ? words(cl).map(w => crChip(w, 1)).join('') : ''}</button>
         <span class="kfaint num">${on ? (la ? esc(crAgo(la)) : '<span title="Not searched yet">—</span>') : 'Off'}</span>
         <span><label class="switch"><input type="checkbox" data-act="creditcl" data-v="${v}" aria-label="Search credits for ${v}" ${on ? 'checked' : ''}><span></span></label></span>
-        <span><button class="btn kbtn" data-act="creditnow" data-v="${v}"${on ? '' : ' disabled data-why="Turn this client on first."'}>${CRI.play}Search now</button></span>
+        <span><button class="btn kbtn" data-act="creditnow" data-v="${v}">${CRI.play}Search now</button></span>
         <button class="cchev cbt" data-act="creditopen" data-v="${v}" aria-label="Open ${v}">${KI.chev}</button></div>`; };
     body = `${cmd}${usualBox}<section class="card cclist" id="creditClients" aria-label="Clients"><div class="cch"><span>Client</span><span>Credit wordings</span><span>Last searched</span><span>On</span><span></span><span></span></div>
       ${list.map(row).join('') || `<p class="kmuted" style="padding:18px 0">${clients.length ? 'No clients match.' : 'No clients are being searched yet.'}</p>`}<p class="kmuted" id="creditNoMatch" style="padding:18px 0" hidden>No client matches that name.</p></section>`;
@@ -220,7 +252,7 @@ V.credit = async () => {
         <div class="cptip">${CRI.bulb}<span>Copy the credit exactly as it is printed under the client's photos on a news site. Quotes are added for you.${ownOf(cl) ? ` <a data-act="creditusual3" data-v="${v}" href="#credit" role="button">Use the usual ${usual.length} again</a>` : ''}</span></div>
         <div class="kh2">What it found for this client <span class="kfaint">last 30 days</span></div>
         <div class="cpbox"><div class="cbox ok"><b class="num">${sum.found}</b><span>Copies found</span></div><div class="cbox"><b class="num">${nm.filter(n => n.client === cl.name).length}</b><span>Credit but no photo</span></div><div class="cbox"><b class="num">${sum.pages}</b><span>Pages read</span></div></div>
-        <div class="cpfoot"><button class="btn primary kbtn" data-act="creditnow" data-v="${v}"${on ? '' : ' disabled data-why="Turn this client on first."'}>${CRI.play}Search now</button><a class="btn kbtn" href="#found?via=credit">${KI.copies}See the copies</a></div></aside>`;
+        <div class="cpfoot"><button class="btn primary kbtn" data-act="creditnow" data-v="${v}">${CRI.play}Search now</button><a class="btn kbtn" href="#found?via=credit">${KI.copies}See the copies</a></div></aside>`;
     }
   } else {
     const names = [...new Set(nm.map(n => n.client))].sort();
@@ -250,6 +282,7 @@ V.credit.after = () => {
   };
   wire('creditQ', 'q', '#creditClients .ccr'); wire('creditNQ', 'nq', '#creditNoPhoto .cnr');
   const enter = (id, act) => { const i = document.getElementById(id); if (i) i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ACTS[act](i.dataset.v || '', i); } }); };
+  const x = document.getElementById('creditExtra'); if (x) { x.addEventListener('input', () => { CR.extra = x.value; }); x.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ACTS.creditgo(); } }); }
   enter('creditNewW', 'creditaddw'); enter('creditUsualNew', 'creditusualadd');
   if (state.shown === 'credit' && !document.getElementById('creditPanel')) document.body.classList.remove('cpopen');
 };
@@ -311,9 +344,19 @@ Object.assign(ACTS, {
     c.usual = have.join('|') === PP_WATCH.DEFAULT_WORDS.join('|') ? [] : have; await PP_WATCH.setCreditCfg(c); render(true);
   },
   creditusualreset: async () => { const c = await PP_WATCH.creditCfg(); c.usual = []; await PP_WATCH.setCreditCfg(c); toast('Back to the standard 3 wordings.'); render(true); },
-  creditnow: async v => {
-    if (await PP_WATCH.runActive() || (PP_WATCH.live() && !PP_WATCH.live().end)) { toast('A credit search is already running. Its progress is on the Overview tab.'); return; }
-    const p = PP_WATCH.creditRun(v);
+  creditpick: () => crPickClient(document.getElementById('creditClient').value),
+  creditwhen: (v, el) => { CR.when = el.value; },
+  creditdays: v => { VS.days = +v; render(true); },
+  creditskip: (v, el) => { CR.skip = CR.skip.filter(x => x !== v); if (!el.checked) CR.skip.push(v); render(true); },
+  creditsolo: (v, el) => { CR.solo = !!el.checked; render(true); },
+  creditgo: async () => {
+    const words = PP_WATCH.wordsFor(await PP_WATCH.creditCfg(), CR.cl).filter(w => !CR.skip.includes(w)), solo = '"' + CR.cl + '"';
+    if (CR.solo && !words.includes(solo)) words.push(solo);
+    if (words.length) await ACTS.creditnow(CR.cl, null, { words, extra: PP_VIDEO.cleanExtra(CR.extra), when: CR.when });
+  },
+  creditnow: async (v, el, o) => {
+    if (await PP_WATCH.runActive() || (PP_WATCH.live() && !PP_WATCH.live().end)) { toast('A credit search is already running. Its progress is on the Search now tab.'); return; }
+    CR.cl = v; const p = PP_WATCH.creditRun(v, null, o || { when: CR.when });
     setTimeout(() => { crGo('overview'); window.scrollTo({ top: 0, behavior: 'smooth' }); }, 150);
     await p; if (state.shown === 'credit') render(true);
   },
