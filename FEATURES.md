@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.187.0** (30 Dec 2026).
+Last updated: version **4.188.0** (30 Dec 2026).
 
 ---
 
@@ -230,6 +230,11 @@ Last updated: version **4.187.0** (30 Dec 2026).
 - **First publication.** Every video client result names the client's own post the page took from, with date and link. Not known is said plainly, and you can put it in or change it yourself. (4.186)
 - **Evidence report for video clients.** The PDF shows the client's still beside their picture, the first publication, their page and how the pictures line up. It is saved under Evidence reports. (4.187)
 - **The right page.** When a picture is only a link to another story on the site, PageProof goes to that story, and a page older than the video is flagged. No report names a wrong page. (4.187)
+- **Credit search on one page.** The list on the left (fewest days left of the 3 months first), one page large on the right, and Stolen, Licensed and Remove with the keys S, L and R. After an answer the next page opens. One Filter button holds the dates, how sure and which clients. (4.188)
+- **Next steps after Stolen, on the same page.** First publication, Capture their page and Evidence report tick themselves when done, and the Stolen tab says how many steps are left on each page. (4.188)
+- **Same story, one answer.** The same headline on several websites is grouped, with one button to answer them all. Undo takes them all back. (4.188)
+- **Clients one after another.** When everything is answered, tick the clients to search next. PageProof searches them in turn while you work, and carries on with the list if the tab was closed. (4.188)
+- **Client card from the side.** Names, handles, wordings, repeat and what it will search slide in over the page. (4.188)
 
 ## 5. Review the copies found
 
@@ -940,3 +945,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.185 | 30 Dec | Credit search reads all your lists, and a site is hidden or approved from its ⋯ menu |
 | 4.186 | 30 Dec | First publication, with a link to the client's own post, on every Credit search result |
 | 4.187 | 30 Dec | Evidence report on Credit search results; wrong pages point to the right story |
+| 4.188 | 30 Dec | Credit search is one page: list, one page large, answers with keys, next steps after Stolen |
