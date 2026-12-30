@@ -35,9 +35,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await page.locator('.cbody.dense').count() === 0, 'Roomy brings the big rows back');
 
   // 7 How it works folds after the first visit
-  await go('credit', 2500);
+  await go('credit?tab=clients', 2500);
   const c1 = await page.evaluate(() => ({ card: !!document.getElementById('creditHow'), line: !!document.querySelector('.howline[data-how="credit"]') }));
-  await go('credit', 2500);
+  await go('credit?tab=clients', 2500);
   const c2 = await page.evaluate(() => ({ card: !!document.getElementById('creditHow'), line: !!document.querySelector('.howline[data-how="credit"]') }));
   ok(c1.card && !c1.line && !c2.card && c2.line, 'Credit search: How it works shows the first time, then folds to one line');
   await page.click('.howline[data-how="credit"] [data-act="howshow"]'); await page.waitForTimeout(800);

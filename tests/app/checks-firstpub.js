@@ -29,24 +29,24 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     const real = PP_CLIPS.list; PP_CLIPS.list = async id => (id === c.id ? [v('v1', 6, 'Hail'), v('v2', 30, 'Older'), v('v3', 1, 'After')] : real(id));
   });
   const go = () => page.evaluate(async () => { location.hash = '#video?tab=results'; await render(true); });
-  await go(); await page.waitForSelector('.vs-row');
-  const row = s => page.evaluate(x => { const e = [...document.querySelectorAll('.vs-row')].find(q => q.dataset.k === x + '/a'), f = e.querySelector('.vs-fp'); return { t: f ? f.innerText.replace(/\s+/g, ' ') : '', h: f && f.querySelector('a') ? f.querySelector('a').href : '', w: e.querySelector('.vs-when').innerText }; }, s);
+  await go(); await page.waitForSelector('#csDetail');
+  const row = async s => { await page.click(`.cs-li[data-v$="|${s}/a"]`); await page.waitForFunction(k => document.getElementById('csDetail').dataset.k === k, s + '/a'); await page.waitForTimeout(150); return page.evaluate(x => { const f = document.getElementById('csFirst'), b = f.querySelector('a.btn'); return { t: f.innerText.replace(/\s+/g, ' '), h: b ? b.href : '', w: f.innerText, li: document.querySelector(`.cs-li[data-v$="|${x}/a"]`).innerText }; }, s); };
   r = await row('embed.com');
-  ok(/First publication X @skystorm/.test(r.t) && /the post on their page/.test(r.t) && /x\.com\/skystorm\/status/.test(r.h) && /Video posted/.test(r.w) && /days left/.test(r.w), 'an embedded post is the first publication, with its link, its date and the 3 months: ' + r.t);
+  ok(/First publication Posted on X by @skystorm on/.test(r.t) && /embedded on their page/.test(r.t) && /days left/.test(r.li) && /x\.com\/skystorm\/status/.test(r.h) && /3 months is up/.test(r.w) && /days left/.test(r.w), 'an embedded post is the first publication, with its link, its date and the 3 months: ' + r.t);
   r = await row('pic.com');
-  ok(/Instagram @skyline\.storm/.test(r.t) && /whose picture found/.test(r.t) && /reel\/Postv1/.test(r.h) && /Video posted/.test(r.w), 'a page found by a picture shows the video that picture came from: ' + r.t);
+  ok(/Instagram by @skyline\.storm/.test(r.t) && /whose picture found/.test(r.t) && /reel\/Postv1/.test(r.h) && /3 months is up/.test(r.w), 'a page found by a picture shows the video that picture came from: ' + r.t);
   r = await row('credit.com');
-  ok(/not known/.test(r.t) && !r.h, 'nothing is guessed: not known is said, with Find it');
+  ok(/Not known yet/.test(r.t) && !r.h && /Date not known/.test(r.li), 'nothing is guessed: not known is said, with Find it');
   ok(/Open the embedded post/.test((await row('un.com')).t), 'an embedded post without a name can be opened');
-  await page.click('.vs-row[data-k="credit.com/a"] [data-act="vsfp"]'); await page.waitForSelector('.vs-fped');
+  await row('credit.com'); await page.click('#csFirst [data-act="vsfp"]'); await page.waitForSelector('.vs-fped');
   r = await page.evaluate(() => [...document.querySelectorAll('.vs-fpl .vs-m')].map(e => e.textContent).join());
   ok(r === 'Hail,Older,After', 'Find it lists their videos, posted closest before the page first: ' + r);
  
   await page.click('.vs-fpl [data-act="vsfpput"]'); await page.waitForTimeout(600);
-  ok(/reel\/Postv1/.test((await row('credit.com')).h) && /put in by you/.test((await row('credit.com')).t), 'Use this saves it');
+  r = await row('credit.com'); ok(/reel\/Postv1/.test(r.h) && /Put in by you/.test(r.t), 'Use this saves it');   // read once: Undo shows for 6 seconds
   await page.click('#toast button'); await page.waitForTimeout(600);
-  ok(/not known/.test((await row('credit.com')).t), 'Undo takes it off');
-  await page.click('.vs-row[data-k="embed.com/a"] [data-act="vsmenu"]'); await page.waitForSelector('#rowMenu');
+  ok(/Not known yet/.test((await row('credit.com')).t), 'Undo takes it off');
+  await row('embed.com'); await page.click('#csDetail [data-act="vsmenu"]'); await page.waitForSelector('#rowMenu');
   ok(/Change the first publication/.test(await page.evaluate(() => document.getElementById('rowMenu').innerText)) && /Copy the first publication link/.test(await page.evaluate(() => document.getElementById('rowMenu').innerText)), 'the row menu changes it and copies its link');
   await page.click('#rowMenu [data-act="vsfp"]'); await page.waitForSelector('#vsFpUrl');
   await page.fill('#vsFpUrl', 'tiktok.com/@skystorm/video/7300000000000000001?x=1'); await page.click('.vs-fped .btn.primary'); await page.waitForTimeout(600);
@@ -54,7 +54,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(await page.evaluate(async () => (await PP_VIDEO.statLines(30)).some(l => /First publication known 1, put in by hand 1, not known 2/.test(l))), 'the stats count it');
   r = await page.evaluate(async () => { const id = (await PP_VIDEO.clients())[0].id; await PP_VIDEO.answer(id, ['embed.com/a'], 'stolen'); const j = JSON.parse(JSON.stringify(await FC.settingsSnapshot())); await FC.meta.del('vidRes:' + id); await FC.restore(j); return ((await PP_VIDEO.results(id)).items['embed.com/a'] || {}).fp; });
   ok(/7300000000000000001/.test(r || ''), 'the backup keeps it');
-  await page.click('.vs-row [data-act="vsfp"]').catch(() => {});
+  await page.evaluate(() => { VS.st = 'stolen'; VS.sel = ''; return render(true); }); await page.click('#csDetail [data-act="vsmenu"]'); await page.click('#rowMenu [data-act="vsfp"]'); await page.waitForSelector('.vs-fped');   // the backup holds answered pages only
   for (const w of [1700, 1100, 420]) { await page.setViewportSize({ width: w, height: 950 }); await page.waitForTimeout(250); ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'fits ' + w); }
   await ctx.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');

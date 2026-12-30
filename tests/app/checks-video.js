@@ -87,32 +87,49 @@ const PAGES = {
   ok(em.igFrame === 'credit,,,ig', 'an embed that does not show its account is said so, never called certain');
 
   // ---- 4, 6, 7 a search. The pages were published 10 days ago, one 80 days ago.
-  await page.goto(url('app.html#video')); await page.waitForSelector('#vsGo');
-  ok(await page.evaluate(() => document.querySelectorAll('.btn.primary').length === 1 && /2 names and 3 handles joined into 4 searches/.test(document.getElementById('vsPlan').innerText)), 'the page shows the exact searches, with one blue button');
+  await page.goto(url('app.html#video')); await page.waitForSelector('#vsGo'); await page.keyboard.press('Escape'); await page.waitForSelector('#csCard', { state: 'detached' });
+  ok(await page.evaluate(() => document.querySelectorAll('.cs .btn.primary').length === 1), 'one blue button');
+  await page.click('[data-act="cscard"]'); await page.waitForSelector('#csCard #vsPlan');
+  ok(await page.evaluate(() => /2 names and 3 handles, joined into 4 searches/.test(document.getElementById('vsCard').innerText) && document.querySelectorAll('#vsPlan input:checked').length === 4), 'the client card shows the exact searches');
+  await page.keyboard.press('Escape'); await page.waitForSelector('#csCard', { state: 'detached' });
   await page.click('#vsGo');
-  await page.waitForSelector('#vsDone', { timeout: 90000 });
+  await page.waitForFunction(async () => { const c = (await PP_VIDEO.clients())[0]; return c.lastRun && !(await PP_VIDEO.isLive()); }, null, { timeout: 90000 }); await page.waitForSelector('[data-act="csmiss"]'); await page.waitForTimeout(2200);
+  await page.click('[data-act="csmiss"]'); await page.waitForSelector('#vsMissed');
   let r = await page.evaluate(async () => { const c = (await PP_VIDEO.clients())[0]; return { c, items: Object.values((await PP_VIDEO.results(c.id)).items).map(x => x.kind + ' ' + new URL(x.url).pathname).sort(), t: document.getElementById('vsMissed').innerText }; });
   ok(r.items.join() === 'credit /credit,credit /old,embed /ig,embed /tt,name /name,own /own,unread /blocked', 'pages are sorted into embedded, own copy, credited, name only and would not open: ' + r.items.join());
   ok(hits.length === 8 && new Set(hits.map(h => h[0] + h[1])).size === 8 && r.c.last > 0 && !r.c.pend, '4 searches on each site, once each; the page both sites listed is read once');
   ok(/Bing: 4 of 4 searches done/.test(r.t) && /Google: 4 of 4/.test(r.t) && /1 page would not open/.test(r.t) && /1 page was left out by your "Leave out" words/.test(r.t) && /2 pages did not name them once opened/.test(r.t) && /1 page no longer exists/.test(r.t) && /had more than the first page/.test(r.t), 'Was anything missed? adds up: ' + r.t.replace(/\s+/g, ' '));
 
-  await page.click('[data-act="vssee"]'); await page.waitForSelector('.vs-row');
-  let u = await page.evaluate(() => ({ g: [...document.querySelectorAll('.vs-grp')].map(x => x.dataset.kind + x.querySelectorAll('.vs-row').length).join(), n: document.querySelector('.utabs .on').textContent, ov: document.documentElement.scrollWidth - innerWidth }));
-  ok(u.g === 'embed2,own1,credit1,name0,unread1' && /6/.test(u.n) && u.ov <= 0, 'Results in order of how sure they are, Name only folded ' + JSON.stringify(u));
-  let w = await page.evaluate(() => [document.getElementById('vsOld').innerText, /Video posted/.test(document.querySelector('.vs-grp[data-kind="embed"]').innerText)]);
-  ok(/1 older page not shown/.test(w[0]) && w[1], 'only pages from the past 2 months show, the older one is one click away, and an embed says when the video was posted');
-  await page.click('[data-act="vspubany"]'); await page.waitForTimeout(400);
-  ok(await page.evaluate(() => document.querySelectorAll('.vs-grp[data-kind="credit"] .vs-row').length === 2 && !document.getElementById('vsOld')), 'Show all dates brings it');
-  await page.selectOption('[data-act="vspub"]', 'm2'); await page.waitForTimeout(400);
+  await page.click('[data-act="csmiss"]'); await page.waitForSelector('#csDetail');
+  const list = () => page.evaluate(() => [...document.querySelectorAll('#csList > .cs-li, #csList .cs-grp .cs-li')].map(e => e.dataset.v.split('127.0.0.1/')[1]).join());
+  let u = await page.evaluate(() => ({ rest: [...document.querySelectorAll('.cs-rest')].map(x => x.dataset.rest).join(), n: document.querySelector('.utabs .on').textContent, at: document.getElementById('csAt').textContent, ov: document.documentElement.scrollWidth - innerWidth }));
+  const l1 = (await list()).split(',');
+  ok(l1.length === 4 && ['ig', 'tt', 'own', 'credit'].every(k => l1.includes(k)) && u.rest === 'name,unread,late' && /4/.test(u.n) && u.at === '1 of 4' && u.ov <= 0, 'pages to answer in one list, the first one open; name only, would not open and older ones wait behind one line each ' + JSON.stringify([l1, u]));
+  let w = await page.evaluate(() => [document.querySelector('[data-rest="late"]').innerText, [...document.querySelectorAll('.cs-li .cs-dl')].map(e => e.textContent).join()]);
+  ok(/1 older page not shown/.test(w[0]) && w[1] === 'Date not known,Date not known,Date not known,3 months passed', 'only pages from the past 2 months show; one whose 3 months are over comes last: ' + w[1]);
+  await page.click('[data-act="csflt"]'); await page.click('#csFlt [data-act="cspub"][data-v="any"]'); await page.waitForTimeout(400);
+  ok((await list()).split(',').includes('old') && !(await page.evaluate(() => document.querySelector('[data-rest="late"]'))), 'Any time in Filter brings the older one');
+  await page.click('[data-act="csclear"]'); await page.waitForTimeout(400); await page.click('[data-act="csflt"]'); await page.waitForTimeout(400);
   if (process.env.SHOT) { await page.screenshot({ path: process.env.SHOT + '-results.png', fullPage: true }); }
-  await page.click('.vs-grp[data-kind="embed"] .vs-row [data-s="stolen"]'); await page.waitForTimeout(500);
-  await page.click('.vs-grp[data-kind="credit"] [data-s="removed"]'); await page.waitForTimeout(500);
+  // ---- pick 3: the keys, and the next page opening by itself
+  const open = () => page.evaluate(() => (document.getElementById('csDetail') || { dataset: {} }).dataset.k);
+  const li = k => `#csList .cs-li[data-v$="127.0.0.1/${k}"]`;
+  await page.click(li('ig')); await page.waitForFunction(() => /ig$/.test(document.getElementById('csDetail').dataset.k)); await page.keyboard.press('s'); await page.waitForSelector('#csSteps');
+  ok(/ig$/.test(await open()) && await page.evaluate(() => /Marked Stolen/.test(document.getElementById('csSteps').innerText) && !!document.querySelector('#csSteps [data-act="vscap"]') && !!document.querySelector('#csSteps [data-act="vsreport"]')), 'S marks it Stolen and its next steps show in place: capture and evidence report');
+  const nx = await page.evaluate(() => csNext(VS.sel)); await page.keyboard.press('ArrowDown'); await page.waitForTimeout(500);
+  ok(nx.endsWith(await open()) && !(await list()).split(',').includes('ig'), 'the arrow goes to the next page, and the Stolen one leaves the list');
+  await page.click(li('credit')); await page.waitForTimeout(400); const nx2 = await page.evaluate(() => csNext(VS.sel)); await page.keyboard.press('r'); await page.waitForTimeout(600);
+  ok(nx2.endsWith(await open()), 'after Remove the next page opens by itself');
   u = await page.evaluate(async () => Object.values((await PP_VIDEO.results((await PP_VIDEO.clients())[0].id)).items).map(x => x.st).sort().join());
   ok(u === 'new,new,new,new,new,removed,stolen', 'Stolen and Remove are saved, nothing else is answered by itself');
   await page.click('#toast button'); await page.waitForTimeout(500);
-  ok(await page.evaluate(() => !!document.querySelector('.vs-grp[data-kind="credit"] .vs-row')), 'Undo puts the page back');
+  ok(/credit$/.test(await open()) && (await list()).split(',').includes('credit'), 'Undo puts the page back');
+  await page.focus('#vsExtra'); await page.keyboard.type('slr'); await page.waitForTimeout(200);
+  ok(await page.evaluate(async () => { const v = document.getElementById('vsExtra').value; VS.extra = ''; document.getElementById('vsExtra').value = ''; return v === 'slr' && Object.values((await PP_VIDEO.results((await PP_VIDEO.clients())[0].id)).items).filter(x => x.st === 'stolen').length === 1; }), 'typing in a box answers nothing');
   await page.click('[data-act="vsst"][data-v="stolen"]'); await page.waitForTimeout(400);
-  ok(await page.evaluate(() => document.querySelectorAll('.vs-row').length === 1 && !!document.querySelector('[data-act="vscap"]')), 'a Stolen page has Capture their page');
+  ok(await page.evaluate(() => document.querySelectorAll('.cs-li').length === 1 && /2 steps left/.test(document.querySelector('.cs-li').innerText)), 'the Stolen tab says how many steps are left');
+  await page.evaluate(async () => { const x = Object.values((await PP_VIDEO.results(VS.cl)).items).find(q => q.st === 'stolen'); await chrome.storage.local.set({ log: [{ url: x.url, time: new Date().toISOString(), id: 'PP-1', saves: [{ at: new Date().toISOString() }] }] }); await render(true); });
+  ok(await page.evaluate(() => /1 step left/.test(document.querySelector('.cs-li').innerText)), 'a saved capture ticks its step by itself');
 
   // ---- answered pages stay out, the next pages are read when asked
   hits.length = 0;
@@ -123,8 +140,8 @@ const PAGES = {
   hits.length = 0; robot = true;
   r = await page.evaluate(async () => { const id = (await PP_VIDEO.clients())[0].id; const was = (await PP_VIDEO.client(id)).last; await PP_VIDEO.start(id, {}); const c = await PP_VIDEO.client(id); return { c, same: c.last === was, left: c.lastRun.left }; });
   ok(r.c.pend && r.c.pend.auto && r.same && hits.filter(h => h[0] === 'google').length === 1 && hits.filter(h => h[0] === 'bing').length === 4 && r.left.answered === 1, 'a robot check stops Google after one page, Bing carries on, and the search counts as not finished; the Stolen page is left out ' + JSON.stringify(r.left));
-  await page.goto(url('app.html#video')); await page.reload(); await page.waitForSelector('#vsMissed');
-  ok(/Not finished/.test(await page.evaluate(() => document.getElementById('vsMissed').innerText)), 'and the page says Not finished');
+  await page.goto(url('app.html#video')); await page.reload(); await page.waitForSelector('#csChips'); await page.click('.cs-ch[data-v^="v"]'); await page.waitForSelector('#vsMissed');
+  ok(/Not finished|Carry on now/.test(await page.evaluate(() => document.getElementById('vsMissed').innerText)), 'and the page says Not finished');
   ok(await page.evaluate(async () => { const b = await PP_VIDEO.step(); return b === false || !!(await PP_VIDEO.clients())[0].pend; }), 'it waits while Google rests');
   robot = false; hits.length = 0;
   await page.evaluate(async () => { await chrome.storage.local.set({ fcTextRest: {} }); await PP_VIDEO.step(); });
@@ -169,7 +186,7 @@ const PAGES = {
   // ---- the backup brings the clients and answers back
   r = await page.evaluate(async () => { const j = JSON.parse(JSON.stringify(await FC.settingsSnapshot())); const id = j.video.clients[0].id; await FC.meta.del('vidCfg'); await FC.meta.del('vidRes:' + id); await FC.restore(j); const c = (await PP_VIDEO.clients())[0]; return [c.names.length, c.acc.tt[0].h, Object.values((await PP_VIDEO.results(id)).items).map(x => x.st).join()]; }).catch(e => String(e));
   ok(JSON.stringify(r) === '[2,"skylinelive","stolen"]', 'the settings backup keeps the clients and the answers ' + JSON.stringify(r));
-  for (const t of ['search', 'clients', 'results', 'stats']) for (const w of [1700, 1100, 420]) { await page.setViewportSize({ width: w, height: 950 }); await page.goto(url('app.html#video?tab=' + t)); await page.waitForTimeout(500); const o = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (o > 0) ok(false, t + ' at ' + w + ' scrolls sideways by ' + o); if (process.env.SHOT && w !== 1100) await page.screenshot({ path: `${process.env.SHOT}-${t}-${w}.png`, fullPage: true }); }
+  for (const t of ['clients', 'results', 'stats']) for (const w of [1700, 1100, 420]) { await page.setViewportSize({ width: w, height: 950 }); await page.goto(url('app.html#video?tab=' + t)); await page.waitForTimeout(500); const o = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (o > 0) ok(false, t + ' at ' + w + ' scrolls sideways by ' + o); if (process.env.SHOT && w !== 1100) await page.screenshot({ path: `${process.env.SHOT}-${t}-${w}.png`, fullPage: true }); }
   await ctx.close(); srv.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
   process.exit(fails ? 1 : 0);

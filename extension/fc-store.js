@@ -6020,10 +6020,10 @@ const FC = (() => {
   }
   // Video search: the clients you typed in, and every page you answered (pp-video.js).
   async function videoSnap() {
-    const list = ((await meta.get('vidCfg')) || {}).clients || [], ans = {};
-    if (!list.length) return null;
+    const list = ((await meta.get('vidCfg')) || {}).clients || [], ans = {}, np = Object.values((await meta.get('creditAns')) || {});
+    if (!list.length && !np.length) return null;
     for (const c of list) ans[c.id] = Object.values(((await meta.get('vidRes:' + c.id)) || {}).items || {}).filter(x => x.st !== 'new').map(x => ({ k: x.k, url: x.url, site: x.site, title: x.title, kind: x.kind, net: x.net || '', who: x.who || '', post: x.post || '', ...(x.fp ? { fp: x.fp } : {}), ...(x.via ? { via: x.via } : {}), ...(x.rep ? { rep: x.rep } : {}), ...(x.lp ? { lp: x.lp, lw: x.lw } : {}), st: x.st, at: x.at, ansAt: x.ansAt || 0 }));
-    return { clients: list.map(({ pend, lastRun, ...c }) => c), ans };
+    return { clients: list.map(({ pend, lastRun, ...c }) => c), ans, ...(np.length ? { np } : {}) };
   }
   async function videoBack(v) {
     const s = (x, n = 200) => String(x == null ? '' : x).slice(0, n), web = u => /^https?:\/\//.test(u || '') ? s(u, 2000) : '', strs = (l, n) => (Array.isArray(l) ? l : []).filter(x => typeof x === 'string').map(x => s(x, 80)).slice(0, n);
@@ -6036,6 +6036,8 @@ const FC = (() => {
       const had = (await meta.get('vidRes:' + c.id)) || { items: {}, seen: {}, runs: [] };
       await meta.set('vidRes:' + c.id, { ...had, items: { ...had.items, ...items } });
     }
+    const np = {}; for (const x of Array.isArray(v.np) ? v.np : []) if (x && typeof x.k === 'string' && web(x.url) && typeof x.client === 'string' && ['new', 'stolen', 'licensed', 'removed'].includes(x.st)) np[s(x.client, 120) + '\n' + s(x.k, 2000)] = { k: s(x.k, 2000), client: s(x.client, 120), url: web(x.url), site: s(x.site), title: s(x.title), words: s(x.words), st: x.st, at: +x.at || 0, ansAt: +x.ansAt || 0, ...(web(x.fp) ? { fp: web(x.fp) } : {}) };
+    if (Object.keys(np).length) await meta.set('creditAns', { ...((await meta.get('creditAns')) || {}), ...np });
     const now = ((await meta.get('vidCfg')) || {}).clients || [];
     await meta.set('vidCfg', { clients: [...out, ...now.filter(c => !out.some(x => x.id === c.id))] });
   }

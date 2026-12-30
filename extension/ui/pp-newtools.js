@@ -65,7 +65,7 @@ async function ntKeepExtraRows() {
     const k = await FC.keep(), m = (await FC.meta.get('libLooks')) || {};
     libNow = k.libCheck === false ? 'Off. Turn it on in Keep searching › Settings.' : m.total ? `<b>${(m.have || 0).toLocaleString()} of ${m.total.toLocaleString()} photos</b> have a fingerprint${m.left ? ', ' + m.left.toLocaleString() + ' to go' : ''}.` : 'Starts with the next Keep searching run.';
   } catch (e) { /* none */ }
-  const now = { credit: creditNow, watch: watchNow, library: libNow, video: 'Searches video clients\' names and handles, and reads the pages it finds.' }, link = { video: '#video', credit: '#credit', watch: '#watching', library: '#keep?tab=settings' };
+  const now = { credit: creditNow, watch: watchNow, library: libNow, video: 'Searches video clients\' names and handles, and reads the pages it finds.' }, link = { video: '#video?tab=stats', credit: '#credit?tab=stats', watch: '#watching', library: '#keep?tab=settings' };
   return ntExtraRows(await ntStatsDays(7)).map(r => ({ ...r, now: now[r.k], href: link[r.k] }));
 }
 

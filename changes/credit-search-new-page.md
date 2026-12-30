@@ -1,0 +1,9 @@
+type: new
+title: Credit search is one page: search, look and answer without changing tabs
+news: Credit search has a new flow. The list is on the left, fewest days left first, and one page is open large on the right with its first publication and Stolen, Licensed and Remove under it (keys S, L and R). The next page opens by itself. After Stolen the next steps show right there: first publication, capture their page, evidence report. Photo and video clients are in one list with a button and a count for each client. A running search is one slim line. The same story on several websites can be answered together. When all is answered, tick clients to search them one after another. Your results, answers and lists carry over.
+timeline: Credit search is one page: list, one page large, answers with keys, next steps after Stolen
+feature 4: **Credit search on one page.** The list on the left (fewest days left of the 3 months first), one page large on the right, and Stolen, Licensed and Remove with the keys S, L and R. After an answer the next page opens. One Filter button holds the dates, how sure and which clients.
+feature 4: **Next steps after Stolen, on the same page.** First publication, Capture their page and Evidence report tick themselves when done, and the Stolen tab says how many steps are left on each page.
+feature 4: **Same story, one answer.** The same headline on several websites is grouped, with one button to answer them all. Undo takes them all back.
+feature 4: **Clients one after another.** When everything is answered, tick the clients to search next. PageProof searches them in turn while you work, and carries on with the list if the tab was closed.
+feature 4: **Client card from the side.** Names, handles, wordings, repeat and what it will search slide in over the page.
