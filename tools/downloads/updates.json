@@ -1,6 +1,16 @@
 {
- "latest": "4.180.2",
+ "latest": "4.181.0",
  "versions": [
+  {
+   "v": "4.181.0",
+   "day": "30 Dec 2026",
+   "items": [
+    [
+     "Breaking News searching is gone",
+     "The Breaking News page, its morning search, the portal fill box, the check-in alert and the look back in the papers are removed: the results were too inconsistent. Your clients' photos are still searched by Keep searching as before, and photos already tagged Published keep their tag. What Breaking News found before is kept: Settings › Backups and team › Old records saves it as a spreadsheet."
+    ]
+   ]
+  },
   {
    "v": "4.180.2",
    "day": "30 Dec 2026",
@@ -412,16 +422,6 @@
     [
      "Drop a photo to find its copies, and one status light",
      "Drag a photo over almost any PageProof page and drop it on \"Find copies\": New search opens with the photo in it, and you press Search when you are ready. At the top right, one light says \"All working\" instead of three. When something needs you it says what, with the button to fix it. Press the light to see all three. On team laptops the drop screen is also easier to read."
-    ]
-   ]
-  },
-  {
-   "v": "4.168.4",
-   "day": "23 Dec 2026",
-   "items": [
-    [
-     "Easier to read on the glass look",
-     "While a copy is open, the other rows step back by their pictures and buttons, and their words stay easy to read. Zero tiles, paused clients and the round client letters are easier to read too. The question after Stolen no longer shows a scroll bar, the keyboard help no longer lets the page show through, and the Hide tags menu stays off the menu on the left on laptops, and the Settings heading no longer slides over the top bar while you scroll."
     ]
    ]
   }
