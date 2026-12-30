@@ -287,6 +287,32 @@ const PP_VIDEO = (() => {
     while ((m = ytRe.exec(h))) if (m[1] !== 'videoseries' && m[1] !== 'live_stream') put('yt', '', m[1], 'https://www.youtube.com/watch?v=' + m[1]);
     return out.slice(0, 40);
   }
+  // A link on the page to one of the client's own posts (lp), or the embedded post whose account is not shown (up).
+  function linkedPost(h, hs, unknown) {
+    const o = {}; if (unknown && /^https?:/.test(unknown.url || '')) o.up = unknown.url;
+    if (typeof PP_CLIPS === 'undefined') return o;
+    for (const m of h.matchAll(/href=["'](https?:\/\/[^"']{8,400})["']/gi)) {
+      if (!/instagram|tiktok|facebook|youtu|twitter|\/\/(?:www\.)?x\.com/i.test(m[1])) continue;
+      const u = m[1].replace(/&amp;/g, '&'), p = PP_CLIPS.postOf(u); if (!p || !p.post) continue;
+      const w = PP_SOCIAL.fromUrl(u), at0 = w ? String(w.handle).replace(/^@/, '') : ((/(?:instagram|facebook)\.com\/([\w.]+)\//i.exec(u)) || [])[1];
+      if (at0 && hs.some(a => a.net === p.net && sameH(a.h, at0))) { o.lp = p.url; o.lw = '@' + at0; break; }
+    }
+    return o;
+  }
+  // First publication (Ben, 2026-12-30): the client's own post a page took the video from, to open and
+  // cross check. Put in by you, else the earliest of: the post embedded there, a link to it there, the
+  // video whose picture found the page. Never a guess: null when none of these is known.
+  function firstPub(x, clips) {
+    const day = u => { const d = typeof PP_POSTDATE !== 'undefined' ? PP_POSTDATE.fromLink(u) : null; return d ? d.ms : 0; }, V = clips || [], of = u => { const p = typeof PP_CLIPS !== 'undefined' ? PP_CLIPS.postOf(u) : null; return p; };
+    const mk = (url, how, who) => { const p = of(url), v = p && V.find(c => c.net === p.net && c.post && c.post === p.post); return { url, how, net: p ? p.net : '', who: who || (v && v.who ? '@' + String(v.who).replace(/^@/, '') : ''), at: (v && v.pub) || day(url) || 0 }; };
+    if (x.fp) return { ...mk(x.fp, 'hand'), more: 0 };
+    const l = []; if (x.post) l.push(mk(x.post, 'embed', x.who)); if (x.lp) l.push(mk(x.lp, 'link', x.lw));
+    const P = Object.entries(x.pics || {}).sort((a, b) => (b[1].v === 'same') - (a[1].v === 'same') || b[1].pct - a[1].pct), same = P.filter(p => p[1].v === 'same');
+    for (const id of new Set((same.length ? same : P.slice(0, 1)).map(([k]) => k.split(':')[0]))) { const v = V.find(c => c.id === id); if (v && v.url && !l.some(q => q.url === v.url)) l.push(mk(v.url, 'picture')); }
+    if (!l.length) return null;
+    const d = l.filter(q => q.at).sort((a, b) => a.at - b.at)[0] || l[0];
+    return { ...d, more: l.length - 1 };
+  }
   const PLAYER = /<video[\s>]|jwplayer|jwplatform|brightcove|players\.brightcove|cdn\.jwplayer|connatix|vidible|dailymotion\.com\/(?:embed|player)|player\.vimeo\.com|streamable\.com\/[eo]\/|rumble\.com\/embed|"@type"\s*:\s*"VideoObject"|property=["']og:video/i;
   const BEFORE = /(?:video|footage|clip|film(?:ed)?|recorded|shot|captured|credit(?:ed|s)?|courtesy|via|source|photo|images?|shared|posted|uploaded|tiktok|instagram|facebook|youtube|twitter|h\/t)(?:\s+(?:by|of|to|from|on|user|creator|page|channel))*[\s:|/\-–—("']*(?:@[\w.]+[\s/,)]*)?$/i;
   const AFTER = /^["')\s]*(?:\(@[\w.]+\)|(?:\/|\||via|on|,|-|–)\s*(?:instagram|tiktok|facebook|youtube|twitter|x\b|storyful|viralhog|jukin|newsflare|reuters|ap\b))/i;
@@ -321,7 +347,7 @@ const PP_VIDEO = (() => {
     if ((c.not || []).some(w => tidy(w) && nameRe(w).test(low))) return { ...out, kind: 'words' };
     if (!best) return { ...out, kind: 'none' };
     const linked = hs.map(a => ({ a, m: new RegExp('href=["\'][^"\']*(?:' + { ig: 'instagram\\.com/', tt: 'tiktok\\.com/@', fb: 'facebook\\.com/', yt: 'youtube\\.com/(?:@|c/|channel/)?', x: '(?:twitter|x)\\.com/' }[a.net] + ')' + rx(a.h) + '(?=[/"\'?])[^"\']*', 'i').exec(h) })).find(x => x.m);
-    const o = { ...out, term: best.term, quote: quote(best), un: unknown ? unknown.net : '', link: linked ? linked.a.net : '' };
+    const o = { ...out, term: best.term, quote: quote(best), un: unknown ? unknown.net : '', link: linked ? linked.a.net : '', ...linkedPost(h, hs, unknown) };
     if (best.cr || linked) return { ...o, kind: PLAYER.test(h) ? 'own' : 'credit' };
     return { ...o, kind: 'name', player: PLAYER.test(h) ? 1 : 0 };
   }
@@ -793,6 +819,7 @@ const PP_VIDEO = (() => {
     L.push('  Would not open ' + O.unread.n + ', opened later ' + O.unread.saved + '. Only on page 2 or later ' + O.page2.n + ', stolen ' + O.page2.stolen + '. Published to found ' + (O.lag == null ? 'not known' : Math.round(O.lag) + ' days'));
     L.push('  Left out: ' + (Object.entries(O.left).map(([k, n]) => k + ' ' + n).join(', ') || 'none'));
     try { const days0 = (await PP_STATS.all()).days, from = PP_STATS.dayKey(new Date(Date.now() - (days - 1) * DAY)), C = (PP_STATS.sum(Object.entries(days0).filter(([d]) => d >= from).map(([, v]) => v)) || {}).c || {}; const S = {}; for (const c of await clients()) for (const o of (await sift(c, (await results(c.id)).items)).values()) if (o.out) S[o.out] = (S[o.out] || 0) + 1; L.push('  Hidden from a result ' + (C['credit.hide'] || 0) + ', approved from a result ' + (C['credit.approve'] || 0) + '. Left out by the lists now: ' + (Object.entries(S).map(([k, n]) => k + ' ' + n).join(', ') || 'none')); } catch (e) { /* no stats */ }
+    { let kn = 0, hd = 0, un = 0; for (const c of await clients()) { const V = typeof PP_CLIPS !== 'undefined' ? await PP_CLIPS.list(c.id).catch(() => []) : []; for (const x of Object.values((await results(c.id)).items)) { const f = x.st === 'removed' ? 0 : firstPub(x, V); if (f === 0) continue; if (!f) un++; else if (f.how === 'hand') hd++; else kn++; } } L.push('  First publication known ' + kn + ', put in by hand ' + hd + ', not known ' + un); }
     L.push('  Pages found by hand and checked: ' + Object.entries(O.hand).map(([k, n]) => (k === 'n' ? 'all' : k) + ' ' + n).join(', '));
     if (typeof PP_WATCH !== 'undefined' && PP_WATCH.creditNumbers) { const P = await PP_WATCH.creditNumbers(days).catch(() => null); if (P) for (const [k, o] of Object.entries(P)) L.push('  Photo clients, ' + (k === 'hand' ? 'by hand (' + o.runs + ' searches)' : 'by itself') + ': pages read ' + o.pages + ', copies found ' + o.found + ', stolen ' + o.stolen + ', licensed ' + o.licensed + ', removed ' + o.removed); }
     L.push('  Would help: ' + (O.help.map(h => h[0]).join(', ') || 'nothing yet'));
@@ -809,7 +836,7 @@ const PP_VIDEO = (() => {
     return out;
   }
 
-  return { NETS, NET_NAME, ENGINES, KINDS, WHEN, WHEN0, inTime, sift, visible, listsReady, approvals, shown, EVERY, clients, client, add, remove, edit, account, find, cleanExtra, ytChannel, at, allHandles, moreAccounts, plan, searchUrl, embedsIn, readPage, results, answer, countKinds, linkKey, hostOf, resChange, onePage, ytWho, mergeKind,
+  return { NETS, NET_NAME, ENGINES, KINDS, WHEN, WHEN0, inTime, firstPub, sift, visible, listsReady, approvals, shown, EVERY, clients, client, add, remove, edit, account, find, cleanExtra, ytChannel, at, allHandles, moreAccounts, plan, searchUrl, embedsIn, readPage, results, answer, countKinds, linkKey, hostOf, resChange, onePage, ytWho, mergeKind,
     start, carryOn, nextPages, resume, stop, live: () => RUN, isLive, runInfo, step, nextAt, alerts, tidy, checkPage, numbers, helps, statLines, GROUP };
 })();
 if (typeof module !== 'undefined') module.exports = PP_VIDEO;

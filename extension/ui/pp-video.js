@@ -117,6 +117,7 @@ async function vsBefore() {
 
 // ---------------------------------------------------------------- a result
 function vsRow(x, c, many, S) {
+  const fp = PP_VIDEO.firstPub(x, VS_CLIPS.get(c.id));
   const v = esc(c.id + '|' + x.k), hit = vsHit(x), net = PP_VIDEO.NET_NAME[x.net] || '';
   const sign = x.kind === 'embed' ? [`Embed, ${net}`, x.post ? `<a href="${safeUrl(x.post)}" target="_blank" rel="noreferrer">${esc(x.who || 'their post')}</a>` : esc(x.who || '')]
     : x.kind === 'own' ? ['Own player and a credit', ''] : x.kind === 'credit' ? [x.un ? `${PP_VIDEO.NET_NAME[x.un]} post embedded, account not shown` : x.link ? `Links to their ${PP_VIDEO.NET_NAME[x.link]}` : 'Credit line', '']
@@ -126,19 +127,37 @@ function vsRow(x, c, many, S) {
   return `<article class="vs-row${hit ? ' pair' : ''}" data-k="${esc(x.k)}">
     <div class="vs-site"><b>${esc(x.site)}</b><span class="vs-m">${many ? esc(c.name) + ' · ' : ''}found ${esc(vsDay(x.at))}</span>${S && S.out ? `<span class="vs-m">Left out: ${VS_OUT[S.out][0]}</span>` : ''}${S && S.bad ? `<span class="tag bad" title="${esc(S.bad.why || '')}">${esc(S.bad.label)}</span>` : ''}${x.st === 'new' && S && S.n && S.out !== 'known' ? `<span class="tag bad" title="${esc(plural(S.n, 'page') + ' on ' + x.site + (S.n === 1 ? ' is' : ' are') + ' marked Stolen or on your Stolen before list')}">${S.n} stolen before</span>` : ''}</div>
     ${hit ? vsPair(x, c, hit) : `<a class="vs-pic" href="${safeUrl(x.url)}" target="_blank" rel="noreferrer" tabindex="-1" aria-hidden="true">${/^https?:/.test(x.pic || '') ? `<img src="${esc(x.pic)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span>No picture</span>'}</a>`}
-    <div class="vs-what"><b>${esc(PP_VIDEO.shown(x.title) || x.url)}</b><a href="${safeUrl(x.url)}" target="_blank" rel="noreferrer">${esc(dec1(x.url))}</a><span class="vs-m vs-when">${x.pub ? 'Published ' + esc(vsDay(x.pub)) : x.kind === 'unread' ? '' : 'No published date on the page'}${vsClock(x)}</span></div>
+    <div class="vs-what"><b>${esc(PP_VIDEO.shown(x.title) || x.url)}</b><a href="${safeUrl(x.url)}" target="_blank" rel="noreferrer">${esc(dec1(x.url))}</a><span class="vs-m vs-when">${x.pub ? 'Published ' + esc(vsDay(x.pub)) : x.kind === 'unread' ? '' : 'No published date on the page'}${vsClock(x, fp)}</span>${vsFirst(x, c, fp)}</div>
     <div class="vs-why"><span class="vs-sign">${vsDot({ embed: '', own: '', credit: 'w', same: '', maybe: 'w' }[x.kind] ?? 'o')}<b>${esc(sign[0])}</b> ${sign[1]}</span>${hit ? `<span class="vs-m vs-when">${vsFoundBy(x, hit)}</span>` : ''}${x.quote ? `<q>${esc(PP_VIDEO.shown(x.quote))}</q>` : ''}</div>
-    <div class="vs-ans">${b('stolen', 'Stolen')}${b('licensed', 'Licensed')}${b('removed', 'Remove')}${hit ? `<button class="btn kbtn" data-act="vscmp" data-v="${v}">Compare</button>` : ''}${x.st === 'stolen' || (hit && x.st === 'new') ? `<button class="btn kbtn" data-act="vscap" data-v="${esc(x.url)}">Capture their page</button>` : ''}<button class="btn sm icon vs-dots" data-act="vsmenu" data-v="${v}" aria-haspopup="menu" aria-label="More for ${esc(x.site)}" title="Hide or approve this site">${ic('dots', 18)}</button></div></article>`;
+    <div class="vs-ans">${b('stolen', 'Stolen')}${b('licensed', 'Licensed')}${b('removed', 'Remove')}${hit ? `<button class="btn kbtn" data-act="vscmp" data-v="${v}">Compare</button>` : ''}${x.st === 'stolen' || (hit && x.st === 'new') ? `<button class="btn kbtn" data-act="vscap" data-v="${esc(x.url)}">Capture their page</button>` : ''}<button class="btn sm icon vs-dots" data-act="vsmenu" data-v="${v}" aria-haspopup="menu" aria-label="More for ${esc(x.site)}" title="First publication, hide or approve">${ic('dots', 18)}</button></div>${VS.fp === c.id + '|' + x.k ? vsFpEdit(x, c, fp) : ''}</article>`;
 }
 // When the client posted the video, read from the post's own number, and when 3 months from then is up
 // (Ben, 2026-12-30: work has to be registered in time). Only a date, never advice.
-function vsClock(x) {
-  const d = x.post && typeof PP_POSTDATE !== 'undefined' ? PP_POSTDATE.fromLink(x.post) : null;
-  if (!d) return '';
+function vsClock(x, fp) {
+  if (!fp || !fp.at) return '';
+  const d = { ms: fp.at };
   const e = new Date(d.ms), day = e.getDate(); e.setDate(1); e.setMonth(e.getMonth() + 3); e.setDate(Math.min(day, new Date(e.getFullYear(), e.getMonth() + 1, 0).getDate()));
   const left = Math.ceil((e - Date.now()) / 864e5);
   return `<br>Video posted ${esc(vsDay(d.ms))}. 3 months ${left > 0 ? `is up ${esc(vsDay(+e))}, ${plural(left, 'day')} left` : `was up ${esc(vsDay(+e))}`}`;
 }
+// The client's own post behind the page (PP_VIDEO.firstPub), to open and cross check.
+const VS_FP = { embed: 'the post on their page', link: 'linked on their page', picture: 'the video whose picture found this page', hand: 'put in by you' };
+function vsFirst(x, c, fp) {
+  const v = esc(c.id + '|' + x.k);
+  if (x.kind === 'unread' && !fp) return '';
+  if (!fp) return `<span class="vs-fp vs-m">First publication not known${x.up ? `. <a href="${safeUrl(x.up)}" target="_blank" rel="noreferrer">Open the embedded post</a>` : ''} <button class="vs-link" data-act="vsfp" data-v="${v}">Find it</button></span>`;
+  return `<span class="vs-fp"><b>First publication</b> <a href="${safeUrl(fp.url)}" target="_blank" rel="noreferrer" title="Open the post">${esc([PP_VIDEO.NET_NAME[fp.net] || 'Their post', fp.who].filter(Boolean).join(' '))}${CRI.ext}</a><span class="vs-m">${VS_FP[fp.how]}</span></span>`;
+}
+// Put in or change it: a link, or one of the client's videos, nearest before the page's date first.
+function vsFpEdit(x, c, fp) {
+  const v = esc(c.id + '|' + x.k), t = x.pub || x.at, near = q => !q.pub ? 9e15 : q.pub <= t + 864e5 ? t - q.pub : 1e15 + q.pub - t;
+  const l = (VS_CLIPS.get(c.id) || []).filter(q => q.url && (!fp || q.url !== fp.url)).sort((a, b) => near(a) - near(b)).slice(0, 6);
+  return `<div class="vs-fped"><b>${fp ? 'Change the first publication' : 'Find the first publication'}</b><p class="vs-m">Paste the link to your client's own post.${fp ? ' Do this if they posted the video somewhere else earlier.' : ''}</p>
+    <div class="vs-chk"><input id="vsFpUrl" type="url" placeholder="https://" aria-label="Link to your client's post" maxlength="2000"><button class="btn primary" data-act="vsfpput" data-v="${v}">Save</button>${x.fp ? `<button class="btn kbtn" data-act="vsfpdrop" data-v="${v}">Take my link off</button>` : ''}<button class="btn kbtn" data-act="vsfp" data-v="${v}">Close</button></div>
+    ${l.length ? `<p class="vs-m">Or pick one of their videos, posted closest before this page first:</p><div class="vs-fpl">${l.map(q => { const s = q.stills && q.stills[0]; return `<div>${s ? `<img src="${esc(s.th)}" alt="">` : '<span class="vs-pic"></span>'}<span><b>${esc(PP_VIDEO.NET_NAME[q.net] || 'Video')}${q.pub ? ', ' + esc(vsDay(q.pub)) : ''}</b><span class="vs-m">${esc(PP_VIDEO.shown(q.title || '').slice(0, 90))}</span><span class="vs-fpb"><a class="btn kbtn" href="${safeUrl(q.url)}" target="_blank" rel="noreferrer">${CRI.ext}Open</a><button class="btn kbtn" data-act="vsfpput" data-v="${v}" data-u="${esc(q.url)}">Use this</button></span></span></div>`; }).join('')}</div>` : ''}
+    ${PP_VIDEO.allHandles(c).length ? `<p class="vs-m">Or look on their accounts: ${PP_VIDEO.allHandles(c).slice(0, 12).map(a => `<a href="${safeUrl(a.url)}" target="_blank" rel="noreferrer">${esc((PP_VIDEO.NET_NAME[a.net] || '') + ' ' + PP_VIDEO.at(a))}</a>`).join(', ')}</p>` : ''}</div>`;
+}
+const vsFpSet = async (v, url) => { const i = v.indexOf('|'), k = v.slice(i + 1); let was; await PP_VIDEO.resChange(v.slice(0, i), r => { const x = r.items[k]; if (!x) return; was = x.fp || ''; if (url) x.fp = url; else delete x.fp; }); return was; };
 const dec1 = u => { try { const x = new URL(u); return decodeURIComponent(x.pathname + x.search).slice(0, 120) || '/'; } catch (e) { return String(u).slice(0, 120); } };
 
 // ---------------------------------------------------------------- Is it working? (Ben, 2026-12-30)
@@ -387,14 +406,24 @@ Object.assign(ACTS, {
   vspubany: () => { VS.pub = 'any'; render(true); },
   vsst: v => { VS.st = v; VS.kind = 'all'; render(true); },
   vskind: v => { VS.kind = v; render(true); },
+  vsfp: v => { closeRowMenu(); VS.fp = VS.fp === v ? '' : v; render(true); if (VS.fp) setTimeout(() => { const i = document.getElementById('vsFpUrl'); if (i) i.focus(); }, 400); },
+  vsfpput: async (v, el) => {
+    const i = document.getElementById('vsFpUrl'), t = (el && el.dataset.u) || (i ? i.value.trim() : '');
+    let u; try { u = new URL(/^https?:/i.test(t) ? t : 'https://' + t); } catch (e) { u = null; }
+    if (!t || !u || !/\./.test(u.hostname)) { toast('Paste the link to the post first.'); if (i) i.focus(); return; }
+    const p = PP_CLIPS.postOf(u.href), was = await vsFpSet(v, (p && p.url) || u.href); VS.fp = '';
+    try { PP_STATS.add('video.firstpub'); } catch (e) { /* no stats */ }
+    toast('First publication saved.', async () => { await vsFpSet(v, was); render(true); }); render(true);
+  },
+  vsfpdrop: async v => { const was = await vsFpSet(v, ''); VS.fp = ''; toast('Your link is off.', async () => { await vsFpSet(v, was); render(true); }); render(true); },
   vsout: () => { VS.out = !VS.out; render(true); },
   // The ⋯ menu: hide or approve the website, the same choices and the same lists as in All copies.
   vsmenu: async (v, el) => {
     const [c, x] = await vsItem(v); if (!x) return;
-    const y = vsAsCopy(x), who = y.acct ? y.acct.handle : FC.baseOf(x.site), a = esc(v), hid = (await PP_VIDEO.sift(c, { [x.k]: { ...x, st: 'new', hand: 0 } })).get(x.k), h = hid && hid.out === 'hidden' ? RS_SITE.entryFor(x.site, x.url, RS_LISTS.hidden) : '';
+    const fp = PP_VIDEO.firstPub(x, VS_CLIPS.get(c.id)), y = vsAsCopy(x), who = y.acct ? y.acct.handle : FC.baseOf(x.site), a = esc(v), hid = (await PP_VIDEO.sift(c, { [x.k]: { ...x, st: 'new', hand: 0 } })).get(x.k), h = hid && hid.out === 'hidden' ? RS_SITE.entryFor(x.site, x.url, RS_LISTS.hidden) : '';
     openRowMenu(el, `${PP_SOCIAL.isSocial(x.site) && !y.acct ? '' : `<small>Approve ${esc(who)}</small><button data-act="vsokay" data-v="one|${a}">${ic('check', 16)}<span>For ${esc(c.name)} only</span></button><button data-act="vsokay" data-v="all|${a}">${ic('check', 16)}<span>For every client</span></button>`}
       ${h ? `<small>Hidden site</small><button data-act="vsunhide" data-v="${esc(h)}">${ic('undo', 16)}<span>Show ${esc(RS_SITE.show(h))} again</span></button>` : hideChoices(y).length ? `<small>${y.use === 'social' ? 'Hide' : 'Hide this site'}</small>${hideChoices(y).map(([e, l, d, warn]) => `<button data-act="vshide" data-v="${esc(e)}"${warn ? ` title="${esc(d)}" style="color:var(--bad)"` : ''}>${ic('ban', 16)}<span>${esc(l)}</span></button>`).join('')}` : ''}
-      <hr><button data-act="vscap" data-v="${esc(x.url)}">${ic('cam', 16)}<span>Capture their page</span></button><button data-act="copytext" data-v="${esc(x.url)}">${ic('link', 16)}<span>Copy the link</span></button>`);
+      <hr><button data-act="vsfp" data-v="${a}">${ic('edit', 16)}<span>${fp ? 'Change' : 'Find'} the first publication</span></button>${fp ? `<button data-act="copytext" data-v="${esc(fp.url)}">${ic('link', 16)}<span>Copy the first publication link</span></button>` : ''}<button data-act="vscap" data-v="${esc(x.url)}">${ic('cam', 16)}<span>Capture their page</span></button><button data-act="copytext" data-v="${esc(x.url)}">${ic('link', 16)}<span>Copy their page's link</span></button>`);
   },
   vshide: async e => { closeRowMenu(); await vsHide(e); },
   vsunhide: async e => { closeRowMenu(); await RS_LISTS.load(); await RS_LISTS.remove('hidden', e); toast(RS_SITE.show(e) + ' shows again.', async () => { await RS_LISTS.load(); await RS_LISTS.add('hidden', e); render(true); }); render(true); },
