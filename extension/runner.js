@@ -289,6 +289,8 @@ async function chores() {
     // only while Keep searching is on and in your hours. Not waited for: a slow Google page must never
     // hold up the Keep searching tab (PP_WATCH.step skips itself while the last one is still going).
     if (typeof PP_WATCH !== 'undefined' && (await FC.quietOK()).ok) PP_WATCH.step().catch(e => console.warn('PageProof watch:', e));
+    // Video clients: the weekly repeat, and searches that could not finish (pp-video.js). Not waited for either.
+    if (typeof PP_VIDEO !== 'undefined' && (await FC.quietOK()).ok) PP_VIDEO.step().catch(e => console.warn('PageProof video search:', e));
     // Pages that turned the background reader away, once each in a quiet tab (improvement pick 6). Not waited for either.
     if (typeof PP_CANT !== 'undefined') PP_CANT.step().catch(e => console.warn('PageProof quiet tab:', e));
   });

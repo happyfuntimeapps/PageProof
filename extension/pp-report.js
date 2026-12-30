@@ -151,6 +151,8 @@ const PP_REPORT = (() => {
     if (typeof PP_GUARD !== 'undefined' && PP_GUARD.days) m.diaryDays = await PP_GUARD.days(7).catch(() => null);
     if (typeof PP_SELF !== 'undefined' && typeof FC !== 'undefined') m.sched = await PP_SELF.schedules().catch(() => []);
     if (typeof PP_ADS !== 'undefined') m.ads = { ...(await PP_ADS.info()), k: await PP_ADS.counts().catch(() => null) };
+    if (typeof PP_VIDEO !== 'undefined') m.video = await PP_VIDEO.alerts(PP_STATS.sum(lastDays(7).map(k => (st.days || {})[k]))).catch(() => []);
+    if (typeof PP_VIDEO !== 'undefined') m.videoLines = await PP_VIDEO.statLines(30).catch(() => []);
     m.alerts = alerts(st, m);
     return m;
   }
@@ -185,6 +187,7 @@ const PP_REPORT = (() => {
     // came out "Not known"). 2026-12-10 (Ben's picks 1, 2, 4, 6, 7): every reader on every site,
     // "Not known" jumps, after-update changes, repeated errors and late schedules (pp-selfcheck.js).
     if (typeof PP_SELF !== 'undefined') out.push(...PP_SELF.alerts(st, m || {}));
+    if (m && m.video) out.push(...m.video);
     // No new copies on a busy day, when there usually are some.
     const lastBusy = [...recent].reverse().find(([, d]) => c(d, 'photos') >= 50);
     const rate = c(before, 'photos') ? c(before, 'copies.new') / c(before, 'photos') : 0;
@@ -345,6 +348,7 @@ const PP_REPORT = (() => {
       L.push('', 'Extra searches');
       for (const r of ntExtraRows(D)) L.push('  ' + r.name + ': ' + r.work + ' · copies found ' + num(r.found) + ' · time ' + r.mins + ' min (' + r.worth + ')');
     }
+    if (m.videoLines && m.videoLines.length) L.push('', 'Video search, 30 days', ...m.videoLines);
     L.push('', 'Computer strain');
     L.push('  Searches slowed down: busy ' + num(c(D, 'strain.eased.busy')) + ', memory ' + num(c(D, 'strain.eased.memory')) + ', battery ' + num(c(D, 'strain.eased.battery')) + ' · Keep searching waited for a busy computer ' + Math.round((km.by.busy || 0)) + ' min · search pages restarted ' + num(c(D, 'strain.resumed')) + ' · highest page memory ' + ((D.x || {})['mem.page'] ? num(D.x['mem.page']) + ' MB' : 'not known'));
     // the chosen picks (2026-11-30): the stutter meter, and the gentle mode while you use the PC.
