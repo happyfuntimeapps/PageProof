@@ -1,16 +1,16 @@
 /* Copies found > Video search (2026-12-30) */
-.vs{font-size:15px}
+.vs{font-size:14px}
 .vs .sp{flex:1}
-.vs h2{font-size:18px;font-weight:600;margin:0 0 4px;letter-spacing:0}
+.vs h2{font-size:16px;font-weight:600;margin:0 0 4px;letter-spacing:0}
 .vs .vs-card{padding:22px 24px;margin:0}
 .vs .vs-card p,.vs .vs-m{margin:0;color:var(--muted);font-size:14px}
 .vs-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,520px);gap:20px;align-items:start}
 .vs-col{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;min-width:0}
 .vs-top{display:flex;align-items:center;gap:12px}
 .vs-ask{display:grid;grid-template-columns:minmax(180px,320px) minmax(0,1fr) 150px auto;gap:12px;margin-top:16px}
-.vs input:not([type=checkbox]),.vs select{min-height:40px;font:inherit;font-size:15px;padding:0 12px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);min-width:0;box-sizing:border-box}
+.vs input:not([type=checkbox]),.vs select{min-height:40px;font:inherit;font-size:14px;padding:0 12px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);min-width:0;box-sizing:border-box}
 .vs-ask input,.vs-ask select{width:100%}
-.vs-ln{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding:12px 0;font-size:15px}
+.vs-ln{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding:12px 0;font-size:14px}
 .vs-card>p+.vs-ln,.vs-top+.vs-ln{margin-top:14px}
 .vs-q{align-items:flex-start;cursor:pointer}.vs-q input{margin-top:3px;flex:none}
 .vs-q b{width:150px;flex:none;font-weight:600}.vs-q .mono{color:var(--muted);overflow-wrap:anywhere;line-height:1.5}
@@ -29,7 +29,7 @@
 .vs-pick .kn1{flex:1;min-width:0}
 .vs-cl{align-items:flex-start}.vs-lab{width:200px;flex:none;padding-top:7px}.vs-lab b{display:block;font-weight:600}
 .vs-chips{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
-.vs-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:0 4px 0 12px;min-height:36px;background:var(--sunk);font-size:15px;max-width:100%;overflow-wrap:anywhere}
+.vs-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:0 4px 0 12px;min-height:36px;background:var(--sunk);font-size:14px;max-width:100%;overflow-wrap:anywhere}
 .vs-chip a{color:inherit;text-decoration:none}.vs-chip a:hover{text-decoration:underline}
 .vs-chip button,.vs-in button{border:0;background:none;color:var(--muted);cursor:pointer;min-width:28px;min-height:28px;display:grid;place-items:center;border-radius:6px}
 .vs-chip button:hover,.vs-in button:hover{background:var(--hover,var(--line));color:var(--ink)}
@@ -63,11 +63,11 @@
 .vs-when{display:block;margin-top:4px;line-height:1.45}
 /* is it working? */
 .vs-tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px;margin-bottom:20px}
-.vs-tile{padding:16px 18px;margin:0;display:grid;gap:2px;align-content:start}.vs-tile .num{font-size:26px;font-weight:600}
+.vs-tile{padding:16px 18px;margin:0;display:grid;gap:2px;align-content:start}.vs-tile .num{font-size:28px;font-weight:600}
 .vs-even{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
 .vs-chk{display:grid;grid-template-columns:minmax(150px,240px) minmax(0,1fr) auto;gap:12px;margin:16px 0 4px}
 .vs-scroll{overflow-x:auto;margin-top:10px}
-.vs-tbl{border-collapse:collapse;width:100%;font-size:15px}.vs-tbl th,.vs-tbl td{padding:10px 12px;text-align:right;border-bottom:0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;font-weight:400;white-space:nowrap}
+.vs-tbl{border-collapse:collapse;width:100%;font-size:14px}.vs-tbl th,.vs-tbl td{padding:10px 12px;text-align:right;border-bottom:0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;font-weight:400;white-space:nowrap}
 .vs-tbl thead th{border:0;color:var(--muted);font-size:13px;text-transform:none;letter-spacing:0}.vs-tbl th:first-child{text-align:left;padding-left:0;font-weight:600}
 .vs .kseg{flex-wrap:wrap;max-width:100%}
 @media (max-width:1500px){.vs-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
