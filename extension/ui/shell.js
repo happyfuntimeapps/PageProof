@@ -9,7 +9,7 @@ const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&a
 const PP_MENU = [
   { id: 'home', label: 'Home', href: 'home' },
   { id: 'find', label: 'Copies found', href: 'found', badgeKey: 'newCopies', icon: 'copies',
-    subs: [['All copies', 'found'], ['Keep searching', 'keep'], ['New search', 'search'], ['All searches', 'searches'], ['Credit search', 'credit'], ['Watching', 'watching'], ['Site owners', 'owners']],
+    subs: [['All copies', 'found'], ['Keep searching', 'keep'], ['New search', 'search'], ['All searches', 'searches'], ['Credit search', 'credit'], ['Watching', 'watching'], ['Video search', 'video'], ['Site owners', 'owners']],
     // 2026-12-02 page walk pick 3: three small headings so the pages are easy to scan.
     heads: { found: 'Answer', keep: 'Find more', owners: 'Look up' } },
   { id: 'clients', label: 'Clients', href: 'clients', icon: 'people', subs: [['Clients and photos', 'clients'], ['Skipped photos', 'skipped']] },
@@ -23,7 +23,7 @@ const PP_MENU = [
 // 4.14: the menu went from 9 items to 5. Every older page still has its address and lights up the
 // item it now lives under.
 const PP_ROUTES = {
-  home: ['home'], search: ['find', 'search'], searches: ['find', 'searches'], results: ['find', 'searches'], found: ['find', 'found'], review: ['find', 'found'], keep: ['find', 'keep'], connect: ['find', 'found'], credit: ['find', 'credit'], watching: ['find', 'watching'],
+  home: ['home'], search: ['find', 'search'], searches: ['find', 'searches'], results: ['find', 'searches'], found: ['find', 'found'], review: ['find', 'found'], keep: ['find', 'keep'], connect: ['find', 'found'], credit: ['find', 'credit'], watching: ['find', 'watching'], video: ['find', 'video'],
   clients: ['clients', 'clients'], photos: ['clients', 'clients'], owners: ['find', 'owners'], who: ['find', 'owners'], skipped: ['clients', 'skipped'], folders: ['clients', 'clients'], regs: ['clients', 'clients'],
   library: ['library', 'library'], tocapture: ['library', 'library'], capture: ['library', 'capture'], verify: ['tools', 'verify'], weekly: ['library', 'weekly'],
   tools: ['tools', 'tools'], inspect: ['tools', 'inspect'], compare: ['tools', 'compare'], markup: ['tools', 'markup'], training: ['tools', 'tools'], bigtest: ['tools', 'tools'], files: ['tools', 'files'], openfiles: ['tools', 'files'],
@@ -31,7 +31,7 @@ const PP_ROUTES = {
   computer: ['settings', 'settings'], whatsnew: ['settings', 'settings'], reconnect: ['settings', 'settings']
 };
 const PP_CRUMBS = {
-  results: 'Search results', credit: 'Credit search', watching: 'Watching', regs: 'Registrations',
+  results: 'Search results', credit: 'Credit search', watching: 'Watching', video: 'Video search', regs: 'Registrations',
   home: 'Home', tools: 'Tools', capture: 'Evidence › Overview', search: 'New search', searches: 'All searches', found: 'All copies found',
   review: 'All copies found', clients: 'Clients and photos', folders: 'Client folders', photos: 'Clients and photos', owners: 'Site owners',
   who: 'Who\'s behind this site', keep: 'Keep searching', connect: 'Connect your photos', weekly: 'Evidence › Weekly summary', tocapture: 'Evidence › All evidence',

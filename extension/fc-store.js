@@ -463,7 +463,7 @@ const FC = (() => {
       .catch(() => { COPY_SAY = addIds(COPY_SAY, ids); });
   };
   // A note that changes nothing on a list of copies: a photo was searched, or a list elsewhere changed.
-  const NOT_COPIES = new Set(['copies', 'skipped', 'shoots', 'firstNotes', 'credit', 'watch']);
+  const NOT_COPIES = new Set(['copies', 'skipped', 'shoots', 'firstNotes', 'credit', 'watch', 'video']);
   const notCopies = v => !!(v && Array.isArray(v.ids) && !v.ids.length && NOT_COPIES.has(v.what));
 
   // ---------------------------------------------------------------- settings
@@ -3781,7 +3781,7 @@ const FC = (() => {
     const all = ((await api.storage.local.get('fcTextRest').catch(() => ({}))).fcTextRest || {}), v = all[eng];
     if (!v || !(v.until > Date.now())) return '';
     const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    const W = { news: 'Breaking News', credit: 'Credit search' };
+    const W = { news: 'Breaking News', credit: 'Credit search', video: 'Video search' };
     return 'Asked "are you a robot?" at ' + clock(v.at) + (W[v.where] ? ' in the ' + W[v.where] + ' search' : '') + '. ' + (ENGINE_NAME[eng] === 'Google Lens' ? 'Google' : ENGINE_NAME[eng] || eng) + ' text searches rest until ' + clock(v.until) + (v.n > 1 ? ' (robot check number ' + v.n + ' today, so a longer rest)' : '');
   }
 
@@ -6018,6 +6018,27 @@ const FC = (() => {
     await meta.set('histBackup', { at: Date.now(), list });
     return list;
   }
+  // Video search: the clients you typed in, and every page you answered (pp-video.js).
+  async function videoSnap() {
+    const list = ((await meta.get('vidCfg')) || {}).clients || [], ans = {};
+    if (!list.length) return null;
+    for (const c of list) ans[c.id] = Object.values(((await meta.get('vidRes:' + c.id)) || {}).items || {}).filter(x => x.st !== 'new').map(x => ({ k: x.k, url: x.url, site: x.site, title: x.title, kind: x.kind, net: x.net || '', who: x.who || '', st: x.st, at: x.at, ansAt: x.ansAt || 0 }));
+    return { clients: list.map(({ pend, lastRun, ...c }) => c), ans };
+  }
+  async function videoBack(v) {
+    const s = (x, n = 200) => String(x == null ? '' : x).slice(0, n), web = u => /^https?:\/\//.test(u || '') ? s(u, 2000) : '', strs = (l, n) => (Array.isArray(l) ? l : []).filter(x => typeof x === 'string').map(x => s(x, 80)).slice(0, n);
+    const out = [];
+    for (const c of Array.isArray(v.clients) ? v.clients : []) {
+      if (!c || typeof c.id !== 'string' || !/^v[a-z0-9]{4,24}$/.test(c.id) || typeof c.name !== 'string') continue;
+      const acc = {}; for (const n of ['ig', 'tt', 'fb', 'yt', 'x']) acc[n] = ((c.acc || {})[n] || []).filter(a => a && typeof a.h === 'string').map(a => ({ h: s(a.h, 60), url: web(a.url) })).slice(0, 30);
+      out.push({ id: c.id, name: s(c.name, 80), names: strs(c.names, 20), acc, not: strs(c.not, 30), ok: strs(c.ok, 200), off: strs(c.off, 8), notAcc: strs(c.notAcc, 200), every: ['week', 'three'].includes(c.every) ? c.every : 'off', everyAt: +c.everyAt || 0, added: +c.added || Date.now(), last: +c.last || 0 });
+      const items = {}; for (const x of (v.ans || {})[c.id] || []) if (x && typeof x.k === 'string' && web(x.url) && ['stolen', 'licensed', 'removed'].includes(x.st)) items[s(x.k, 2000)] = { k: s(x.k, 2000), url: web(x.url), site: s(x.site), title: s(x.title), kind: ['embed', 'own', 'credit', 'name', 'unread'].includes(x.kind) ? x.kind : 'name', net: s(x.net, 4), who: s(x.who), st: x.st, at: +x.at || 0, ansAt: +x.ansAt || 0 };
+      const had = (await meta.get('vidRes:' + c.id)) || { items: {}, seen: {}, runs: [] };
+      await meta.set('vidRes:' + c.id, { ...had, items: { ...had.items, ...items } });
+    }
+    const now = ((await meta.get('vidCfg')) || {}).clients || [];
+    await meta.set('vidCfg', { clients: [...out, ...now.filter(c => !out.some(x => x.id === c.id))] });
+  }
   async function settingsSnapshot() {
     const st = await api.storage.local.get(['lastCase', 'ppTheme', 'rsSettings', 'fcKeep', 'fcDrive', 'fcShownCountries', 'fcPursueSites', 'ppShowGov', 'ppShowPerson', 'ppHw', 'ppSocialSites']);
     const clients = await DB.all('clients');
@@ -6028,7 +6049,7 @@ const FC = (() => {
       clients: clients.map(c => ({ name: c.name, searching: c.searching, priority: !!c.priority, licensed: c.licensed || [], licensedAcc: c.licensedAcc || [], ...(c.removed ? { removed: c.removed } : {}) })), flags, regs, picked: await picked(), unpicked: await unpicked(), forced: await forced(), hist: await histList(), alias: (await meta.get('photoAlias')) || {},
       socialSites: st.ppSocialSites || {}, accounts: (await meta.get('acctKept')) || {}, acctLinks: (await meta.get('acctLinks')) || [], acctType: (await meta.get('acctType')) || {},
       // New tools (picks): the company cards, credit search wordings and the watch list you set.
-      entities: (await meta.get('entities')) || {}, claims: (await meta.get('claims')) || {}, creditCfg: (await meta.get('creditCfg')) || null,
+      entities: (await meta.get('entities')) || {}, claims: (await meta.get('claims')) || {}, creditCfg: (await meta.get('creditCfg')) || null, video: await videoSnap(),
       watch: Object.values(((await meta.get('watch')) || {}).items || {}).filter(i => i.by === 'hand' || i.off).map(i => ({ key: i.key, kind: i.kind, base: i.base || '', url: i.url || '', label: i.label || '', plat: i.plat || '', by: i.by, off: !!i.off })),
       watchStolenList: ((await meta.get('watch')) || {}).list === true, fewer: (await meta.get('fewer')) || null };
   }
@@ -6099,6 +6120,7 @@ const FC = (() => {
     if (j.claims && typeof j.claims === 'object') { const C = {}; for (const [k, v] of Object.entries(j.claims)) if (v && typeof v === 'object') C[str(k)] = Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === 'string').map(([f, x]) => [str(f), str(x)])); await meta.set('claims', C); }
     if (j.entities && typeof j.entities === 'object') { const E = {}; for (const [k, v] of Object.entries(j.entities)) if (v && typeof v === 'object') E[str(k)] = Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === 'string').map(([f, x]) => [str(f), str(x)])); await meta.set('entities', E); }
     if (j.creditCfg && typeof j.creditCfg === 'object') { const cl = {}; for (const [k, v] of Object.entries(j.creditCfg.clients || {})) if (v && typeof v === 'object') cl[str(k)] = { on: v.on !== false, words: Array.isArray(v.words) ? v.words.filter(w => typeof w === 'string').map(str).slice(0, 8) : [] }; await meta.set('creditCfg', { on: j.creditCfg.on !== false, every: Number.isInteger(j.creditCfg.every) && j.creditCfg.every >= 5 ? j.creditCfg.every : 15, clients: cl, weekly: j.creditCfg.weekly === true, usual: Array.isArray(j.creditCfg.usual) ? j.creditCfg.usual.filter(w => typeof w === 'string').map(str).slice(0, 8) : [] }); }
+    if (j.video && typeof j.video === 'object') await videoBack(j.video);
     if (Array.isArray(j.watch)) { const items = {}; for (const i of j.watch) if (i && typeof i.key === 'string' && /^[as]:/.test(i.key)) items[str(i.key)] = { key: str(i.key), kind: i.kind === 'acct' ? 'acct' : 'site', base: str(i.base), url: /^https?:\/\//.test(i.url || '') ? str(i.url) : '', label: str(i.label), plat: str(i.plat), by: i.by === 'hand' ? 'hand' : 'auto', off: !!i.off }; await meta.set('watch', { items, ...(j.watchStolenList === true ? { list: true } : {}) }); }
     // Search fewer photos: who it is on for, and which waiting copies you called worth it.
     if (j.fewer && typeof j.fewer === 'object') {
@@ -6152,10 +6174,10 @@ const FC = (() => {
     }
   }
 
-  return { missingAgain, stillTicked, newWork, newWorkFirst, newWorkRead, doorUse, doorState, doorAllow, pickDoor, dropDoor, goneLook, whereIs, packAll, dirsOf, moveDirs, removeClients, putBackClients, skippedShown, starPicks, starChange, TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { backupSoon, missingAgain, stillTicked, newWork, newWorkFirst, newWorkRead, doorUse, doorState, doorAllow, pickDoor, dropDoor, goneLook, whereIs, packAll, dirsOf, moveDirs, removeClients, putBackClients, skippedShown, starPicks, starChange, TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, notCopies, lookOfPixels, findDoublesHere, doublesStep, doublesOf, doublesQuick, doublesAll, doublesWarm, doublesDrop, plan, next, nextHere, sortShootsNow, coverRead, libTodoRead, libFullRead, libLooksMake, heavyRests, heavyLive: () => !!HEAVY, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     coverOut, POSTCHK_V, photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, hiddenKey, hiddenPrime, hiddenReady, spamReady, breather, breath, heavy, freezeWatch, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine, mixGood, yearRates, goodYears, pauseSay, useState, AWAY_SEC,
     isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, embedFrom, picHost, ownHosting, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, ADULT_WHY, WALL_WHY, LIST_ADULT_WHY, LIST_GAMBLE_WHY, X_SUSP_WHY, X_DEL_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners, entsIn, siteCompany, siteAdName, readAdsTxt, coSure, cleanFacts, fixSiteNames, readSiteFacebook, ENT_V,
-    countDrive, otherKind, backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };
+    countDrive, otherKind, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };
 })();

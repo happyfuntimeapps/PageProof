@@ -30,6 +30,8 @@ function ntExtraRows(D) {
     { k: 'watch', name: 'Watching', work: `${c('watch.check').toLocaleString()} checks · ${c('watch.post').toLocaleString()} new posts · ${c('watch.pic').toLocaleString()} pictures${c('watch.wall') ? ' · ' + c('watch.wall') + ' asked to log in' : ''}`, found: c('watch.found'), mins: mins('watch.step'), runs: c('watch.check') },
     // Whole library check (big batch #5): fingerprints made, pictures that matched another photo.
     { k: 'library', name: 'Whole library check', work: `${c('lib.looks').toLocaleString()} fingerprints made · ${c('lib.noPreview').toLocaleString()} photos without a preview inside · ${c('lib.spotted').toLocaleString()} pictures matched another photo${c('lib.slowDrive') ? ' · Drive slow ' + c('lib.slowDrive') + ' times' : ''}`, found: c('lib.found'), mins: 0, runs: c('lib.looks') },
+    // Video search (2026-12-30): only once it has been used.
+    ...(c('video.run') ? [{ k: 'video', name: 'Video search', work: `${plural(c('video.run'), 'search', 'searches')} (Google ${c('video.search.google').toLocaleString()}, Bing ${c('video.search.bing').toLocaleString()} pages of results) · ${c('video.page').toLocaleString()} pages read · ${c('video.pageFail').toLocaleString()} would not open · embedded ${c('video.embed')}, own copy ${c('video.own')}, credited ${c('video.credit')}, name only ${c('video.name')}`, found: c('video.ans.stolen'), mins: mins('video.step'), runs: c('video.run') }] : []),
   ].map(r => ({ ...r, worth: per(r.mins, r.found) }));
 }
 async function ntStatsDays(n) {
@@ -63,7 +65,7 @@ async function ntKeepExtraRows() {
     const k = await FC.keep(), m = (await FC.meta.get('libLooks')) || {};
     libNow = k.libCheck === false ? 'Off. Turn it on in Keep searching › Settings.' : m.total ? `<b>${(m.have || 0).toLocaleString()} of ${m.total.toLocaleString()} photos</b> have a fingerprint${m.left ? ', ' + m.left.toLocaleString() + ' to go' : ''}.` : 'Starts with the next Keep searching run.';
   } catch (e) { /* none */ }
-  const now = { credit: creditNow, watch: watchNow, library: libNow }, link = { credit: '#credit', watch: '#watching', library: '#keep?tab=settings' };
+  const now = { credit: creditNow, watch: watchNow, library: libNow, video: 'Searches video clients\' names and handles, and reads the pages it finds.' }, link = { video: '#video', credit: '#credit', watch: '#watching', library: '#keep?tab=settings' };
   return ntExtraRows(await ntStatsDays(7)).map(r => ({ ...r, now: now[r.k], href: link[r.k] }));
 }
 

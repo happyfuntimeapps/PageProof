@@ -238,8 +238,11 @@ const PP_WATCH = (() => {
     // How many results the page showed (worked out or not), how many showed the news site's
     // address, and whether there is a next page: Breaking News reads the next page only then.
     const heads = eng === 'bing' ? [] : [...document.querySelectorAll('#search a h3, #rso a h3, a h3')].map(h => h.closest('a')).filter(Boolean);
-    const more = eng === 'bing' ? null : !!document.querySelector('#pnnext, a[aria-label="Next page"], a[aria-label="Next"]');
-    return { links: out, n: heads.length, onHost: host ? heads.filter(a => shown(a).includes(host)).length : null, more };
+    const more = eng === 'bing' ? !!document.querySelector('a.sb_pagN, a[title="Next page"]') : !!document.querySelector('#pnnext, a[aria-label="Next page"], a[aria-label="Next"]');
+    // The search site itself says there is nothing (Video search): a page with no links and without
+    // these words could not be read, and never counts as "nothing found".
+    const none = !out.length && /did not match any documents|no results found for|there are no results for|no results containing all your search terms|did not match any (?:news |search )?results/i.test(body);
+    return { links: out, none, n: heads.length, onHost: host ? heads.filter(a => shown(a).includes(host)).length : null, more };
   }
   // 4.127: text searches rest on their own (FC.textResting): a Lens rest counts too, but a text
   // search's robot check no longer rests Google Lens.
@@ -261,6 +264,7 @@ const PP_WATCH = (() => {
     let tab, res = null;
     try {
       tab = await PP_SOCIAL.openQuiet(searchUrl(words, first, eng));
+      if (eng === 'google') await api.storage.local.set({ ppLastText: Date.now() }).catch(() => {});   // Video search keeps its distance from it
       await new Promise(r => setTimeout(r, 1200));
       const [r] = await api.scripting.executeScript({ target: { tabId: tab.id }, func: readResultsInTab, args: [eng] });
       res = r && r.result;

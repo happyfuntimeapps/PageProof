@@ -1786,6 +1786,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   ppNotePage(); ppPickedUpNote();
   // A Credit search "Search now" that the update cut off carries on (fc-watch.js).
   if (typeof PP_WATCH !== 'undefined' && PP_WATCH.resumeRun) PP_WATCH.resumeRun().catch(e => console.warn('PageProof credit search resume:', e));
+  if (typeof PP_VIDEO !== 'undefined') PP_VIDEO.resume().catch(e => console.warn('PageProof video search resume:', e));
   // One time after an update: preview pictures move to their own small database.
   // 4.1 kept a link to PageProof's own folder for the old self-updater. That is gone; forget the folder.
   try { RS_DB.del('handles', 'ppInstall').catch(() => {}); api.storage.local.remove('ppUpdated'); } catch (e) { /* none */ }

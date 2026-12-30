@@ -393,7 +393,7 @@ V.keep = async () => {
       <div class="kf2"><button class="btn primary kbtn big" data-act="fifty"${fifty ? ' disabled data-why="The daily batch is already running. It carries on by itself."' : ''}>${KI.play}Start the batch now</button><button class="btn kbtn" data-act="keeptab" data-v="settings">${KI.tune}Change</button></div></section>`;
     let extras = '';
     if (typeof ntKeepExtraRows === 'function') {
-      const ex = await ntKeepExtraRows(), look = { credit: [KC.purple, KI.credit], watch: [KC.teal, KI.eye], library: [KC.blue, KI.search] };
+      const ex = await ntKeepExtraRows(), look = { credit: [KC.purple, KI.credit], watch: [KC.teal, KI.eye], library: [KC.blue, KI.search], video: [KC.pink, CRI.play] };
       extras = `<section class="card kextra" id="keepExtras"><div class="kh2">Extra searches <span class="kfaint">Between photo searches</span><a href="#stats">7 and 30 days ›</a></div>
         ${ex.map(r => `<a class="kxr" href="${r.href}" title="Last 7 days: ${esc(r.work)}">${kSq(look[r.k][0], look[r.k][1], 32)}<span class="kn1"><b>${esc(r.name)}</b><span>${r.now}</span></span><span class="kxn"><b class="num">${r.found.toLocaleString()}</b><span>found · ${r.mins.toLocaleString()} min</span></span>${KI.chev}</a>`).join('')}
         </section>`;
