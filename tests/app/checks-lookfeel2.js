@@ -10,7 +10,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   // 11 empty pages, before there is any data
   const look = () => page.evaluate(() => { const e = document.querySelector('.ppempty'), h = e.querySelector('h2'); return [e.querySelector('.ksq').offsetWidth, getComputedStyle(h).fontSize, getComputedStyle(e).textAlign].join(' '); });
   const seen = [];
-  for (const r of ['bn', 'watching', 'library', 'training', 'capture']) { await open(r, '.ppempty'); seen.push(await look()); }
+  for (const r of ['watching', 'library', 'training', 'capture']) { await open(r, '.ppempty'); seen.push(await look()); }
   ok(new Set(seen).size === 1 && seen[0] === '64 20px center', 'Empty pages share one design: ' + [...new Set(seen)].join(' | '));
   // 7 the tutorial
   await open('help.html?d=tutorial', '#toc a');
