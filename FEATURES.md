@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.183.1** (30 Dec 2026).
+Last updated: version **4.184.0** (30 Dec 2026).
 
 ---
 
@@ -225,6 +225,7 @@ Last updated: version **4.183.1** (30 Dec 2026).
 - **Drop in the original video.** Stills are taken on your computer. The video itself is never sent anywhere or copied into PageProof. (4.183)
 - **Best stills ticked for you.** Two clear ones from different moments. Dark, blurry, repeated and talking-to-camera stills are left unticked, and you can tick others. (4.183)
 - **New videos shelf.** Every account on a video client's card is looked at once a day (YouTube every 6 hours), and new videos wait on Their videos until you search them. (4.183)
+- **Search any client by hand.** Credit search takes photo and video clients, also ones the weekly search leaves out, with extra words and how far back (the past 2 months unless you change it). (4.184)
 
 ## 5. Review the copies found
 
@@ -540,6 +541,7 @@ Last updated: version **4.183.1** (30 Dec 2026).
 - **Is it working? for Video search.** Which searches bring real pages, how many pages found by hand it had too, what got in the way and what would help. (4.182)
 - **Is it working? counts pictures too.** How many videos were found on other pages, and if covers, stills or dropped-in videos bring the real ones. (4.183)
 - **The daily look says what it could not read.** Each account shows its last look. An early warning tells you when a network can't be read, for example because this browser is signed out. (4.183)
+- **Photo and video clients side by side.** Is it working? shows pages read, found and Stolen for photo clients by hand, photo clients by themselves, and video clients. (4.184)
 
 ---
 
@@ -930,3 +932,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.182 | 30 Dec | Video search: names and handles searched on demand, sorted by how sure, weekly repeat, its own stats |
 | 4.183 | 30 Dec | Video search with covers and stills, or a dropped-in video; A shelf of each video client's new videos, looked for once a day |
 | 4.183.1 | 30 Dec | Fix: The check after an update waits for Google Drive |
+| 4.184 | 30 Dec | Credit search and Video search joined into one page, with any client by hand; any channel link or name works |
