@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.180.1** (29 Dec 2026).
+Last updated: version **4.180.2** (30 Dec 2026).
 
 ---
 
@@ -539,6 +539,7 @@ Last updated: version **4.180.1** (29 Dec 2026).
 - **Fewer slow pages.** Site owners and Keep searching open with the last known list and numbers at once, and fresh ones follow by themselves. (4.175.4)
 - **No freeze from saved searches.** Saved searches are read a few at a time, and Home shows its last numbers while it counts new ones. (4.175.5)
 - **Quiet robot checks.** A search site's robot check gets 15 seconds to pass by itself. Bing's never opens the searching window during Keep searching: you get a notice to click. (4.177.3)
+- **Drive off is not "folder missing".** A ticked folder only counts as missing when Google Drive is there and really doesn't list it. Saving client folders waits until Drive answers. (4.180.2)
 
 ---
 
@@ -924,3 +925,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.179.1 | 29 Dec | Fix: X posts under their real account, X reposts spotted |
 | 4.180 | 29 Dec | Every folder of a client shows, with a switch to search it |
 | 4.180.1 | 29 Dec | Fix: Suspended or deleted X posts spotted again |
+| 4.180.2 | 30 Dec | Fix: Drive being off is no longer mistaken for missing folders |
