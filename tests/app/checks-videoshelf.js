@@ -61,8 +61,8 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
 
   // ---- the page
   await page.goto(url('app.html#video?tab=videos')); await page.reload(); await page.waitForSelector('.vs-new1');
-  u = await page.evaluate(() => ({ n: document.querySelectorAll('.vs-new1').length, tab: document.querySelector('.utabs .on').innerText, blue: [...document.querySelectorAll('.vs .btn.primary')].map(b => b.innerText).join(), r: document.getElementById('vsReads').innerText, list: !!document.getElementById('vsVList'), ov: document.documentElement.scrollWidth - innerWidth }));
-  ok(u.n === 9 && /9/.test(u.tab) && u.blue === 'Search all 9' && !u.list && /Public feed/.test(u.r) && /@skylinelive/.test(u.r) && u.ov <= 0, 'the shelf shows the new videos and how each account is read ' + JSON.stringify(u).slice(0, 400));
+  u = await page.evaluate(() => ({ n: document.querySelectorAll('.vs-new1').length, tab: document.querySelector('.cs-h2').innerText, blue: [...document.querySelectorAll('.vs .btn.primary')].map(b => b.innerText).join(), r: document.getElementById('vsReads').innerText, list: !!document.getElementById('vsVList'), ov: document.documentElement.scrollWidth - innerWidth }));
+  ok(u.n === 9 && /Their videos/.test(u.tab) && u.blue === 'Search all 9' && !u.list && /Public feed/.test(u.r) && /@skylinelive/.test(u.r) && u.ov <= 0, 'the shelf shows the new videos and how each account is read ' + JSON.stringify(u).slice(0, 400));
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-shelf.png', fullPage: true });
   await page.click('.vs-new1:nth-child(9) [data-act="vswhide"]'); await page.waitForTimeout(400);
   u = await page.evaluate(async id => { await PP_SHELF.lookNow(id); return (await PP_CLIPS.list(id)).length; }, id);

@@ -84,9 +84,11 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(rb.rest && !rb.lens && rb.again === false, 'a robot check makes Google text searches rest for an hour (not Google Lens, 4.127), and no more credit searches run meanwhile');
   await page.evaluate(() => chrome.storage.local.set({ fcRest: {}, fcTextRest: {} }));
   await page.goto(url('app.html#credit')); await page.waitForTimeout(1500);
+  await page.click('.cs-ch[data-v="p:Harbor Times"]'); await page.waitForTimeout(500);
   const cp = await page.evaluate(() => document.body.innerText);
-  ok(/Credit search/.test(cp) && /Harbor Times/.test(cp) && /Credit but no photo/.test(cp) && /Another story/.test(cp) && /Last searches/.test(cp), 'the Credit search page shows what it did and the pages with no match' + '');
+  ok(/Credit search/.test(cp) && /Harbor Times/.test(cp) && /Credit, no photo found/.test(cp) && /Another story/.test(cp), 'the Credit search page lists the pages with no match');
   await page.goto(url('app.html#credit?tab=clients')); await page.waitForTimeout(1200);
+  ok(/Last searches/.test(await page.evaluate(() => document.body.innerText)), 'the weekly page shows what it did');
 
   // Search now runs on the Credit search page itself, with its own progress (Ben, 2026-11-25)
   await page.evaluate(async () => { const s = await PP_WATCH.creditState(); s.seen = {}; s.done = {}; s.nomatch = []; await FC.meta.set('creditState', s); await chrome.storage.local.remove('fcCreditRun'); });
@@ -94,10 +96,10 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   hits.length = 0;
   await page.click('button[data-act="creditnow"][data-v="Harbor Times"]');
   let mid = '';
-  for (let i = 0; i < 40 && !mid; i++) { await page.waitForTimeout(100); const t = await page.evaluate(() => (document.getElementById('creditrun') || {}).innerText || ''); if (/Searching Harbor Times/i.test(t)) mid = t; }
-  ok(/wordings searched/i.test(mid) && /%/.test(mid) && /credit\b(?!\?tab=clients)/.test(await page.evaluate(() => location.hash)), 'Search now shows its progress at the top of the Credit search page: ' + mid.replace(/\s+/g, ' ').slice(0, 120));
+  for (let i = 0; i < 40 && !mid; i++) { await page.waitForTimeout(100); const t = await page.evaluate(() => (document.getElementById('csRun') || {}).innerText || ''); if (/Searching Harbor Times/i.test(t)) mid = t; }
+  ok(/Google and Bing/i.test(mid) && /pages? opened/.test(mid) && /credit\b(?!\?tab=clients)/.test(await page.evaluate(() => location.hash)), 'Search now shows its progress at the top of the Credit search page: ' + mid.replace(/\s+/g, ' ').slice(0, 120));
   let fin = '';
-  for (let i = 0; i < 60 && !fin; i++) { await page.waitForTimeout(500); const t = await page.evaluate(() => (document.getElementById('creditrun') || {}).innerText || ''); if (/finished/i.test(t)) fin = t; }
+  for (let i = 0; i < 160 && !fin; i++) { await page.waitForTimeout(500); const t = await page.evaluate(async () => { const r = await PP_WATCH.runInfo(); if (!r || !r.end) return ''; const b = document.querySelector('[data-act="csmiss"][aria-expanded="false"]'); if (b) b.click(); return (document.getElementById('creditLive') || {}).innerText || ''; }); if (/finished/i.test(t)) fin = t; }
   const ksTabs = await page.evaluate(async () => (await chrome.tabs.query({})).filter(t => /runner\.html/.test(t.url || '')).length);
   const c1 = hits.filter(h => /^\/credited-1\/?$/.test(h)).length, c2 = hits.filter(h => /^\/credited-2/.test(h)).length;
   ok(/Google listed 6/.test(fin) && /Bing listed 6/.test(fin) && /6 found by both \(read once\)/.test(fin), 'Google and Bing both searched; links both found (a Bing redirect, a trailing slash, a #) are merged: ' + (fin.match(/Google listed \d+/) || [''])[0]);

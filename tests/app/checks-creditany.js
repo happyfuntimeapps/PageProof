@@ -14,26 +14,23 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     window.RAN = []; PP_WATCH.creditRun = async (c, p, o) => { window.RAN.push([c, o]); return {}; };
   });
   const go = async h => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(700); };
-  await go('credit'); await page.waitForSelector('#creditAsk');
-  let u = await page.evaluate(() => ({ menu: [...document.querySelectorAll('#side a')].map(a => a.textContent.trim()).filter(t => /search$/i.test(t)).join(), opts: [...document.querySelectorAll('#creditClient optgroup')].map(g => g.label + ':' + [...g.children].map(o => o.textContent)).join('|'), when: document.getElementById('creditWhen').value, words: document.querySelectorAll('.cr-words input:checked').length, all: document.querySelectorAll('.cr-words input').length, tabs: [...document.querySelectorAll('.utabs button')].map(b => b.textContent.trim()).join(), blue: document.querySelectorAll('.crn .btn.primary').length, ov: document.documentElement.scrollWidth - innerWidth }));
+  await go('credit'); await page.waitForSelector('#vsAsk');
+  let u = await page.evaluate(() => ({ menu: [...document.querySelectorAll('#side a')].map(a => a.textContent.trim()).filter(t => /search$/i.test(t)).join(), opts: [...document.querySelectorAll('#vsClient optgroup')].map(g => g.label + ':' + [...g.children].map(o => o.textContent)).join('|'), when: document.getElementById('vsWhen').value, blue: document.querySelectorAll('.cs .btn.primary').length, ov: document.documentElement.scrollWidth - innerWidth }));
   ok(!/Video search/.test(u.menu) && u.opts === 'Video clients:Skyline Storm|Photo clients:Harbor Photo,Pier Pictures', 'one box has every client, photo clients left out of the weekly search too ' + JSON.stringify(u));
-  ok(u.when === 'm2' && u.words === 3 && u.all === 4 && u.blue === 1 && u.ov <= 0, 'the past 2 months, their wordings ticked, just the name not ticked, one blue button');
-  u = await page.evaluate(() => [document.getElementById('creditClient').value, document.querySelector('.cr-words .mono').textContent, parseFloat(getComputedStyle(document.getElementById('creditAsk')).paddingLeft)]);
-  ok(u[0] === 'p:Harbor Photo' && u[1] === '"Photo: Harbor Photo"' && u[2] >= 16, 'the wordings are those of the client in the box, in a proper card ' + u.join(' | '));
-  await page.mouse.move(900, 600); await page.waitForTimeout(300);
-  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-photo.png', fullPage: true });
-  await page.selectOption('#creditClient', 'p:Pier Pictures'); await page.waitForTimeout(500);
-  await page.click('.cr-words label:nth-child(2) input'); await page.waitForTimeout(400); await page.click('.cr-words [data-act="creditsolo"]'); await page.waitForTimeout(400);
-  await page.fill('#creditExtra', 'dock (fire)'); await page.selectOption('#creditWhen', 'm3'); await page.click('#creditGo'); await page.waitForTimeout(600);
+  ok(u.when === 'm2' && u.blue === 1 && u.ov <= 0, 'the past 2 months, one blue button ' + JSON.stringify(u));
+  ok(/Harbor Photo/.test(await page.innerText('#csList')) && await page.evaluate(async () => (await PP_WATCH.creditState()).done['Harbor Photo\n"Photo: Harbor Photo"'] === 1), 'what Credit search had before is still there, on the same page as the video clients');
+  // the client card of a photo client: which wordings the next search uses
+  await page.selectOption('#vsClient', 'p:Pier Pictures'); await page.waitForTimeout(500); await page.click('[data-act="cscard"]'); await page.waitForSelector('#csCard');
+  u = await page.evaluate(() => ({ words: document.querySelectorAll('#csCard .cpw input:checked').length, all: document.querySelectorAll('#csCard .cpw input').length, first: document.querySelector('#csCard .cpw b').textContent, t: document.querySelector('#csCard').innerText }));
+  ok(u.words === 3 && u.all === 4 && u.first === 'Photo: Pier Pictures' && /Photo client/.test(u.t), 'their wordings are ticked, just the name is not ' + JSON.stringify([u.words, u.all, u.first]));
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-photo.png' });
+  await page.click('#csCard [data-act="creditskip"] >> nth=1'); await page.waitForTimeout(400); await page.click('#csCard [data-act="creditsolo"]'); await page.waitForTimeout(400);
+  await page.click('#csCard [data-act="cscardx"]'); await page.waitForTimeout(400); ok(!await page.$('#csCard'), 'the card closes');
+  await page.fill('#vsExtra', 'dock (fire)'); await page.selectOption('#vsWhen', 'm3'); await page.waitForTimeout(300); await page.click('#vsGo'); await page.waitForTimeout(600);
   u = await page.evaluate(() => JSON.stringify(window.RAN));
   ok(u === JSON.stringify([['Pier Pictures', { words: ['"Photo: Pier Pictures"', '"Credit: Pier Pictures"', '"Pier Pictures"'], extra: 'dock fire', when: 'm3' }]]), 'Search now takes exactly what is picked: ' + u);
-  const vid = await page.evaluate(async () => (await PP_VIDEO.clients())[0].id);
-  await page.selectOption('#creditClient', vid); await page.waitForSelector('#vsAsk');
-  u = await page.evaluate(() => [location.hash, document.querySelector('.cr-half .on').textContent, document.querySelector('.head').innerText.replace(/\s+/g, ' '), !!document.querySelector('#side [href="#credit"].on, #side .on[href="#credit"], #side a.on')].join('|'));
-  ok(/^#video\|Video clients\|.*Credit search/.test(u), 'picking a video client goes to the video clients\' side of the same page: ' + u);
-  await page.selectOption('#vsClient', 'p:Harbor Photo'); await page.waitForSelector('#creditAsk');
-  ok(await page.evaluate(() => document.getElementById('creditClient').value) === 'p:Harbor Photo', 'and back again');
-  await go('credit?tab=nophoto'); ok(/Kept/.test(await page.innerText('#creditNoPhoto')) && await page.evaluate(async () => (await PP_WATCH.creditState()).done['Harbor Photo\n"Photo: Harbor Photo"'] === 1), 'what Credit search had before is still there');
+  await page.selectOption('#vsClient', { label: 'Skyline Storm' }); await page.waitForTimeout(500);
+  ok(await page.evaluate(() => location.hash === '#credit' && document.querySelector('.cs-ch.on').textContent.includes('Skyline Storm')), 'a video client is picked in the same box, on the same page');
   for (const h of ['credit?tab=stats', 'video?tab=stats']) { await go(h); await page.waitForSelector('#crBoth'); await page.waitForTimeout(500); u = await page.innerText('#crBoth'); ok(/Photo clients, by hand/.test(u) && /Photo clients, by itself/.test(u) && /Video clients/.test(u), h + ' has both kinds side by side'); if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + (/video/.test(h) ? '-vstats' : '-stats') + '.png' }); }
   await page.setViewportSize({ width: 420, height: 900 });
   for (const h of ['credit', 'credit?tab=stats', 'video']) { await go(h); ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), h + ' fits a narrow window'); if (process.env.SHOT && h === 'credit') await page.screenshot({ path: process.env.SHOT + '-420.png' }); }

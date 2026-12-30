@@ -608,6 +608,33 @@ const PP_WATCH = (() => {
     return go();
   }
 
+  // Pages that credit a photo client but show none of their photos, as results to answer (Ben, 2026-12-30:
+  // one list for every client). Answers live on their own (meta creditAns), so the short list of pages can
+  // roll on and a Stolen page is never lost.
+  const npKey = (client, k) => client + '\n' + k;
+  async function noPhoto() {
+    const A = (await FC.meta.get('creditAns')) || {}, m = new Map();
+    for (const n of (await creditState()).nomatch) { const k = PP_VIDEO.linkKey(n.url); m.set(npKey(n.client, k), { k, client: n.client, url: n.url, site: PP_VIDEO.hostOf(n.url), title: n.title || '', words: n.words || '', kind: 'nophoto', tk: 'credit', st: 'new', at: Date.parse(n.at) || 0 }); }
+    for (const [key, a] of Object.entries(A)) m.set(key, { ...(m.get(key) || {}), ...a, kind: 'nophoto', tk: 'credit', st: a.st || 'new' });
+    return [...m.values()];
+  }
+  function noPhotoChange(client, k, fn) {
+    const go = async () => {
+      const A = (await FC.meta.get('creditAns')) || {}, key = npKey(client, k), x = (await noPhoto()).find(q => q.client === client && q.k === k); if (!x) return;
+      const out = await fn(x);
+      if (x.st === 'new' && !x.fp) delete A[key]; else A[key] = x;
+      const old = Object.entries(A).filter(([, q]) => q.st === 'removed').sort((a, b) => a[1].ansAt - b[1].ansAt); for (const [q] of old.slice(0, Math.max(0, old.length - 2000))) delete A[q];
+      await FC.meta.set('creditAns', A); FC.touch('credit'); if (FC.backupSoon) FC.backupSoon();
+      return out;
+    };
+    return typeof navigator !== 'undefined' && navigator.locks ? navigator.locks.request('pp-credit-ans', go) : go();
+  }
+  async function noPhotoAnswer(client, k, st) {
+    let was = null; await noPhotoChange(client, k, x => { was = [x.st, x.ansAt || 0]; x.st = st; if (st === 'new') delete x.ansAt; else x.ansAt = Date.now(); });
+    stat('credit.ans.' + st);
+    return async () => { if (was) await noPhotoChange(client, k, x => { x.st = was[0]; if (was[1]) x.ansAt = was[1]; else delete x.ansAt; }); };
+  }
+
   // What Credit search brought for photo clients, by hand and by itself (for "Is it working?").
   async function creditNumbers(days = 30) {
     const cut = Date.now() - days * DAY, row = () => ({ runs: 0, pages: 0, found: 0, stolen: 0, licensed: 0, removed: 0 }), O = { hand: row(), self: row() };
@@ -972,6 +999,6 @@ const PP_WATCH = (() => {
     } finally { busy = false; }
   }
 
-  return { creditNumbers, leftOut, creditSlow, matchPics, articleDay, photoDay, creditFull, DEFAULT_WORDS, usualWords, quoteWord, wordStats, creditStop, ENGINES, ENG_NAME, creditRun, resumeRun, runInfo, runActive, live: () => RUN, creditCfg, setCreditCfg, creditState, wordsFor, creditStep, creditNow, readResultsInTab, readFeed, findFeed, watchList, watchAdd, watchOff, watchNow, watchDrop, watchStop, watchStep, watchCfg, setWatchList, listCount, turnOf, TURN_DAYS, TURN_POSTS, TURN_NAME, slot, slotAdd, slotInfo, slotOK, setWatchCap, step, nearest, looks, dropLooks: () => { LOOKS = null; BY.clear(); } };
+  return { noPhoto, noPhotoChange, noPhotoAnswer, creditNumbers, leftOut, creditSlow, matchPics, articleDay, photoDay, creditFull, DEFAULT_WORDS, usualWords, quoteWord, wordStats, creditStop, ENGINES, ENG_NAME, creditRun, resumeRun, runInfo, runActive, live: () => RUN, creditCfg, setCreditCfg, creditState, wordsFor, creditStep, creditNow, readResultsInTab, readFeed, findFeed, watchList, watchAdd, watchOff, watchNow, watchDrop, watchStop, watchStep, watchCfg, setWatchList, listCount, turnOf, TURN_DAYS, TURN_POSTS, TURN_NAME, slot, slotAdd, slotInfo, slotOK, setWatchCap, step, nearest, looks, dropLooks: () => { LOOKS = null; BY.clear(); } };
 })();
 if (typeof module !== 'undefined') module.exports = PP_WATCH;

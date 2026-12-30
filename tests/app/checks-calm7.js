@@ -1,5 +1,5 @@
-// The calm look, step 7: Credit search. Three tabs (Overview, Clients, Credit but no photo), the
-// live search card with Stop, the search sites, four tiles, last searches, wordings that find
+// The calm look, step 7: Credit search. The results page (one list, the running
+// search in one line with Stop), the weekly searches page (search sites, four tiles, last searches, wordings that find
 // copies, the client panel (add and remove wordings), and changing the usual wordings for everyone.
 process.env.NP = process.env.NP || '2000'; process.env.NC = process.env.NC || '30';
 const { start } = require('./h.js'); const { seed } = require('./seed.js');
@@ -33,45 +33,42 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     return { A, B, C, off: cl[4].name, n: cl.length };
   });
   const go = async h => { await page.goto(url('app.html#' + h)); await page.evaluate(() => render(true)); await page.waitForSelector('.crn'); await page.waitForTimeout(500); };
-  // ---- Overview
+  // ---- the running search: one slim line on the results page (2026-12-30)
   await go('credit');
-  let o = await page.evaluate(() => ({ h1: document.querySelector('.head h1').textContent, tabs: [...document.querySelectorAll('.utabs button')].map(b => b.textContent.replace(/\s+/g, ' ').trim()).join('|'), on: document.querySelector('.utabs .on').textContent.trim(),
-    live: document.getElementById('creditLive').textContent.replace(/\s+/g, ' '), stop: !!document.querySelector('[data-act="creditstop"]'), ring: document.querySelector('#creditLive .kring2 b').textContent,
-    sites: [...document.querySelectorAll('#creditSites .ksr')].map(r => r.textContent.replace(/\s+/g, ' ')), 
-    lastHead: document.querySelector('#creditLast .kh2').textContent, lastRows: document.querySelectorAll('#creditLast .clr').length, cols: document.querySelector('#creditLast .clh').textContent,
-     nm: document.querySelectorAll('#creditNmSmall .cnr').length, how: document.querySelectorAll('#creditHow .chs').length,
-    lede: !!document.querySelector('.head .lede') && document.querySelector('.head .lede').textContent.length > 5, sw: document.querySelector('[data-act="crediton"]').checked }));
-  // 2026-12-30: the tiles and the wordings that find copies are on their own tab, Is it working?
-  await page.click('.utabs [data-v="stats"]'); await page.waitForSelector('#creditTiles');
-  Object.assign(o, await page.evaluate(() => ({ tiles: [...document.querySelectorAll('#creditTiles .kt2')].map(t => t.textContent.replace(/\s+/g, ' ').trim()), best: [...document.querySelectorAll('#creditBest .cbr')].map(r => r.textContent.replace(/\s+/g, ' ').trim()) })));
-  await page.click('.utabs [data-v="overview"]'); await page.waitForSelector('#creditLive');
+  let o = await page.evaluate(() => ({ h1: document.querySelector('.head h1').textContent, live: document.getElementById('csRun').textContent.replace(/\s+/g, ' '), stop: !!document.querySelector('#csRun [data-act="csstop"]'), w: document.querySelector('#csRun .vs-bar i').style.width, h: document.querySelector('#csRun .cs-run').offsetHeight, lede: !!document.querySelector('.head .lede') && document.querySelector('.head .lede').textContent.length > 5 }));
   ok(/Copies found\s*›\s*Credit search/.test(o.h1) && !o.lede, 'The title says where you are, with no long paragraph under it');
-  ok(new RegExp('^Search now\\|Clients ' + N.n + '\\|Credit but no photo 3\\|Is it working\\?$').test(o.tabs) && o.on === 'Search now' && o.sw, 'The tabs with counts, and the switch for the weekly searches on the tab line (' + o.tabs + ')');
-  ok(/Searching now · started 3 min ago/.test(o.live) && o.live.includes('Searching ' + N.A + '\'s credit lines') && /2 of 2 wordings searched/.test(o.live) && /6 of 14 new pages read/.test(o.live) && /harbortimes-daily\.example/.test(o.live) && o.stop && o.ring === '50%', 'The live card shows the search: both steps, the page in hand, a ring and Stop (' + o.ring + ')');
+  ok(o.live.includes('Searching ' + N.A) && /Google and Bing done/.test(o.live) && /6 of 14 pages opened/.test(o.live) && /2 copies, 1 without a photo/.test(o.live) && o.stop && o.w === '50%' && o.h < 60, 'The running search is one slim line with a bar and Stop ' + JSON.stringify(o));
+  // ---- the weekly searches page, and the numbers
+  await go('credit?tab=clients');
+  Object.assign(o, await page.evaluate(() => ({ sites: [...document.querySelectorAll('#creditSites .ksr')].map(r => r.textContent.replace(/\s+/g, ' ')), lastHead: document.querySelector('#creditLast .kh2').textContent, lastRows: document.querySelectorAll('#creditLast .clr').length, cols: document.querySelector('#creditLast .clh').textContent, how: document.querySelectorAll('#creditHow .chs').length, sw: document.querySelector('[data-act="crediton"]').checked, back: !!document.querySelector('[data-act="vsback"]') })));
+  await page.click('#creditLast [data-act="creditalllog"]'); await page.waitForTimeout(400);
+  ok(await page.evaluate(() => document.querySelectorAll('#creditLast .clr').length === 9), 'All of them shows every search kept');
+  await go('credit?tab=stats'); await page.waitForSelector('#creditTiles');
+  Object.assign(o, await page.evaluate(() => ({ tiles: [...document.querySelectorAll('#creditTiles .kt2')].map(t => t.textContent.replace(/\s+/g, ' ').trim()), best: [...document.querySelectorAll('#creditBest .cbr')].map(r => r.textContent.replace(/\s+/g, ' ').trim()) })));
+  ok(o.sw && o.back, 'The weekly page has the switch for the weekly searches and a way back to the results');
   ok(o.sites.length === 3 && /Google.*Working/.test(o.sites[0]) && /Bing.*are you a robot.*Rests until/.test(o.sites[1]) && /Next weekly search.*every 15 min.*After the waiting pages/.test(o.sites[2]), 'Search sites: a light each, when Bing comes back, and the next weekly search');
   ok(o.tiles.length === 4 && /^47\s*Copies found by a credit/.test(o.tiles[0]) && /^1,284\s*Credited pages read\s*\d+ this week/.test(o.tiles[1]) && /^23\s*Pages waiting/.test(o.tiles[2]) && new RegExp('^' + (N.n - 1) + ' of ' + N.n + '\\s*Clients searched every week\\s*1 off · 1 with their own wordings').test(o.tiles[3]), 'Four tiles (' + o.tiles[3] + ')');
   ok(o.lastRows === 7 && /All of them/.test(o.lastHead) && /WhenClientWordingGoogleBingBy bothNew to read/.test(o.cols), 'Last searches: the newest 7 in named columns');
   ok(o.best.length === 3 && o.best[0].includes(N.A + '/Harbor Times') && /9\s*31 pages$/.test(o.best[0]) && /0\s*17 pages$/.test(o.best[2]), 'Wordings that find copies, best first (' + o.best[0] + ')');
-  ok(o.nm === 3 && o.how === 3, 'Credit but no photo shows the newest pages, How it works has 3 steps');
-  await page.click('#creditLast [data-act="creditalllog"]'); await page.waitForTimeout(400);
-  ok(await page.evaluate(() => document.querySelectorAll('#creditLast .clr').length === 9), 'All of them shows every search kept');
+  ok(o.how === 3, 'How it works has 3 steps');
   // ---- Stop
-  await page.click('[data-act="creditstop"]'); await page.waitForTimeout(300);
+  await go('credit'); await page.click('[data-act="csstop"]'); await page.waitForTimeout(300);
   ok(await page.evaluate(async () => ((await chrome.storage.local.get('fcCreditStop')).fcCreditStop || 0) > Date.now() - 5000), 'Stop asks the running search to stop');
   await page.evaluate(async () => { const r = (await chrome.storage.local.get('fcCreditRun')).fcCreditRun; await chrome.storage.local.set({ fcCreditRun: { ...r, phase: 'done', end: Date.now() - 60000, why: 'stopped', left: 8 } }); });
-  await go('credit');
+  await go('credit'); await page.selectOption('#vsClient', 'p:' + N.A); await page.waitForSelector('[data-act="csmiss"]');
+  if (!await page.$('#creditLive')) await page.click('[data-act="csmiss"]'); await page.waitForSelector('#creditLive');
   o = await page.evaluate(() => document.getElementById('creditLive').textContent.replace(/\s+/g, ' '));
-  ok(/Stopped 1 min ago/.test(o) && /You stopped this search\. 8 pages it had listed are read later/.test(o) && /See the 2 copies/.test(o) && /Google listed 18/.test(o), 'A stopped search says so, and that the unread pages are read later');
+  ok(/Stopped 1 min ago/.test(o) && /You stopped this search\. 8 pages it had listed are read later/.test(o) && /See the 2 copies/.test(o) && /Google listed 18/.test(o), 'Pressing Last searched says it was stopped, and that the unread pages are read later');
   // ---- the bar when the weekly searches wait
   await page.evaluate(async () => { await chrome.storage.local.remove('fcCreditRun'); await FC.setKeep({ on: false }); });
-  await go('credit');
-  o = await page.evaluate(() => ({ bar: (document.getElementById('creditBar') || {}).textContent || '', run: document.getElementById('creditrun').hidden, next: document.getElementById('creditNext').textContent, how: !!document.querySelector('.cg1 #creditHow') }));
-  ok(/Keep searching is off, so the weekly searches do not run/.test(o.bar) && o.run && /Keep searching is off/.test(o.next) && o.how, 'Keep searching off: one calm bar says the weekly searches wait; with no search running How it works takes its place');
+  await go('credit?tab=clients');
+  o = await page.evaluate(() => ({ bar: (document.getElementById('creditBar') || {}).textContent || '', next: document.getElementById('creditNext').textContent }));
+  ok(/Keep searching is off, so the weekly searches do not run/.test(o.bar) && /Keep searching is off/.test(o.next), 'Keep searching off: one calm bar says the weekly searches wait');
   await page.click('[data-act="creditbarx"]'); await page.waitForTimeout(300);
   ok(await page.evaluate(() => !document.getElementById('creditBar')), 'The bar can be closed');
   await page.evaluate(() => FC.setKeep({ on: true, hours: 'all' }));
   // ---- Clients
-  await page.click('.utabs [data-v="clients"]'); await page.waitForSelector('#creditClients');
+  await go('credit?tab=clients'); await page.waitForSelector('#creditClients');
   let c = await page.evaluate(N => { const rows = [...document.querySelectorAll('#creditClients .ccr')], r = n => rows.find(x => x.querySelector('.cname b').textContent === n);
     return { hash: location.hash, n: rows.length, seg: [...document.querySelectorAll('.ccmd .kseg button')].map(b => b.textContent.replace(/\s+/g, ' ').trim()).join('|'), usual: document.getElementById('creditUsual').textContent.replace(/\s+/g, ' '),
       a: [...r(N.A).querySelectorAll('.cwc')].map(x => x.textContent).join('|'), b: r(N.B).querySelector('.cwords').textContent.trim(), off: r(N.off).classList.contains('off') && !r(N.off).querySelector('[data-act="creditnow"]').disabled, first: rows[0].querySelector('.cname b').textContent,
@@ -119,36 +116,32 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(p.w === 0 && p.n === 3 && !p.link && /the usual ones/.test(p.sub), 'Use the usual 3 again clears a client\'s own wordings');
   await page.click('#creditPanel [data-act="creditclose"]'); await page.waitForTimeout(400);
   ok(await page.evaluate(() => !document.getElementById('creditPanel') && location.hash === '#credit?tab=clients' && !document.body.classList.contains('cpopen')), 'The panel closes');
-  // ---- Credit but no photo
-  await page.click('.utabs [data-v="nophoto"]'); await page.waitForSelector('#creditNoPhoto');
-  let n = await page.evaluate(() => ({ rows: [...document.querySelectorAll('#creditNoPhoto .cnr')].map(r => r.querySelector('b').textContent), btns: [...document.querySelector('#creditNoPhoto .cnr .cnb').children].map(b => b.textContent.trim()).join('|'), href: document.querySelector('#creditNoPhoto .cnb a').href, bar: document.querySelector('.crn .kbar').textContent }));
-  ok(n.rows.length === 3 && n.rows[0] === 'City council votes on harbor plan' && n.btns === 'Open page|Look closer|Take off|' && /harbortimes-daily\.example/.test(n.href) && /none of that client's photos/.test(n.bar), 'Credit but no photo has its own tab: newest first, with Open page, Look closer, Take off and the menu to hide the site');
-  await page.selectOption('[data-act="creditncl"]', N.B); await page.waitForTimeout(300);
-  ok(await page.evaluate(() => document.querySelectorAll('#creditNoPhoto .cnr').length === 1), 'The client box narrows the list');
-  await page.selectOption('[data-act="creditncl"]', ''); await page.waitForTimeout(300);
-  await page.fill('#creditNQ', 'newsbreak'); await page.waitForTimeout(200);
-  ok(await page.evaluate(() => [...document.querySelectorAll('#creditNoPhoto .cnr')].filter(r => !r.hidden).length === 1), 'Find a site or page filters while you type');
-  await page.fill('#creditNQ', '');
+  // ---- Credit, no photo found: in the same list as everything else
+  await go('credit'); await page.selectOption('#vsClient', 'p:' + N.A); await page.waitForTimeout(500);
+  let n = await page.evaluate(() => ({ rows: document.querySelectorAll('#csList .cs-li').length, t: document.getElementById('csList').innerText, d: document.getElementById('csDetail').innerText, href: document.querySelector('#csDetail a[href^="https://"]').href, note: document.querySelector('.cs-note').textContent }));
+  ok(n.rows === 2 && /City council votes on harbor plan/.test(n.t) && /Fire on Water Street/.test(n.t) && /Credit, no photo found/.test(n.t + n.d) && /harbortimes-daily\.example/.test(n.href) && /without a photo/.test(n.note), 'Pages that credit a photo client without a photo are in the same list, for the picked client ' + JSON.stringify([n.rows, n.href]));
+  await page.click('.cs-ch >> nth=0'); await page.waitForTimeout(400);
+  ok(await page.evaluate(() => document.querySelectorAll('#csList .cs-li').length === 3), 'All clients shows everyone\'s');
+  await page.evaluate(() => [...document.querySelectorAll('#csList .cs-li')].find(r => /Fire on Water/.test(r.innerText)).click()); await page.waitForTimeout(400);
   await page.route('https://newsbreak.example/**', r => r.fulfill({ contentType: 'text/html', body: '<html><head><title>Fire</title><meta property="og:image" content="https://newsbreak.example/a.jpg"></head><body><img src="/b.png"></body></html>' }));
-  const [insp] = await Promise.all([ctx.waitForEvent('page'), page.evaluate(() => document.querySelectorAll('#creditNoPhoto .cnr')[1].querySelector('[data-act="creditlook"]').click())]);
+  const [insp] = await Promise.all([ctx.waitForEvent('page'), page.evaluate(() => document.querySelector('#csDetail [data-act="creditlook"]').click())]);
   await insp.waitForTimeout(600);
   const rec = await insp.evaluate(async () => { const id = new URLSearchParams(location.search).get('id'); const r = await PP_DB.get(id); return { path: location.pathname, mode: r.mode, page: r.page, n: r.items.length, first: r.items[0].src }; });
   ok(/inspect\.html$/.test(rec.path) && rec.mode === 'all' && rec.page === 'https://newsbreak.example/fire' && rec.n === 2 && rec.first === 'https://newsbreak.example/a.jpg', 'Look closer opens that page\'s pictures in Inspect a photo (' + rec.n + ' pictures)');
   await insp.close();
-  await page.click('#creditNoPhoto .cnr [data-act="creditdrop"]'); await page.waitForTimeout(400);
-  ok(await page.evaluate(async () => (await PP_WATCH.creditState()).nomatch.length === 2 && document.querySelectorAll('#creditNoPhoto .cnr').length === 2), 'Take off removes a page from the list');
-  ok(await page.evaluate(() => !document.querySelector('.utabs [data-act="credithow"]')), 'No How it works button on the tab line (4.115: it lives on Overview)');
+  await page.click('#csDetail .cs-ans[data-s="removed"]'); await page.waitForTimeout(600);
+  ok(await page.evaluate(async () => document.querySelectorAll('#csList .cs-li').length === 2 && (await PP_WATCH.noPhoto()).filter(x => x.st === 'removed').length === 1), 'Remove takes a page off the list and keeps the answer');
   // ---- an unknown tab, narrow, dark
   await go('credit?tab=nope');
-  ok(await page.evaluate(() => location.hash === '#credit' && document.querySelector('.utabs .on').textContent.trim() === 'Search now'), 'An unknown tab opens Search now');
+  ok(await page.evaluate(() => location.hash === '#credit' && !!document.getElementById('vsAsk')), 'An unknown tab opens the page itself');
   await page.setViewportSize({ width: 760, height: 900 }); await page.waitForTimeout(300);
   const nar = [];
-  for (const t of ['credit', 'credit?tab=clients', 'credit?tab=nophoto']) { await go(t); nar.push(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)); }
-  ok(nar.every(x => x <= 0), 'Narrow window: nothing runs off the side on any tab (' + nar.join(', ') + ')');
+  for (const t of ['credit', 'credit?tab=clients', 'credit?tab=stats']) { await go(t); nar.push(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)); }
+  ok(nar.every(x => x <= 0), 'Narrow window: nothing runs off the side on any page (' + nar.join(', ') + ')');
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.evaluate(() => chrome.storage.local.set({ ppTheme: 'dark' })); await page.reload(); await page.waitForSelector('.crn');
+  await go('credit'); await page.evaluate(() => chrome.storage.local.set({ ppTheme: 'dark' })); await page.reload(); await page.waitForSelector('.crn');
   await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished.catch(() => {}))));
-  const d = await page.evaluate(() => ({ card: getComputedStyle(document.querySelector('#creditNoPhoto')).backgroundColor, ink: getComputedStyle(document.querySelector('#creditNoPhoto .cnr b')).color }));
+  const d = await page.evaluate(() => ({ card: getComputedStyle(document.querySelector('#csDetail')).backgroundColor, ink: getComputedStyle(document.querySelector('#csDetail h2')).color }));
   ok(/* calm grey or the glass look's dark glass */ (x => x === 'rgb(43, 43, 43)' || (x.match(/\d+/g) || []).slice(0, 3).every(v => +v < 64))(d.card) && +d.ink.match(/\d+/)[0] > 220, `Dark: grey cards and light words (${d.card}, ${d.ink})`);
   await ctx.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);

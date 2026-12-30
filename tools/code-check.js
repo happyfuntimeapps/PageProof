@@ -48,5 +48,14 @@ for (const [rel, src] of files) {
   const msgs = linter.verify(src, config, { filename: rel });
   for (const m of msgs) { bad++; console.log(`::error file=extension/${rel},line=${m.line}::${m.ruleId || 'parse'}: ${m.message}`); console.log(`extension/${rel}:${m.line}:${m.column}  ${m.ruleId || 'parse'}  ${m.message}`); }
 }
+// A button's name (ACTS) written in two of the app's files: the later file silently takes over the
+// button of the other page (2026-12-30: the new Credit search page broke the client folder picker).
+// The three below are replaced on purpose by the newer Clients page.
+const ON_PURPOSE = new Set(['cphotos', 'phclient', 'phstopshow']), appPage = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8'), acts = new Map();
+for (const [, f] of appPage.matchAll(/<script src="([^"]+)"/g)) {
+  const src = (files.find(([rel]) => rel === f) || [])[1] || '';
+  const names = [...src.matchAll(/^Object\.assign\(ACTS, \{\n([\s\S]*?)^\}\);/gm)].flatMap(b => [...b[1].matchAll(/^ {2}(?:async )?(\w+)(?: ?:|\()/gm)].map(m => m[1]));
+  for (const n of new Set(names)) { if (acts.has(n) && !ON_PURPOSE.has(n)) { bad++; console.log(`::error file=extension/${f}::The button name ${n} is already used in ${acts.get(n)}`); } acts.set(n, f); }
+}
 console.log(bad ? `\n${bad} problem(s) in ${files.length} files.` : `Code sanity check passed: ${files.length} files, no misspelled or missing names.`);
 process.exit(bad ? 1 : 0);

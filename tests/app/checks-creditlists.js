@@ -26,28 +26,28 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     await PP_WATCH.creditState().then(async s => { s.nomatch = ['hidden.com', 'okall.com', 'plain.com'].map(h => ({ url: 'https://' + h + '/p', title: h, client: 'Skyline Storm', words: 'x', at: new Date().toISOString(), pics: 1 })); await FC.meta.set('creditState', s); });
   });
   const go = async h => { await page.goto(url('app.html#help')); await page.goto(url('app.html' + h)); await page.waitForTimeout(900); };
-  const rows = () => page.evaluate(() => [...document.querySelectorAll('.vs-row')].map(r => r.querySelector('.vs-site b, .vs-site').textContent.trim().split(/\s/)[0]).sort().join());
-  await go('#video?tab=results'); await page.waitForSelector('#vsOut');
-  let t = await page.evaluate(() => document.getElementById('vsOut').innerText);
+  const rows = () => page.evaluate(() => [...document.querySelectorAll('#csList > .cs-li')].map(r => r.dataset.v.split('|')[1]).sort().join());
+  await go('#video?tab=results'); await page.click('.cs-ch[data-v^="v"]'); await page.waitForSelector('[data-rest="out"]'); await page.waitForTimeout(400);
+  let t = await page.evaluate(() => document.querySelector('[data-rest="out"]').innerText);
   console.log(await rows(), '|', t);
-  ok(/5 pages/.test(t) && /1 on a hidden site/.test(t) && /2 on approved sites/.test(t) && /1 on your Stolen before list/.test(t) && /1 from a country/.test(t), 'pages on every list are left out, and one line says how many and why');
-  ok(await page.evaluate(() => { const r = [...document.querySelectorAll('.vs-row')]; return r.length === 3 && r.some(x => /news\.com/.test(x.textContent) && /1 stolen before/.test(x.textContent)) && r.some(x => /Hail \u2014 open/.test(x.textContent) && /by \u201cDana\u201d/.test(x.textContent)); }), 'the others stay, with "stolen before" where a page there is Stolen, and no codes in the text');
-  await page.click('[data-act="vsout"]'); await page.waitForTimeout(500);
-  ok(await page.evaluate(() => document.querySelectorAll('#vsOut .vs-row').length === 5), 'Show lists the pages left out');
-  await page.click('[data-act="vsout"]'); await page.waitForTimeout(400);
+  ok(/5 left out/.test(t) && /1 on a hidden site/.test(t) && /2 on approved sites/.test(t) && /1 on your Stolen before list/.test(t) && /1 from a country/.test(t), 'pages on every list are left out, and one line says how many and why');
+  ok(await page.evaluate(() => { const r = [...document.querySelectorAll('#csList > .cs-li')]; return r.length === 3 && r.some(x => /news\.com/.test(x.textContent) && /1 stolen before/.test(x.textContent)) && r.some(x => /Hail \u2014 open/.test(x.textContent)); }), 'the others stay, with "stolen before" where a page there is Stolen, and no codes in the text');
+  await page.click('[data-act="csunfold"][data-v="out"]'); await page.waitForTimeout(500);
+  ok(await page.evaluate(() => document.querySelectorAll('[data-rest="out"] .cs-li').length === 5), 'Show lists the pages left out');
+  await page.click('[data-act="csunfold"][data-v="out"]'); await page.waitForTimeout(400);
 
-  const menu = async site => { await page.click(`.vs-row [data-act="vsmenu"][data-v$="${site}/a"]`); await page.waitForSelector('#rowMenu'); return page.evaluate(() => document.getElementById('rowMenu').innerText); };
-  t = await menu('open.example.com');
-  ok(/For Skyline Storm only/.test(t) && /For every client/.test(t) && /Only open\.example\.com/.test(t) && /All of example\.com/.test(t) && /Capture their page/.test(t), 'the row menu has the same Hide and Approve choices as All copies');
+  const menu = async (site, act = 'cshide') => { await page.click(`.cs-li[data-v$="|${site}/a"]`); await page.waitForFunction(k => document.getElementById('csDetail').dataset.k === k, site + '/a'); await page.waitForTimeout(150); await page.click(`#csDetail [data-act="${act}"]`); await page.waitForSelector('#rowMenu'); return page.evaluate(() => document.getElementById('rowMenu').innerText); };
+  t = await menu('open.example.com', 'csok') + await page.evaluate(() => { closeRowMenu(); return document.querySelector('#csDetail q').innerText; }) + await menu('open.example.com');
+  ok(/by \u201cDana\u201d/.test(t) && /For Skyline Storm only/.test(t) && /For every client/.test(t) && /Only open\.example\.com/.test(t) && /All of example\.com/.test(t), 'the row menu has the same Hide and Approve choices as All copies');
   await page.click('#rowMenu [data-act="vshide"][data-v="example.com"]'); await page.waitForTimeout(700);
-  ok(await page.evaluate(() => RS_LISTS.hidden.includes('example.com') && !document.querySelector('.vs-row [data-v$="open.example.com/a"]')), 'Hide puts the site on the one shared Hidden sites list and it goes from the results');
+  ok(await page.evaluate(() => RS_LISTS.hidden.includes('example.com') && !document.querySelector('.cs-li[data-v$="open.example.com/a"]')), 'Hide puts the site on the one shared Hidden sites list and it goes from the results');
   await page.click('#toast button'); await page.waitForTimeout(700);
-  ok(await page.evaluate(() => !RS_LISTS.hidden.includes('example.com') && !!document.querySelector('.vs-row [data-v$="open.example.com/a"]')), 'Undo brings it back');
+  ok(await page.evaluate(() => !RS_LISTS.hidden.includes('example.com') && !!document.querySelector('.cs-li[data-v$="open.example.com/a"]')), 'Undo brings it back');
   await menu('byhand.com'); await page.click('#rowMenu [data-act="vshide"]'); await page.waitForTimeout(700);
-  ok(await page.evaluate(() => !document.querySelector('.vs-row [data-v$="byhand.com/a"]')), 'a page added by hand can be hidden too');
+  ok(await page.evaluate(() => !document.querySelector('.cs-li[data-v$="byhand.com/a"]')), 'a page added by hand can be hidden too');
   await menu('news.com'); await page.click('#rowMenu [data-act="vshide"]'); await page.waitForTimeout(700);
   ok(await page.evaluate(async () => { const c = (await PP_VIDEO.clients())[0], v = await PP_VIDEO.visible(c, (await PP_VIDEO.results(c.id)).items); return !v['news.com/a'] && v['news.com/s'].st === 'stolen' && v['hidden.com/s'].st === 'stolen'; }), 'pages marked Stolen on a hidden site always stay');
-  await menu('open.example.com'); await page.click('#rowMenu [data-act="vsokay"][data-v^="one"]'); await page.waitForTimeout(900);
+  await menu('open.example.com', 'csok'); await page.click('#rowMenu [data-act="vsokay"][data-v^="one"]'); await page.waitForTimeout(900);
   ok(await page.evaluate(async () => { const c = (await PP_VIDEO.clients())[0], p = await FC.DB.get('clients', c.name); return c.ok.includes('example.com') && p.licensed.includes('example.com') && (await PP_VIDEO.results(c.id)).items['open.example.com/a'].st === 'licensed'; }), 'Approve for this client: on both cards, and the page is Licensed');
   await page.click('#toast button'); await page.waitForTimeout(900);
   ok(await page.evaluate(async () => { const c = (await PP_VIDEO.clients())[0], p = await FC.DB.get('clients', c.name); return !c.ok.includes('example.com') && !p.licensed.includes('example.com') && (await PP_VIDEO.results(c.id)).items['open.example.com/a'].st === 'new'; }), 'and Undo takes all of it back');
@@ -55,11 +55,11 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
 
   t = (await page.evaluate(() => PP_VIDEO.statLines(30))).find(l => /Hidden from a result/.test(l)) || '';
   ok(/Hidden from a result 3, approved from a result 1/.test(t) && /hidden 3/.test(t), 'the stats count it: ' + t.trim());
-  await go('#credit?tab=nophoto'); await page.waitForSelector('#creditNoPhoto');
-  t = await page.evaluate(() => document.getElementById('creditNoPhoto').innerText);
-  ok(/plain\.com/.test(t) && !/hidden\.com|okall\.com/.test(t), 'photo clients: Credit but no photo leaves out hidden and approved sites');
-  await page.click('[data-act="creditmenu"]'); await page.click('#rowMenu [data-act="vshide"]'); await page.waitForTimeout(700);
-  ok(await page.evaluate(() => RS_LISTS.hidden.includes('plain.com') && !/plain\.com/.test(document.getElementById('creditNoPhoto').innerText)), 'and has the same Hide');
+  await go('#credit?tab=nophoto'); await page.click('.cs-ch[data-v="p:Skyline Storm"]'); await page.waitForTimeout(500);
+  t = await rows();
+  ok(t === 'plain.com/p', 'photo clients: Credit but no photo leaves out hidden and approved sites: ' + t);
+  await page.click('#csDetail [data-act="cshide"]'); await page.click('#rowMenu [data-act="vshide"]'); await page.waitForTimeout(700);
+  ok(await page.evaluate(() => RS_LISTS.hidden.includes('plain.com')) && !(await rows()), 'and has the same Hide');
 
   // ---- speed with long lists
   const ms = await page.evaluate(async () => {

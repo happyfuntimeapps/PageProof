@@ -144,7 +144,7 @@ const X = f => fs.readFileSync(path.join(__dirname, '../../extension', f), 'utf8
   });
   ok(cr === 'true,false,false,false,false,true,false,true', 'Monthly only after 4 weeks and 50 pages without a copy; a copy or "Keep it weekly" puts it back (' + cr + ')');
   await page.evaluate(async () => { const D = 86400000, now = Date.now(); await FC.meta.set('creditState', { done: {}, queue: [], seen: { u: now - 40 * D }, nomatch: [], log: [], found: 0, pages: 60, wlog: Array.from({ length: 60 }, (_, i) => [now - D - i, 'Client A Media\nx', 'n']) }); });
-  await open('credit');
+  await open('credit?tab=clients');
   const cb = await page.evaluate(() => { const e = document.getElementById('creditSlow'); return e && [e.textContent, document.getElementById('creditSites').textContent, [...e.querySelectorAll('button')].map(b => b.textContent).join('|')]; });
   ok(cb && /now runs once a month/.test(cb[0]) && /Next monthly search/.test(cb[1]) && cb[2] === 'Keep it weekly|Turn it off', 'Credit search says so, with Keep it weekly and Turn it off');
   await page.evaluate(() => document.querySelector('[data-act="creditweekly"]').click()); await page.waitForTimeout(600);
@@ -155,7 +155,7 @@ const X = f => fs.readFileSync(path.join(__dirname, '../../extension', f), 'utf8
     for (const [n, w, h, dark] of [['big', 2533, 1272, 0], ['lap', 1536, 730, 0], ['dark', 1536, 730, 1]]) {
       await page.setViewportSize({ width: w, height: h });
       await page.evaluate(d => chrome.storage.local.set({ ppTheme: d ? 'dark' : 'light' }), dark); await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light', reducedMotion: 'reduce' });
-      for (const r of ['keep', 'keep?tab=progress', 'keep?tab=settings', 'credit']) {
+      for (const r of ['keep', 'keep?tab=progress', 'keep?tab=settings', 'credit?tab=clients']) {
         await open(r); if (r === 'keep') await page.evaluate(() => { const d = document.querySelector('.kpausew'); if (d) d.open = true; });
         await page.addStyleTag({ content: '*{animation:none!important}' });
         await page.screenshot({ path: `${process.env.SHOT}/${n}-${r.replace(/\W+/g, '-')}.png`, fullPage: true });

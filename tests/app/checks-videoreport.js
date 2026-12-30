@@ -47,24 +47,25 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     window.VST = s => { VS.st = s; };
   }, base);
   await page.evaluate(async () => { VST('new'); location.hash = '#video?tab=results'; VS.pub = 'any'; await render(true); });
-  await page.waitForSelector('.vs-row');
-  ok(await page.evaluate(() => /older than the video/.test(document.querySelector('.vs-row').innerText) && !document.querySelector('.vs-row [data-act="vscap"]')), 'a page older than the video says so, and offers no capture');
-  await page.evaluate(async () => { VST('stolen'); await render(true); }); await page.waitForSelector('[data-act="vsright"]', { timeout: 15000 });
-  ok(await page.evaluate(() => { const w = document.querySelector('.vs-wrong'), row = w.closest('.vs-row'); return /only a link to another story/.test(w.innerText) && !row.querySelector('.vs-ans [data-act="vsreport"]'); }), 'a Stolen page with only a link to the story is checked by itself and says Wrong page, no report button');
-  const bad = await page.evaluate(() => document.querySelector('.vs-wrong').closest('.vs-row').querySelector('[data-act="vsmenu"]').dataset.v);
+  await page.waitForSelector('#csDetail');
+  ok(await page.evaluate(() => /older than the video/.test(document.getElementById('csDetail').innerText) && !document.querySelector('#csDetail [data-act="vscap"]')), 'a page older than the video says so, and offers no capture');
+  const sel = k => page.evaluate(async q => { const v = [...document.querySelectorAll('.cs-li')].map(e => e.dataset.v).find(z => z.endsWith(q)); await ACTS.cssel(v); }, k);
+  await page.evaluate(async () => { VST('stolen'); await render(true); }); await page.waitForTimeout(1500); await sel('/x1'); await page.waitForSelector('[data-act="vsright"]', { timeout: 15000 });
+  ok(await page.evaluate(() => { const w = document.querySelector('.vs-wrong'); return /only a link to another story/.test(w.innerText) && !document.querySelector('#csSteps [data-act="vsreport"]') && !document.querySelector('#csSteps [data-act="vscap"]'); }), 'a Stolen page with only a link to the story is checked by itself and says Wrong page, no report button');
+  const bad = await page.evaluate(() => document.querySelector('.cs-li.on').dataset.v);
   await page.evaluate(v => ACTS.vsreport(v), bad);
   ok(await page.evaluate(() => window.NAMES.length === 0 && /No report made/.test(document.getElementById('toast').innerText)), 'no report is made for a wrong page');
-  await page.click('[data-act="vsright"]'); await page.waitForFunction(u => [...document.querySelectorAll('.vs-row')].some(e => e.dataset.k.endsWith(u) && /Plane search at the bay/.test(e.innerText)), REAL, { timeout: 15000 });
+  await page.click('[data-act="vsright"]'); await page.waitForFunction(u => (e => e && e.dataset.k.endsWith(u) && /Plane search at the bay/.test(e.innerText))(document.getElementById('csDetail')), REAL, { timeout: 15000 });
   r = await page.evaluate(async () => { const c = (await PP_VIDEO.clients())[0], l = Object.values((await PP_VIDEO.results(c.id)).items).filter(x => x.via); return { n: l.length, st: l[0].st, pics: Object.keys(l[0].pics).length, day: new Date(l[0].pub).getDate(), t: document.body.innerText.includes('Wrong page') }; });
   ok(r.n === 1 && r.st === 'stolen' && r.pics === 1 && r.day === 29 && !r.t, 'Use that story moves the pictures and the answer, reads its title and date ' + JSON.stringify(r));
 
   // ---- the report
-  await page.click(`.vs-row[data-k$="${REAL}"] .vs-ans [data-act="vsreport"]`); await page.waitForFunction(() => window.NAMES.length === 1, null, { timeout: 60000 }); await page.waitForTimeout(800);
+  await page.click('#csSteps [data-act="vsreport"]'); await page.waitForFunction(() => window.NAMES.length === 1, null, { timeout: 60000 }); await page.waitForTimeout(800);
   r = await page.evaluate(async () => ({ ...window.NAMES[0], log: ((await chrome.storage.local.get('fcReports')).fcReports || []).length }));
   if (process.env.PDF) fs.writeFileSync(process.env.PDF + '1.pdf', Buffer.from(await page.evaluate(() => window.PDF), 'base64'));
   ok(r.url === base + REAL && r.size > 50000 && r.match && r.match.pct > 90 && r.V.first[0][1].t.endsWith('2005000000000000000') && r.V.rows.some(q => q[0] === 'Also seen on') && r.log === 1, 'the report names the right page, the first publication, lines the pictures up and is in Evidence: ' + r.name);
-  ok(await page.evaluate(u => /✓ Evidence report/.test([...document.querySelectorAll('.vs-row')].find(e => e.dataset.k.endsWith(u)).innerText), REAL), 'the row shows that it was made');
-  await page.click('.vs-row[data-k$="/e1"] .vs-ans [data-act="vsreport"]'); await page.waitForFunction(() => window.NAMES.length === 2, null, { timeout: 60000 });
+  ok(await page.evaluate(u => document.getElementById('csDetail').dataset.k.endsWith(u) && /Made .*Evidence reports/.test(document.getElementById('csSteps').innerText), REAL), 'the step shows that it was made');
+  await sel('/e1'); await page.click('#csSteps [data-act="vsreport"]'); await page.waitForFunction(() => window.NAMES.length === 2, null, { timeout: 60000 });
   r = await page.evaluate(() => window.NAMES[1]);
   if (process.env.PDF) fs.writeFileSync(process.env.PDF + '2.pdf', Buffer.from(await page.evaluate(() => window.PDF), 'base64'));
   ok(r.V.verdict === 'Embedded post' && !r.match && r.V.rows.some(q => /\u201cSkyline Storm\u201d/.test(q[1].t || '')), 'an embedded post without a still gets its report too');
