@@ -37,15 +37,19 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('credit');
   let o = await page.evaluate(() => ({ h1: document.querySelector('.head h1').textContent, tabs: [...document.querySelectorAll('.utabs button')].map(b => b.textContent.replace(/\s+/g, ' ').trim()).join('|'), on: document.querySelector('.utabs .on').textContent.trim(),
     live: document.getElementById('creditLive').textContent.replace(/\s+/g, ' '), stop: !!document.querySelector('[data-act="creditstop"]'), ring: document.querySelector('#creditLive .kring2 b').textContent,
-    sites: [...document.querySelectorAll('#creditSites .ksr')].map(r => r.textContent.replace(/\s+/g, ' ')), tiles: [...document.querySelectorAll('#creditTiles .kt2')].map(t => t.textContent.replace(/\s+/g, ' ').trim()),
+    sites: [...document.querySelectorAll('#creditSites .ksr')].map(r => r.textContent.replace(/\s+/g, ' ')), 
     lastHead: document.querySelector('#creditLast .kh2').textContent, lastRows: document.querySelectorAll('#creditLast .clr').length, cols: document.querySelector('#creditLast .clh').textContent,
-    best: [...document.querySelectorAll('#creditBest .cbr')].map(r => r.textContent.replace(/\s+/g, ' ').trim()), nm: document.querySelectorAll('#creditNmSmall .cnr').length, how: document.querySelectorAll('#creditHow .chs').length,
+     nm: document.querySelectorAll('#creditNmSmall .cnr').length, how: document.querySelectorAll('#creditHow .chs').length,
     lede: !!document.querySelector('.head .lede') && document.querySelector('.head .lede').textContent.length > 5, sw: document.querySelector('[data-act="crediton"]').checked }));
+  // 2026-12-30: the tiles and the wordings that find copies are on their own tab, Is it working?
+  await page.click('.utabs [data-v="stats"]'); await page.waitForSelector('#creditTiles');
+  Object.assign(o, await page.evaluate(() => ({ tiles: [...document.querySelectorAll('#creditTiles .kt2')].map(t => t.textContent.replace(/\s+/g, ' ').trim()), best: [...document.querySelectorAll('#creditBest .cbr')].map(r => r.textContent.replace(/\s+/g, ' ').trim()) })));
+  await page.click('.utabs [data-v="overview"]'); await page.waitForSelector('#creditLive');
   ok(/Copies found\s*›\s*Credit search/.test(o.h1) && !o.lede, 'The title says where you are, with no long paragraph under it');
-  ok(new RegExp('^Overview\\|Clients ' + N.n + '\\|Credit but no photo 3$').test(o.tabs) && o.on === 'Overview' && o.sw, 'Three tabs with counts, and the On switch on the tab line (' + o.tabs + ')');
+  ok(new RegExp('^Search now\\|Clients ' + N.n + '\\|Credit but no photo 3\\|Is it working\\?$').test(o.tabs) && o.on === 'Search now' && o.sw, 'The tabs with counts, and the switch for the weekly searches on the tab line (' + o.tabs + ')');
   ok(/Searching now · started 3 min ago/.test(o.live) && o.live.includes('Searching ' + N.A + '\'s credit lines') && /2 of 2 wordings searched/.test(o.live) && /6 of 14 new pages read/.test(o.live) && /harbortimes-daily\.example/.test(o.live) && o.stop && o.ring === '50%', 'The live card shows the search: both steps, the page in hand, a ring and Stop (' + o.ring + ')');
   ok(o.sites.length === 3 && /Google.*Working/.test(o.sites[0]) && /Bing.*are you a robot.*Rests until/.test(o.sites[1]) && /Next weekly search.*every 15 min.*After the waiting pages/.test(o.sites[2]), 'Search sites: a light each, when Bing comes back, and the next weekly search');
-  ok(o.tiles.length === 4 && /^47\s*Copies found by a credit/.test(o.tiles[0]) && /^1,284\s*Credited pages read\s*\d+ this week/.test(o.tiles[1]) && /^23\s*Pages waiting/.test(o.tiles[2]) && new RegExp('^' + (N.n - 1) + ' of ' + N.n + '\\s*Clients searched\\s*1 off · 1 with their own wordings').test(o.tiles[3]), 'Four tiles (' + o.tiles[3] + ')');
+  ok(o.tiles.length === 4 && /^47\s*Copies found by a credit/.test(o.tiles[0]) && /^1,284\s*Credited pages read\s*\d+ this week/.test(o.tiles[1]) && /^23\s*Pages waiting/.test(o.tiles[2]) && new RegExp('^' + (N.n - 1) + ' of ' + N.n + '\\s*Clients searched every week\\s*1 off · 1 with their own wordings').test(o.tiles[3]), 'Four tiles (' + o.tiles[3] + ')');
   ok(o.lastRows === 7 && /All of them/.test(o.lastHead) && /WhenClientWordingGoogleBingBy bothNew to read/.test(o.cols), 'Last searches: the newest 7 in named columns');
   ok(o.best.length === 3 && o.best[0].includes(N.A + '/Harbor Times') && /9\s*31 pages$/.test(o.best[0]) && /0\s*17 pages$/.test(o.best[2]), 'Wordings that find copies, best first (' + o.best[0] + ')');
   ok(o.nm === 3 && o.how === 3, 'Credit but no photo shows the newest pages, How it works has 3 steps');
@@ -70,7 +74,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.click('.utabs [data-v="clients"]'); await page.waitForSelector('#creditClients');
   let c = await page.evaluate(N => { const rows = [...document.querySelectorAll('#creditClients .ccr')], r = n => rows.find(x => x.querySelector('.cname b').textContent === n);
     return { hash: location.hash, n: rows.length, seg: [...document.querySelectorAll('.ccmd .kseg button')].map(b => b.textContent.replace(/\s+/g, ' ').trim()).join('|'), usual: document.getElementById('creditUsual').textContent.replace(/\s+/g, ' '),
-      a: [...r(N.A).querySelectorAll('.cwc')].map(x => x.textContent).join('|'), b: r(N.B).querySelector('.cwords').textContent.trim(), off: r(N.off).classList.contains('off') && r(N.off).querySelector('[data-act="creditnow"]').disabled, first: rows[0].querySelector('.cname b').textContent,
+      a: [...r(N.A).querySelectorAll('.cwc')].map(x => x.textContent).join('|'), b: r(N.B).querySelector('.cwords').textContent.trim(), off: r(N.off).classList.contains('off') && !r(N.off).querySelector('[data-act="creditnow"]').disabled, first: rows[0].querySelector('.cname b').textContent,
       input: document.querySelectorAll('#creditClients input[type="text"], #creditClients input.sinput').length }; }, N);
   ok(c.hash === '#credit?tab=clients' && c.n === N.n && c.first === N.A, 'Clients tab: the address says the tab, one row per client, priority first');
   ok(c.seg === `All ${N.n}|On ${N.n - 1}|Off 1|Own wordings 1`, 'Find, All / On / Off / Own wordings with counts (' + c.seg + ')');
@@ -136,7 +140,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await page.evaluate(() => !document.querySelector('.utabs [data-act="credithow"]')), 'No How it works button on the tab line (4.115: it lives on Overview)');
   // ---- an unknown tab, narrow, dark
   await go('credit?tab=nope');
-  ok(await page.evaluate(() => location.hash === '#credit' && document.querySelector('.utabs .on').textContent.trim() === 'Overview'), 'An unknown tab opens Overview');
+  ok(await page.evaluate(() => location.hash === '#credit' && document.querySelector('.utabs .on').textContent.trim() === 'Search now'), 'An unknown tab opens Search now');
   await page.setViewportSize({ width: 760, height: 900 }); await page.waitForTimeout(300);
   const nar = [];
   for (const t of ['credit', 'credit?tab=clients', 'credit?tab=nophoto']) { await go(t); nar.push(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)); }

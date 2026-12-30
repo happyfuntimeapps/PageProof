@@ -49,7 +49,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(n.soc.length === 4 && /Instagram.*too many requests.*Cooling down until.*212 of 300 today/.test(n.soc[0]) && /Facebook.*1 page every 20 s.*Working.*118 of 400 today/.test(n.soc[1]) && /4 more working/.test(n.more), 'Social media: the pace, today\'s count out of the daily limit, and "Cooling down until" after too many requests');
   ok(n.tiles.length === 4 && /^41 Photos searched today/.test(n.tiles[0]) && /^6 New copies today/.test(n.tiles[1]) && /Photos a day at this speed/.test(n.tiles[2]) && /% Every photo searched once/.test(n.tiles[3]), 'Four number tiles (' + n.tiles.join(' | ') + ')');
   ok(n.rec.length === 7 && n.recPics === 7 && /photo-1\.jpg.*Client 1.*Google Lens.*2 new copies/.test(n.rec[0]) && /Bing · quick look.*Only copies seen before/.test(n.rec[1]) && /Nothing found/.test(n.rec[6]), 'Last searches: time, photo, client, search site and what it found');
-  ok(/Daily batch/.test(n.fifty) && /Start the batch now/.test(n.fifty) && n.fiftyBtn && n.extras.join() === 'Credit search,Watching,Whole library check', 'Today\'s 50 card and the three Extra searches rows');
+  ok(/Daily batch/.test(n.fifty) && /Start the batch now/.test(n.fifty) && n.fiftyBtn && n.extras.join() === 'Credit search, photo clients,Watching,Whole library check', 'Today\'s 50 card and the three Extra searches rows');
   ok(!n.old, 'The old long page is gone from the Now tab');
 
   // A real search fills the list and the per-site counts.

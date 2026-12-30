@@ -26,15 +26,32 @@ const PP_SHELF = (() => {
   function pageOf(a) {
     if (globalThis.PP_SHELF_URL) return globalThis.PP_SHELF_URL(a);
     const h = encodeURIComponent(a.h);
-    return { ig: 'https://www.instagram.com/' + h + '/', tt: 'https://www.tiktok.com/@' + h, x: 'https://x.com/' + h + '/media',
-      fb: /^\d+$/.test(a.h) ? 'https://www.facebook.com/profile.php?id=' + a.h + '&sk=reels_tab' : 'https://www.facebook.com/' + h + '/reels/' }[a.net];
+    return { ig: 'https://www.instagram.com/' + h + '/', tt: 'https://www.tiktok.com/@' + h, x: 'https://x.com/' + h,     // the Media tab asks for a sign-in, the profile itself does not (2026-12-30)
+      fb: /^(profile )?\d+$/.test(a.h) ? 'https://www.facebook.com/profile.php?id=' + a.h.replace(/\D/g, '') + '&sk=reels_tab' : 'https://www.facebook.com/' + h + '/reels/' }[a.net];
   }
   // Runs INSIDE the profile's quiet tab: the newest videos, newest first. [{ url, pic, title }]
-  async function readAccountInTab(net) {
+  async function readAccountInTab(net, who) {
     const wait = ms => new Promise(r => setTimeout(r, ms));
     const RE = { ig: /\/(?:reel|reels|p|tv)\/[\w-]{5,}/, tt: /\/@[\w.\-]+\/video\/\d+/, fb: /\/(?:reel|videos)\/(?:[^/?#]+\/)?\d{6,}/, x: /\/\w+\/status\/\d+\/video\/\d+/ }[net];
     const robot = () => !!document.querySelector('iframe[src*="captcha"], [id*="captcha" i], [class*="captcha" i], form#challenge-form') || /confirm (that )?you('| a)re (a )?human|verify to continue|unusual (activity|traffic)|suspicious activity/i.test((document.body ? document.body.innerText : '').slice(0, 3000));
+    const me = decodeURIComponent(location.pathname.split('/')[1] || '').toLowerCase();
+    // X: a post with a player in it. Only the account's own posts, not what it reposted.
+    const xPosts = () => [...document.querySelectorAll('article')].filter(a => !(a.parentElement && a.parentElement.closest('article')));
+    const readX = () => {
+      const out = new Map();
+      for (const a of xPosts()) {
+        const l = [...a.querySelectorAll('a[href*="/status/"]')].map(x => /^\/(\w+)\/status\/(\d+)/.exec(new URL(x.href).pathname)).find(Boolean);
+        if (!l || l[1].toLowerCase() !== (who || me).toLowerCase()) continue;
+        const v = a.querySelector('video'), TH = /(?:amplify_video|ext_tw_video|tweet_video)_thumb/;
+        const im = [...a.querySelectorAll('img')].map(i => i.currentSrc || i.src).find(u => TH.test(u)) || [...a.querySelectorAll('[style*="_thumb"]')].map(e => (/url\(["']?(https?:[^"')]+)/.exec(e.style.backgroundImage || '') || [])[1]).find(u => TH.test(u || ''));
+        if (!v && !im && !a.querySelector('[data-testid="videoPlayer"], [data-testid="videoComponent"]')) continue;
+        const pic = (v && v.poster) || im || '', t = (a.querySelector('[data-testid="tweetText"], [lang]') || {}).innerText || '';
+        out.set(l[2], { url: 'https://x.com/' + l[1] + '/status/' + l[2], pic: /^https?:/.test(pic) ? pic : '', title: t.replace(/\s+/g, ' ').trim().slice(0, 200), pin: /^\s*pinned/i.test(a.innerText || '') });
+      }
+      return [...out.values()];
+    };
     const read = () => {
+      if (net === 'x') return readX();
       const out = new Map();
       for (const a of document.querySelectorAll('a[href]')) {
         const h = a.href; if (!RE.test(h)) continue;
@@ -43,7 +60,7 @@ const PP_SHELF = (() => {
         const u = new URL(h); u.search = ''; u.hash = ''; const url = u.href;
         const im = [...a.querySelectorAll('img')].sort((x, y) => y.clientWidth * y.clientHeight - x.clientWidth * x.clientHeight)[0], bg = im ? null : [a, ...a.querySelectorAll('*')].map(e => /url\(["']?(https?:[^"')]+)/.exec(getComputedStyle(e).backgroundImage || '')).find(Boolean);
         const pic = im ? im.currentSrc || im.src : bg ? bg[1] : '';
-        const title = ((im && im.alt) || a.getAttribute('aria-label') || a.title || '').trim().slice(0, 200), had = out.get(url);
+        const title = ((im && im.alt) || a.getAttribute('aria-label') || a.title || '').trim().replace(/^reel tile preview$/i, '').slice(0, 200), had = out.get(url);
         if (!had) out.set(url, { url, pic: /^https?:/.test(pic) ? pic : '', title, pin: /pinned/i.test(a.innerText || '') || !!a.querySelector('svg[aria-label*="Pinned" i]') });
         else { if (!had.pic && /^https?:/.test(pic)) had.pic = pic; if (!had.title) had.title = title; }
       }
@@ -52,36 +69,49 @@ const PP_SHELF = (() => {
     let l = [];
     for (let i = 0; i < 20; i++) { l = read(); if (l.filter(x => x.pic).length >= 6 || robot()) break; await wait(500); }
     if (l.length && !l.some(x => x.pic)) { window.scrollBy(0, innerHeight); await wait(1500); l = read(); }
+    // X only draws the posts near the screen: a few steps down bring the ones before.
+    if (net === 'x') { const all = new Map(l.map(x => [x.url, x])); for (let i = 0; i < 4 && l.length; i++) { window.scrollBy(0, innerHeight * 1.5); await wait(900); for (const x of read()) if (!all.has(x.url) || !all.get(x.url).pic) all.set(x.url, x); } l = [...all.values()]; }
     const t = (document.body ? document.body.innerText : '').slice(0, 4000);
-    return { items: l.slice(0, 24), robot: !l.length && robot(), wall: !l.length && (/\/login|onboarding|mode=login/.test(location.href) || /\b(log in|sign up|sign in)\b/i.test(t)) && !/something went wrong/i.test(t), empty: !l.length && /no (posts|videos|reels|content) yet|hasn['’]t (posted|uploaded)|upload your first/i.test(t) };
+    // Signed in: each site keeps a note of it that its own pages can read. Unknown for TikTok.
+    const inn = { x: /(?:^|; )twid=/, fb: /(?:^|; )c_user=/, ig: /(?:^|; )ds_user_id=/ }[net], signed = inn ? inn.test(document.cookie) : null;
+    const posts = net === 'x' ? xPosts().length : net === 'ig' ? document.querySelectorAll('a[href*="/p/"]').length : 0;
+    const gone = !l.length && /this account doesn['’]t exist|account suspended|sorry, this page isn['’]t available|couldn['’]t find this account|this content isn['’]t available/i.test(t);
+    const login = /\/login|onboarding|mode=login/.test(location.href), empty = !l.length && (posts > 0 || /no (posts|videos|reels|content) yet|hasn['’]t (posted|uploaded)|upload your first/i.test(t));
+    return { items: l.slice(0, 24), robot: !l.length && robot(), signed, posts, gone, empty,
+      wall: !l.length && !empty && !gone && (login || (!signed && /\b(log in|sign up|sign in)\b/i.test(t) && !/something went wrong/i.test(t))) };
   }
   async function youTube(a, had) {
     const get = async u => { if (globalThis.PP_PACE && !(await PP_PACE.turn(u, 60000))) return { err: 'rest' }; const r = await late(fetch(u, { credentials: 'omit' }), 25000); return r.ok ? { t: await r.text() } : { err: r.status === 404 ? 'gone' : 'open' }; };
     const base = globalThis.PP_SHELF_YT || 'https://www.youtube.com';
-    let cid = had || (/^UC[\w-]{22}$/.exec(a.h) || /\/channel\/(UC[\w-]{22})/.exec(a.url || '') || []).slice(-1)[0] || '';
+    let cid = a.cid || (/^UC[\w-]{22}$/.exec(a.h) || /\/channel\/(UC[\w-]{22})/.exec(a.url || '') || []).slice(-1)[0] || '', who = null;
+    // youtube.com/user/abc and youtube.com/@abc can be two channels: the link on the card is followed as written.
+    const path = /youtube\.com\/((?:c|user)\/[^/?#]+|[^/?#@]+$)/.exec(a.url || '');
+    if (!cid && !path) cid = had || '';
     if (!cid) {
-      const r = await get(base + '/@' + encodeURIComponent(a.h)); if (r.err) return r;
-      cid = (/"externalId":"(UC[\w-]{22})"/.exec(r.t) || /channel_id=(UC[\w-]{22})/.exec(r.t) || /<link rel="canonical" href="[^"]*\/channel\/(UC[\w-]{22})/.exec(r.t) || [])[1] || '';
-      if (!cid) return { err: 'read' };
+      who = await PP_VIDEO.ytChannel(path ? decodeURIComponent(path[1]) : '@' + a.h); if (who.err) return who;
+      cid = who.cid;
     }
-    const r = await get(base + '/feeds/videos.xml?channel_id=' + cid); if (r.err) return { ...r, cid };
+    const r = await get(base + '/feeds/videos.xml?channel_id=' + cid); if (r.err) return { ...r, cid, who };
     const d = new DOMParser().parseFromString(r.t, 'text/xml'), items = [];
     for (const e of d.getElementsByTagName('entry')) {
       const g = n => { const x = e.getElementsByTagName(n)[0]; return x ? x.textContent.trim() : ''; }, id = g('yt:videoId'), l = e.getElementsByTagName('link')[0];
       if (/^[\w-]{11}$/.test(id)) items.push({ url: l && /\/shorts\//.test(l.getAttribute('href') || '') ? 'https://www.youtube.com/shorts/' + id : 'https://www.youtube.com/watch?v=' + id, title: g('title').slice(0, 200), pub: Date.parse(g('published')) || 0, pic: '' });
     }
-    return { cid, items, empty: !items.length && /<feed/.test(r.t) };
+    return { cid, who, items, empty: !items.length && /<feed/.test(r.t) };
   }
   async function quiet(a) {
     let tab = null, r = null;
     try {
       tab = await PP_SOCIAL.openQuiet(pageOf(a), 30000, 'looking for new videos');
-      const [x] = await late(api.scripting.executeScript({ target: { tabId: tab.id }, func: readAccountInTab, args: [a.net] }), 45000);
+      const [x] = await late(api.scripting.executeScript({ target: { tabId: tab.id }, func: readAccountInTab, args: [a.net, /^(?:profile )?\d+$/.test(a.h) ? '' : a.h] }), 45000);
       r = x && x.result;
+      // It opened, asked for nothing, and still showed no video PageProof could see: the page's layout is kept
+      // in Documents › PageProof › problems, so the reader can be put right.
+      if (r && !r.items.length && !r.empty && !r.robot && !r.wall && !r.gone && typeof PP_SELF !== 'undefined') await PP_SELF.saveProblem('videos-' + PP_SELF.siteKey(pageOf(a)), await PP_SELF.pageOf(tab.id, 'videos', pageOf(a)), { every: 6 * 36e5 }).catch(() => '');
     } catch (e) { if (e && e.paced) return { err: 'rest' }; return { err: 'open' }; } finally { if (tab) PP_SOCIAL.closeQuiet(tab); }
     if (!r) return { err: 'open' };
     if (r.robot) { if (globalThis.PP_PACE) await PP_PACE.rest(pageOf(a), 'robot check'); return { err: 'robot' }; }
-    if (!r.items.length && !r.empty) return { err: r.wall ? 'wall' : 'read' };
+    if (!r.items.length && !r.empty) return { err: r.gone ? 'nobody' : r.wall ? 'wall' : 'read', signed: r.signed };
     return r;
   }
   // One look at one account. Gives back { n: new videos, err }.
@@ -107,8 +137,10 @@ const PP_SHELF = (() => {
     await change(c.id, d => {
       const o = d.acc[k] || (d.acc[k] = {});
       o.at = Date.now(); o.looks = (o.looks || 0) + 1; if (r.cid) o.cid = r.cid;
-      if (r.err) { o.err = r.err; o.fails = (o.fails || 0) + 1; } else { delete o.err; o.fails = 0; o.okAt = o.at; o.n = (o.n || 0) + n; if (n) o.newAt = o.at; }
+      if (r.err) { o.err = r.err; o.signed = r.signed ? 1 : 0; o.fails = (o.fails || 0) + 1; } else { delete o.err; o.fails = 0; o.none = r.items.length ? 0 : 1; o.okAt = o.at; o.n = (o.n || 0) + n; if (n) o.newAt = o.at; }
     });
+    // The channel is now known for sure: the card shows its name from here on.
+    if (r.who) await PP_VIDEO.edit(c.id, x => { const o = (x.acc.yt || []).find(y => y.h === a.h); if (o) { o.cid = r.who.cid; if (r.who.name) o.name = r.who.name; if (r.who.h && r.who.h.toLowerCase() !== o.h.toLowerCase()) { o.h = r.who.h; o.url = 'https://www.youtube.com/@' + encodeURIComponent(r.who.h); } delete o.wait; } });
     FC.touch('video');
     return { n, err: r.err || '' };
   }

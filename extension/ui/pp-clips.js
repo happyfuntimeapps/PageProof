@@ -101,7 +101,7 @@ VS.pick = new Set();
 // Found on an account and not searched yet.
 const vsWaits = v => !!v.look && !v.job && !v.did;
 const VS_NET_SAY = { yt: 'Public feed, no page opened', ig: 'One quiet page', tt: 'One quiet page', fb: 'One quiet page', x: 'One quiet page' };
-const VS_LOOK_ERR = { wall: 'Not signed in there in this browser', robot: 'It asked for a robot check, so it rests', read: 'No videos could be read', open: 'The page did not open', gone: 'No such channel' };
+const VS_LOOK_ERR = { wall: 'Signed out there in this browser. Sign in, then press Look now', robot: 'It asked for a robot check, so it rests', read: 'The page opened, but PageProof could not read it', open: 'The page did not open', gone: 'No such channel', nobody: 'No account with this name, or it is private' };
 function vsShelf(c, wait) {
   const nh = PP_VIDEO.allHandles(c).length, pick = wait.filter(v => VS.pick.has(v.id)).length;
   const cards = wait.slice(0, VS.wmore || 12).map(v => `<article class="vs-new1${VS.pick.has(v.id) ? ' on' : ''}" data-c="${esc(v.id)}"><label><input type="checkbox" data-act="vswpick" data-v="${esc(v.id)}"${VS.pick.has(v.id) ? ' checked' : ''} aria-label="Pick this video"><img src="${esc((v.stills[0] || {}).th || '')}" alt=""></label>
@@ -114,7 +114,7 @@ function vsShelf(c, wait) {
 async function vsReads(c) {
   const l = await PP_SHELF.accounts(c); if (!l.length) return '';
   return `<section class="card vs-card" id="vsReads"><div class="vs-top"><div><h2>How each account is read</h2><p>At PageProof's usual slow pace and daily limits.</p></div><span class="sp"></span>${kSeg('Look every day', 'vsshelf', [['day', 'Daily'], ['off', 'Off']], PP_SHELF.on(c) ? 'day' : 'off')}</div>
-    ${l.map(a => vsLine(a.err ? 'w' : a.okAt ? '' : 'o', `<b>${PP_VIDEO.NET_NAME[a.net]}</b> @${esc(a.h)}<br><span class="vs-m">${a.err ? VS_LOOK_ERR[a.err] || VS_LOOK_ERR.open : a.net === 'yt' ? 'Public feed, every 6 hours' : VS_NET_SAY[a.net] + ', once a day'}</span>`, `<span class="vs-m">${a.at ? `${crAgo(a.at)}${a.n ? ', ' + a.n + ' found' : ''}` : 'Not looked at yet'}</span>`)).join('')}</section>`;
+    ${l.map(a => vsLine(a.err ? 'w' : a.okAt ? '' : 'o', `<b>${PP_VIDEO.NET_NAME[a.net]}</b> ${esc(PP_VIDEO.at(a))}<br><span class="vs-m">${a.err ? VS_LOOK_ERR[a.err] || VS_LOOK_ERR.open : a.net === 'yt' ? 'Public feed, every 6 hours' : VS_NET_SAY[a.net] + ', once a day'}${!a.err && a.none ? '. No videos among its latest posts' : ''}${a.err === 'read' && a.signed ? '. You are signed in, so that is not the reason' : ''}</span>`, `<span class="vs-m">${a.at ? `${crAgo(a.at)}${a.n ? ', ' + a.n + ' found' : ''}` : 'Not looked at yet'}</span>`)).join('')}</section>`;
 }
 function vsShelfStats(O) {
   const ks = PP_VIDEO.NETS.filter(([k]) => O[k]); if (!ks.length) return '';
@@ -149,7 +149,7 @@ Object.assign(ACTS, {
     if (VS.looking) return;
     const id = VS.cl, say = t => { VS.looking = t; const e = document.getElementById('vsLookSay'); if (e) e.textContent = t; };
     say('Looking at their accounts…'); await render(true); let r = null;
-    try { r = await PP_SHELF.lookNow(id, (i, n, a) => say(`Looking at ${PP_VIDEO.NET_NAME[a.net]} @${a.h}, ${i} of ${n}`)); } catch (e) { console.warn('PageProof video shelf:', e); }
+    try { r = await PP_SHELF.lookNow(id, (i, n, a) => say(`Looking at ${PP_VIDEO.NET_NAME[a.net]} ${PP_VIDEO.at(a)}, ${i} of ${n}`)); } catch (e) { console.warn('PageProof video shelf:', e); }
     say('');
     toast(!r ? 'The look stopped because of an error.' : r.busy ? 'PageProof is already looking at an account. Try again in a minute.' : `${r.n ? plural(r.n, 'new video') : 'No new videos'}${r.bad ? `. ${plural(r.bad, 'account')} could not be read` : ''}${r.rest ? `. ${plural(r.rest, 'account')} left for later, the site is resting` : ''}.`);
     if (state.shown === 'video' && state.vsTab === 'videos') render(true);

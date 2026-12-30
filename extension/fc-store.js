@@ -3781,7 +3781,7 @@ const FC = (() => {
     const all = ((await api.storage.local.get('fcTextRest').catch(() => ({}))).fcTextRest || {}), v = all[eng];
     if (!v || !(v.until > Date.now())) return '';
     const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    const W = { news: 'Breaking News', credit: 'Credit search', video: 'Video search' };
+    const W = { news: 'Breaking News', credit: 'Credit search', video: 'Credit search (video clients)' };
     return 'Asked "are you a robot?" at ' + clock(v.at) + (W[v.where] ? ' in the ' + W[v.where] + ' search' : '') + '. ' + (ENGINE_NAME[eng] === 'Google Lens' ? 'Google' : ENGINE_NAME[eng] || eng) + ' text searches rest until ' + clock(v.until) + (v.n > 1 ? ' (robot check number ' + v.n + ' today, so a longer rest)' : '');
   }
 

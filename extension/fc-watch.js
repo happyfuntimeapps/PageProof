@@ -260,10 +260,12 @@ const PP_WATCH = (() => {
   }
   // A link the same page under two spellings: compare without #, tracking bits and the end slash.
   const linkKey = u => { try { const x = new URL(u); x.hash = ''; for (const k of [...x.searchParams.keys()]) if (/^(utm_|fbclid|gclid|ocid|msclkid)/i.test(k)) x.searchParams.delete(k); return (x.hostname.replace(/^www\./, '') + x.pathname.replace(/\/+$/, '') + (x.search || '')).toLowerCase(); } catch (e) { return u; } };
-  async function readEngine(eng, words, first) {
+  // when (a search by hand, Ben 2026-12-30): only pages from that long ago, the same dates as for video clients.
+  const handUrl = (words, eng, when) => globalThis.PP_CREDIT_URL || typeof PP_VIDEO === 'undefined' ? searchUrl(words, when === 'any', eng) : PP_VIDEO.searchUrl(words, eng, when, 0);
+  async function readEngine(eng, words, first, when) {
     let tab, res = null;
     try {
-      tab = await PP_SOCIAL.openQuiet(searchUrl(words, first, eng));
+      tab = await PP_SOCIAL.openQuiet(when ? handUrl(words, eng, when) : searchUrl(words, first, eng));
       if (eng === 'google') await api.storage.local.set({ ppLastText: Date.now() }).catch(() => {});   // Video search keeps its distance from it
       await new Promise(r => setTimeout(r, 1200));
       const [r] = await api.scripting.executeScript({ target: { tabId: tab.id }, func: readResultsInTab, args: [eng] });
@@ -280,7 +282,8 @@ const PP_WATCH = (() => {
     for (const eng of ENGINES) {
       if (await engineResting(eng)) continue;
       used.push(eng);
-      const res = await readEngine(eng, w.words, first);
+      if (w.hand && eng === 'google' && w.gap) await w.gap();
+      const res = await readEngine(eng, w.words + (w.extra ? ' ' + w.extra : ''), first, w.when);
       if (typeof PP_STATS !== 'undefined') PP_STATS.ran(eng);
       if (!res) { unread++; stat('credit.fail.' + eng); continue; }
       if (res.robot) { robots++; if (typeof PP_STATS !== 'undefined' && PP_STATS.restLog) PP_STATS.restLog({ src: eng, why: 'robot', where: 'credit', how: res.how, path: res.path, top: res.top }); await restEngine(eng); continue; }
@@ -309,18 +312,19 @@ const PP_WATCH = (() => {
       if (!site || seenKeys.has(linkKey(l.url))) continue;
       const base = FC.baseOf(site);
       if (skipSite(site, l.url) || licensed.some(x => FC.baseOf(x) === base) || own.some(x => FC.baseOf(x) === base)) continue;
-      s.queue.push({ url: l.url, title: l.title, client: w.client, words: w.words, engines: l.engines }); added++;
+      s.queue.push({ url: l.url, title: l.title, client: w.client, words: w.words, engines: l.engines, ...(w.hand ? { hand: 1 } : {}) }); added++;
       seenKeys.add(linkKey(l.url));
     }
-    s.done[w.key] = Date.now();
-    s.log.push({ at: new Date().toISOString(), client: w.client, words: w.words, links: by.size, added, per, both });
+    // A search by hand only counts as this week's when it looked at least as far as the weekly one does.
+    if (!w.hand || (!w.solo && !w.extra && (w.when === 'any' || (!first && w.when !== 'w')))) s.done[w.key] = Date.now();
+    s.log.push({ at: new Date().toISOString(), client: w.client, words: w.words + (w.extra ? ' ' + w.extra : ''), ...(w.hand ? { hand: 1 } : {}), links: by.size, added, per, both });
     stat('credit.search'); if (both) stat('credit.links.both', both);
     return { added, links: by.size, per, both, robot: robots > 0 };
   }
   // One page from the queue: its pictures compared with that client's photos.
   async function creditPage(q, s) {
     s.seen[q.url] = Date.now(); s.pages = (s.pages || 0) + 1;
-    stat('credit.page');
+    stat('credit.page'); if (q.hand) stat('credit.hand.page');
     let html;
     try { html = await get(q.url, 'text', 15000); } catch (e) { stat('credit.pageFail'); return 'fail'; }
     const list = await looks(q.client);
@@ -331,7 +335,7 @@ const PP_WATCH = (() => {
       stat('credit.pic');
       if (r.wait) wait = true;
       if (!r.hit) continue;
-      if (await FC_RULES.addFound(r.hit.photo, q.url, img, hostOf(q.url), r.hit.dist, { by: 'a credit search for ' + q.words, tag: { via: 'credit', ...r.tag } })) { found++; break; }
+      if (await FC_RULES.addFound(r.hit.photo, q.url, img, hostOf(q.url), r.hit.dist, { by: 'a credit search for ' + q.words, tag: { via: 'credit', ...(q.hand ? { hand: 1 } : {}), ...r.tag } })) { found++; break; }
       known++;   // their photo is there, but this copy was already in Copies found
     }
     const note = how => { (s.wlog || (s.wlog = [])).push([Date.now(), q.client + '\n' + q.words, how]); };
@@ -453,7 +457,7 @@ const PP_WATCH = (() => {
             const f = r && r.out ? PP_VERDICT.fields(PP_VERDICT.fromWorker(r.out), 0) : null;
             const v = f && PP_VERDICT.score(f);
             if (v === 'same' || v === 'maybe') {
-              if (await FC_RULES.addFound(ph.id, q.url, t.img, hostOf(q.url), 0, { by: 'a credit search for ' + q.words + ' (full photo check)', tag: { via: 'credit', full: 1, match: v, pct: f.pct, inl: f.inl, tiles: f.tiles, str: f.str, mid: f.mid, n: f.n } })) return true;
+              if (await FC_RULES.addFound(ph.id, q.url, t.img, hostOf(q.url), 0, { by: 'a credit search for ' + q.words + ' (full photo check)', tag: { via: 'credit', ...(q.hand ? { hand: 1 } : {}), full: 1, match: v, pct: f.pct, inl: f.inl, tiles: f.tiles, str: f.str, mid: f.mid, n: f.n } })) return true;
               return false;   // already in Copies found
             }
           }
@@ -504,19 +508,33 @@ const PP_WATCH = (() => {
   const stopAsked = async r => r.stop || (((await api.storage.local.get(STOP_KEY).catch(() => ({})))[STOP_KEY] || 0) > r.start && (r.stop = true));
   // prev (4.64): a run that was cut off (an update closed its page): it carries on from the wording
   // it had reached, with its counts so far, then reads that client's pages still in line.
-  async function creditRun(client, prev) {
+  // o: a search by hand of any client { words: the ones ticked, solo: the name on its own, extra, when }.
+  const TEXT_GAP = 45000;
+  async function creditRun(client, prev, o) {
     if (RUN && !RUN.end) return RUN;
     if (!prev && await runActive()) return null;      // (a cut-off run's own note still looks fresh)
     const cfg = await creditCfg();
-    let words = wordsFor(cfg, client);
-    if (!prev) stat('credit.now');
+    if (prev && prev.o) o = prev.o;
+    o = { when: 'any', extra: '', ...(o || {}) };
+    let words = (o.words && o.words.length ? o.words : wordsFor(cfg, client)).slice(0, 9);
+    const solo = '"' + client + '"';
+    if (!prev) { stat('credit.now'); stat('credit.hand.when.' + o.when); }
     const r = RUN = prev ? { ...prev, client, beat: Date.now(), now: '', end: 0, resumed: (prev.resumed || 0) + 1, words: words.length }
-      : { client, start: Date.now(), beat: Date.now(), phase: 'search', words: words.length, wDone: 0, now: '', links: 0, pages: 0, read: 0, found: 0, known: 0, failed: 0, nomatch: 0, per: {}, both: 0, end: 0, why: '' };
+      : { client, start: Date.now(), beat: Date.now(), phase: 'search', words: words.length, wDone: 0, now: '', links: 0, pages: 0, read: 0, found: 0, known: 0, failed: 0, nomatch: 0, per: {}, both: 0, end: 0, why: '', o };
     if (prev) words = prev.phase === 'read' ? [] : words.slice(Math.min(prev.wDone || 0, words.length));
     const save = async () => { r.beat = Date.now(); await api.storage.local.set({ [RUN_KEY]: { ...r } }).catch(() => {}); };
     if (!prev) await api.storage.local.remove(STOP_KEY).catch(() => {});
     await save();
     const tick = setInterval(save, 20000);
+    // Google text searches keep the same distance from each other as the ones for video clients.
+    const gap = async () => {
+      if (globalThis.PP_CREDIT_URL || globalThis.PP_VIDEO_GAP != null) return;
+      const last = (await api.storage.local.get('ppLastText').catch(() => ({}))).ppLastText || 0, till = Math.min(Date.now() + 90000, last + TEXT_GAP + Math.random() * 45000);
+      if (till <= Date.now()) return;
+      r.waitUntil = till; await save();
+      while (Date.now() < till && !(await stopAsked(r))) await new Promise(q => setTimeout(q, 500));
+      r.waitUntil = 0;
+    };
     try {
       for (const w of words) {
         if (await stopAsked(r)) break;
@@ -524,7 +542,7 @@ const PP_WATCH = (() => {
         if (await allResting()) { r.why = 'robot'; break; }
         r.now = w; await save();
         const st = await creditState();
-        const res = await creditSearch({ client, words: w, key: client + '\n' + w }, st);
+        const res = await creditSearch({ client, words: w, key: client + '\n' + w, hand: 1, solo: w === solo && !wordsFor(cfg, client).includes(solo), when: o.when, extra: o.extra, gap }, st);
         await putCreditState(st);
         r.wDone++;
         if (res && res.robot && !res.links) { r.why = 'robot'; break; }
@@ -582,6 +600,21 @@ const PP_WATCH = (() => {
     };
     if (typeof navigator !== 'undefined' && navigator.locks) return navigator.locks.request('pageproof-credit-run', { ifAvailable: true }, lock => lock ? go() : false);
     return go();
+  }
+
+  // What Credit search brought for photo clients, by hand and by itself (for "Is it working?").
+  async function creditNumbers(days = 30) {
+    const cut = Date.now() - days * DAY, row = () => ({ runs: 0, pages: 0, found: 0, stolen: 0, licensed: 0, removed: 0 }), O = { hand: row(), self: row() };
+    for (const c of await FC.allCopies()) {
+      if (c.via !== 'credit' || (Date.parse(c.firstSeen) || 0) < cut) continue;
+      const o = c.hand ? O.hand : O.self; o.found++; if (o[c.status] != null && /^(stolen|licensed|removed)$/.test(c.status)) o[c.status]++;
+    }
+    try {
+      const all = await PP_STATS.all(), l = []; for (let i = 0; i < days; i++) l.push(all.days[PP_STATS.dayKey(new Date(Date.now() - i * DAY))]);
+      const c = PP_STATS.sum(l).c || {}, n = k => c[k] || 0;
+      O.hand.runs = n('credit.now'); O.hand.pages = n('credit.hand.page'); O.self.pages = Math.max(0, n('credit.page') - O.hand.pages); O.self.runs = null;
+    } catch (e) { /* no stats here */ }
+    return O;
   }
 
   // Older "next in line" form (kept for the Keep searching tab): that client's wordings are due straight away.
@@ -933,6 +966,6 @@ const PP_WATCH = (() => {
     } finally { busy = false; }
   }
 
-  return { creditSlow, matchPics, articleDay, photoDay, creditFull, DEFAULT_WORDS, usualWords, quoteWord, wordStats, creditStop, ENGINES, ENG_NAME, creditRun, resumeRun, runInfo, runActive, live: () => RUN, creditCfg, setCreditCfg, creditState, wordsFor, creditStep, creditNow, readResultsInTab, readFeed, findFeed, watchList, watchAdd, watchOff, watchNow, watchDrop, watchStop, watchStep, watchCfg, setWatchList, listCount, turnOf, TURN_DAYS, TURN_POSTS, TURN_NAME, slot, slotAdd, slotInfo, slotOK, setWatchCap, step, nearest, looks, dropLooks: () => { LOOKS = null; BY.clear(); } };
+  return { creditNumbers, creditSlow, matchPics, articleDay, photoDay, creditFull, DEFAULT_WORDS, usualWords, quoteWord, wordStats, creditStop, ENGINES, ENG_NAME, creditRun, resumeRun, runInfo, runActive, live: () => RUN, creditCfg, setCreditCfg, creditState, wordsFor, creditStep, creditNow, readResultsInTab, readFeed, findFeed, watchList, watchAdd, watchOff, watchNow, watchDrop, watchStop, watchStep, watchCfg, setWatchList, listCount, turnOf, TURN_DAYS, TURN_POSTS, TURN_NAME, slot, slotAdd, slotInfo, slotOK, setWatchCap, step, nearest, looks, dropLooks: () => { LOOKS = null; BY.clear(); } };
 })();
 if (typeof module !== 'undefined') module.exports = PP_WATCH;
