@@ -1,12 +1,14 @@
 // Copies found › Video search (Ben's picks 1 to 8, 2026-12-30). Three tabs: Search now (pick a client,
 // see the exact searches, watch it run, what was missed, the repeat), Clients (names and handles per
 // network) and Results (sorted by how sure they are). The searching itself is PP_VIDEO in pp-video.js.
-const VS_TABS = ['search', 'clients', 'results', 'stats'];
+const VS_TABS = ['search', 'clients', 'videos', 'results', 'stats'];
 const VS = { cl: '', extra: '', when: PP_VIDEO.WHEN0, pub: PP_VIDEO.WHEN0, kind: 'all', st: 'new', name: false, more: {}, n: -1, days: 30, scl: '', check: null };
 const VS_KIND = {
   embed: ['Embedded post', 'The page holds the code of your client\'s own post, so this is certain.'],
+  same: ['Same picture', 'The page shows a picture of your client\'s video. Your client\'s still is on the left, theirs on the right.'],
   own: ['Their own copy', 'The page credits your client and has its own video player. Check that it plays their video.'],
   credit: ['Credited', 'Your client is named as the source, or their post is linked. Check by eye.'],
+  maybe: ['Maybe the same picture', 'Close, but not close enough to be sure. Compare the two pictures.'],
   name: ['Name only', 'Pages that mention your client, often interviews.'],
   unread: ['Would not open', 'Google or Bing listed these for your client, but PageProof could not read them. They are tried again later in a quiet tab, up to 3 times.'],
 };
@@ -81,17 +83,18 @@ async function vsNewBar(end) {
 
 // ---------------------------------------------------------------- a result
 function vsRow(x, c, many) {
-  const v = esc(c.id + '|' + x.k), net = PP_VIDEO.NET_NAME[x.net] || '';
+  const v = esc(c.id + '|' + x.k), hit = vsHit(x), net = PP_VIDEO.NET_NAME[x.net] || '';
   const sign = x.kind === 'embed' ? [`Embed, ${net}`, x.post ? `<a href="${safeUrl(x.post)}" target="_blank" rel="noreferrer">${esc(x.who || 'their post')}</a>` : esc(x.who || '')]
     : x.kind === 'own' ? ['Own player and a credit', ''] : x.kind === 'credit' ? [x.un ? `${PP_VIDEO.NET_NAME[x.un]} post embedded, account not shown` : x.link ? `Links to their ${PP_VIDEO.NET_NAME[x.link]}` : 'Credit line', '']
+    : x.kind === 'same' || x.kind === 'maybe' ? [x.kind === 'same' ? 'Same' + (hit && hit.pct ? ', ' + hit.pct + '%' : '') : 'Maybe' + (hit && hit.pct ? ', ' + hit.pct + '%' : ''), '']
     : x.kind === 'name' ? [x.player ? 'Named, with a player on the page' : 'Named on the page', ''] : [{ blocked: 'The website turned PageProof away', rest: 'The website is being left alone for now', robot: 'The website asked for a robot check', file: 'Not a web page' }[x.fail] || 'The page did not open', ''];
   const b = (s, l) => `<button class="vs-a${x.st === s ? ' on ' + s : ''}" data-act="vsans" data-s="${s}" data-v="${v}" aria-pressed="${x.st === s}">${l}</button>`;
-  return `<article class="vs-row" data-k="${esc(x.k)}">
+  return `<article class="vs-row${hit ? ' pair' : ''}" data-k="${esc(x.k)}">
     <div class="vs-site"><b>${esc(x.site)}</b><span class="vs-m">${many ? esc(c.name) + ' · ' : ''}found ${esc(vsDay(x.at))}</span></div>
-    <a class="vs-pic" href="${safeUrl(x.url)}" target="_blank" rel="noreferrer" tabindex="-1" aria-hidden="true">${/^https?:/.test(x.pic || '') ? `<img src="${esc(x.pic)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span>No picture</span>'}</a>
+    ${hit ? vsPair(x, c, hit) : `<a class="vs-pic" href="${safeUrl(x.url)}" target="_blank" rel="noreferrer" tabindex="-1" aria-hidden="true">${/^https?:/.test(x.pic || '') ? `<img src="${esc(x.pic)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span>No picture</span>'}</a>`}
     <div class="vs-what"><b>${esc(x.title || x.url)}</b><a href="${safeUrl(x.url)}" target="_blank" rel="noreferrer">${esc(dec1(x.url))}</a><span class="vs-m vs-when">${x.pub ? 'Published ' + esc(vsDay(x.pub)) : x.kind === 'unread' ? '' : 'No published date on the page'}${vsClock(x)}</span></div>
-    <div class="vs-why"><span class="vs-sign">${vsDot({ embed: '', own: '', credit: 'w' }[x.kind] ?? 'o')}<b>${esc(sign[0])}</b> ${sign[1]}</span>${x.quote ? `<q>${esc(x.quote)}</q>` : ''}</div>
-    <div class="vs-ans">${b('stolen', 'Stolen')}${b('licensed', 'Licensed')}${b('removed', 'Remove')}${x.st === 'stolen' ? `<button class="btn kbtn" data-act="vscap" data-v="${esc(x.url)}">Capture their page</button>` : ''}</div></article>`;
+    <div class="vs-why"><span class="vs-sign">${vsDot({ embed: '', own: '', credit: 'w', same: '', maybe: 'w' }[x.kind] ?? 'o')}<b>${esc(sign[0])}</b> ${sign[1]}</span>${hit ? `<span class="vs-m vs-when">${vsFoundBy(x, hit)}</span>` : ''}${x.quote ? `<q>${esc(x.quote)}</q>` : ''}</div>
+    <div class="vs-ans">${b('stolen', 'Stolen')}${b('licensed', 'Licensed')}${b('removed', 'Remove')}${hit ? `<button class="btn kbtn" data-act="vscmp" data-v="${v}">Compare</button>` : ''}${x.st === 'stolen' || (hit && x.st === 'new') ? `<button class="btn kbtn" data-act="vscap" data-v="${esc(x.url)}">Capture their page</button>` : ''}</div></article>`;
 }
 // When the client posted the video, read from the post's own number, and when 3 months from then is up
 // (Ben, 2026-12-30: work has to be registered in time). Only a date, never advice.
@@ -137,7 +140,7 @@ async function vsStats(list) {
     ${O.sites.length ? `<p class="vs-foot">Websites that would not open most: ${O.sites.map(([s, q]) => esc(s) + ' (' + q + ')').join(', ')}.</p>` : ''}</section>`;
   const terms = `<section class="card vs-card" id="vsTerms"><h2>Which names and handles bring real pages</h2><p>From the pages you answered.</p>${O.terms.length ? O.terms.slice(0, 12).map(t => vsLine(t.no > t.ok ? 'w' : '', esc(t.term), `<span class="vs-m">${n(t.ok)} theirs, ${n(t.no)} removed</span>`)).join('') : '<p class="vs-foot">Shows once you answer pages.</p>'}</section>`;
   return `<div class="vs-bar1"><select data-act="vsstcl" aria-label="Which client"><option value="">All video clients</option>${list.map(c => `<option value="${esc(c.id)}"${VS.scl === c.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>${kSeg('How far back', 'vsdays', [['30', '30 days'], ['90', '90 days'], ['365', '1 year']], String(VS.days))}<span class="sp"></span><span class="vs-m">Also in Save stats for Claude, without names or links</span></div>
-    ${tiles}<div class="vs-two vs-even"><div class="vs-col">${check}${tbl('vsGroups', 'Which search finds them', 'A search with nothing under "only here" adds nothing the others missed.', PP_VIDEO.GROUP, O.group, 1)}${tbl('vsEngs', 'Google or Bing', 'How much each site adds.', { google: 'Google', bing: 'Bing' }, O.eng, 1)}${tbl('vsKinds', 'How sure, and what you answered', 'Shows if the order in Results is right.', Object.fromEntries(PP_VIDEO.KINDS.map(k => [k, VS_KIND[k][0]])), O.kind)}</div><div class="vs-col">${help}${lost}${terms}</div></div>`;
+    ${tiles}<div class="vs-two vs-even"><div class="vs-col">${check}${tbl('vsGroups', 'Which search finds them', 'A search with nothing under "only here" adds nothing the others missed.', PP_VIDEO.GROUP, O.group, 1)}${tbl('vsEngs', 'Google, Bing or Yandex', 'How much each site adds.', { google: 'Google', bing: 'Bing', yandex: 'Yandex' }, O.eng, 1)}${O.clips && O.clips.n ? tbl('vsPicFrom', 'Which pictures find them', `${plural(O.clips.n, 'video')} added, ${n(O.clips.searched)} searched, ${n(O.clips.used)} found on another page.`, PP_CLIPS.FROM, O.clips.by, 1) : ''}${vsShelfStats(O.shelf || {})}${tbl('vsKinds', 'How sure, and what you answered', 'Shows if the order in Results is right.', Object.fromEntries(PP_VIDEO.KINDS.map(k => [k, VS_KIND[k][0]])), O.kind)}</div><div class="vs-col">${help}${lost}${terms}</div></div>`;
 }
 
 V.video = async () => {
@@ -147,9 +150,10 @@ V.video = async () => {
   for (const c of list) { R[c.id] = (await PP_VIDEO.results(c.id)).items; toDo += PP_VIDEO.countKinds(R[c.id], VS.pub).all; }
   if (routeArg('client') && list.some(c => c.id === routeArg('client'))) VS.cl = routeArg('client');
   if (VS.cl !== '' && !list.some(c => c.id === VS.cl)) VS.cl = '';
+  let nNew = 0; for (const c of list) nNew += (await PP_CLIPS.list(c.id)).filter(vsWaits).length;
   const run = PP_VIDEO.live() || await PP_VIDEO.runInfo(), live = !!(run && !run.end && await PP_VIDEO.isLive());
   if (TAB === 'search' && !VS.cl && list.length) VS.cl = live ? run.id : [...list].sort((a, b) => (b.lastTry || 0) - (a.lastTry || 0))[0].id;
-  const tabs = [['search', 'Search now'], ['clients', 'Clients', list.length], ['results', 'Results', toDo], ['stats', 'Is it working?']];
+  const tabs = [['search', 'Search now'], ['clients', 'Clients', list.length], ['videos', 'Their videos', nNew], ['results', 'Results', toDo], ['stats', 'Is it working?']];
   const ctl = `<div class="rvn-ctl kctl"><div class="utabs" role="tablist" aria-label="Video search">${tabs.map(([v, l, n]) => `<button role="tab" aria-selected="${v === TAB}" class="${v === TAB ? 'on' : ''}" data-act="vstab" data-v="${v}">${l}${n ? ` <span>${n.toLocaleString()}</span>` : ''}</button>`).join('')}</div><span class="sp"></span></div>`;
   const addBox = `<div class="vs-add"><input id="vsNewClient" list="vsNames" placeholder="Name of the video client" aria-label="Name of the video client" maxlength="80"><datalist id="vsNames">${(await FC.DB.all('clients')).filter(c => !c.removed).map(c => `<option value="${esc(c.name)}">`).join('')}</datalist><button class="btn kbtn${list.length ? '' : ' primary'}" data-act="vsadd">${CRI.plus}Add a client</button></div>`;
   let body = '';
@@ -191,11 +195,12 @@ V.video = async () => {
       ${row('Allowed to use it', (c.ok || []).map((n, i) => chip(esc(n), 'vsdel', 'ok|' + i)).join('') + box('ok', 'Add a site'), 'licensed sites and their own site')}
       <div class="vs-top vs-end"><span class="vs-m">Several at once: separate them with commas. A link to a profile works too.</span><span class="sp"></span><button class="btn kbtn" data-act="vsremove" data-v="${esc(c.id)}">Remove this client</button></div></section>`;
     body = `<div class="vs-cls"><section class="card vs-card" id="vsList" aria-label="Video clients">${addBox}${list.map(x => { const n = PP_VIDEO.countKinds(R[x.id], VS.pub).all; return `<button class="vs-pick${x.id === c.id ? ' on' : ''}" data-act="vspick" data-v="${esc(x.id)}">${kAv(x.name)}<span class="kn1"><b>${esc(x.name)}</b><span>${x.lastTry ? 'Searched ' + crAgo(x.lastTry) : 'Not searched yet'}${x.every && x.every !== 'off' ? ' · repeats' : ''}</span></span>${n ? `<span class="vs-m">${n} to answer</span>` : ''}</button>`; }).join('')}</section>${card}</div>`;
-  } else if (TAB === 'stats') body = await vsStats(list);
+  } else if (TAB === 'videos') body = await vsVideos(list);
+  else if (TAB === 'stats') body = await vsStats(list);
   else {
     const one = routeArg('client') ? list.filter(c => c.id === routeArg('client')) : list, many = one.length > 1;
     const all = one.flatMap(c => Object.values(R[c.id]).map(x => ({ x, c })));
-    VS.n = toDo;
+    VS.n = toDo; await vsClipsOf(one.map(c => c.id));
     const st0 = all.filter(o => o.x.st === VS.st), st = VS.st === 'new' ? st0.filter(o => PP_VIDEO.inTime(o.x, VS.pub)) : st0, old = st0.length - st.length, N = {}; for (const { x } of st) N[x.kind] = (N[x.kind] || 0) + 1;
     if (VS.kind !== 'all' && !N[VS.kind]) VS.kind = 'all';
     const groups = PP_VIDEO.KINDS.filter(q => N[q] && (VS.kind === 'all' || VS.kind === q)).map(q => {
@@ -215,6 +220,7 @@ V.video = async () => {
 };
 V.video.noAutoRedraw = true;    // answers and typing are never interrupted; the live parts redraw themselves
 V.video.after = () => {
+  if (state.vsTab === 'videos') vsVideosAfter();
   const x = document.getElementById('vsExtra');
   if (x) { x.addEventListener('input', () => { VS.extra = x.value; }); x.addEventListener('change', () => { if (x.isConnected && !(document.activeElement && document.activeElement.id === 'vsGo')) render(true); }); x.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); VS.extra = x.value; ACTS.vssearch(); } }); }
   for (const i of document.querySelectorAll('[data-vsadd]')) i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ACTS.vsput(i.dataset.vsadd); } });

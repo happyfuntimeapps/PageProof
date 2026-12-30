@@ -70,6 +70,8 @@ FILES.push('checks-elegant.js'); TIMES['checks-elegant.js'] = 40;
 FILES.push('checks-rcsearch.js'); TIMES['checks-rcsearch.js'] = 45;
 FILES.push('checks-xwho.js'); TIMES['checks-xwho.js'] = 12;
 FILES.push('checks-video.js'); TIMES['checks-video.js'] = 90;
+FILES.push('checks-videopics.js'); TIMES['checks-videopics.js'] = 50;
+FILES.push('checks-videoshelf.js'); TIMES['checks-videoshelf.js'] = 45;
 const RUN = pick();
 let bad = 0;
 for (const f of RUN) {
