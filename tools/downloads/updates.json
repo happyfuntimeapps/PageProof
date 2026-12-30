@@ -1,6 +1,20 @@
 {
- "latest": "4.182.0",
+ "latest": "4.183.0",
  "versions": [
+  {
+   "v": "4.183.0",
+   "day": "30 Dec 2026",
+   "items": [
+    [
+     "Video search with pictures: find pages that never name your client",
+     "New tab Their videos in Video search. Add a post's link or drop the original video in, and PageProof picks the cover and the clearest stills and looks for them on Google Lens, Yandex and Bing. Pages with the same picture show in Results, with your client's still beside theirs. A dropped-in video never leaves your computer."
+    ],
+    [
+     "New videos of your video clients on one shelf",
+     "Their videos in Video search now shows each client's newest videos by itself. PageProof looks at every Instagram, TikTok, Facebook, YouTube and X account on their card once a day while Keep searching is on. Tick the videos worth it and press Search. You can switch the daily look off for each client."
+    ]
+   ]
+  },
   {
    "v": "4.182.0",
    "day": "30 Dec 2026",
@@ -412,16 +426,6 @@
     [
      "Remove no longer asks why",
      "The \"Why?\" question with five reasons after Remove is gone, and so are the counts on the Removed tab. You only see the short \"removed\" note with Undo."
-    ]
-   ]
-  },
-  {
-   "v": "4.169.1",
-   "day": "23 Dec 2026",
-   "items": [
-    [
-     "Priority clients keep their ★",
-     "Saving Client folders (or going through setup) could take the ★ off every priority client, and a ★ given while PageProof was reading your photo folders could be undone. Both are fixed: only a ★ you click yourself changes. On/off, approved sites, where a client sells and its big shoots choice are also kept when they change during a read."
     ]
    ]
   }

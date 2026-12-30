@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.182.0** (30 Dec 2026).
+Last updated: version **4.183.0** (30 Dec 2026).
 
 ---
 
@@ -221,6 +221,10 @@ Last updated: version **4.182.0** (30 Dec 2026).
 - **Video search.** One card per video client with every name and handle; Search now looks on Google and Bing for articles from the past 2 months that name, credit or embed them. (4.182)
 - **Embedded posts are certain.** PageProof reads each page's code and recognises a client's own Instagram, TikTok, Facebook, YouTube or X post, even when the article does not name them. (4.182)
 - **Video search repeats by itself.** Weekly or every 3 days for each client, new pages only, inside your Keep searching hours. (4.182)
+- **Search with pictures of a video.** On Their videos, add a post's link (Instagram, TikTok, Facebook, YouTube or X) and PageProof searches with its cover and stills, so it finds pages that never name your client. (4.183)
+- **Drop in the original video.** Stills are taken on your computer. The video itself is never sent anywhere or copied into PageProof. (4.183)
+- **Best stills ticked for you.** Two clear ones from different moments. Dark, blurry, repeated and talking-to-camera stills are left unticked, and you can tick others. (4.183)
+- **New videos shelf.** Every account on a video client's card is looked at once a day (YouTube every 6 hours), and new videos wait on Their videos until you search them. (4.183)
 
 ## 5. Review the copies found
 
@@ -323,6 +327,7 @@ Last updated: version **4.182.0** (30 Dec 2026).
 - **Registration date in the copy window.** It stands under the registration number. Not known: a small box right there takes it, saved for every photo of that registration. A likely date from the folder name waits in the box for a Save. (4.176)
 - **Actual Damages stands out.** A red tag in the Damages column and the first sign in the copy window, also for photos with no first publication date when the registration date and their post's date prove it. (4.178.1)
 - **Video results sorted by how sure they are.** Embedded post, their own copy, credited, name only, would not open. An embed says when the video was posted and when 3 months is up, if the post's address holds its date. (4.182)
+- **Same video check.** Your client's still beside their page's picture, Same or Maybe with how sure, which moment of the video found it, and Compare. (4.183)
 
 ## 6. Social media accounts
 
@@ -533,6 +538,8 @@ Last updated: version **4.182.0** (30 Dec 2026).
 - **Drive off is not "folder missing".** A ticked folder only counts as missing when Google Drive is there and really doesn't list it. Saving client folders waits until Drive answers. (4.180.2)
 - **Old Breaking News records.** Settings › Backups and team saves the days and client list from the removed Breaking News search as spreadsheets. (4.181)
 - **Is it working? for Video search.** Which searches bring real pages, how many pages found by hand it had too, what got in the way and what would help. (4.182)
+- **Is it working? counts pictures too.** How many videos were found on other pages, and if covers, stills or dropped-in videos bring the real ones. (4.183)
+- **The daily look says what it could not read.** Each account shows its last look. An early warning tells you when a network can't be read, for example because this browser is signed out. (4.183)
 
 ---
 
@@ -921,3 +928,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.180.2 | 30 Dec | Fix: Drive being off is no longer mistaken for missing folders |
 | 4.181 | 30 Dec | Breaking News search removed; its old records can be saved as a spreadsheet |
 | 4.182 | 30 Dec | Video search: names and handles searched on demand, sorted by how sure, weekly repeat, its own stats |
+| 4.183 | 30 Dec | Video search with covers and stills, or a dropped-in video; A shelf of each video client's new videos, looked for once a day |
