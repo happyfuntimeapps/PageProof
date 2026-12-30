@@ -6022,7 +6022,7 @@ const FC = (() => {
   async function videoSnap() {
     const list = ((await meta.get('vidCfg')) || {}).clients || [], ans = {};
     if (!list.length) return null;
-    for (const c of list) ans[c.id] = Object.values(((await meta.get('vidRes:' + c.id)) || {}).items || {}).filter(x => x.st !== 'new').map(x => ({ k: x.k, url: x.url, site: x.site, title: x.title, kind: x.kind, net: x.net || '', who: x.who || '', post: x.post || '', ...(x.fp ? { fp: x.fp } : {}), ...(x.lp ? { lp: x.lp, lw: x.lw } : {}), st: x.st, at: x.at, ansAt: x.ansAt || 0 }));
+    for (const c of list) ans[c.id] = Object.values(((await meta.get('vidRes:' + c.id)) || {}).items || {}).filter(x => x.st !== 'new').map(x => ({ k: x.k, url: x.url, site: x.site, title: x.title, kind: x.kind, net: x.net || '', who: x.who || '', post: x.post || '', ...(x.fp ? { fp: x.fp } : {}), ...(x.via ? { via: x.via } : {}), ...(x.rep ? { rep: x.rep } : {}), ...(x.lp ? { lp: x.lp, lw: x.lw } : {}), st: x.st, at: x.at, ansAt: x.ansAt || 0 }));
     return { clients: list.map(({ pend, lastRun, ...c }) => c), ans };
   }
   async function videoBack(v) {
@@ -6032,7 +6032,7 @@ const FC = (() => {
       if (!c || typeof c.id !== 'string' || !/^v[a-z0-9]{4,24}$/.test(c.id) || typeof c.name !== 'string') continue;
       const acc = {}; for (const n of ['ig', 'tt', 'fb', 'yt', 'x']) acc[n] = ((c.acc || {})[n] || []).filter(a => a && typeof a.h === 'string').map(a => ({ h: s(a.h, 60), url: web(a.url) })).slice(0, 30);
       out.push({ id: c.id, name: s(c.name, 80), names: strs(c.names, 20), acc, not: strs(c.not, 30), ok: strs(c.ok, 200), off: strs(c.off, 8), notAcc: strs(c.notAcc, 200), every: ['week', 'three'].includes(c.every) ? c.every : 'off', ...(c.shelf === 'off' ? { shelf: 'off' } : {}), everyAt: +c.everyAt || 0, added: +c.added || Date.now(), last: +c.last || 0 });
-      const items = {}; for (const x of (v.ans || {})[c.id] || []) if (x && typeof x.k === 'string' && web(x.url) && ['stolen', 'licensed', 'removed'].includes(x.st)) items[s(x.k, 2000)] = { k: s(x.k, 2000), url: web(x.url), site: s(x.site), title: s(x.title), kind: ['embed', 'same', 'own', 'credit', 'maybe', 'name', 'unread'].includes(x.kind) ? x.kind : 'name', net: s(x.net, 4), who: s(x.who), ...Object.fromEntries(['post', 'fp', 'lp'].filter(q => web(x[q])).map(q => [q, web(x[q])])), ...(x.lw ? { lw: s(x.lw, 60) } : {}), st: x.st, at: +x.at || 0, ansAt: +x.ansAt || 0 };
+      const items = {}; for (const x of (v.ans || {})[c.id] || []) if (x && typeof x.k === 'string' && web(x.url) && ['stolen', 'licensed', 'removed'].includes(x.st)) items[s(x.k, 2000)] = { k: s(x.k, 2000), url: web(x.url), site: s(x.site), title: s(x.title), kind: ['embed', 'same', 'own', 'credit', 'maybe', 'name', 'unread'].includes(x.kind) ? x.kind : 'name', net: s(x.net, 4), who: s(x.who), ...Object.fromEntries(['post', 'fp', 'lp', 'via'].filter(q => web(x[q])).map(q => [q, web(x[q])])), ...(x.lw ? { lw: s(x.lw, 60) } : {}), ...(+x.rep ? { rep: +x.rep } : {}), st: x.st, at: +x.at || 0, ansAt: +x.ansAt || 0 };
       const had = (await meta.get('vidRes:' + c.id)) || { items: {}, seen: {}, runs: [] };
       await meta.set('vidRes:' + c.id, { ...had, items: { ...had.items, ...items } });
     }

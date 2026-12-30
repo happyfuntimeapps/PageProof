@@ -117,7 +117,7 @@ async function vsBefore() {
 
 // ---------------------------------------------------------------- a result
 function vsRow(x, c, many, S) {
-  const fp = PP_VIDEO.firstPub(x, VS_CLIPS.get(c.id));
+  const fp = PP_VIDEO.firstPub(x, VS_CLIPS.get(c.id)), old = PP_VIDEO.tooOld(x, VS_CLIPS.get(c.id)), bad = !!(x.real || old);
   const v = esc(c.id + '|' + x.k), hit = vsHit(x), net = PP_VIDEO.NET_NAME[x.net] || '';
   const sign = x.kind === 'embed' ? [`Embed, ${net}`, x.post ? `<a href="${safeUrl(x.post)}" target="_blank" rel="noreferrer">${esc(x.who || 'their post')}</a>` : esc(x.who || '')]
     : x.kind === 'own' ? ['Own player and a credit', ''] : x.kind === 'credit' ? [x.un ? `${PP_VIDEO.NET_NAME[x.un]} post embedded, account not shown` : x.link ? `Links to their ${PP_VIDEO.NET_NAME[x.link]}` : 'Credit line', '']
@@ -127,9 +127,9 @@ function vsRow(x, c, many, S) {
   return `<article class="vs-row${hit ? ' pair' : ''}" data-k="${esc(x.k)}">
     <div class="vs-site"><b>${esc(x.site)}</b><span class="vs-m">${many ? esc(c.name) + ' · ' : ''}found ${esc(vsDay(x.at))}</span>${S && S.out ? `<span class="vs-m">Left out: ${VS_OUT[S.out][0]}</span>` : ''}${S && S.bad ? `<span class="tag bad" title="${esc(S.bad.why || '')}">${esc(S.bad.label)}</span>` : ''}${x.st === 'new' && S && S.n && S.out !== 'known' ? `<span class="tag bad" title="${esc(plural(S.n, 'page') + ' on ' + x.site + (S.n === 1 ? ' is' : ' are') + ' marked Stolen or on your Stolen before list')}">${S.n} stolen before</span>` : ''}</div>
     ${hit ? vsPair(x, c, hit) : `<a class="vs-pic" href="${safeUrl(x.url)}" target="_blank" rel="noreferrer" tabindex="-1" aria-hidden="true">${/^https?:/.test(x.pic || '') ? `<img src="${esc(x.pic)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span>No picture</span>'}</a>`}
-    <div class="vs-what"><b>${esc(PP_VIDEO.shown(x.title) || x.url)}</b><a href="${safeUrl(x.url)}" target="_blank" rel="noreferrer">${esc(dec1(x.url))}</a><span class="vs-m vs-when">${x.pub ? 'Published ' + esc(vsDay(x.pub)) : x.kind === 'unread' ? '' : 'No published date on the page'}${vsClock(x, fp)}</span>${vsFirst(x, c, fp)}</div>
+    <div class="vs-what"><b>${esc(PP_VIDEO.shown(x.title) || x.url)}</b><a href="${safeUrl(x.url)}" target="_blank" rel="noreferrer">${esc(dec1(x.url))}</a><span class="vs-m vs-when">${x.pub ? 'Published ' + esc(vsDay(x.pub)) : x.kind === 'unread' ? '' : 'No published date on the page'}${vsClock(x, fp)}</span>${vsFirst(x, c, fp)}${vsWrong(x, c, old)}</div>
     <div class="vs-why"><span class="vs-sign">${vsDot({ embed: '', own: '', credit: 'w', same: '', maybe: 'w' }[x.kind] ?? 'o')}<b>${esc(sign[0])}</b> ${sign[1]}</span>${hit ? `<span class="vs-m vs-when">${vsFoundBy(x, hit)}</span>` : ''}${x.quote ? `<q>${esc(PP_VIDEO.shown(x.quote))}</q>` : ''}</div>
-    <div class="vs-ans">${b('stolen', 'Stolen')}${b('licensed', 'Licensed')}${b('removed', 'Remove')}${hit ? `<button class="btn kbtn" data-act="vscmp" data-v="${v}">Compare</button>` : ''}${x.st === 'stolen' || (hit && x.st === 'new') ? `<button class="btn kbtn" data-act="vscap" data-v="${esc(x.url)}">Capture their page</button>` : ''}<button class="btn sm icon vs-dots" data-act="vsmenu" data-v="${v}" aria-haspopup="menu" aria-label="More for ${esc(x.site)}" title="First publication, hide or approve">${ic('dots', 18)}</button></div>${VS.fp === c.id + '|' + x.k ? vsFpEdit(x, c, fp) : ''}</article>`;
+    <div class="vs-ans">${b('stolen', 'Stolen')}${b('licensed', 'Licensed')}${b('removed', 'Remove')}${hit ? `<button class="btn kbtn" data-act="vscmp" data-v="${v}">Compare</button>` : ''}${!bad && (x.st === 'stolen' || (hit && x.st === 'new')) ? `<button class="btn kbtn" data-act="vscap" data-v="${esc(x.url)}">Capture their page</button>` : ''}${!bad && x.st === 'stolen' ? `<button class="btn kbtn" data-act="vsreport" data-v="${v}"${x.rep ? ` title="${esc('Made ' + vsDay(x.rep) + '. Press to make it again.')}"` : ''}>${x.rep ? '✓ ' : ''}Evidence report</button>` : ''}<button class="btn sm icon vs-dots" data-act="vsmenu" data-v="${v}" aria-haspopup="menu" aria-label="More for ${esc(x.site)}" title="First publication, hide or approve">${ic('dots', 18)}</button></div>${VS.fp === c.id + '|' + x.k ? vsFpEdit(x, c, fp) : ''}${VS.rp === c.id + '|' + x.k ? vsRpEdit(x, c) : ''}</article>`;
 }
 // When the client posted the video, read from the post's own number, and when 3 months from then is up
 // (Ben, 2026-12-30: work has to be registered in time). Only a date, never advice.
@@ -147,6 +147,64 @@ function vsFirst(x, c, fp) {
   if (x.kind === 'unread' && !fp) return '';
   if (!fp) return `<span class="vs-fp vs-m">First publication not known${x.up ? `. <a href="${safeUrl(x.up)}" target="_blank" rel="noreferrer">Open the embedded post</a>` : ''} <button class="vs-link" data-act="vsfp" data-v="${v}">Find it</button></span>`;
   return `<span class="vs-fp"><b>First publication</b> <a href="${safeUrl(fp.url)}" target="_blank" rel="noreferrer" title="Open the post">${esc([PP_VIDEO.NET_NAME[fp.net] || 'Their post', fp.who].filter(Boolean).join(' '))}${CRI.ext}</a><span class="vs-m">${VS_FP[fp.how]}</span></span>`;
+}
+// Is this the right page? A picture that is only a link to another story, or a page from before the video.
+function vsWrong(x, c, old) {
+  const v = esc(c.id + '|' + x.k), link = u => `<a href="${safeUrl(u)}" target="_blank" rel="noreferrer">Open it${CRI.ext}</a>`;
+  if (x.real) return `<span class="vs-wrong" role="note"><b>Wrong page.</b> The picture here is only a link to another story on ${esc(x.site)}. ${link(x.real)}<button class="btn kbtn" data-act="vsright" data-v="${v}">Use that story</button></span>`;
+  if (old) return `<span class="vs-wrong" role="note"><b>This page is older than the video</b> (${esc(vsDay(old))}), so it is probably not the page that used it. <button class="btn kbtn" data-act="vsrp" data-v="${v}">Put in the right page</button></span>`;
+  return x.via ? `<span class="vs-m">Found through <a class="vs-in1" href="${safeUrl(x.via)}" target="_blank" rel="noreferrer">another page</a> that linked here with this picture</span>` : '';
+}
+const vsRpEdit = (x, c) => `<div class="vs-fped"><b>Put in the right page</b><p class="vs-m">Paste the address of the story that really uses the video. The pictures and your answer move to it.</p>
+    <div class="vs-chk"><input id="vsRpUrl" type="url" placeholder="https://" aria-label="Address of the right page" maxlength="2000"><button class="btn primary" data-act="vsrpput" data-v="${esc(c.id + '|' + x.k)}">Save</button><button class="btn kbtn" data-act="vsrp" data-v="${esc(c.id + '|' + x.k)}">Close</button></div></div>`;
+async function vsMove(v, url) {
+  const [c, x] = await vsItem(v); if (!x) return;
+  toast('Reading the right page…');
+  const undo = await PP_VIDEO.movePage(c, x.k, url); VS.rp = '';
+  if (!undo) { toast('That is the same page.'); return; }
+  toast('Moved to the right page.', async () => { await undo(); render(true); }); render(true);
+}
+// Is a result's page the right one? Read once, when it matters (a report, or a Stolen page on screen).
+const vsUnsure = x => x.pics && !x.pg && !x.via && !x.real && !PP_SOCIAL.isSocial(x.site) && !['embed', 'own', 'credit'].includes(x.tk);
+let VS_RB = false;
+async function vsRightCheck() {
+  if (VS_RB) return; VS_RB = true; let hit = 0;
+  try { for (const c of await PP_VIDEO.clients()) for (const x of Object.values((await PP_VIDEO.results(c.id)).items).filter(q => q.st === 'stolen' && vsUnsure(q)).slice(0, 5)) { const b = await PP_VIDEO.rightPage(c.id, x.k); if (b.url) hit++; } } catch (e) { console.warn('PageProof right page:', e); }
+  VS_RB = false; if (hit && state.shown === 'video' && state.vsTab === 'results' && !VS.fp && !VS.rp) render(true);
+}
+// The evidence report (Ben, 2026-12-30), the same PDF as in All copies: the client's still beside their
+// picture, the first publication, their page and how it was found. Never for a page that is not the right one.
+async function vsReport(v) {
+  let [c, x] = await vsItem(v); if (!x) return;
+  if (vsUnsure(x)) { toast('Checking that this is the right page…'); await PP_VIDEO.rightPage(c.id, x.k).catch(() => 0); [c, x] = await vsItem(v); if (!x) return; }
+  const clips = await PP_CLIPS.list(c.id); VS_CLIPS.set(c.id, clips);
+  if (x.real || PP_VIDEO.tooOld(x, clips)) { toast(x.real ? 'No report made: the picture on this page is only a link to another story. Use that story first.' : 'No report made: this page is older than the video. Put in the right page first.'); render(true); return; }
+  const caseNo = await PP_EVIDENCE.ask(); if (caseNo === null) return;
+  toast('Making the evidence report…');
+  try {
+    const hit = vsHit(x), fp = PP_VIDEO.firstPub(x, clips), post = fp && PP_CLIPS.postOf(fp.url), clip = hit ? clips.find(q => q.id === hit.clip) : post && clips.find(q => q.net === post.net && q.post && q.post === post.post), sh = hit ? hit.s : 'cover';
+    const st = clip ? (await PP_CLIPS.pics(clip.id).catch(() => ({})) || {})[sh] : null, blob = st && st.b, wh = sh === 'cover' ? 'cover picture' : hit && hit.t != null ? 'still at ' + PP_CLIPS.clock(hit.t) : 'still';
+    const net = PP_VIDEO.NET_NAME[x.net] || '', lens = hit && hit.v === 'same' && x.kind === 'same';
+    const [verdict, title, shows] = lens ? ['Same picture', 'Client\'s video picture found on ', 'A picture from the client\'s video'] : x.kind === 'maybe' ? ['Possible use', 'Possible use found on ', 'A picture that looks like the client\'s video']
+      : x.kind === 'embed' ? ['Embedded post', 'Client\'s post embedded on ', `The client's own ${net} post is embedded in the page`] : x.kind === 'own' ? ['Credited, with a player', 'Client credited on ', 'The page credits the client and has its own video player']
+      : x.kind === 'credit' ? ['Credited', 'Client credited on ', 'The page names the client as the source or links to them'] : x.kind === 'name' ? ['Named on the page', 'Client named on ', 'The page names the client'] : ['Marked by hand', 'Page found on ', 'The page could not be read by PageProof'];
+    const engines = [...new Set((x.src || []).map(s => s.split(':')[0]))].filter(e => ['google', 'bing', 'yandex'].includes(e)), soc = PP_SOCIAL.isSocial(x.site);
+    const V = { title: title + x.site, verdict, match: !!hit, still: blob ? `Your client's video, ${wh}` : 'Your client\'s video', bits: hit ? [] : [shows],
+      first: fp ? [['Post', { t: fp.url, mono: true, max: 3 }], ['Posted by', [fp.who, PP_VIDEO.NET_NAME[fp.net]].filter(Boolean).join(' on ')], fp.at ? ['Posted on', new Date(fp.at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })] : ['Posted on', 'Date not known'],
+        ['How it is known', { embed: 'This post is embedded in their page', link: 'Their page links to this post', picture: 'A picture from this video found their page', hand: 'Entered by hand' }[fp.how]]] : [['Post', 'Not known']],
+      rows: [['What it shows', shows], x.quote ? ['Words on their page', { t: '"' + PP_VIDEO.shown(x.quote) + '"', max: 4 }] : null, x.via ? ['Also seen on', { t: x.via + '  (only a link to the page above)', mono: true, max: 3 }] : null].filter(Boolean) };
+    let bm = null; if (blob) { bm = await createImageBitmap(blob); }
+    const name = c.name + ' video' + (post && post.post ? ' ' + post.post : '') + (blob ? ' ' + sh : ''), img = (hit && hit.img) || (/^https?:/.test(x.pic || '') ? x.pic : '');
+    let owner = null; try { await Promise.race([loadFC(), new Promise((_, r) => setTimeout(() => r(new Error('slow')), 15000))]); owner = await ownerSummary(x.site); } catch (e) { /* the report is fine without it */ }
+    const r = await PP_EVIDENCE.make({ blob, name, w: bm && bm.width, h: bm && bm.height, hash: blob ? await RS_UTIL.sha256(blob) : 'video|' + (fp ? fp.url : c.name), client: c.name, path: '', reg: null },
+      { url: x.url, site: x.site, title: PP_VIDEO.shown(x.title), img, thumb: img, match: lens ? 'same' : 'maybe', pct: hit && hit.pct ? hit.pct : null, pubMs: soc ? 0 : x.pub || PP_VIDEO.urlDay(x.url), acct: soc ? PP_SOCIAL.fromUrl(x.url) : null, engines, by: 'PageProof Credit search', times: 1 }, { caseNo, collector: await getName(), owner, video: V });
+    if (bm) bm.close();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(r.blob); a.download = r.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    await FC.logReport({ id: r.id, file: r.name, url: x.url, site: x.site, photo: name, client: c.name, caseNo });
+    await PP_VIDEO.resChange(c.id, q => { if (q.items[x.k]) q.items[x.k].rep = Date.now(); });
+    try { PP_STATS.add('video.report'); } catch (e) { /* no stats */ }
+    toast('Saved ' + r.name); render(true); return r;
+  } catch (e) { console.warn('PageProof report:', e); toast('The report could not be made: ' + (e.message || e)); }
 }
 // Put in or change it: a link, or one of the client's videos, nearest before the page's date first.
 function vsFpEdit(x, c, fp) {
@@ -285,6 +343,7 @@ V.video = async () => {
 V.video.noAutoRedraw = true;    // answers and typing are never interrupted; the live parts redraw themselves
 V.video.after = () => {
   if (state.vsTab === 'videos') vsVideosAfter();
+  if (state.vsTab === 'results') vsRightCheck();
   const x = document.getElementById('vsExtra');
   if (x) { x.addEventListener('input', () => { VS.extra = x.value; }); x.addEventListener('change', () => { if (x.isConnected && !(document.activeElement && document.activeElement.id === 'vsGo')) render(true); }); x.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); VS.extra = x.value; ACTS.vssearch(); } }); }
   for (const i of document.querySelectorAll('[data-vsadd]')) i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ACTS.vsput(i.dataset.vsadd); } });
@@ -407,6 +466,10 @@ Object.assign(ACTS, {
   vsst: v => { VS.st = v; VS.kind = 'all'; render(true); },
   vskind: v => { VS.kind = v; render(true); },
   vsfp: v => { closeRowMenu(); VS.fp = VS.fp === v ? '' : v; render(true); if (VS.fp) setTimeout(() => { const i = document.getElementById('vsFpUrl'); if (i) i.focus(); }, 400); },
+  vsreport: async v => { closeRowMenu(); await vsReport(v); },
+  vsright: async v => { const [, x] = await vsItem(v); if (x && x.real) await vsMove(v, x.real); },
+  vsrp: v => { closeRowMenu(); VS.fp = ''; VS.rp = VS.rp === v ? '' : v; render(true); if (VS.rp) setTimeout(() => { const i = document.getElementById('vsRpUrl'); if (i) i.focus(); }, 400); },
+  vsrpput: async v => { const i = document.getElementById('vsRpUrl'), t = i ? i.value.trim() : ''; let u = null; try { u = new URL(/^https?:/i.test(t) ? t : 'https://' + t); } catch (e) { /* said below */ } if (!t || !u || !/\./.test(u.hostname)) { toast('Paste the address of the right page first.'); if (i) i.focus(); return; } await vsMove(v, u.href); },
   vsfpput: async (v, el) => {
     const i = document.getElementById('vsFpUrl'), t = (el && el.dataset.u) || (i ? i.value.trim() : '');
     let u; try { u = new URL(/^https?:/i.test(t) ? t : 'https://' + t); } catch (e) { u = null; }
@@ -423,7 +486,7 @@ Object.assign(ACTS, {
     const fp = PP_VIDEO.firstPub(x, VS_CLIPS.get(c.id)), y = vsAsCopy(x), who = y.acct ? y.acct.handle : FC.baseOf(x.site), a = esc(v), hid = (await PP_VIDEO.sift(c, { [x.k]: { ...x, st: 'new', hand: 0 } })).get(x.k), h = hid && hid.out === 'hidden' ? RS_SITE.entryFor(x.site, x.url, RS_LISTS.hidden) : '';
     openRowMenu(el, `${PP_SOCIAL.isSocial(x.site) && !y.acct ? '' : `<small>Approve ${esc(who)}</small><button data-act="vsokay" data-v="one|${a}">${ic('check', 16)}<span>For ${esc(c.name)} only</span></button><button data-act="vsokay" data-v="all|${a}">${ic('check', 16)}<span>For every client</span></button>`}
       ${h ? `<small>Hidden site</small><button data-act="vsunhide" data-v="${esc(h)}">${ic('undo', 16)}<span>Show ${esc(RS_SITE.show(h))} again</span></button>` : hideChoices(y).length ? `<small>${y.use === 'social' ? 'Hide' : 'Hide this site'}</small>${hideChoices(y).map(([e, l, d, warn]) => `<button data-act="vshide" data-v="${esc(e)}"${warn ? ` title="${esc(d)}" style="color:var(--bad)"` : ''}>${ic('ban', 16)}<span>${esc(l)}</span></button>`).join('')}` : ''}
-      <hr><button data-act="vsfp" data-v="${a}">${ic('edit', 16)}<span>${fp ? 'Change' : 'Find'} the first publication</span></button>${fp ? `<button data-act="copytext" data-v="${esc(fp.url)}">${ic('link', 16)}<span>Copy the first publication link</span></button>` : ''}<button data-act="vscap" data-v="${esc(x.url)}">${ic('cam', 16)}<span>Capture their page</span></button><button data-act="copytext" data-v="${esc(x.url)}">${ic('link', 16)}<span>Copy their page's link</span></button>`);
+      <hr><button data-act="vsreport" data-v="${a}">${ic('doc', 16)}<span>Evidence report</span></button>${x.pics ? `<button data-act="vsrp" data-v="${a}">${ic('edit', 16)}<span>Put in the right page</span></button>` : ''}<button data-act="vsfp" data-v="${a}">${ic('edit', 16)}<span>${fp ? 'Change' : 'Find'} the first publication</span></button>${fp ? `<button data-act="copytext" data-v="${esc(fp.url)}">${ic('link', 16)}<span>Copy the first publication link</span></button>` : ''}<button data-act="vscap" data-v="${esc(x.url)}">${ic('cam', 16)}<span>Capture their page</span></button><button data-act="copytext" data-v="${esc(x.url)}">${ic('link', 16)}<span>Copy their page's link</span></button>`);
   },
   vshide: async e => { closeRowMenu(); await vsHide(e); },
   vsunhide: async e => { closeRowMenu(); await RS_LISTS.load(); await RS_LISTS.remove('hidden', e); toast(RS_SITE.show(e) + ' shows again.', async () => { await RS_LISTS.load(); await RS_LISTS.add('hidden', e); render(true); }); render(true); },
