@@ -291,8 +291,6 @@ async function chores() {
     if (typeof PP_WATCH !== 'undefined' && (await FC.quietOK()).ok) PP_WATCH.step().catch(e => console.warn('PageProof watch:', e));
     // Pages that turned the background reader away, once each in a quiet tab (improvement pick 6). Not waited for either.
     if (typeof PP_CANT !== 'undefined') PP_CANT.step().catch(e => console.warn('PageProof quiet tab:', e));
-    // Photos that were in the paper, month by month back (search pick 5). Not waited for either.
-    if (typeof PP_BACK !== 'undefined') PP_BACK.step().catch(e => console.warn('PageProof look back:', e));
   });
   // Who's behind new sites: one site at a time, only sites with copies you still care about.
   if (now - (m.owner || 0) > 120000) await chore('site owners', async () => {

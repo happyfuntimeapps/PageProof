@@ -179,7 +179,6 @@ const PP_SELF = (() => {
       add('restore', 'Backup restore test', 'Once a week', t ? t.at : 0, 'week', false, t && t.ok === false ? '. Last test: ' + t.why : '');
     }
     if (!(st.ppStats || {}).weeklyOff) add('stats', 'Weekly stats file', 'Fridays 5:30 PM', weekly ? weekly.at : 0, 'week', false);
-    if (R.news) add('news', 'Breaking News morning search', 'Every work day morning', R.news, 'day', false);
     if (R.watch) add('watch', 'Watching', 'A little every hour', R.watch, 'hour', true);
     // 2026-12-23: Google's list of ad sellers. Three failed downloads in a row = red, whatever the date.
     const ad = st.ppAds || {};
@@ -272,7 +271,7 @@ const PP_SELF = (() => {
     return out;
   }
   // The error diary (pp-guard.js) for today: the same error many times, or a crash that is new.
-  const PLACE_WORDS = [[/fc-found|fc-social|fc-extra|fc-previews/, 'Copies found'], [/runner/, 'Keep searching'], [/revsearch|rsearch/, 'searching'], [/viewer/, 'the capture page'], [/pp-home|app\.js/, 'Home'], [/fc-health|pp-settings/, 'Settings'], [/pp-news/, 'Breaking News'], [/pp-backup/, 'backups']];
+  const PLACE_WORDS = [[/fc-found|fc-social|fc-extra|fc-previews/, 'Copies found'], [/runner/, 'Keep searching'], [/revsearch|rsearch/, 'searching'], [/viewer/, 'the capture page'], [/pp-home|app\.js/, 'Home'], [/fc-health|pp-settings/, 'Settings'], [/pp-backup/, 'backups']];
   function errorAlerts(diaryDays, log) {
     if (!diaryDays) return [];
     const today = diaryDays[keyOf()] || {}, out = [];

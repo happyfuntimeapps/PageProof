@@ -391,7 +391,8 @@ function bigCfgBox(k) {
 }
 // Why a frame rests (Smart big shoots), for its tag and the photo panel.
 // Why a photo has the Published tag.
-const pubWhy = p => p.paper ? 'It was in the paper (' + PP_NEWS.hostOf(p.paper.url) + (p.paper.day ? ', ' + shortDate(p.paper.day + 'T12:00:00') : '') + '): searched every 7 days' : 'Found on a site where this client sells: searched every 7 days';
+const pubHost = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
+const pubWhy = p => p.paper ? 'It was in the paper (' + pubHost(p.paper.url) + (p.paper.day ? ', ' + shortDate(p.paper.day + 'T12:00:00') : '') + '): searched every 7 days' : 'Found on a site where this client sells: searched every 7 days';
 function restWhy(p, cl) {
   if (p.restHand) return 'You chose Rest these. It gets one quick look a year.';
   if (p.restWord) return 'Its folder name (' + p.restWord + ') says rest. It gets one quick look a year.';

@@ -48,7 +48,7 @@ const shot = async (pg, n, o) => { if (process.env.SHOT) await pg.screenshot({ p
   // A photo that was in the paper and never searched comes first, and every find counts per year
   const day = await page.evaluate(async () => {
     const all = await FC.DB.all('photos'), old = all.find(p => !p.lastSearched && p.year === new Date().getFullYear() - 1);
-    const r1 = await FC.paperPhoto(old.id, 'https://harbor-news.example/a', '2025-03-04'), r2 = await FC.paperPhoto(old.id, 'https://harbor-news.example/b', '2025-03-05');
+    await FC.DB.put('photos', { ...old, paper: { url: 'https://harbor-news.example/a', day: '2025-03-04', at: new Date().toISOString() }, published: new Date().toISOString() }); FC.touch('photos');
     FC.queueDirty(); await chrome.storage.local.set({ fcFirstTurn: 0 });
     const [first] = await FC.next(1, new Set());
     const mk = async p => ({ fcId: p.id, name: p.name, hash: 'x' + p.name, client: p.client, w: 600, h: 400 });
@@ -57,10 +57,10 @@ const shot = async (pg, n, o) => { if (process.env.SHOT) await pg.screenshot({ p
     for (const p of picks) await FC.ingest(await mk(p), [], 'Keep searching', { engines: ['google'], kind: 'keep' });
     const st = all.find(p => p.stolen); await FC.setFlag(st.id, 'pop'); await FC.ingest(await mk(st), [], 'Keep searching', { engines: ['google'], kind: 'keep' });
     await new Promise(r => setTimeout(r, 800));
-    return { r1, r2, first: first.id === old.id, pub: !!(await FC.DB.get('photos', old.id)).published, days: Object.values((await chrome.storage.local.get('fcDays')).fcDays)[0] };
+    return { first: first.id === old.id, pub: !!(await FC.DB.get('photos', old.id)).published, days: Object.values((await chrome.storage.local.get('fcDays')).fcDays)[0] };
   });
   const Y = new Date().getFullYear();
-  ok(day.r1 === 'new' && day.r2 === 'known' && day.first && day.pub, 'A photo that was in the paper is tagged Published once and searched next ' + JSON.stringify([day.r1, day.r2, day.first, day.pub]));
+  ok(day.first && day.pub, 'A photo that was in the paper (tagged before the look back went) is still Published and searched next ' + JSON.stringify([day.first, day.pub]));
   ok(day.days && day.days.yr && day.days.yr[Y - 2] === 16 && day.days.yr[Y] === 8 && day.days.re === 1, 'Each day keeps which photo years Google searched, and repeats ' + JSON.stringify(day.days));
   await page.goto(url('app.html#keep?tab=progress')); await page.reload(); await page.waitForTimeout(1800);
   // the real numbers of this small library are too few for the years, so pretend ones again
@@ -176,7 +176,6 @@ const shot = async (pg, n, o) => { if (process.env.SHOT) await pg.screenshot({ p
   r.on('pageerror', e => { fails++; console.log('PAGEERROR runner', String(e).slice(0, 300)); });
   await page.evaluate(async () => { await FC.setKeep({ on: true, hours: 'all', weekdays: false }); await chrome.storage.local.set({ fcPause: Date.now() }); });
   await r.goto(url('runner.html')); await r.waitForTimeout(1500);
-  ok(await r.evaluate(() => typeof PP_BACK === 'object' && typeof PP_NEWS === 'object'), 'The Keep searching tab has the look back');
   const jb = await r.evaluate(async () => {
     const c = new OffscreenCanvas(300, 200); c.getContext('2d').fillRect(0, 0, 300, 200); const blob = await c.convertToBlob({ type: 'image/jpeg' });
     const p = { name: 'x.jpg', hash: 'h', blob, w: 300, h: 200, cropOk: '', cropBlob: blob, theirs: { id: 'c1', site: 's' } };

@@ -985,7 +985,7 @@ async function fiftySchedule() {
 }
 // Stability (2026-12-23): with the browser closed at the picked time, the daily batch of that day never
 // came: the timer was simply set for tomorrow. Now it starts when the browser opens later that day
-// (work days, before 6 PM, and only if no daily batch was started that day yet), as Breaking News does.
+// (work days, before 6 PM, and only if no daily batch was started that day yet).
 async function fiftyLate() {
   const k = (await api.storage.local.get('fcKeep')).fcKeep, now = new Date(), day = now.toDateString();
   if (!k || !k.fiftyAuto || now.getDay() === 0 || now.getDay() === 6 || now.getHours() >= 18) return false;
@@ -1253,35 +1253,6 @@ if (api.alarms) {
     }
   });
 }
-// Breaking News every morning (2026-12-02): at the time picked, the open PageProof page searches
-// yesterday; with none open, one opens in the background (app.html#bn?auto=1) and does it.
-async function bnSchedule() {
-  if (!api.alarms) return;
-  await api.alarms.clear('bnMorning');
-  const b = (await api.storage.local.get('bnAuto')).bnAuto;
-  if (!b || !b.on) return;
-  const [hh, mm] = String(b.time || '07:00').split(':').map(Number);
-  const when = new Date(); when.setHours(hh || 0, mm || 0, 0, 0);
-  if (when.getTime() <= Date.now()) when.setDate(when.getDate() + 1);
-  api.alarms.create('bnMorning', { when: when.getTime(), periodInMinutes: 1440 });
-}
-async function bnMorning() {
-  const pages = await api.tabs.query({ url: api.runtime.getURL('app.html') + '*' }).catch(() => []);
-  if (pages.length) { api.runtime.sendMessage({ type: 'bnAutoRun' }).catch(() => {}); return; }
-  if (!(await normalWindows()).length) return;
-  await api.tabs.create({ url: api.runtime.getURL('app.html#bn?auto=1'), active: false, pinned: false });
-}
-// A news photo as a data address, for the portal fill box (it cannot download other sites' pictures).
-async function bnPicData(url) {
-  if (!/^https?:\/\//i.test(String(url || ''))) return { ok: false, error: 'not a web picture' };
-  const r = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout ? AbortSignal.timeout(45000) : undefined });
-  if (!r.ok) return { ok: false, error: 'the site answered ' + r.status };
-  const b = await r.blob();
-  if (b.size > 15e6) return { ok: false, error: 'too big' };
-  const bytes = new Uint8Array(await b.arrayBuffer());
-  let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-  return { ok: true, type: b.type || 'image/jpeg', data: btoa(bin) };
-}
 // The update bar (2026-12-16): look on the downloads page for a newer version every 2 hours, and
 // a minute after the browser starts. Only reads a small file; never downloads or installs anything.
 if (api.alarms && typeof PP_UPBAR !== 'undefined') {
@@ -1289,25 +1260,22 @@ if (api.alarms && typeof PP_UPBAR !== 'undefined') {
   api.alarms.onAlarm.addListener(a => { if (a.name === 'ppUpBar') PP_UPBAR.check().catch(() => {}); });
   api.runtime.onStartup.addListener(() => { api.alarms.create('ppUpBar', { delayInMinutes: 1, periodInMinutes: 120 }); });
 }
-if (api.alarms) api.alarms.onAlarm.addListener(a => { if (a.name === 'bnMorning' || a.name === 'bnRetry') bnMorning().catch(e => console.warn('PageProof Breaking News:', e)); });
-// Pick 3 (2026-12-02): a Breaking News day Google skipped (robot check) runs again after its rest.
-async function bnRetrySchedule() {
-  if (!api.alarms) return;
-  const b = (await api.storage.local.get('bnRetry')).bnRetry;
-  if (!b || !(b.at > 0)) { await api.alarms.clear('bnRetry'); return; }
-  api.alarms.create('bnRetry', { when: Math.max(Date.now() + 60000, b.at) });
-}
 api.storage.onChanged.addListener(ch => {
-  if (ch.bnAuto) bnSchedule();
-  if (ch.bnRetry) bnRetrySchedule();
   if (ch.fcKeep) { fiftySchedule(); driveNudge(false); }
   if (ch.fcNeedsAllow) newBadge();
   if (ch.fcChanged || ch.rsHidden || ch.fcShownCountries || ch.fcPursueSites || ch.ppShowGov) { clearTimeout(badgeT); badgeT = setTimeout(newBadge, 2000); }
 });
 let badgeT = null;
-api.runtime.onStartup.addListener(() => { api.storage.local.set({ ppStartedAt: Date.now() }).catch(() => {}); forgetSearchTabs(); fiftySchedule(); bnSchedule(); bnRetrySchedule().catch(() => {}); Promise.all([swCloseRestored(), fiftyLate().catch(e => console.warn('PageProof daily batch:', e))]).then(() => keepAlive(false, true)); newBadge(); driveNudge(true); });
+api.runtime.onStartup.addListener(() => { api.storage.local.set({ ppStartedAt: Date.now() }).catch(() => {}); forgetSearchTabs(); fiftySchedule(); Promise.all([swCloseRestored(), fiftyLate().catch(e => console.warn('PageProof daily batch:', e))]).then(() => keepAlive(false, true)); newBadge(); driveNudge(true); });
+// 2026-12-30 (Ben): the Breaking News search is gone. Its alarms and small notes are cleared after the
+// update. The days already searched (meta bnDay:..., bnCfg) stay, and so does bnFillDone (rows entered in
+// the portal): Settings › Backups and team can still save them as a spreadsheet (ui/pp-bnrecords.js).
+function bnGone() {
+  if (api.alarms) for (const n of ['bnMorning', 'bnRetry']) Promise.resolve(api.alarms.clear(n)).catch(() => {});
+  api.storage.local.remove(['bnAuto', 'bnRetry', 'bnQuietCount', 'bnSoon', 'bnLastText', 'bnRun', 'bnStop']).catch(() => {});
+}
 api.runtime.onInstalled.addListener(d => {
-  fiftySchedule(); bnSchedule(); newBadge();
+  fiftySchedule(); bnGone(); newBadge();
   if (d.reason === 'update') { api.storage.local.set({ ppUpdatedAt: Date.now() }).catch(() => {}); freshStart(); }
   // 2026-12-17 (Ben): Faster is the default pace now; a computer still on Steady moves to it once.
   if (d.reason === 'update' && typeof FC !== 'undefined' && FC.paceUp) FC.paceUp().catch(() => {});
@@ -1364,8 +1332,8 @@ try {
 } catch (e) { /* no webRequest here */ }
 function gotoOne(url) {
   const key = gotoKey(url);
-  // Bug check 2026-12-02: the same coded link asked twice at once (two search pages, or a search
-  // page and Breaking News) used to replace the first question's answer slot, so the second
+  // Bug check 2026-12-02: the same coded link asked twice at once (two search
+  // pages) used to replace the first question's answer slot, so the second
   // question never got an answer and its search page waited until its time ran out. Now both
   // share the one question to Google.
   const had = GOTO_WAIT.get(key);
@@ -1449,13 +1417,6 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     fcBgStart: async () => { await keepAlive(false, true); return { ok: true }; },
     fcKeepStop: async () => ({ ok: true }),   // the window closes itself when Keep searching is turned off
     fcFiftyAlarm: async () => { await fiftySchedule(); return { ok: true }; },
-    // Breaking News (2026-12-02): a quick PDF of an article, saved under Downloads › PageProof ›
-    // Breaking News (the viewer checks the path), and a news photo for the portal fill box.
-    bnProof: () => /^PageProof\/Breaking News\/[^]*\.pdf$/.test(String(msg.path || '')) && !String(msg.path).includes('..')
-      ? captureQueued(msg.url, sender.tab, { bnpath: String(msg.path).slice(0, 240) }, true)
-      : Promise.resolve({ ok: false, error: 'not a Breaking News file name' }),
-    bnPic: () => bnPicData(msg.url),
-    bnMorningAlarm: async () => { await bnSchedule(); return { ok: true }; },
   };
   const job = jobs[msg.type];
   if (!job) return false;
