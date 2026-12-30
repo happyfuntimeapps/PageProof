@@ -1,6 +1,16 @@
 {
- "latest": "4.181.0",
+ "latest": "4.182.0",
  "versions": [
+  {
+   "v": "4.182.0",
+   "day": "30 Dec 2026",
+   "items": [
+    [
+     "Video search: find articles that use your video clients' clips",
+     "New page under Copies found. Put all of a video client's names and handles on one card, press Search now, and PageProof searches Google and Bing, opens every page it finds and sorts them by how sure it is. It looks at the past 2 months unless you choose otherwise, can repeat every week, and Is it working? shows what it finds, what it misses and what would help."
+    ]
+   ]
+  },
   {
    "v": "4.181.0",
    "day": "30 Dec 2026",
@@ -412,16 +422,6 @@
     [
      "Priority clients keep their ★",
      "Saving Client folders (or going through setup) could take the ★ off every priority client, and a ★ given while PageProof was reading your photo folders could be undone. Both are fixed: only a ★ you click yourself changes. On/off, approved sites, where a client sells and its big shoots choice are also kept when they change during a read."
-    ]
-   ]
-  },
-  {
-   "v": "4.169.0",
-   "day": "23 Dec 2026",
-   "items": [
-    [
-     "Drop a photo to find its copies, and one status light",
-     "Drag a photo over almost any PageProof page and drop it on \"Find copies\": New search opens with the photo in it, and you press Search when you are ready. At the top right, one light says \"All working\" instead of three. When something needs you it says what, with the button to fix it. Press the light to see all three. On team laptops the drop screen is also easier to read."
     ]
    ]
   }

@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.181.0** (30 Dec 2026).
+Last updated: version **4.182.0** (30 Dec 2026).
 
 ---
 
@@ -218,6 +218,9 @@ Last updated: version **4.181.0** (30 Dec 2026).
 - **Different social posts stay out of New.** A post whose picture is plainly another photo waits under Set aside until every picture in it was looked at. (4.178.3)
 - **Every client gets a turn.** ★ priority clients still get most first searches, and 1 in 5 goes to the other clients, the one that has waited longest first. (4.179)
 - **Every folder has a switch.** Open a client on Client folders: every folder inside it shows, at any depth, and Search anyway adds one that is normally left out (like a folder next to Registered images). (4.180)
+- **Video search.** One card per video client with every name and handle; Search now looks on Google and Bing for articles from the past 2 months that name, credit or embed them. (4.182)
+- **Embedded posts are certain.** PageProof reads each page's code and recognises a client's own Instagram, TikTok, Facebook, YouTube or X post, even when the article does not name them. (4.182)
+- **Video search repeats by itself.** Weekly or every 3 days for each client, new pages only, inside your Keep searching hours. (4.182)
 
 ## 5. Review the copies found
 
@@ -319,6 +322,7 @@ Last updated: version **4.181.0** (30 Dec 2026).
 - **Bigger photos in the copy window.** The window fills nearly the whole screen and the two photos take all the room the words leave. Warnings stand on the line under them. Which part of the photo was cut off is no longer shown there; the row keeps its Edge cut off tag. (4.174)
 - **Registration date in the copy window.** It stands under the registration number. Not known: a small box right there takes it, saved for every photo of that registration. A likely date from the folder name waits in the box for a Save. (4.176)
 - **Actual Damages stands out.** A red tag in the Damages column and the first sign in the copy window, also for photos with no first publication date when the registration date and their post's date prove it. (4.178.1)
+- **Video results sorted by how sure they are.** Embedded post, their own copy, credited, name only, would not open. An embed says when the video was posted and when 3 months is up, if the post's address holds its date. (4.182)
 
 ## 6. Social media accounts
 
@@ -528,6 +532,7 @@ Last updated: version **4.181.0** (30 Dec 2026).
 - **Quiet robot checks.** A search site's robot check gets 15 seconds to pass by itself. Bing's never opens the searching window during Keep searching: you get a notice to click. (4.177.3)
 - **Drive off is not "folder missing".** A ticked folder only counts as missing when Google Drive is there and really doesn't list it. Saving client folders waits until Drive answers. (4.180.2)
 - **Old Breaking News records.** Settings › Backups and team saves the days and client list from the removed Breaking News search as spreadsheets. (4.181)
+- **Is it working? for Video search.** Which searches bring real pages, how many pages found by hand it had too, what got in the way and what would help. (4.182)
 
 ---
 
@@ -915,3 +920,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.180.1 | 29 Dec | Fix: Suspended or deleted X posts spotted again |
 | 4.180.2 | 30 Dec | Fix: Drive being off is no longer mistaken for missing folders |
 | 4.181 | 30 Dec | Breaking News search removed; its old records can be saved as a spreadsheet |
+| 4.182 | 30 Dec | Video search: names and handles searched on demand, sorted by how sure, weekly repeat, its own stats |
