@@ -476,7 +476,7 @@ async function homeNewWork() {
 const HOME_OFF = new Set(['jobCapture', 'jobLimit', 'jobRegister', 'jobGoal', 'jobSince', 'jobAside', 'jobWeak', 'jobMoved', 'firstDone', 'keepReopened', 'checkupRun', 'jobUnread']);
 const HOME_PROB = new Set(['jobConnect', 'jobDriveOff', 'jobAllow', 'jobKeepStopped', 'jobStats', 'jobClock', 'checkupBad', 'jobMissing', 'jobDrivePaused', 'jobBackup']);
 const homeIsProb = j => HOME_PROB.has(j.id) || /^jobEngine/.test(j.id || '');
-const HOME_ROUTINE = new Set(['jobBN', 'jobBNQuiet', 'jobSpot', 'jobQuiet']);
+const HOME_ROUTINE = new Set(['jobSpot', 'jobQuiet']);
 const HOME_WORK = new Set(['jobStrong', 'jobNew']);
 const homeFirstLine = (F, by) => F && F.total ? F.done.toLocaleString() + ' of ' + F.total.toLocaleString() + (F.never ? (by && by !== 'Done' ? ' · done ' + esc(String(by).replace(/^~ /, 'about ')) : '') : ' · all done') : 'Counting your photos';
 // Small chips for clients and sites inside a job line.

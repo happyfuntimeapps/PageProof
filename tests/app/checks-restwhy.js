@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
 let fails = 0;
 const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
 const X = f => fs.readFileSync(path.join(__dirname, '../../extension', f), 'utf8');
-const STORE = X('fc-store.js'), RV = X('revsearch.js'), RS = X('rsearch.js'), W = X('fc-watch.js'), NEWS = X('pp-news.js');
+const STORE = X('fc-store.js'), RV = X('revsearch.js'), RS = X('rsearch.js'), W = X('fc-watch.js');
 
 // FC.restWords, run on its own.
 const a = STORE.indexOf('  function restWords('), b = STORE.indexOf('\n  }\n', a) + 4;
@@ -30,7 +30,6 @@ const on = RV.slice(RV.indexOf('async function onCaptcha'), RV.indexOf('function
 ok(/rwhy\[t\.engine\] = 'robot'; rat\[t\.engine\] = Date\.now\(\)/.test(on), 'a Lens robot check keeps its reason and time');
 ok(/LIMIT_TEST = 20 \* 60000/.test(on) && /ms = Date\.now\(\) - \(ba\[t\.engine\] \|\| 0\) < LIMIT_AGAIN \? LIMIT_REST : LIMIT_TEST/.test(on), 'a first blank page rests 20 minutes, a second within 2 hours rests an hour');
 ok(/FC\.restText\(eng, 'credit'\)/.test(W), 'Credit search keeps its reason (its own text-search rest, 4.127)');
-ok(/FC\.restText\('google', 'news'\)/.test(NEWS) && /PP_STATS\.pause\('google', 'robot'/.test(NEWS), 'Breaking News keeps its reason and logs the pause');
 
 // Google robot check in the Lens tab: only Google's real /sorry page or captcha box.
 ok(/form\[action\*="\/sorry\/"\]/.test(RS) && !/form\[action\*="sorry"\]/.test(RS), 'Lens robot check needs the real /sorry/ form');
@@ -40,7 +39,7 @@ const ST = X('pp-stats.js'), REP = X('pp-report.js'), HL = X('ui/fc-health.js');
 ok(/async function restLog\(/.test(ST) && /ppRestLog: list\.slice\(-20\)/.test(ST), 'the last 20 rests are kept');
 ok((RS.match(/type: 'rsCaptcha', seen: robotSeen\(\)/g) || []).length === 4, 'every Lens robot check sends what the page looked like');
 ok(/rsCaptcha'\) \{ if \(!t\.captcha\) PP_STATS\.restLog\(/.test(RV) && /async function blankPage\(t, msg\) \{[\s\S]{0,1500}?PP_STATS\.restLog\(\{ src: t\.engine, why: 'blank'/.test(RV), 'robot checks and blank pages are logged');
-ok(/restLog\(\{ src: eng, why: 'robot', where: 'credit'/.test(W) && /restLog\(\{ src: 'google', why: 'robot', where: 'news'/.test(NEWS), 'Credit search and Breaking News robot checks are logged');
+ok(/restLog\(\{ src: eng, why: 'robot', where: 'credit'/.test(W), 'Credit search robot checks are logged');
 ok(/Why search sites rested/.test(REP) && /rests: m\.rests/.test(REP) && /Why search sites rested/.test(HL), 'the stats file and Copy details for support list them');
 {
   const s2 = ST.slice(ST.indexOf('  function restLine('), ST.indexOf('  return { restLog'));

@@ -125,7 +125,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     globalThis.PP_HEAVY_FROM = Infinity;
     const L = chrome.storage.local, get = L.get, o = { errs: [], empty: 0, hit: 0 };
     // Thrown away at the moments the pick waits: whose turn it is, and while the line is being made.
-    for (const key of ['fcFirstTurn', 'bnSoon', 'fcKeep']) for (const opts of [{}, { repeat: true }, { quick: true, high: true }]) {
+    for (const key of ['fcFirstTurn', 'fcKeep']) for (const opts of [{}, { repeat: true }, { quick: true, high: true }]) {
       FC.resetQueue(); if (key === 'fcFirstTurn') await FC.next(1);
       L.get = function (k, ...r) { const v = get.call(L, k, ...r); return JSON.stringify(k || '').includes(key) && v && v.then ? v.then(x => { o.hit++; FC.resetQueue(); return x; }) : v; };
       try { if (!(await FC.next(1, new Set(), opts)).length && !opts.repeat) o.empty++; } catch (e) { o.errs.push(key + ': ' + e.message); }

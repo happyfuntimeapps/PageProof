@@ -11,7 +11,6 @@ let fails = 0;
 const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
 const BG = fs.readFileSync(path.join(__dirname, '../../extension/background.js'), 'utf8');
 const W = fs.readFileSync(path.join(__dirname, '../../extension/fc-watch.js'), 'utf8');
-const N = fs.readFileSync(path.join(__dirname, '../../extension/pp-news.js'), 'utf8');
 (async () => {
   // ---- 1. the coded-link lookup in plain Node, with a pretend Google that shows wait pages
   const from = BG.indexOf('const GOTO_WAIT = new Map()'), to = BG.indexOf("api.runtime.onMessage.addListener((msg, sender, sendResponse) => {\n  if (!msg || msg.type !== 'rsGoto'");
@@ -60,9 +59,6 @@ const N = fs.readFileSync(path.join(__dirname, '../../extension/pp-news.js'), 'u
   ok(out.r.n === 4 && out.r.onHost === 2 && out.r.more === true, 'the page says 4 results, 2 on the site, and a next page: ' + JSON.stringify({ n: out.r.n, onHost: out.r.onHost, more: out.r.more }));
   await b.close();
 
-  // ---- 3. Breaking News uses it
-  ok(/args: \['google', \{ host: site \}\]/.test(N) && /150000/.test(N), 'Breaking News reads Google with its news site and waits up to 150 seconds for the page');
-  ok(/res\.more === false \|\| res\.onHost === 0/.test(N) && !/if \(\(res\.links \|\| \[\]\)\.length < 10\) break;/.test(N), 'the next results page is read while Google has one and the site still shows (no longer stops at fewer than 10 worked-out links)');
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
   process.exit(fails ? 1 : 0);
 })();

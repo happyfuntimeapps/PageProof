@@ -2464,9 +2464,6 @@ const FC = (() => {
     if (resting(p, client)) return { tier: 7, due: false, resting: true, yearly: ageDays(p.lastSearched > (p.quickAt || '') ? p.lastSearched : p.quickAt) > 365 };
     // A woken shoot or set (Wake this shoot, or a copy found for one of its frames): every frame once.
     if (p.woke && p.woke > (p.lastSearched || '')) return { tier: 0, due: true, hot: true };
-    // Breaking News (2026-12-02): a news photo saved from Copies found › Breaking News with
-    // "Search these photos for copies first" goes next once it is in Drive, before its first search.
-    if (!p.lastSearched && BN_SOON.has(String(p.name || '').toLowerCase())) return { tier: 0, due: true, fresh: true, bn: true };
     const since = ageDays(p.lastSearched);
     if (p.retry) return { tier: 0, due: true };                       // "Try again" on the Skipped photos page
     // A photo that could not be opened is tried again every 3 months (never, if it is a kind
@@ -2478,7 +2475,8 @@ const FC = (() => {
     // 4.42 new photo fast lane: a photo that arrived in Drive (not in the first big read) is
     // searched within the hour, then again 3, 7 and 14 days after its first search.
     if (p.fresh && !p.lastSearched) return { tier: 0, due: true, fresh: true };
-    // Look back (search pick 5): a photo that was in the paper and was never searched goes near the front.
+    // A photo the old look back (4.168, gone since the Breaking News search went) found in the paper and
+    // that was never searched goes near the front.
     if (p.paper && !p.lastSearched) return { tier: 1, due: true, paper: true };
     if (p.fresh && p.firstAt) {
       const a = ageDays(p.firstAt), cp = [14, 7, 3].find(d => a >= d);
@@ -2493,7 +2491,7 @@ const FC = (() => {
     if (client && client.priority) return { tier: 1, due: due || (since > 7 && age <= 3) };
     return { tier: age <= 3 ? 2 : 4, due };
   }
-  let QUEUE = null, QUEUE_AT = 0, HOT = [], BY_YEARS = false, FIRST = [], QUICKED = new Set(), BN_SOON = new Set(), REST_Q = [], REST_TURN = 0, SIDE = null, STAR_N = 0;
+  let QUEUE = null, QUEUE_AT = 0, HOT = [], BY_YEARS = false, FIRST = [], QUICKED = new Set(), REST_Q = [], REST_TURN = 0, SIDE = null, STAR_N = 0;
   // 2026-12-09 (team stats: a 450,000-photo library rebuilt this list about 450 times a day, 14 s
   // and over a gigabyte of memory each time, about 1.8 hours a day): a quiet change (one photo
   // was just searched, answered or dated) no longer throws the list away. next() already skips a
@@ -2518,7 +2516,6 @@ const FC = (() => {
   async function buildQueue() {
     const t0 = Date.now(), n0 = LINE_N;
     QUEUE_SOFT = 0;
-    try { BN_SOON = new Set(Object.keys((await api.storage.local.get('bnSoon')).bnSoon || {})); } catch (e) { /* none */ }
     const clients = new Map((await DB.all('clients')).map(c => [c.name, c]));
     // Speed (2026-12-23): read and gone through in parts, so no PageProof tab freezes meanwhile, and
     // only the photos that can be in the line stay in memory, without their long texts (folder,
@@ -2740,7 +2737,7 @@ const FC = (() => {
   // 1 in 10 shoots, always the same ones, is searched in full to check the rule.
   const fewCheck = key => fewHash('check|' + key) % FEW.check === 0;
   // A photo the rule leaves alone: you asked for it, or something was already found for it.
-  const fewForced = p => !!(p.flag || p.retry || p.likelyHand || p.published || p.copies > 0 && !searchedOnce(p) || (p.hot && p.hot > (p.lastSearched || '')) || (p.woke && p.woke > (p.lastSearched || '')) || (!p.lastSearched && BN_SOON.has(String(p.name || '').toLowerCase())));
+  const fewForced = p => !!(p.flag || p.retry || p.likelyHand || p.published || p.copies > 0 && !searchedOnce(p) || (p.hot && p.hot > (p.lastSearched || '')) || (p.woke && p.woke > (p.lastSearched || '')));
   // Photos of a shoot that count: they can be searched and are not resting in a look-alike set.
   const fewCounts = (p, c, k) => !(p.gone || p.doubleOf || p.stopped || cantSearch(p) || resting(p, c, k));
   // One shoot under the rule. hit = one of its searched photos has a copy.
@@ -4813,18 +4810,6 @@ const FC = (() => {
     await tallyLock(async () => { const t = (await api.storage.local.get('fcTheir')).fcTheir || {}; await api.storage.local.set({ fcTheir: { ...t, tried: (t.tried || 0) + (first ? 1 : 0), found: (t.found || 0) + fresh } }); });
     if (typeof PP_STATS !== 'undefined') { if (first) PP_STATS.add('keep.their.tried'); if (fresh) PP_STATS.add('keep.their.found', fresh); }
   }
-  // Look back (search pick 5): a photo whose picture was in a client's paper. Searched soon if it never
-  // was, then every 7 days like the other Published photos. Returns 'new' | 'known'.
-  async function paperPhoto(id, url, day) {
-    const p = await DB.get('photos', id);
-    if (!p || p.gone) return '';
-    if (p.paper) return 'known';
-    p.paper = { url, day, at: new Date().toISOString() };
-    if (!p.published) p.published = p.paper.at;
-    delete p.burstWait;
-    await DB.put('photos', p); queueDirty(true); touch('photos');
-    return 'new';
-  }
   // Add ONE link to the copies of a photo by hand (a link the checker threw out that you say is
   // a copy). Unlike ingest(), it doesn't count as a search.
   async function rescue(pic, l, by) {
@@ -6167,7 +6152,7 @@ const FC = (() => {
     }
   }
 
-  return { missingAgain, stillTicked, newWork, newWorkFirst, newWorkRead, doorUse, doorState, doorAllow, pickDoor, dropDoor, goneLook, whereIs, packAll, dirsOf, moveDirs, removeClients, putBackClients, skippedShown, starPicks, starChange, TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, paperPhoto, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { missingAgain, stillTicked, newWork, newWorkFirst, newWorkRead, doorUse, doorState, doorAllow, pickDoor, dropDoor, goneLook, whereIs, packAll, dirsOf, moveDirs, removeClients, putBackClients, skippedShown, starPicks, starChange, TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, notCopies, lookOfPixels, findDoublesHere, doublesStep, doublesOf, doublesQuick, doublesAll, doublesWarm, doublesDrop, plan, next, nextHere, sortShootsNow, coverRead, libTodoRead, libFullRead, libLooksMake, heavyRests, heavyLive: () => !!HEAVY, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     coverOut, POSTCHK_V, photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, hiddenKey, hiddenPrime, hiddenReady, spamReady, breather, breath, heavy, freezeWatch, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine, mixGood, yearRates, goodYears, pauseSay, useState, AWAY_SEC,

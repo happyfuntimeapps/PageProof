@@ -107,7 +107,7 @@ const SX = (() => {
     ['Hidden sites', 'hide block list', 'hidden', ''], ['Approved sites', 'licensed allowed', 'hidden', ''], ['Site popularity list', 'tranco top', 'hidden', 'sxLists'], ['Known bad site lists', 'piracy scam phishing malware', 'hidden', 'sxLists'], ['Google\'s list of ad sellers', 'adsense ads company name owner pub sellers.json', 'hidden', 'sxLists'],
     ['Back up now', 'backup google drive', 'backups', 'sxHero'], ['Restore a backup', 'bring it back', 'backups', 'sxRestore'], ['Team lists', 'share people', 'backups', 'sxTeam'], ['Training round', 'practice new team member trainer quiz', 'backups', 'sxTrain'],
     ['Your photos folder', 'google drive reconnect pick again', 'backups', 'sxPhotos'], ['PageProof folder', 'documents', 'backups', 'sxDocs'], ['Backup folder', 'my drive', 'backups', 'sxBkFolder'],
-    ['Moving to a new computer', 'new pc laptop', 'backups', 'sxMoving'],
+    ['Moving to a new computer', 'new pc laptop', 'backups', 'sxMoving'], ['Breaking News records', 'old news spreadsheet csv portal rows', 'backups', 'sxBnRec'],
     ['Right now', 'health is everything working lights sign in', 'health', ''], ['Space used', 'storage room free up space clear', 'health?tab=space', ''], ['Where the time goes', 'speed slow fast checker', 'health', 'sxTime'], ['Stats', 'how pageproof is doing numbers', 'stats', ''],
     ['Tutorial and help', 'guide learn about', 'help', ''], ['Keyboard keys', 'shortcuts', 'help', ''], ['Run setup again', 'first time', 'setup', ''],
   ];
@@ -400,7 +400,7 @@ V.backups = async () => {
 
   return `${sxHead('Backups and team')}<div class="sx-page kpn sxp-backup">${preview}<div class="sx-cols">
     <div class="sx-col">${hero}${restore}</div>
-    <div class="sx-col">${team}${trainGroup}${group('Folders PageProof uses', photos + docsRow + bkRow)}${moving}</div>
+    <div class="sx-col">${team}${trainGroup}${group('Folders PageProof uses', photos + docsRow + bkRow)}${moving}${await PP_BNREC.card()}</div>
   </div></div>`;
 };
 V.backups.noAutoRedraw = true;
