@@ -108,6 +108,11 @@ const PP_WATCH = (() => {
     return typeof PP_SOCIAL !== 'undefined' && PP_SOCIAL.isSocial(site);
   };
 
+  // Approved for every client, and the adult and gambling lists (Ben, 2026-12-30: Credit search reads all the lists).
+  const okAll = (site, url) => { try { return RS_LISTS.isAllowed(site, url); } catch (e) { return false; } };
+  const badSite = site => { const b = typeof PP_BAD !== 'undefined' ? PP_BAD.of(site) : null; return !!b && (b.kind === 'adult' || b.kind === 'gamble'); };
+  const leftOut = (site, url) => skipSite(site, url) || okAll(site, url) || badSite(site);
+
   // ================================================================ 1. Credit line search
   const DEFAULT_WORDS = ['"Photo: {name}"', '"Photo by {name}"', '"Credit: {name}"'];
   async function creditCfg() {
@@ -306,12 +311,13 @@ const PP_WATCH = (() => {
     const own = ((typeof FC_RULES !== 'undefined' ? await FC_RULES.ownSites() : {})[w.client]) || [];
     const seenKeys = new Set([...Object.keys(s.seen).map(linkKey), ...s.queue.map(q => linkKey(q.url))]);
     let added = 0, both = 0;
+    if (typeof PP_BAD !== 'undefined') await Promise.race([PP_BAD.prepare([...by.values()].map(l => hostOf(l.url)).filter(Boolean)), new Promise(q => setTimeout(q, 15000))]).catch(() => {});
     for (const l of by.values()) {
       if (l.engines.length > 1) both++;
       const site = hostOf(l.url);
       if (!site || seenKeys.has(linkKey(l.url))) continue;
       const base = FC.baseOf(site);
-      if (skipSite(site, l.url) || licensed.some(x => FC.baseOf(x) === base) || own.some(x => FC.baseOf(x) === base)) continue;
+      if (leftOut(site, l.url) || licensed.some(x => FC.baseOf(x) === base) || own.some(x => FC.baseOf(x) === base)) continue;
       s.queue.push({ url: l.url, title: l.title, client: w.client, words: w.words, engines: l.engines, ...(w.hand ? { hand: 1 } : {}) }); added++;
       seenKeys.add(linkKey(l.url));
     }
@@ -966,6 +972,6 @@ const PP_WATCH = (() => {
     } finally { busy = false; }
   }
 
-  return { creditNumbers, creditSlow, matchPics, articleDay, photoDay, creditFull, DEFAULT_WORDS, usualWords, quoteWord, wordStats, creditStop, ENGINES, ENG_NAME, creditRun, resumeRun, runInfo, runActive, live: () => RUN, creditCfg, setCreditCfg, creditState, wordsFor, creditStep, creditNow, readResultsInTab, readFeed, findFeed, watchList, watchAdd, watchOff, watchNow, watchDrop, watchStop, watchStep, watchCfg, setWatchList, listCount, turnOf, TURN_DAYS, TURN_POSTS, TURN_NAME, slot, slotAdd, slotInfo, slotOK, setWatchCap, step, nearest, looks, dropLooks: () => { LOOKS = null; BY.clear(); } };
+  return { creditNumbers, leftOut, creditSlow, matchPics, articleDay, photoDay, creditFull, DEFAULT_WORDS, usualWords, quoteWord, wordStats, creditStop, ENGINES, ENG_NAME, creditRun, resumeRun, runInfo, runActive, live: () => RUN, creditCfg, setCreditCfg, creditState, wordsFor, creditStep, creditNow, readResultsInTab, readFeed, findFeed, watchList, watchAdd, watchOff, watchNow, watchDrop, watchStop, watchStep, watchCfg, setWatchList, listCount, turnOf, TURN_DAYS, TURN_POSTS, TURN_NAME, slot, slotAdd, slotInfo, slotOK, setWatchCap, step, nearest, looks, dropLooks: () => { LOOKS = null; BY.clear(); } };
 })();
 if (typeof module !== 'undefined') module.exports = PP_WATCH;

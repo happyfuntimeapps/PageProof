@@ -57,7 +57,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   document.addEventListener('click', e => {
     if (!e.target.closest('.undo-wrap')) undoMenu(false);
-    if (!e.target.closest('.tmenu') && !e.target.closest('[data-act="rowmenu"],[data-act="dmore"],[data-act="boxmenu"],[data-act="clientmenu"]')) closeRowMenu();
+    if (!e.target.closest('.tmenu') && !e.target.closest('[data-act="rowmenu"],[data-act="dmore"],[data-act="boxmenu"],[data-act="clientmenu"],[data-act="vsmenu"],[data-act="creditmenu"]')) closeRowMenu();
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { undoMenu(false); closeRowMenu(); } });
 });

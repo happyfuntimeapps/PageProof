@@ -108,6 +108,15 @@ const crHow = () => `<section class="card chow" id="creditHow" aria-label="How i
     .map(([c, i, b, t], k) => `<div class="chs"><span class="chn">${k + 1}</span>${kSq(c, i, 32)}<span class="kn1"><b>${b}</b><span>${t}</span></span></div>`).join('')}
   <p class="kfoot">Each wording is searched once a ${CR.slow ? 'month' : 'week'}, in your hours, alongside Keep searching.</p></section>`;
 
+// Credit but no photo, without the pages on hidden or approved sites and the adult and gambling lists.
+async function crNoPhoto(S) {
+  const l = S.nomatch.slice().reverse(); if (!l.length) return l;
+  await PP_VIDEO.listsReady();
+  const cl = new Map((await FC.DB.all('clients')).map(c => [c.name, new Set((c.licensed || []).map(FC.baseOf))]));
+  if (typeof PP_BAD !== 'undefined') await Promise.race([PP_BAD.prepare(l.map(n => PP_VIDEO.hostOf(n.url)).filter(Boolean)), new Promise(q => setTimeout(q, 3000))]).catch(() => {});
+  return l.filter(n => { const s = PP_VIDEO.hostOf(n.url); return !PP_WATCH.leftOut(s, n.url) && !(cl.get(n.client) || new Set()).has(FC.baseOf(s)); });
+}
+
 V.credit = async () => {
   await ppHowLoad();
   if (!CREDIT_TABS.includes(routeArg('tab') || 'overview')) history.replaceState(null, '', '#credit');
@@ -121,7 +130,7 @@ V.credit = async () => {
   const slow = CR.slow = cfg.on && PP_WATCH.creditSlow(cfg, S);
   const isOn = cl => (cfg.clients[cl.name] || {}).on !== false, ownOf = cl => ((cfg.clients[cl.name] || {}).words || []).length;
   const onCount = clients.filter(isOn).length, ownCount = clients.filter(ownOf).length;
-  const nm = S.nomatch.slice().reverse();
+  const nm = await crNoPhoto(S);
   const usual = PP_WATCH.usualWords(cfg);
   const W30 = PP_WATCH.wordStats(S, 30), W7 = PP_WATCH.wordStats(S, 7);
   const openName = TAB === 'clients' ? routeArg('client') : '';
@@ -265,7 +274,7 @@ V.credit = async () => {
         <label class="ksort"><span class="kfaint">Sort</span><select data-act="creditnsort" aria-label="Sort pages">${[['new', 'Newest first'], ['old', 'Oldest first'], ['site', 'Site A to Z']].map(([v, l]) => `<option value="${v}" ${CR.nsort === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
       <section class="card cnfull" id="creditNoPhoto" aria-label="Credit but no photo"><div class="cnh"><span>Page</span><span>Found</span><span></span></div>
       ${list.slice(0, 200).map(n => `<div class="cnr big" data-name="${esc((n.title + ' ' + n.url + ' ' + n.client).toLowerCase())}"><span class="kn1"><b>${esc(n.title || n.url)}</b><span><span class="csite">${esc(crHost(n.url))}</span> · ${esc(n.client)} · ${crChip(n.words)}</span></span><span class="kfaint num">${esc(crWhen(n.at))}</span>
-        <span class="cnb"><a class="btn kbtn" href="${safeUrl(n.url)}" target="_blank" rel="noreferrer">${CRI.ext}Open page</a><button class="btn kbtn" data-act="creditlook" data-v="${esc(n.url)}" data-t="${esc(n.title || '')}" title="Open this page's pictures in Inspect a photo">${CRI.look}Look closer</button><button class="btn kbtn" data-act="creditdrop" data-v="${esc(n.url)}" title="Take this page off the list">${CRI.x}Take off</button></span></div>`).join('')
+        <span class="cnb"><a class="btn kbtn" href="${safeUrl(n.url)}" target="_blank" rel="noreferrer">${CRI.ext}Open page</a><button class="btn kbtn" data-act="creditlook" data-v="${esc(n.url)}" data-t="${esc(n.title || '')}" title="Open this page's pictures in Inspect a photo">${CRI.look}Look closer</button><button class="btn kbtn" data-act="creditdrop" data-v="${esc(n.url)}" title="Take this page off the list">${CRI.x}Take off</button><button class="btn kbtn icon" data-act="creditmenu" data-v="${esc(n.url)}" aria-haspopup="menu" aria-label="More for ${esc(crHost(n.url))}" title="Hide this site">${ic('dots', 18)}</button></span></div>`).join('')
         || '<p class="kmuted" style="padding:18px 4px">Nothing here. Pages that name a client but show none of their photos are listed here to look at by hand.</p>'}
       <p class="kmuted" id="creditNoMatch" style="padding:18px 4px" hidden>No page matches that.</p></section>`;
   }
@@ -361,6 +370,10 @@ Object.assign(ACTS, {
     await p; if (state.shown === 'credit') render(true);
   },
   creditstop: async (v, el) => { el.disabled = true; await PP_WATCH.creditStop(); toast('Stopping after the page in hand. Pages not read yet are read later.'); },
+  creditmenu: (v, el) => {
+    const c = vsAsCopy({ site: PP_VIDEO.hostOf(v), url: v });
+    openRowMenu(el, `<small>Hide this site</small>${hideChoices(c).map(([e, l, d, warn]) => `<button data-act="vshide" data-v="${esc(e)}"${warn ? ` title="${esc(d)}" style="color:var(--bad)"` : ''}>${ic('ban', 16)}<span>${esc(l)}</span></button>`).join('')}<hr><button data-act="copytext" data-v="${esc(v)}">${ic('link', 16)}<span>Copy the link</span></button>`);
+  },
   creditdrop: async v => { const s = await PP_WATCH.creditState(); s.nomatch = s.nomatch.filter(n => n.url !== v); await FC.meta.set('creditState', s); render(true); },
   // Look closer: the pictures on that page, opened in Inspect a photo (read without your cookies).
   creditlook: async (v, el) => {

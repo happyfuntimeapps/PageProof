@@ -122,7 +122,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---- Credit but no photo
   await page.click('.utabs [data-v="nophoto"]'); await page.waitForSelector('#creditNoPhoto');
   let n = await page.evaluate(() => ({ rows: [...document.querySelectorAll('#creditNoPhoto .cnr')].map(r => r.querySelector('b').textContent), btns: [...document.querySelector('#creditNoPhoto .cnr .cnb').children].map(b => b.textContent.trim()).join('|'), href: document.querySelector('#creditNoPhoto .cnb a').href, bar: document.querySelector('.crn .kbar').textContent }));
-  ok(n.rows.length === 3 && n.rows[0] === 'City council votes on harbor plan' && n.btns === 'Open page|Look closer|Take off' && /harbortimes-daily\.example/.test(n.href) && /none of that client's photos/.test(n.bar), 'Credit but no photo has its own tab: newest first, with Open page, Look closer and Take off');
+  ok(n.rows.length === 3 && n.rows[0] === 'City council votes on harbor plan' && n.btns === 'Open page|Look closer|Take off|' && /harbortimes-daily\.example/.test(n.href) && /none of that client's photos/.test(n.bar), 'Credit but no photo has its own tab: newest first, with Open page, Look closer, Take off and the menu to hide the site');
   await page.selectOption('[data-act="creditncl"]', N.B); await page.waitForTimeout(300);
   ok(await page.evaluate(() => document.querySelectorAll('#creditNoPhoto .cnr').length === 1), 'The client box narrows the list');
   await page.selectOption('[data-act="creditncl"]', ''); await page.waitForTimeout(300);
