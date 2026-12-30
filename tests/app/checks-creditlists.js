@@ -32,9 +32,9 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   console.log(await rows(), '|', t);
   ok(/5 left out/.test(t) && /1 on a hidden site/.test(t) && /2 on approved sites/.test(t) && /1 on your Stolen before list/.test(t) && /1 from a country/.test(t), 'pages on every list are left out, and one line says how many and why');
   ok(await page.evaluate(() => { const r = [...document.querySelectorAll('#csList > .cs-li')]; return r.length === 3 && r.some(x => /news\.com/.test(x.textContent) && /1 stolen before/.test(x.textContent)) && r.some(x => /Hail \u2014 open/.test(x.textContent)); }), 'the others stay, with "stolen before" where a page there is Stolen, and no codes in the text');
-  await page.click('[data-act="csopen"][data-v="out"]'); await page.waitForTimeout(500);
+  await page.click('[data-act="csunfold"][data-v="out"]'); await page.waitForTimeout(500);
   ok(await page.evaluate(() => document.querySelectorAll('[data-rest="out"] .cs-li').length === 5), 'Show lists the pages left out');
-  await page.click('[data-act="csopen"][data-v="out"]'); await page.waitForTimeout(400);
+  await page.click('[data-act="csunfold"][data-v="out"]'); await page.waitForTimeout(400);
 
   const menu = async (site, act = 'cshide') => { await page.click(`.cs-li[data-v$="|${site}/a"]`); await page.waitForFunction(k => document.getElementById('csDetail').dataset.k === k, site + '/a'); await page.waitForTimeout(150); await page.click(`#csDetail [data-act="${act}"]`); await page.waitForSelector('#rowMenu'); return page.evaluate(() => document.getElementById('rowMenu').innerText); };
   t = await menu('open.example.com', 'csok') + await page.evaluate(() => { closeRowMenu(); return document.querySelector('#csDetail q').innerText; }) + await menu('open.example.com');

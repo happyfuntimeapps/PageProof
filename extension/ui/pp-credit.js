@@ -91,7 +91,7 @@ async function crCard(cl, cfg, S, side) {
     <div class="cptip">${CRI.bulb}<span>Copy the credit exactly as it is printed under the client's photos on a news site. An @handle works too. Quotes are added for you.${ownN ? ` <a data-act="creditusual3" data-v="${v}" href="#credit" role="button">Use the usual ${usual.length} again</a>` : ''}</span></div>
     <div class="kh2">What it found for this client <span class="kfaint">last 30 days</span></div>
     <div class="cpbox"><div class="cbox ok"><b class="num">${sum.found}</b><span>Copies found</span></div><div class="cbox"><b class="num">${nm}</b><span>Credit but no photo</span></div><div class="cbox"><b class="num">${sum.pages}</b><span>Pages read</span></div></div>
-    <div class="cpfoot"><button class="btn primary kbtn" data-act="${side ? 'csgo' : 'creditnow'}" data-v="${v}">${CRI.play}Search now</button><a class="btn kbtn" href="#found?via=credit">${KI.copies}See the copies</a>${side ? '<a class="btn kbtn" href="#credit?tab=clients">Weekly searches</a>' : ''}</div>`;
+    <div class="cpfoot"><button class="btn primary kbtn" data-act="${side ? 'cssearch' : 'creditnow'}" data-v="${v}">${CRI.play}Search now</button><a class="btn kbtn" href="#found?via=credit">${KI.copies}See the copies</a>${side ? '<a class="btn kbtn" href="#credit?tab=clients">Weekly searches</a>' : ''}</div>`;
 }
 
 V.credit = async () => {
