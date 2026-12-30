@@ -1,6 +1,16 @@
 {
- "latest": "4.185.0",
+ "latest": "4.186.0",
  "versions": [
+  {
+   "v": "4.186.0",
+   "day": "30 Dec 2026",
+   "items": [
+    [
+     "First publication on every Credit search result",
+     "Results for video clients now show the first publication, your client's own post behind the page, with its date and a link to open it and cross check. It comes from the post embedded or linked on their page, or from the video whose picture found the page. When PageProof does not know it, it says so, and Find it lets you paste the link or pick one of your client's videos. The ⋯ menu changes it or copies its link."
+    ]
+   ]
+  },
   {
    "v": "4.185.0",
    "day": "30 Dec 2026",
@@ -412,16 +422,6 @@
     [
      "All copies, much simpler, and a menu that folds away",
      "The top of All copies now has four tabs (New, Check later, Stolen, More), one Filter button, one View button and one note that says how many copies are left out, with See to show them. Each site stands in one box: its name, warnings and owner once on the left, its copies beside it with the headline first. Under each client, sites with stolen copies before come first, then the best matches, then everything else A to Z, unless you pick another sort in View. The menu on the left folds to a strip of icons on every page and opens when you point at it. Press the pin to keep it open. The colored bar on the right no longer covers the list and is as tall as the list."
-    ]
-   ]
-  },
-  {
-   "v": "4.170.1",
-   "day": "23 Dec 2026",
-   "items": [
-    [
-     "Look-alike photos are no longer skipped or matched by mistake",
-     "PageProof used a quick look to spot doubles in a client's folder, and to add copies from Credit search and Watching. Photos that only looked alike could be skipped, or listed as copies. Now the full photo check decides. Photos skipped before are back in line to be searched, and real doubles are found again in the background, slowly while you use your PC."
     ]
    ]
   }
