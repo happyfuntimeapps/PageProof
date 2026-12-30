@@ -330,12 +330,12 @@ const PP_CLIPS = (() => {
     const { client: id, clip: cid, s } = p.vid, c = await PP_VIDEO.client(id);
     if (!c) return { fresh: 0 };
     const v = (await list(id)).find(x => x.id === cid), kind = s === 'cover' ? 'cover' : 'still';
-    const ph = await FC.DB.get('clients', c.name).catch(() => null), okS = new Set([...(c.ok || []), ...((ph && ph.licensed) || [])].map(x => FC.baseOf(x)));
+    await PP_VIDEO.listsReady(); const okd = await PP_VIDEO.approvals(c);
     const good = [], left = { own: 0, ok: 0 };
     for (const l of links) {
       const site = PP_VIDEO.hostOf(l.url);
       if (!site) continue;
-      if (okS.has(FC.baseOf(site))) { left.ok++; continue; }
+      if (okd(site, l.url)) { left.ok++; continue; }
       const soc = PP_SOCIAL.isSocial(site);
       if (soc && await theirs(c, v, l)) { left.own++; continue; }
       good.push({ l, k: PP_VIDEO.linkKey(l.url), site, soc });

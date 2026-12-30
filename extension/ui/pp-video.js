@@ -14,6 +14,8 @@ const VS_KIND = {
   unread: ['Would not open', 'Google or Bing listed these for your client, but PageProof could not read them. They are tried again later in a quiet tab, up to 3 times.'],
 };
 const VS_ST = [['new', 'To answer'], ['stolen', 'Stolen'], ['licensed', 'Licensed'], ['removed', 'Removed']];
+// Pages your lists leave out (PP_VIDEO.sift), in words. The same lists All copies uses.
+const VS_OUT = { hidden: ['on a hidden site', 'on hidden sites'], ok: ['on an approved site', 'on approved sites'], known: ['on your Stolen before list', 'on your Stolen before list'], country: ['from a country you don\'t show', 'from countries you don\'t show'], adult: ['on an adult or gambling site', 'on adult or gambling sites'], spam: ['on a spam or dead site', 'on spam or dead sites'] };
 const vsDay = t => t ? new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric', ...(new Date(t).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }) : '';
 const vsGo = (tab, more = '') => { history.replaceState(null, '', '#video' + (tab !== 'search' ? '?tab=' + tab : '') + more); render(true); };
 const vsDot = c => `<i class="vs-dot ${c || ''}" aria-hidden="true"></i>`;
@@ -54,6 +56,8 @@ function vsMissed(c, r, items) {
   o('words', 'was left out by your "Leave out" words', 'were left out by your "Leave out" words');
   o('ok', 'was on a site allowed to use it', 'were on sites allowed to use it');
   o('hidden', 'was on your Hidden sites list', 'were on your Hidden sites list');
+  o('known', 'was on your Stolen before list', 'were on your Stolen before list');
+  o('adult', 'was on an adult or gambling site', 'were on adult or gambling sites');
   o('social', 'was on social media', 'were on social media');
   o('gone', 'no longer exists', 'no longer exist');
   return `<section class="card vs-card" id="vsMissed"><h2>Was anything missed?</h2><p>${esc(c.name)}, ${live ? 'now' : crWhen(new Date(L.at).toISOString()).toLowerCase().replace('am', 'AM').replace('pm', 'PM')}${!live && L.why === 'stopped' ? ', stopped by you' : ''}</p>${rows.join('')}
@@ -76,14 +80,43 @@ function vsWatch(tab) {
 // Results: rows never move under a click. New ones wait behind a line that says how many.
 async function vsNewBar(end) {
   const el = document.getElementById('vsNew'); if (!el) return;
-  let n = 0; for (const c of await PP_VIDEO.clients()) n += PP_VIDEO.countKinds((await PP_VIDEO.results(c.id)).items, VS.pub).all;
+  let n = 0; for (const c of await PP_VIDEO.clients()) n += PP_VIDEO.countKinds(await PP_VIDEO.visible(c, (await PP_VIDEO.results(c.id)).items), VS.pub).all;
   const more = n - VS.n;
   el.hidden = more <= 0;
   if (more > 0) el.innerHTML = `<span>${plural(more, 'more result')} found${end ? '. The search has finished.' : ''}</span><button class="btn kbtn" data-act="vsrefresh">Show ${more === 1 ? 'it' : 'them'}</button>`;
 }
 
+// ---------------------------------------------------------------- your lists, from a result
+const vsItem = async v => { const i = v.indexOf('|'), c = await PP_VIDEO.client(v.slice(0, i)); return [c, c && (await PP_VIDEO.results(c.id)).items[v.slice(i + 1)]]; };
+// A page the way All copies looks at one, so its Hide choices can be used as they are.
+const vsAsCopy = x => { const soc = PP_SOCIAL.isSocial(x.site); return { site: x.site, url: x.url, use: soc ? 'social' : 'page', acct: soc ? PP_SOCIAL.fromUrl(x.url) : null }; };
+// Hides a site (or one account) everywhere in PageProof. Pages marked Stolen there always stay.
+async function vsHide(entry) {
+  const e = RS_SITE.tidy(entry) || entry, say = RS_SITE.show(e);
+  await RS_LISTS.load(); const wasOk = RS_LISTS.allowed.includes(e), was = RS_LISTS.hidden.includes(e); await RS_LISTS.add('hidden', entry);
+  if (!RS_LISTS.hidden.includes(e)) { toast(RS_LISTS.wholeSocial(e) ? 'A whole social site can\'t be hidden, only its accounts.' : 'Could not hide ' + say + '. It will still show.'); return; }
+  try { PP_STATS.add('credit.hide'); } catch (x) { /* no stats */ }
+  let out = 0, kept = 0;
+  for (const c of await PP_VIDEO.clients()) {
+    const l = Object.values((await PP_VIDEO.results(c.id)).items).filter(x => FC.hiddenCopy(vsAsCopy(x), [e])), hand = l.filter(x => x.hand && !x.listed).map(x => x.k);
+    out += l.filter(x => x.st === 'new').length; kept += l.filter(x => x.st === 'stolen').length;
+    if (hand.length) await PP_VIDEO.resChange(c.id, r => { for (const k of hand) if (r.items[k]) r.items[k].listed = 1; });      // one you added yourself follows the lists from now on
+  }
+  toast(`${say} hidden everywhere in PageProof.${out ? ' ' + plural(out, 'page') + ' left out here.' : ''}${kept ? ' ' + plural(kept, 'page') + ' you marked Stolen there ' + (kept === 1 ? 'stays.' : 'stay.') : ''}`, async () => { await RS_LISTS.load(); if (!was) await RS_LISTS.remove('hidden', e); if (wasOk) await RS_LISTS.add('allowed', e); render(true); });
+  render(true);
+}
+// How many copies and pages you marked Stolen per website, for the "stolen before" tag.
+let VS_BEF = null;
+async function vsBefore() {
+  if (VS_BEF && Date.now() - VS_BEF.at < 60000) return VS_BEF.m;
+  const m = new Map(), add = s => { const b = FC.baseOf(s); m.set(b, (m.get(b) || 0) + 1); };
+  for (const c of await FC.DB.by('copies', 'status', 'stolen')) if (c.site && c.use !== 'social') add(c.site);
+  for (const c of await PP_VIDEO.clients()) for (const x of Object.values((await PP_VIDEO.results(c.id)).items)) if (x.st === 'stolen') add(x.site);
+  VS_BEF = { at: Date.now(), m }; return m;
+}
+
 // ---------------------------------------------------------------- a result
-function vsRow(x, c, many) {
+function vsRow(x, c, many, S) {
   const v = esc(c.id + '|' + x.k), hit = vsHit(x), net = PP_VIDEO.NET_NAME[x.net] || '';
   const sign = x.kind === 'embed' ? [`Embed, ${net}`, x.post ? `<a href="${safeUrl(x.post)}" target="_blank" rel="noreferrer">${esc(x.who || 'their post')}</a>` : esc(x.who || '')]
     : x.kind === 'own' ? ['Own player and a credit', ''] : x.kind === 'credit' ? [x.un ? `${PP_VIDEO.NET_NAME[x.un]} post embedded, account not shown` : x.link ? `Links to their ${PP_VIDEO.NET_NAME[x.link]}` : 'Credit line', '']
@@ -91,11 +124,11 @@ function vsRow(x, c, many) {
     : x.kind === 'name' ? [x.player ? 'Named, with a player on the page' : 'Named on the page', ''] : [{ blocked: 'The website turned PageProof away', rest: 'The website is being left alone for now', robot: 'The website asked for a robot check', file: 'Not a web page' }[x.fail] || 'The page did not open', ''];
   const b = (s, l) => `<button class="vs-a${x.st === s ? ' on ' + s : ''}" data-act="vsans" data-s="${s}" data-v="${v}" aria-pressed="${x.st === s}">${l}</button>`;
   return `<article class="vs-row${hit ? ' pair' : ''}" data-k="${esc(x.k)}">
-    <div class="vs-site"><b>${esc(x.site)}</b><span class="vs-m">${many ? esc(c.name) + ' · ' : ''}found ${esc(vsDay(x.at))}</span></div>
+    <div class="vs-site"><b>${esc(x.site)}</b><span class="vs-m">${many ? esc(c.name) + ' · ' : ''}found ${esc(vsDay(x.at))}</span>${S && S.out ? `<span class="vs-m">Left out: ${VS_OUT[S.out][0]}</span>` : ''}${S && S.bad ? `<span class="tag bad" title="${esc(S.bad.why || '')}">${esc(S.bad.label)}</span>` : ''}${x.st === 'new' && S && S.n && S.out !== 'known' ? `<span class="tag bad" title="${esc(plural(S.n, 'page') + ' on ' + x.site + (S.n === 1 ? ' is' : ' are') + ' marked Stolen or on your Stolen before list')}">${S.n} stolen before</span>` : ''}</div>
     ${hit ? vsPair(x, c, hit) : `<a class="vs-pic" href="${safeUrl(x.url)}" target="_blank" rel="noreferrer" tabindex="-1" aria-hidden="true">${/^https?:/.test(x.pic || '') ? `<img src="${esc(x.pic)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span>No picture</span>'}</a>`}
-    <div class="vs-what"><b>${esc(x.title || x.url)}</b><a href="${safeUrl(x.url)}" target="_blank" rel="noreferrer">${esc(dec1(x.url))}</a><span class="vs-m vs-when">${x.pub ? 'Published ' + esc(vsDay(x.pub)) : x.kind === 'unread' ? '' : 'No published date on the page'}${vsClock(x)}</span></div>
-    <div class="vs-why"><span class="vs-sign">${vsDot({ embed: '', own: '', credit: 'w', same: '', maybe: 'w' }[x.kind] ?? 'o')}<b>${esc(sign[0])}</b> ${sign[1]}</span>${hit ? `<span class="vs-m vs-when">${vsFoundBy(x, hit)}</span>` : ''}${x.quote ? `<q>${esc(x.quote)}</q>` : ''}</div>
-    <div class="vs-ans">${b('stolen', 'Stolen')}${b('licensed', 'Licensed')}${b('removed', 'Remove')}${hit ? `<button class="btn kbtn" data-act="vscmp" data-v="${v}">Compare</button>` : ''}${x.st === 'stolen' || (hit && x.st === 'new') ? `<button class="btn kbtn" data-act="vscap" data-v="${esc(x.url)}">Capture their page</button>` : ''}</div></article>`;
+    <div class="vs-what"><b>${esc(PP_VIDEO.shown(x.title) || x.url)}</b><a href="${safeUrl(x.url)}" target="_blank" rel="noreferrer">${esc(dec1(x.url))}</a><span class="vs-m vs-when">${x.pub ? 'Published ' + esc(vsDay(x.pub)) : x.kind === 'unread' ? '' : 'No published date on the page'}${vsClock(x)}</span></div>
+    <div class="vs-why"><span class="vs-sign">${vsDot({ embed: '', own: '', credit: 'w', same: '', maybe: 'w' }[x.kind] ?? 'o')}<b>${esc(sign[0])}</b> ${sign[1]}</span>${hit ? `<span class="vs-m vs-when">${vsFoundBy(x, hit)}</span>` : ''}${x.quote ? `<q>${esc(PP_VIDEO.shown(x.quote))}</q>` : ''}</div>
+    <div class="vs-ans">${b('stolen', 'Stolen')}${b('licensed', 'Licensed')}${b('removed', 'Remove')}${hit ? `<button class="btn kbtn" data-act="vscmp" data-v="${v}">Compare</button>` : ''}${x.st === 'stolen' || (hit && x.st === 'new') ? `<button class="btn kbtn" data-act="vscap" data-v="${esc(x.url)}">Capture their page</button>` : ''}<button class="btn sm icon vs-dots" data-act="vsmenu" data-v="${v}" aria-haspopup="menu" aria-label="More for ${esc(x.site)}" title="Hide or approve this site">${ic('dots', 18)}</button></div></article>`;
 }
 // When the client posted the video, read from the post's own number, and when 3 months from then is up
 // (Ben, 2026-12-30: work has to be registered in time). Only a date, never advice.
@@ -118,6 +151,9 @@ const VS_WHY = {
   words: ['o', 'Left out by your "Leave out" words', 'Take the words off the client\'s card if they are too strict.'],
   ok: ['o', 'On a site allowed to use it', 'Allowed sites are never listed.'],
   hidden: ['o', 'On your Hidden sites list', 'Hidden sites are never listed.'],
+  known: ['o', 'On your Stolen before list', 'Those pages are never listed again.'],
+  adult: ['o', 'On an adult or gambling site', 'Those sites are never listed.'],
+  country: ['o', 'From a country you don\'t show', 'Countries are picked in All copies.'],
   social: ['o', 'On social media', 'This search only looks for websites.'],
 };
 async function vsStats(list) {
@@ -148,8 +184,12 @@ async function vsStats(list) {
 V.video = async () => {
   const TAB = state.vsTab = VS_TABS.includes(routeArg('tab')) ? routeArg('tab') : 'search';
   const list = (await PP_VIDEO.clients()).slice().sort((a, b) => a.name.localeCompare(b.name));
-  const R = {}; let toDo = 0;
-  for (const c of list) { R[c.id] = (await PP_VIDEO.results(c.id)).items; toDo += PP_VIDEO.countKinds(R[c.id], VS.pub).all; }
+  const R = {}, S = {}, OUT = {}; let toDo = 0;
+  for (const c of list) {
+    const items = (await PP_VIDEO.results(c.id)).items; S[c.id] = await PP_VIDEO.sift(c, items); R[c.id] = {}; OUT[c.id] = [];
+    for (const [k, x] of Object.entries(items)) { const o = S[c.id].get(k); if (o && o.out) { if (PP_VIDEO.inTime(x, VS.pub)) OUT[c.id].push(x); } else R[c.id][k] = x; }
+    toDo += PP_VIDEO.countKinds(R[c.id], VS.pub).all;
+  }
   if (routeArg('client') && list.some(c => c.id === routeArg('client'))) VS.cl = routeArg('client');
   if (VS.cl !== '' && !list.some(c => c.id === VS.cl)) VS.cl = '';
   let nNew = 0; for (const c of list) nNew += (await PP_CLIPS.list(c.id)).filter(vsWaits).length;
@@ -203,19 +243,22 @@ V.video = async () => {
     const one = routeArg('client') ? list.filter(c => c.id === routeArg('client')) : list, many = one.length > 1;
     const all = one.flatMap(c => Object.values(R[c.id]).map(x => ({ x, c })));
     VS.n = toDo; await vsClipsOf(one.map(c => c.id));
+    const before = await vsBefore(), sOf = o => { const s = S[o.c.id].get(o.x.k), n = ((s && s.n) || 0) + (PP_SOCIAL.isSocial(o.x.site) ? 0 : before.get(FC.baseOf(o.x.site)) || 0); return s || n ? { ...s, n } : null; };
+    const outL = VS.st === 'new' ? one.flatMap(c => OUT[c.id].map(x => ({ x, c }))) : [], outN = {}; for (const o of outL) { const k = S[o.c.id].get(o.x.k).out; outN[k] = (outN[k] || 0) + 1; }
+    const outBar = outL.length ? `<section class="vs-grp" id="vsOut"><header><h2>Left out by your lists</h2><span class="vs-m">${plural(outL.length, 'page')}: ${Object.keys(VS_OUT).filter(k => outN[k]).map(k => outN[k] + ' ' + VS_OUT[k][outN[k] === 1 ? 0 : 1]).join(', ')}.</span><span class="sp"></span><button class="btn kbtn" data-act="vsout" aria-expanded="${!!VS.out}">${VS.out ? 'Hide' : 'Show'}</button></header>${VS.out ? outL.slice(0, 200).map(o => vsRow(o.x, o.c, many, sOf(o))).join('') : ''}</section>` : '';
     const st0 = all.filter(o => o.x.st === VS.st), st = VS.st === 'new' ? st0.filter(o => PP_VIDEO.inTime(o.x, VS.pub)) : st0, old = st0.length - st.length, N = {}; for (const { x } of st) N[x.kind] = (N[x.kind] || 0) + 1;
     if (VS.kind !== 'all' && !N[VS.kind]) VS.kind = 'all';
     const groups = PP_VIDEO.KINDS.filter(q => N[q] && (VS.kind === 'all' || VS.kind === q)).map(q => {
       const l = st.filter(o => o.x.kind === q).sort((a, b) => (b.x.ansAt || b.x.pub || b.x.at) - (a.x.ansAt || a.x.pub || a.x.at)), fold = q === 'name' && VS.kind === 'all' && VS.st === 'new' && !VS.name, max = VS.more[q] || 60;
       return `<section class="vs-grp" data-kind="${q}"><header><h2>${VS_KIND[q][0]}</h2><span class="vs-m">${plural(l.length, 'page')}. ${VS_KIND[q][1]}</span>${q === 'name' && VS.kind === 'all' && VS.st === 'new' ? `<span class="sp"></span><button class="btn kbtn" data-act="vsname" aria-expanded="${!fold}">${fold ? 'Show' : 'Hide'}</button>` : ''}</header>
-        ${fold ? '' : l.slice(0, max).map(o => vsRow(o.x, o.c, many)).join('') + (l.length > max ? `<button class="btn kbtn" data-act="vsmore" data-v="${q}">Show ${Math.min(60, l.length - max)} more</button>` : '')}</section>`; }).join('');
+        ${fold ? '' : l.slice(0, max).map(o => vsRow(o.x, o.c, many, sOf(o))).join('') + (l.length > max ? `<button class="btn kbtn" data-act="vsmore" data-v="${q}">Show ${Math.min(60, l.length - max)} more</button>` : '')}</section>`; }).join('');
     const nSt = s => all.filter(o => o.x.st === s && (s !== 'new' || PP_VIDEO.inTime(o.x, VS.pub))).length;
     body = `<div class="vs-bar1"><select data-act="vsrescl" aria-label="Which client"><option value="">All video clients</option>${list.map(c => `<option value="${esc(c.id)}"${routeArg('client') === c.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
       ${kSeg('Answered or not', 'vsst', VS_ST.map(([v, l]) => [v, `${l} <span>${nSt(v)}</span>`]), VS.st)}
       ${VS.st === 'new' ? `<select data-act="vspub" aria-label="When the page was published">${[['m2', 'Published in the past 2 months'], ['m3', 'Published in the past 3 months'], ['y', 'Published in the past year'], ['any', 'Published any time']].map(([v, l]) => `<option value="${v}"${VS.pub === v ? ' selected' : ''}>${l}</option>`).join('')}</select>` : ''}<span class="sp"></span>
       ${st.length ? kSeg('How sure', 'vskind', [['all', `All <span>${st.length}</span>`], ...PP_VIDEO.KINDS.filter(q => N[q]).map(q => [q, `${VS_KIND[q][0]} <span>${N[q]}</span>`])], VS.kind) : ''}</div>
       <div class="kbar info vs-new" id="vsNew" role="status" hidden></div>${old ? `<div class="kbar info vs-new" id="vsOld"><span>${plural(old, 'older page')} not shown.</span><button class="btn kbtn" data-act="vspubany">Show all dates</button></div>` : ''}
-      ${groups || ppEmpty(KI.search, VS.st === 'new' ? 'Nothing waiting for an answer' : 'Nothing here yet', VS.st === 'new' ? 'New pages show here after a search.' : 'Pages you answer this way are kept here.', VS.st === 'new' ? '<button class="btn kbtn" data-act="vstab" data-v="search">Open Search now</button>' : '')}`;
+      ${groups || ppEmpty(KI.search, VS.st === 'new' ? 'Nothing waiting for an answer' : 'Nothing here yet', VS.st === 'new' ? 'New pages show here after a search.' : 'Pages you answer this way are kept here.', VS.st === 'new' ? '<button class="btn kbtn" data-act="vstab" data-v="search">Open Search now</button>' : '')}${outBar}`;
     if (live) vsWatch('results');
   }
   return head('Copies found', 'Credit search', '') + `<div class="rvn kpn crn vs" data-tab="${TAB}">${ctl}${body}</div>`;
@@ -344,13 +387,37 @@ Object.assign(ACTS, {
   vspubany: () => { VS.pub = 'any'; render(true); },
   vsst: v => { VS.st = v; VS.kind = 'all'; render(true); },
   vskind: v => { VS.kind = v; render(true); },
+  vsout: () => { VS.out = !VS.out; render(true); },
+  // The ⋯ menu: hide or approve the website, the same choices and the same lists as in All copies.
+  vsmenu: async (v, el) => {
+    const [c, x] = await vsItem(v); if (!x) return;
+    const y = vsAsCopy(x), who = y.acct ? y.acct.handle : FC.baseOf(x.site), a = esc(v), hid = (await PP_VIDEO.sift(c, { [x.k]: { ...x, st: 'new', hand: 0 } })).get(x.k), h = hid && hid.out === 'hidden' ? RS_SITE.entryFor(x.site, x.url, RS_LISTS.hidden) : '';
+    openRowMenu(el, `${PP_SOCIAL.isSocial(x.site) && !y.acct ? '' : `<small>Approve ${esc(who)}</small><button data-act="vsokay" data-v="one|${a}">${ic('check', 16)}<span>For ${esc(c.name)} only</span></button><button data-act="vsokay" data-v="all|${a}">${ic('check', 16)}<span>For every client</span></button>`}
+      ${h ? `<small>Hidden site</small><button data-act="vsunhide" data-v="${esc(h)}">${ic('undo', 16)}<span>Show ${esc(RS_SITE.show(h))} again</span></button>` : hideChoices(y).length ? `<small>${y.use === 'social' ? 'Hide' : 'Hide this site'}</small>${hideChoices(y).map(([e, l, d, warn]) => `<button data-act="vshide" data-v="${esc(e)}"${warn ? ` title="${esc(d)}" style="color:var(--bad)"` : ''}>${ic('ban', 16)}<span>${esc(l)}</span></button>`).join('')}` : ''}
+      <hr><button data-act="vscap" data-v="${esc(x.url)}">${ic('cam', 16)}<span>Capture their page</span></button><button data-act="copytext" data-v="${esc(x.url)}">${ic('link', 16)}<span>Copy the link</span></button>`);
+  },
+  vshide: async e => { closeRowMenu(); await vsHide(e); },
+  vsunhide: async e => { closeRowMenu(); await RS_LISTS.load(); await RS_LISTS.remove('hidden', e); toast(RS_SITE.show(e) + ' shows again.', async () => { await RS_LISTS.load(); await RS_LISTS.add('hidden', e); render(true); }); render(true); },
+  vsokay: async v => {
+    closeRowMenu();
+    const all = v.startsWith('all|'), [c, x] = await vsItem(v.slice(4)); if (!x) return;
+    const y = vsAsCopy(x), base = FC.baseOf(x.site), same = z => y.acct ? (vsAsCopy(z).acct || {}).key === y.acct.key : !PP_SOCIAL.isSocial(z.site) && FC.baseOf(z.site) === base, undo = [], ph = await FC.DB.get('clients', c.name).catch(() => null);
+    if (y.acct) { if (!all && !ph) { toast('Only a client with photos can have its own approved accounts. Pick For every client.'); return; } undo.push(await FC.approveAccount(y.acct, all ? '' : c.name)); }
+    else {
+      if (all || ph) undo.push(await FC.approveSite(base, all ? '' : c.name));
+      if (!all && !(c.ok || []).includes(base)) { await PP_VIDEO.edit(c.id, q => { (q.ok || (q.ok = [])).push(base); }); undo.push(() => PP_VIDEO.edit(c.id, q => { q.ok = (q.ok || []).filter(s => s !== base); })); }
+    }
+    let n = 0; for (const q of all ? await PP_VIDEO.clients() : [c]) { const ks = Object.values((await PP_VIDEO.results(q.id)).items).filter(z => same(z) && (z.st === 'new' || (q.id === c.id && z.k === x.k))).map(z => z.k); if (ks.length) { n += ks.length; undo.push(await PP_VIDEO.answer(q.id, ks, 'licensed')); } }
+    try { PP_STATS.add('credit.approve'); } catch (e) { /* no stats */ }
+    toast(`${y.acct ? y.acct.handle : base} is approved for ${all ? 'every client' : c.name}. ${plural(n, 'page')} marked Licensed.`, async () => { for (const u of undo.reverse()) if (u) await u(); render(true); }); render(true);
+  },
   vsname: () => { VS.name = !VS.name; render(true); },
   vsmore: v => { VS.more[v] = (VS.more[v] || 60) + 60; render(true); },
   vsrefresh: () => render(true),
   vscap: async v => { await api.runtime.sendMessage({ type: 'captureUrl', url: v, src: 'stolen' }).catch(() => {}); toast('Opening the page to capture it…'); },
   vsans: async (v, el) => {
     const i = v.indexOf('|'), id = v.slice(0, i), k = v.slice(i + 1), x = (await PP_VIDEO.results(id)).items[k]; if (!x) return;
-    const s = x.st === el.dataset.s ? 'new' : el.dataset.s, undo = await PP_VIDEO.answer(id, k, s);
+    const s = x.st === el.dataset.s ? 'new' : el.dataset.s, undo = await PP_VIDEO.answer(id, k, s); VS_BEF = null;
     const say = { stolen: 'Stolen', licensed: 'Licensed', removed: 'Removed', new: 'Back in To answer' }[s];
     toast(`${x.site}: ${say}`, async () => { await undo(); render(true); });
     render(true);

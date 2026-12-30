@@ -238,7 +238,12 @@ const PP_VIDEO = (() => {
 
   // ================================================================ reading a page
   const plainHtml = html => String(html || '').slice(0, 4e6).replace(/\\\//g, '/').replace(/\\u002[fF]/g, '/').replace(/\\u0026/g, '&').replace(/\\u003[cC]/g, '<').replace(/\\u003[eE]/g, '>').replace(/\\u0022|\\"/g, '"').replace(/&(?:amp;)+/g, '&').replace(/&quot;|&#34;/g, '"').replace(/&#0*64;|&commat;/g, '@').replace(/&#0?39;|&apos;|&rsquo;|&#8217;/g, "'").replace(/&nbsp;|&#160;/g, ' ');
-  const textOf = h => h.replace(/<(script|style|noscript|svg)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/[“”]/g, '"').replace(/’/g, "'").replace(/\s+/g, ' ');
+  // The codes a page writes signs and letters with (&mdash; &#8221;), also written twice over (&amp;mdash;).
+  const CODES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ensp: ' ', emsp: ' ', thinsp: ' ', shy: '', zwj: '', zwnj: '', mdash: '\u2014', ndash: '\u2013', minus: '\u2212', hellip: '\u2026', bull: '\u2022', middot: '\u00b7', lsquo: '\u2018', rsquo: '\u2019', sbquo: '\u201a', ldquo: '\u201c', rdquo: '\u201d', bdquo: '\u201e', laquo: '\u00ab', raquo: '\u00bb', copy: '\u00a9', reg: '\u00ae', trade: '\u2122', deg: '\u00b0', euro: '\u20ac', pound: '\u00a3', commat: '@', iexcl: '\u00a1', iquest: '\u00bf', szlig: '\u00df', oslash: '\u00f8', Oslash: '\u00d8', aelig: '\u00e6', AElig: '\u00c6', rarr: '\u2192', larr: '\u2190', sect: '\u00a7', times: '\u00d7', ...Object.fromEntries([['acute', '\u0301', 'aeiouyAEIOUY'], ['grave', '\u0300', 'aeiouAEIOU'], ['circ', '\u0302', 'aeiouAEIOU'], ['uml', '\u0308', 'aeiouyAEIOU'], ['tilde', '\u0303', 'anoANO'], ['cedil', '\u0327', 'cC'], ['ring', '\u030a', 'aA']].flatMap(([n, m, l]) => [...l].map(c => [c + n, (c + m).normalize('NFC')]))) };
+  const plainWords = s => { let t = String(s || ''); for (let i = 0; i < 2 && /&[#\w]/.test(t); i++) t = t.replace(/&(?:#x([0-9a-f]{1,6})|#(\d{1,7})|([a-z]{2,8}));/gi, (m, h, d, n) => { if (n) return CODES[n] !== undefined ? CODES[n] : CODES[n.toLowerCase()] !== undefined && n === n.toUpperCase() ? CODES[n.toLowerCase()] : m; const c = h ? parseInt(h, 16) : +d; return c > 31 && c < 0x110000 && !(c >= 0xd800 && c < 0xe000) ? String.fromCodePoint(c) : ' '; }); return t; };
+  // Words kept before 2026-12-31 can still hold such codes, also half of one where a quote was cut.
+  const shown = s => plainWords(String(s || '').replace(/^\u2026(?:#?\d*|[a-z]{2,6});/, '\u2026').replace(/&#?\w{0,8}\u2026$/, '\u2026')).replace(/\s+/g, ' ').trim();
+  const textOf = h => plainWords(h.replace(/<(script|style|noscript|svg)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' ')).replace(/[“”]/g, '"').replace(/’/g, "'").replace(/\s+/g, ' ');
   const flat = s => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/’/g, "'");
   const rx = s => flat(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
   const nameRe = n => new RegExp('(?<![\\p{L}\\p{N}])' + rx(n) + '(?![\\p{L}\\p{N}])', 'gu');
@@ -288,7 +293,7 @@ const PP_VIDEO = (() => {
   // What the page shows of this client. ytWho(id) answers with the channel of a YouTube video.
   async function readPage(html, url, c, ytWho) {
     const h = plainHtml(html), text = textOf(h), low = flat(text), hs = allHandles(c);
-    const meta = p => { const a = new RegExp('<meta[^>]+(?:property|name)=["\']' + p + '["\'][^>]*?content=(?:"([^"]*)"|\'([^\']*)\')', 'i').exec(h) || new RegExp('<meta[^>]+content=(?:"([^"]*)"|\'([^\']*)\')[^>]*?(?:property|name)=["\']' + p + '["\']', 'i').exec(h); return a ? (a[1] || a[2] || '').trim() : ''; };
+    const meta = p => { const a = new RegExp('<meta[^>]+(?:property|name)=["\']' + p + '["\'][^>]*?content=(?:"([^"]*)"|\'([^\']*)\')', 'i').exec(h) || new RegExp('<meta[^>]+content=(?:"([^"]*)"|\'([^\']*)\')[^>]*?(?:property|name)=["\']' + p + '["\']', 'i').exec(h); return a ? plainWords(a[1] || a[2] || '').trim() : ''; };
     const out = { title: (meta('og:title') || textOf((/<title[^>]*>([\s\S]{1,400}?)<\/title>/i.exec(h) || [])[1] || '')).trim().slice(0, 200), pic: '', pub: typeof PP_WATCH !== 'undefined' ? PP_WATCH.articleDay(html) : 0 };
     try { const p = meta('og:image') || meta('twitter:image'); if (p) out.pic = new URL(p, url).href; } catch (e) { /* no picture */ }
     // Where the client is named, best place first: next to credit words, else the first.
@@ -353,6 +358,53 @@ const PP_VIDEO = (() => {
     FC.touch('video'); if (FC.backupSoon) FC.backupSoon();
     return async () => { await resChange(id, r => { for (const [k, [s, at]] of Object.entries(was)) if (r.items[k]) { r.items[k].st = s; if (at) r.items[k].ansAt = at; else delete r.items[k].ansAt; } }); FC.touch('video'); };
   }
+
+  // ================================================================ your lists (Ben, 2026-12-30: "this can read all our lists from it too right?")
+  // The same lists All copies uses. Approved sites and accounts: for every client, for the photo client of
+  // the same name, and on the video client's own card.
+  async function approvals(c) {
+    const ph = await FC.DB.get('clients', c.name).catch(() => null), own = new Set([...(c.ok || []), ...((ph && ph.licensed) || [])].map(s => FC.baseOf(s)));
+    return (site, url) => {
+      const a = PP_SOCIAL.isSocial(site) ? PP_SOCIAL.fromUrl(url) : null;
+      if (a) return !!FC.acctApproved(a, ph);
+      try { if (RS_LISTS.isAllowed(site, url)) return true; } catch (e) { /* lists not loaded */ }
+      return own.has(FC.baseOf(site));
+    };
+  }
+  const isHid = (site, url) => { try { return FC.hiddenCopy({ site, url, acct: PP_SOCIAL.isSocial(site) ? PP_SOCIAL.fromUrl(url) : null }, RS_LISTS.hidden); } catch (e) { return false; } };
+  const badKind = site => { const b = typeof PP_BAD !== 'undefined' && !PP_SOCIAL.isSocial(site) ? PP_BAD.of(site) : null; return b || null; };
+  const badReady = sites => typeof PP_BAD !== 'undefined' ? late(PP_BAD.prepare(sites), 15000).catch(() => {}) : null;
+  let listsAt = 0, listsP = null;
+  try { api.storage.onChanged.addListener(ch => { if (ch.rsHidden || ch.rsAllowed || ch.rsStolen) listsAt = 0; }); } catch (e) { /* no storage events here */ }
+  // Read at most once a minute, or right after one of them changed.
+  function listsReady() {
+    if (Date.now() - listsAt < 60000) return Promise.resolve();
+    if (!listsP) { const t = Date.now(); listsP = (async () => { await RS_LISTS.load(); await RS_STOLEN.load(); await RS_STOLEN.indexReady(); listsAt = t; })().catch(e => console.warn('PageProof lists:', e)).finally(() => { listsP = null; }); }
+    return late(listsP, 12000).catch(() => {});
+  }
+  // What the lists say about pages still to answer: Map(page -> { out, bad, n }). out = why it is left
+  // out (hidden, ok, known, adult, spam, country), n = links stolen before on that site, bad = a warning.
+  // Worked out when shown, so a change to a list works straight away and nothing is lost. A page you
+  // marked Stolen or Licensed is never looked at here, so it always stays.
+  async function sift(c, items) {
+    const out = new Map(), l = Object.values(items).filter(x => x.st === 'new' && !(x.hand && !x.listed));
+    if (!l.length) return out;
+    await listsReady(); await badReady(l.map(x => x.site));
+    const okd = await approvals(c), K = RS_STOLEN.index(), shownC = await FC.shownCountries(), pursue = await FC.pursueSites();
+    try { await FC.goneLoad(); } catch (e) { /* not known yet */ }
+    const spam = FC.spamMarks(l.map(x => ({ id: x.k, site: x.site, url: x.url, status: 'new', use: PP_SOCIAL.isSocial(x.site) ? 'social' : 'page' })));
+    for (const x of l) {
+      const soc = PP_SOCIAL.isSocial(x.site), a = soc ? PP_SOCIAL.fromUrl(x.url) : null, b = badKind(x.site), o = {};
+      if (isHid(x.site, x.url)) o.out = 'hidden'; else if (okd(x.site, x.url)) o.out = 'ok'; else if (K.pages.has(FC.pageKey(x.url))) o.out = 'known';
+      else if (b && (b.kind === 'adult' || b.kind === 'gamble')) o.out = 'adult'; else if (spam.has(x.k)) o.out = 'spam'; else if (!soc && FC.countryHides(x.site, shownC, pursue)) o.out = 'country';
+      if (b) o.bad = b;
+      const n = a ? K.accts.get(a.key) || 0 : soc ? 0 : K.sites.get(x.site) || 0; if (n) o.n = n;
+      if (o.out || o.bad || o.n) out.set(x.k, o);
+    }
+    return out;
+  }
+  // A client's pages without the ones the lists leave out.
+  async function visible(c, items) { const S = await sift(c, items); return Object.fromEntries(Object.entries(items).filter(([k]) => !(S.get(k) || {}).out)); }
   // when: pages published before that many days ago are left out. A page with no date is always counted.
   const inTime = (x, when) => !x.pub || !WHEN_DAYS[when] || x.pub >= Date.now() - WHEN_DAYS[when] * DAY;
   const countKinds = (items, when) => { const n = { all: 0 }; for (const x of Object.values(items)) if (x.st === 'new' && inTime(x, when)) { n.all++; n[x.kind] = (n[x.kind] || 0) + 1; } return n; };
@@ -420,9 +472,8 @@ const PP_VIDEO = (() => {
     await save();
     const tick = setInterval(save, 15000);
     if (typeof PP_SELF !== 'undefined' && PP_SELF.ran) PP_SELF.ran('video');
-    try { await RS_LISTS.load(); } catch (e) { /* use what is there */ }
-    const photoClient = await FC.DB.get('clients', c.name).catch(() => null);
-    const okSites = new Set([...(c.ok || []), ...((photoClient && photoClient.licensed) || [])].map(s => FC.baseOf(s)));
+    await listsReady();
+    const okd = await approvals(c), stolen = RS_STOLEN.index().pages;
     const res0 = await results(r.id), had = new Set(r.queue.map(q => linkKey(q.url)));
     let searching = true;
     const miss = k => { r.left[k] = (r.left[k] || 0) + 1; };
@@ -441,9 +492,10 @@ const PP_VIDEO = (() => {
         if (it && it.st !== 'new') { miss('answered'); continue; }
         if (res0.seen[k]) { miss('seen'); continue; }
         if (PP_SOCIAL.isSocial(site)) { miss('social'); continue; }
-        if (okSites.has(FC.baseOf(site))) { miss('ok'); continue; }
-        let hid = false; try { hid = RS_LISTS.isHidden(site, l.url); } catch (e) { /* lists not loaded */ }
-        if (hid) { miss('hidden'); continue; }
+        if (isHid(site, l.url)) { miss('hidden'); continue; }
+        if (okd(site, l.url)) { miss('ok'); continue; }
+        if (stolen.has(FC.pageKey(l.url))) { miss('known'); continue; }
+        const b = badKind(site); if (b && (b.kind === 'adult' || b.kind === 'gamble')) { miss('adult'); continue; }
         r.queue.push({ url: l.url, title: l.title || '' }); r.total++; n++;
       }
       return n;
@@ -470,6 +522,7 @@ const PP_VIDEO = (() => {
         }
         t.s = 'done'; t.n = o.links.length; t.more = o.more === true && t.p < 4;
         stat('video.search.' + eng); stat('video.links.' + eng, t.n); await odd(eng, false);
+        await badReady(o.links.map(l => hostOf(l.url)));
         t.fresh = take(o.links, t);
         await save();
       }
@@ -643,10 +696,14 @@ const PP_VIDEO = (() => {
     if (it && !it.hand) why = it.kind === 'unread' ? 'unread' : 'had';
     else if (it) return { why: (r0.hand || []).find(h => h.k === k)?.why || 'notlisted', kind, again: true };
     else {
-      const phc = await FC.DB.get('clients', c.name).catch(() => null);
+      await listsReady(); await badReady([site]);
+      const b = badKind(site);
       if (PP_SOCIAL.isSocial(site)) why = 'social';
-      else if ([...(c.ok || []), ...((phc && phc.licensed) || [])].some(s => FC.baseOf(s) === FC.baseOf(site))) why = 'ok';
-      else { try { if (RS_LISTS.isHidden(site, url)) why = 'hidden'; } catch (e) { /* lists not loaded */ } }
+      else if (isHid(site, url)) why = 'hidden';
+      else if ((await approvals(c))(site, url)) why = 'ok';
+      else if (RS_STOLEN.index().pages.has(FC.pageKey(url))) why = 'known';
+      else if (b && (b.kind === 'adult' || b.kind === 'gamble')) why = 'adult';
+      else if (FC.countryHides(site, await FC.shownCountries(), await FC.pursueSites())) why = 'country';
       if (why !== 'social') {
         kind = await onePage(c, { url, title: '' });
         if (kind === 'unread') kind = await onePage(c, { url, title: '' }, true);
@@ -656,7 +713,7 @@ const PP_VIDEO = (() => {
     await resChange(id, r => {
       if (r.items[k] && !it) r.items[k].hand = 1;
       // A page that names nobody is still one of the client's: it is kept to answer.
-      else if (!r.items[k] && ['notnamed', 'words', 'social', 'hidden', 'ok'].includes(why)) { delete r.seen[k]; r.items[k] = { k, url, site, title: '', kind: 'name', at: Date.now(), st: 'new', hand: 1, quote: '' }; }
+      else if (!r.items[k] && ['notnamed', 'words', 'social', 'hidden', 'ok', 'known', 'adult', 'country'].includes(why)) { delete r.seen[k]; r.items[k] = { k, url, site, title: '', kind: 'name', at: Date.now(), st: 'new', hand: 1, quote: '' }; }
       r.hand = [...(r.hand || []).filter(h => h.k !== k), { k, at: Date.now(), why, kind }].slice(-300);
     });
     stat('video.hand'); stat('video.hand.' + why); FC.touch('video');
@@ -735,6 +792,7 @@ const PP_VIDEO = (() => {
     for (const [k, o] of Object.entries(O.shelf || {})) L.push('  Shelf ' + k + ': accounts ' + o.acc + ' (read ' + o.ok + ', failed ' + o.bad + '), new videos ' + o.n + ', searched ' + o.searched + ', used elsewhere ' + o.used);
     L.push('  Would not open ' + O.unread.n + ', opened later ' + O.unread.saved + '. Only on page 2 or later ' + O.page2.n + ', stolen ' + O.page2.stolen + '. Published to found ' + (O.lag == null ? 'not known' : Math.round(O.lag) + ' days'));
     L.push('  Left out: ' + (Object.entries(O.left).map(([k, n]) => k + ' ' + n).join(', ') || 'none'));
+    try { const days0 = (await PP_STATS.all()).days, from = PP_STATS.dayKey(new Date(Date.now() - (days - 1) * DAY)), C = (PP_STATS.sum(Object.entries(days0).filter(([d]) => d >= from).map(([, v]) => v)) || {}).c || {}; const S = {}; for (const c of await clients()) for (const o of (await sift(c, (await results(c.id)).items)).values()) if (o.out) S[o.out] = (S[o.out] || 0) + 1; L.push('  Hidden from a result ' + (C['credit.hide'] || 0) + ', approved from a result ' + (C['credit.approve'] || 0) + '. Left out by the lists now: ' + (Object.entries(S).map(([k, n]) => k + ' ' + n).join(', ') || 'none')); } catch (e) { /* no stats */ }
     L.push('  Pages found by hand and checked: ' + Object.entries(O.hand).map(([k, n]) => (k === 'n' ? 'all' : k) + ' ' + n).join(', '));
     if (typeof PP_WATCH !== 'undefined' && PP_WATCH.creditNumbers) { const P = await PP_WATCH.creditNumbers(days).catch(() => null); if (P) for (const [k, o] of Object.entries(P)) L.push('  Photo clients, ' + (k === 'hand' ? 'by hand (' + o.runs + ' searches)' : 'by itself') + ': pages read ' + o.pages + ', copies found ' + o.found + ', stolen ' + o.stolen + ', licensed ' + o.licensed + ', removed ' + o.removed); }
     L.push('  Would help: ' + (O.help.map(h => h[0]).join(', ') || 'nothing yet'));
@@ -751,7 +809,7 @@ const PP_VIDEO = (() => {
     return out;
   }
 
-  return { NETS, NET_NAME, ENGINES, KINDS, WHEN, WHEN0, inTime, EVERY, clients, client, add, remove, edit, account, find, cleanExtra, ytChannel, at, allHandles, moreAccounts, plan, searchUrl, embedsIn, readPage, results, answer, countKinds, linkKey, hostOf, resChange, onePage, ytWho, mergeKind,
+  return { NETS, NET_NAME, ENGINES, KINDS, WHEN, WHEN0, inTime, sift, visible, listsReady, approvals, shown, EVERY, clients, client, add, remove, edit, account, find, cleanExtra, ytChannel, at, allHandles, moreAccounts, plan, searchUrl, embedsIn, readPage, results, answer, countKinds, linkKey, hostOf, resChange, onePage, ytWho, mergeKind,
     start, carryOn, nextPages, resume, stop, live: () => RUN, isLive, runInfo, step, nextAt, alerts, tidy, checkPage, numbers, helps, statLines, GROUP };
 })();
 if (typeof module !== 'undefined') module.exports = PP_VIDEO;
