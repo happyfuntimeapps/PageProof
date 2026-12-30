@@ -11,10 +11,52 @@
   const late = (p, ms, v) => Promise.race([p, new Promise(r => setTimeout(() => r(v), ms))]);
   let running = false;
 
+  // Can a photo be opened from Google Drive? It only reads: no photo is skipped or changed by this.
+  // null = no photos connected, 'wait' = Google Drive is closed or still starting (2026-12-30, Ben: that
+  // is no fault of the update, and Home says it already), so it is tried when Drive is back.
+  const PIC = 'Opening a photo from Google Drive';
+  async function drivePhoto() {
+    try {
+      if (!(await FC.drive()).done || (await FC.driveState(false)) === 'none') return null;
+      if ((await FC.driveState(true)) !== 'granted') return 'wait';
+      const on = new Set((await FC.DB.all('clients')).filter(c => c.searching === true && !c.removed).map(c => c.name));
+      const ps = await FC.DB.allThat('photos', p => !p.gone && !p.unreadable && on.has(p.client) && !/\.(tiff?|heic|heif)$/i.test(p.name || ''));
+      // A photo moved or deleted in Drive since the last folder read ("could not be found") is
+      // normal, not a broken Drive: up to 5 others are tried.
+      let f = null, n = 0;
+      while (n < 5 && ps.length) {
+        const p = ps.splice(Math.floor(Math.random() * ps.length), 1)[0];
+        n++;
+        f = await late(FC.fileFor(p).catch(e => ({ err: e })), 20000, { err: { message: 'Drive took over 20 seconds' } });
+        if (!(f && f.err && (f.err.name === 'NotFoundError' || /could not be found/i.test(f.err.message || '')))) break;
+        f.lost = 1;
+      }
+      if (!f) return null;
+      if (!f.err) return [PIC, f.size > 0, ''];
+      if ((await FC.driveState(true)) !== 'granted') return 'wait';     // Drive closed meanwhile
+      return [PIC, false, f.lost ? (n === 1 ? 'The photo tried was' : 'None of the ' + n + ' photos tried were') + (n === 1 ? ' not' : '') + ' where PageProof last saw ' + (n === 1 ? 'it' : 'them') : PP_GUARD.clean(f.err.message || f.err)];
+    } catch (e) { return [PIC, false, PP_GUARD.clean(e.message || e)]; }
+  }
+  // The photo that had to wait for Google Drive, tried again when Home is open and Drive answers.
+  let late1 = null;
+  function drivePhotoLater() {
+    return late1 || (late1 = (async () => {
+      if (await FC.driveStateSoft(false) !== 'granted') return;
+      const pic = await drivePhoto();
+      if (pic === 'wait') return;
+      const c = (await api.storage.local.get('ppCheckup')).ppCheckup;
+      if (!c || !c.wait || c.ver !== VERSION) return;
+      const { wait, ...now } = c;
+      if (pic) { now.items = [...c.items, pic]; if (!pic[1]) { now.ok = false; now.seen = false; PP_GUARD.note('PageProof check-up', pic[0] + ' failed. ' + pic[2]); } }
+      await api.storage.local.set({ ppCheckup: now });
+      if (typeof render === 'function' && state.shown === 'home') render(true);
+    })().catch(() => {}).finally(() => { late1 = null; }));
+  }
   async function checkup() {
     if (running) return;
     running = true;
     const items = [];
+    let wait = false;
     const add = (name, ok, note) => items.push([name, !!ok, note || '']);
     try {
       await api.storage.local.set({ ppCheckup: { ver: VERSION, running: Date.now() } });
@@ -28,20 +70,9 @@
         add('Saving to the browser', back === v, back === v ? '' : 'What was saved did not come back');
       } catch (e) { add('Saving to the browser', false, PP_GUARD.clean(e.message || e)); }
       // One photo from Google Drive (only when the photos are connected).
-      try {
-        if ((await FC.drive()).done && (await FC.driveState(false)) === 'granted') {
-          const ps = (await FC.DB.allThat('photos', p => !p.gone && !p.unreadable && !/\.(tiff?|heic|heif)$/i.test(p.name || '')));
-          // Full check (2026-11-30): a photo moved or deleted in Drive since the last folder read
-          // ("could not be found") is normal, not a broken Drive: up to 3 other photos are tried.
-          let f = null;
-          for (let k = 0; k < 3 && ps.length; k++) {
-            const p = ps.splice(Math.floor(Math.random() * ps.length), 1)[0];
-            f = await late(FC.fileFor(p).catch(e => ({ err: e })), 20000, { err: { message: 'Drive took over 20 seconds' } });
-            if (!(f && f.err && (f.err.name === 'NotFoundError' || /could not be found/i.test(f.err.message || '')))) break;
-          }
-          if (f) add('Opening a photo from Google Drive', !f.err && f.size > 0, f.err ? PP_GUARD.clean(f.err.message || f.err) : '');
-        }
-      } catch (e) { add('Opening a photo from Google Drive', false, PP_GUARD.clean(e.message || e)); }
+      const pic = await drivePhoto();
+      wait = pic === 'wait';
+      if (pic && !wait) add(...pic);
       // Trusted timestamps (only a random fingerprint is sent, as for every capture).
       try {
         if (typeof PP_TSA !== 'undefined') {
@@ -65,9 +96,9 @@
     } finally {
       running = false;
       const bad = items.filter(i => !i[1]);
-      await api.storage.local.set({ ppCheckup: { ver: VERSION, at: Date.now(), items, ok: !bad.length, seen: false } }).catch(() => {});
+      await api.storage.local.set({ ppCheckup: { ver: VERSION, at: Date.now(), items, ok: !bad.length, seen: false, ...(wait ? { wait: 1 } : {}) } }).catch(() => {});
       if (typeof PP_STATS !== 'undefined') { PP_STATS.add('checkup.runs'); if (bad.length) PP_STATS.add('checkup.bad'); }
-      for (const b of bad) console.warn('PageProof check-up: ' + b[0] + ' failed', b[2]);
+      for (const b of bad) PP_GUARD.note('PageProof check-up', b[0] + ' failed. ' + b[2]);   // Home shows it; the browser's Extensions page needn't
       if (typeof render === 'function' && state.shown === 'home') render(true);
     }
   }
@@ -111,6 +142,7 @@
     try {
       const c = (await api.storage.local.get('ppCheckup')).ppCheckup;
       if (c && c.ver === VERSION) {
+        if (c.wait) drivePhotoLater();
         if (!c.at) out.push({ lvl: 'info', id: 'checkupRun', icon: 'check', title: 'Checking the new version', sub: 'About a minute: the photo checker, Google Drive, saving, timestamps and the search sites.' });
         else if (!c.ok && !c.seen) out.push({ lvl: 'bad', id: 'checkupBad', title: 'Updated to ' + VERSION + ', but ' + (c.items.filter(i => !i[1]).length === 1 ? 'one thing' : c.items.filter(i => !i[1]).length + ' things') + ' did not work',
           sub: c.items.filter(i => !i[1]).map(i => esc(i[0]) + (i[2] ? ' (' + esc(i[2]) + ')' : '')).join(' · ') + '. Save stats for Claude (Settings › Health › Stats) to get it fixed.',
@@ -151,5 +183,5 @@
     checkupagain: async () => { await api.storage.local.remove('ppCheckup'); toast('Checking again. It takes about a minute.'); checkup(); },
     movedseen: async () => { const m = await FC.movedNote(); if (m) await FC.meta.set('movedNote', { ...m, seen: true }); render(true); },
   });
-  globalThis.PP_CHECKUP = { run: checkup, unreadJob };
+  globalThis.PP_CHECKUP = { run: checkup, unreadJob, drivePhoto };
 })();

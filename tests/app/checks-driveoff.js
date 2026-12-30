@@ -50,6 +50,21 @@ const P = [`Group G-H/Gina Hart/${R}`, `Group J/Jon Test/${R}/2025`, `Group J/Jo
     await page.click('[data-act="fdsave"]'); await page.waitForTimeout(1500);
     ok(await lib() === before && await page.evaluate(() => !!document.getElementById('fdSave')), mode + ': Save changes keeps every client, star, photo and tick, and the change waits');
   }
+  // The check-up after an update (Ben: "Opening a photo from Google Drive failed" on the Extensions page).
+  await page.evaluate(() => { setDrive('off'); });
+  await open('help', 1000);
+  const said = []; page.on('console', m => { if (/warning|error/.test(m.type())) said.push(m.text()); });
+  const cu = await page.evaluate(async () => { globalThis.fetch = async () => new Response(''); PP_SELFTEST.run = async () => ({ n: 1, right: 1 }); PP_TSA.stampAll = async () => [{ service: 'a' }];
+    const lib0 = JSON.stringify(await FC.DB.all('photos')); await PP_CHECKUP.run(); return { c: (await chrome.storage.local.get('ppCheckup')).ppCheckup, same: lib0 === JSON.stringify(await FC.DB.all('photos')) }; });
+  ok(cu.c.ok && cu.c.wait === 1 && !cu.c.items.some(i => /Google Drive/.test(i[0])) && cu.same, 'The check-up after an update waits for Drive instead of failing, no photo changed ' + JSON.stringify(cu.c.items));
+  ok(!said.some(t => /check-up/.test(t)), 'Nothing goes to the browser\'s Extensions page');
+  await page.evaluate(() => setDrive(''));
+  await open('home', 4000);
+  const cu2 = await page.evaluate(async () => (await chrome.storage.local.get('ppCheckup')).ppCheckup);
+  ok(!cu2.wait && cu2.ok && cu2.items.some(i => /Opening a photo/.test(i[0]) && i[1]), 'Drive is back: the photo is tried by itself and opens');
+  // Drive is there, but every photo tried is gone: that is still a real warning.
+  const lost = await page.evaluate(async () => { const f = FileSystemDirectoryHandle.prototype, g = f.getFileHandle; f.getFileHandle = () => Promise.reject(new DOMException('gone', 'NotFoundError')); const r = await PP_CHECKUP.drivePhoto(); f.getFileHandle = g; return r; });
+  ok(lost && lost[1] === false && /None of the 4 photos/.test(lost[2]), 'With Drive there and no photo found, it still warns: ' + JSON.stringify(lost));
   // What an older version wrote down while Drive was off is not shown.
   await page.evaluate(async P => { setDrive(''); await FC.meta.set('missingPicks', P.map(rel => ({ rel, since: '2026-12-30T10:00:00.000Z' }))); }, P);
   ok(!/can't be found/.test(await open('home')), 'Home does not show the old false list');
