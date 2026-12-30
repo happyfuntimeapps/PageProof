@@ -320,7 +320,7 @@ const PP_VIDEO = (() => {
   async function readPage(html, url, c, ytWho) {
     const h = plainHtml(html), text = textOf(h), low = flat(text), hs = allHandles(c);
     const meta = p => { const a = new RegExp('<meta[^>]+(?:property|name)=["\']' + p + '["\'][^>]*?content=(?:"([^"]*)"|\'([^\']*)\')', 'i').exec(h) || new RegExp('<meta[^>]+content=(?:"([^"]*)"|\'([^\']*)\')[^>]*?(?:property|name)=["\']' + p + '["\']', 'i').exec(h); return a ? plainWords(a[1] || a[2] || '').trim() : ''; };
-    const out = { title: (meta('og:title') || textOf((/<title[^>]*>([\s\S]{1,400}?)<\/title>/i.exec(h) || [])[1] || '')).trim().slice(0, 200), pic: '', pub: typeof PP_WATCH !== 'undefined' ? PP_WATCH.articleDay(html) : 0 };
+    const out = { title: (meta('og:title') || textOf((/<title[^>]*>([\s\S]{1,400}?)<\/title>/i.exec(h) || [])[1] || '')).trim().slice(0, 200), pic: '', pub: typeof PP_WATCH !== 'undefined' ? PP_WATCH.articleDay(html) || urlDay(url) : 0 };
     try { const p = meta('og:image') || meta('twitter:image'); if (p) out.pic = new URL(p, url).href; } catch (e) { /* no picture */ }
     // Where the client is named, best place first: next to credit words, else the first.
     const hits = [];
@@ -627,6 +627,63 @@ const PP_VIDEO = (() => {
   }
 
   // One listed page: read it, put it with the results. Answers with its kind (or why it was left out).
+  // ---- the right page (Ben, 2026-12-30: a 2007 story was listed because a link to today's story showed the
+  // video's picture on it). When every place a picture shows on a page is a link to another page of the
+  // same website, the picture belongs to that other page. Answers { url } then, { own: 1 } when it is the
+  // page's own picture, {} when it is not in the page's code (nothing can be said).
+  const picPath = u => { try { const p = decodeURIComponent(new URL(u).pathname).toLowerCase(); return p.length > 8 ? p : ''; } catch (e) { return ''; } };
+  function belongs(html, base, pics) {
+    const want = new Set(pics.filter(u => /^https?:/.test(u || '')).map(picPath).filter(Boolean)); if (!want.size) return {};
+    const doc = new DOMParser().parseFromString(ppInertHtml(String(html || '').slice(0, 6e6)), 'text/html'), here = linkKey(base), site = FC.baseOf(hostOf(base));
+    const full = u => { try { return new URL(String(u).trim(), base).href; } catch (e) { return ''; } }, is = u => u && want.has(picPath(full(u)));
+    for (const m of doc.querySelectorAll('meta[property="og:image"], meta[property="og:image:secure_url"], meta[name="twitter:image"], link[rel="image_src"]')) if (is(m.getAttribute('content') || m.getAttribute('href'))) return { own: 1 };
+    // The other story a link goes to, or '': not the page itself, a front page, a section, a picture file or another website.
+    const story = a => { const u = full(a.getAttribute('href') || ''); if (!/^https?:/.test(u) || FC.baseOf(hostOf(u)) !== site) return ''; let p; try { p = new URL(u); } catch (e) { return ''; }
+      const k = linkKey(u); return k === here || k.startsWith(here + '/') || /\.(jpe?g|png|webp|gif|avif)$/i.test(p.pathname) || p.pathname.replace(/\/+$/, '').length < 16 ? '' : u.replace(/#.*$/, ''); };
+    let to = '', n = 0;
+    for (const im of doc.querySelectorAll('img, source, video[poster]')) {
+      const l = ['src', 'data-src', 'data-lazy-src', 'data-original', 'poster'].map(q => im.getAttribute(q)), ss = (im.getAttribute('srcset') || im.getAttribute('data-srcset') || '').split(/,\s+/).map(q => q.trim().split(/\s+/)[0]);
+      if (![...l, ...ss].some(is)) continue;
+      n++;
+      const a = im.closest('a[href]'); let t = a ? story(a) : '';
+      if (!a) for (let e = im.parentElement, i = 0; e && i < 5 && e !== doc.body && !/^(article|main)$/i.test(e.tagName) && !e.querySelector('h1'); e = e.parentElement, i++) { const s = new Set([...e.querySelectorAll('a[href]')].map(story).filter(Boolean)); if (s.size) { t = s.size === 1 ? [...s][0] : ''; break; } }
+      if (!t) return { own: 1 };
+      to = to || t;
+    }
+    return n ? { url: to } : {};
+  }
+  // The day in a page's address (/2007/05/10/), for pages that name no published date.
+  const urlDay = u => { const m = /\/((?:19|20)\d\d)[/-](\d{1,2})[/-](\d{1,2})(?=[/_-])/.exec(u || ''), d = m && +m[2] <= 12 && +m[3] <= 31 ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : 0; return d && d < Date.now() + 2 * DAY ? d : 0; };
+  // A page from before the video was posted cannot be the page that took it.
+  function tooOld(x, clips) {
+    if (!['same', 'maybe'].includes(x.kind) || (x.tk && ['embed', 'own', 'credit'].includes(x.tk))) return 0;
+    const at = x.pub || urlDay(x.url), f = firstPub(x, clips); return at && f && f.at && at < f.at - 2 * DAY ? at : 0;
+  }
+  const showed = x => Object.values(x.pics || {}).filter(p => p.v === 'same' || p.v === 'maybe').map(p => p.img);
+  // Looks up the right page of an answered result (nothing moves by itself there: x.real is offered).
+  async function rightPage(id, k) {
+    const x = (await results(id)).items[k]; if (!x || !x.pics) return {};
+    let g = await pagePlain(x.url); if (!g.html) g = await pageInTab(x.url); if (!g.html) return { fail: 1 };
+    const b = belongs(g.html, g.url || x.url, showed(x));
+    await resChange(id, r => { const i = r.items[k]; if (!i) return; i.pg = 1; if (b.url) i.real = b.url; else delete i.real; if (!i.pub) { const d = PP_WATCH.articleDay(g.html) || urlDay(i.url); if (d) i.pub = d; } });
+    return b;
+  }
+  // Puts a result on its right page, with its pictures and its answer. The new page is read after.
+  async function movePage(c, k, url) {
+    const nk = linkKey(url); let back = null;
+    await resChange(c.id, r => {
+      const x = r.items[k]; if (!x || nk === k) return;
+      const had = r.items[nk]; back = { x: { ...x }, had: had && { ...had } };
+      delete r.items[k]; r.seen[k] = [Date.now(), 'link']; delete r.seen[nk];
+      const n = r.items[nk] = had || { k: nk, url, site: hostOf(url), title: '', pic: x.pic && showed(x).includes(x.pic) ? x.pic : '', kind: x.kind, tk: '', at: x.at, st: x.st, src: x.src || [], ...(x.ansAt ? { ansAt: x.ansAt } : {}), ...(x.fp ? { fp: x.fp } : {}) };
+      n.pics = { ...x.pics, ...(n.pics || {}) }; n.via = x.url; n.need = 1; n.kind = mergeKind(n.tk == null ? n.kind : n.tk, n.pics);
+      if (had && had.st === 'new' && x.st !== 'new') { n.st = x.st; n.ansAt = x.ansAt; }
+    });
+    if (!back) return null;
+    stat('video.moved');
+    await onePage(c, { url, title: '' }).catch(() => 0);
+    return async () => { await resChange(c.id, r => { delete r.items[nk]; if (back.had) r.items[nk] = back.had; r.items[k] = { ...back.x, pg: 1 }; delete r.seen[k]; }); };
+  }
   async function onePage(c, q, inTab) {
     const k = linkKey(q.url);
     stat('video.page');
@@ -635,9 +692,14 @@ const PP_VIDEO = (() => {
     let o;
     if (!g.html) { stat('video.pageFail'); o = { kind: 'unread', fail: g.fail || 'open' }; } else o = await readPage(g.html, g.url || q.url, c, ytWho);
     const keep = KINDS.includes(o.kind);
+    // The picture that found this page is only a link to another story: that story is the result.
+    if (g.html && !['embed', 'own', 'credit'].includes(o.kind) && typeof DOMParser !== 'undefined') {
+      const x = (await results(c.id)).items[k];
+      if (x && x.pics && !x.via && x.st === 'new') { let b = {}; try { b = belongs(g.html, g.url || q.url, showed(x)); } catch (e) { console.warn('PageProof right page:', e); } if (b.url) { await movePage(c, k, b.url); return 'moved'; } }
+    }
     await resChange(c.id, r => {
       const old = r.items[k];
-      if (old && old.st !== 'new') return;               // answered meanwhile
+      if (old && old.st !== 'new') { if (old.need && o.kind !== 'unread') { for (const f of ['title', 'pic', 'pub', 'quote', 'term', 'post', 'net', 'who', 'lp', 'lw']) if (o[f] && !old[f]) old[f] = o[f]; old.tk = o.kind; delete old.need; } return; }               // answered meanwhile
       const pics = old && old.pics;
       if (!keep && !pics) { r.seen[k] = [Date.now(), o.kind]; delete r.items[k]; return; }
       const it = r.items[k] = { ...(old || { at: Date.now(), st: 'new' }), k, url: q.url, site: hostOf(q.url), ...o, title: o.title || q.title || (old && old.title) || '', tk: o.kind };
@@ -699,6 +761,11 @@ const PP_VIDEO = (() => {
       if (due) { stat('video.auto'); return !!(await start(due.id, { by: 'auto' })); }
       // Pages found by a picture whose text was not read yet (the search page closed in between).
       for (const c of list) { const l = Object.values((await results(c.id)).items).filter(i => i.need && i.st === 'new' && now - i.at > 5 * 60000).slice(0, 3); if (l.length) { await Promise.all(l.map(x => onePage(c, x).catch(() => 0))); return true; } }
+      // Results found by a picture before 2026-12-31: is the page really theirs? Three at a time, once each.
+      for (const c of list) {
+        const l = Object.values((await results(c.id)).items).filter(i => i.pics && !i.pg && !i.via && !i.need && ['new', 'stolen'].includes(i.st) && !PP_SOCIAL.isSocial(i.site) && !['embed', 'own', 'credit'].includes(i.tk)).slice(0, 3);
+        if (l.length) { await Promise.all(l.map(async x => { const b = await rightPage(c.id, x.k).catch(() => ({ fail: 1 })); if (b.fail) await resChange(c.id, r => { if (r.items[x.k]) r.items[x.k].pg = 1; }); else if (b.url && x.st === 'new') await movePage(c, x.k, b.url); })); FC.touch('video'); return true; }
+      }
       if (now - (step.tabAt || 0) > 2 * 60000 || globalThis.PP_VIDEO_GAP != null) {
         step.tabAt = now;
         for (const c of list) {
@@ -820,6 +887,7 @@ const PP_VIDEO = (() => {
     L.push('  Left out: ' + (Object.entries(O.left).map(([k, n]) => k + ' ' + n).join(', ') || 'none'));
     try { const days0 = (await PP_STATS.all()).days, from = PP_STATS.dayKey(new Date(Date.now() - (days - 1) * DAY)), C = (PP_STATS.sum(Object.entries(days0).filter(([d]) => d >= from).map(([, v]) => v)) || {}).c || {}; const S = {}; for (const c of await clients()) for (const o of (await sift(c, (await results(c.id)).items)).values()) if (o.out) S[o.out] = (S[o.out] || 0) + 1; L.push('  Hidden from a result ' + (C['credit.hide'] || 0) + ', approved from a result ' + (C['credit.approve'] || 0) + '. Left out by the lists now: ' + (Object.entries(S).map(([k, n]) => k + ' ' + n).join(', ') || 'none')); } catch (e) { /* no stats */ }
     { let kn = 0, hd = 0, un = 0; for (const c of await clients()) { const V = typeof PP_CLIPS !== 'undefined' ? await PP_CLIPS.list(c.id).catch(() => []) : []; for (const x of Object.values((await results(c.id)).items)) { const f = x.st === 'removed' ? 0 : firstPub(x, V); if (f === 0) continue; if (!f) un++; else if (f.how === 'hand') hd++; else kn++; } } L.push('  First publication known ' + kn + ', put in by hand ' + hd + ', not known ' + un); }
+    { let mv = 0, wr = 0, od = 0, rp = 0; for (const c of await clients()) { const V = typeof PP_CLIPS !== 'undefined' ? await PP_CLIPS.list(c.id).catch(() => []) : []; for (const x of Object.values((await results(c.id)).items)) { if (x.via) mv++; if (x.real) wr++; if (x.rep) rp++; if (x.st !== 'removed' && tooOld(x, V)) od++; } } L.push('  Right page: moved to the right story ' + mv + ', answered pages on the wrong story ' + wr + ', older than the video ' + od + '. Evidence reports made ' + rp); }
     L.push('  Pages found by hand and checked: ' + Object.entries(O.hand).map(([k, n]) => (k === 'n' ? 'all' : k) + ' ' + n).join(', '));
     if (typeof PP_WATCH !== 'undefined' && PP_WATCH.creditNumbers) { const P = await PP_WATCH.creditNumbers(days).catch(() => null); if (P) for (const [k, o] of Object.entries(P)) L.push('  Photo clients, ' + (k === 'hand' ? 'by hand (' + o.runs + ' searches)' : 'by itself') + ': pages read ' + o.pages + ', copies found ' + o.found + ', stolen ' + o.stolen + ', licensed ' + o.licensed + ', removed ' + o.removed); }
     L.push('  Would help: ' + (O.help.map(h => h[0]).join(', ') || 'nothing yet'));
@@ -836,7 +904,7 @@ const PP_VIDEO = (() => {
     return out;
   }
 
-  return { NETS, NET_NAME, ENGINES, KINDS, WHEN, WHEN0, inTime, firstPub, sift, visible, listsReady, approvals, shown, EVERY, clients, client, add, remove, edit, account, find, cleanExtra, ytChannel, at, allHandles, moreAccounts, plan, searchUrl, embedsIn, readPage, results, answer, countKinds, linkKey, hostOf, resChange, onePage, ytWho, mergeKind,
+  return { NETS, NET_NAME, ENGINES, KINDS, WHEN, WHEN0, inTime, firstPub, belongs, tooOld, urlDay, rightPage, movePage, sift, visible, listsReady, approvals, shown, EVERY, clients, client, add, remove, edit, account, find, cleanExtra, ytChannel, at, allHandles, moreAccounts, plan, searchUrl, embedsIn, readPage, results, answer, countKinds, linkKey, hostOf, resChange, onePage, ytWho, mergeKind,
     start, carryOn, nextPages, resume, stop, live: () => RUN, isLive, runInfo, step, nextAt, alerts, tidy, checkPage, numbers, helps, statLines, GROUP };
 })();
 if (typeof module !== 'undefined') module.exports = PP_VIDEO;

@@ -125,14 +125,17 @@ const PP_EVIDENCE = (() => {
       return y + 14;
     };
 
+    // A video client's use (Credit search): V = { title, verdict, still, first:[rows], how, noPic }.
+    // ours.blob is then a still of the client's video, or missing when none is kept.
+    const V = opts.video || null;
     const copyNow = await grabCopy(copy);
     let om = ours.meta;
-    if (om === undefined) { try { om = (await PP_META.read(new Uint8Array(await ours.blob.arrayBuffer()))).summary; } catch (e) { om = null; } }
+    if (V) om = null; else if (om === undefined) { try { om = (await PP_META.read(new Uint8Array(await ours.blob.arrayBuffer()))).summary; } catch (e) { om = null; } }
     const cm = copyNow && copyNow.meta ? copyNow.meta.summary : null;
     const cr = credit(om, cm);
     id = await matchId(ours.hash, copy.url); const made = new Date();
     const same = copy.match === 'same';
-    title = (same ? 'Same photo found on ' : 'Possible copy found on ') + copy.site;
+    title = V ? V.title : (same ? 'Same photo found on ' : 'Possible copy found on ') + copy.site;
     newPage(false);
     // Header: logo, title, case details on the right.
     x.fillStyle = BLUE; x.beginPath(); x.roundRect ? x.roundRect(M, 52, 54, 54, 12) : x.rect(M, 52, 54, 54); x.fill();
@@ -147,7 +150,7 @@ const PP_EVIDENCE = (() => {
     let y = 160;
 
     // The answer first.
-    const vb = [same ? 'Same photo' : 'Possible copy'];
+    const vb = [V ? V.verdict : same ? 'Same photo' : 'Possible copy'];
     x.fillStyle = same ? '#FEF2F2' : '#FFFBEB'; x.strokeStyle = same ? RED : '#B45309'; x.lineWidth = 2;
     x.beginPath(); x.roundRect ? x.roundRect(M, y, W - 2 * M, 74, 12) : x.rect(M, y, W - 2 * M, 74); x.fill(); x.stroke();
     font(30, true); x.fillStyle = same ? RED : '#92400E'; x.fillText(vb[0], M + 24, y + 47);
@@ -155,29 +158,31 @@ const PP_EVIDENCE = (() => {
     font(18); x.fillStyle = INK;
     const bits = [];
     if (copy.pct >= 0 && copy.pct != null) bits.push(copy.pct + '% of the shared area lines up');
+    if (V) bits.push(...(V.bits || []));
     const cw2 = copyNow ? copyNow.bmp.width : copy.w, ch2 = copyNow ? copyNow.bmp.height : copy.h;
-    if (cw2 && ours.w) { const a = (cw2 * ch2) / (ours.w * ours.h); bits.push('Their copy is ' + (Math.abs(cw2 / ch2 - ours.w / ours.h) / (ours.w / ours.h) > 0.06 ? 'cropped' : a > 1.15 ? 'bigger' : a < 0.85 ? 'smaller' : 'the same size') + ' (' + cw2 + ' × ' + ch2 + ')'); }
+    if (cw2 && ours.w && !V) { const a = (cw2 * ch2) / (ours.w * ours.h); bits.push('Their copy is ' + (Math.abs(cw2 / ch2 - ours.w / ours.h) / (ours.w / ours.h) > 0.06 ? 'cropped' : a > 1.15 ? 'bigger' : a < 0.85 ? 'smaller' : 'the same size') + ' (' + cw2 + ' × ' + ch2 + ')'); }
     if (cr === 'removed') bits.push('Credit removed');
     for (const b of bits) { if (vx + x.measureText(b).width > W - M - 20) break; x.fillText(b, vx, y + 45); vx += x.measureText(b).width + 30; }
     y += 108;
 
     // The two pictures. The boxes are only as tall as the pictures need (no empty grey bands
     // to waste ink), so more of the report fits on the first page.
-    const ourImg = await createImageBitmap(ours.blob);
+    const ourImg = ours.blob ? await createImageBitmap(ours.blob) : null;
     const needH = img => img ? img.height * (CW - 24) / img.width + 24 : 0;
     const BH = Math.max(260, Math.min(470, Math.max(needH(ourImg), needH(copyNow && copyNow.bmp))));
     const box = async (img, x0, label, col, dashed, cap) => {
       if (img) { const s = Math.min((CW - 24) / img.width, (BH - 24) / img.height); const w = img.width * s, hh = img.height * s; x.drawImage(img, x0 + (CW - w) / 2, y + (BH - hh) / 2, w, hh); }
-      else { font(17); x.fillStyle = MUTED; x.textAlign = 'center'; x.fillText('Their copy could not be downloaded now.', x0 + CW / 2, y + BH / 2); x.textAlign = 'left'; }
+      else { font(17); x.fillStyle = MUTED; x.textAlign = 'center'; x.fillText(dashed ? 'Their ' + (V ? 'picture' : 'copy') + ' could not be downloaded now.' : 'No still of the video is kept in PageProof.', x0 + CW / 2, y + BH / 2); x.textAlign = 'left'; }
       x.strokeStyle = col; x.lineWidth = 4; x.setLineDash(dashed ? [14, 8] : []); x.strokeRect(x0 + 2, y + 2, CW - 4, BH - 4); x.setLineDash([]);
       font(16, true); x.fillStyle = col; x.fillText(label, x0, y + BH + 28);
       font(15); x.fillStyle = MUTED; wrap(cap, CW, 2).forEach((t, i) => x.fillText(t, x0, y + BH + 50 + i * 20));
     };
-    await box(ourImg, M, 'Your client\'s photo', BLUE, false, [ours.name, ours.client, ours.w + ' × ' + ours.h].filter(Boolean).join(' · '));
-    ourImg.close && ourImg.close();
-    await box(copyNow && copyNow.bmp, M + CW + G, 'Their copy', ORANGE, true, [copy.url, cw2 ? cw2 + ' × ' + ch2 : ''].filter(Boolean).join(' · '));
+    await box(ourImg, M, V ? V.still : 'Your client\'s photo', BLUE, false, [ours.name, ours.client, ours.w ? ours.w + ' × ' + ours.h : ''].filter(Boolean).join(' · '));
+    if (ourImg && ourImg.close) ourImg.close();
+    await box(copyNow && copyNow.bmp, M + CW + G, V ? 'Picture on their page' : 'Their copy', ORANGE, true, [copy.url, cw2 ? cw2 + ' × ' + ch2 : ''].filter(Boolean).join(' · '));
     y += BH + 104;
 
+    if (V) y = table(y, 'First publication', V.first);
     const reg = ours.reg;
     const seen = copy.times > 1 ? 'Seen ' + copy.times + ' times, last on ' + dayText(copy.lastSeen) : 'Not yet. Copies marked stolen are checked again every week.';
     y = table(y, 'Where and when', [
@@ -186,6 +191,8 @@ const PP_EVIDENCE = (() => {
       copy.pic && copy.pic.url ? ['Their picture', { t: (copy.pic.slide && copy.pic.slide.n ? 'Slide ' + copy.pic.slide.n + (copy.pic.slide.of ? ' of ' + copy.pic.slide.of : '') + ':  ' : '') + copy.pic.url, mono: true, max: 3 }] : null,
       copy.pic && copy.pic.exp ? ['', { t: 'The site signs this picture link, so it stops working on ' + dayText(copy.pic.exp) + '. The picture as downloaded today is fingerprinted below.', color: MUTED }] : null,
       copy.acct && copy.acct.handle ? ['Posted by', { t: (copy.acctInfo && copy.acctInfo.ok && copy.acctInfo.name && copy.acctInfo.name !== copy.acct.handle ? copy.acctInfo.name + ' (' + copy.acct.handle + ')' : copy.acct.handle) + (copy.acct.url ? '  ' + copy.acct.url : ''), mono: true, max: 2 }] : null,
+      copy.pubMs ? ['Published', dayText(copy.pubMs)] : null,
+      ...(V ? V.rows : []),
       // 4.94 : when the post went up, and how PageProof knows (Facebook and LinkedIn hide it).
       ...postedRows(copy),
       // Next round picks 6 and 8: when their picture was uploaded, and the Internet Archive copy.
@@ -197,14 +204,14 @@ const PP_EVIDENCE = (() => {
         copy.acctInfo.type ? copy.acctInfo.type + (copy.acctInfo.typeSure === 'guess' ? ' (going by the profile)' : '') + (copy.acctInfo.category ? ': ' + copy.acctInfo.category : '') : '',
         copy.acctInfo.company ? 'Company: ' + copy.acctInfo.company + (copy.acctInfo.address ? ', ' + copy.acctInfo.address : '') : '',
         copy.acctInfo.country ? 'Based in ' + (copy.acctInfo.place || copy.acctInfo.country) : ''].filter(Boolean).join('. '), max: 3 }] : null,
-      reg ? ['Registration', [reg.va ? reg.va + ' (registered)' : '', reg.app ? 'application ' + reg.app : ''].filter(Boolean).join(' · ')] : ['Registration', { t: 'No registration number found in the client\'s folders', color: MUTED }],
+      V ? null : reg ? ['Registration', [reg.va ? reg.va + ' (registered)' : '', reg.app ? 'application ' + reg.app : ''].filter(Boolean).join(' · ')] : ['Registration', { t: 'No registration number found in the client\'s folders', color: MUTED }],
       ours.path ? ['Client\'s file', { t: ours.path, mono: true, max: 3 }] : null,
       copy.use ? ['How it\'s used', copy.use] : null,
       // Discovery date = when this report is made (Ben 2026-12-02: the team reviews the copy and
       // enters it in the portal when they print the report), so it matches the portal card.
       ['Discovery date', nowText(made)],
       copy.by || (copy.engines && copy.engines.length) ? ['Found by', (copy.by || 'PageProof') + (copy.engines && copy.engines.length ? ' (' + copy.engines.map(e => ENG[e] || e).join(', ') + ')' : '')] : null,
-      ['Seen again', seen],
+      V ? null : ['Seen again', seen],
     ]);
     // About this use: dates, damages, the credit line on their page and signs it was on purpose.
     const ck = opts.checks;
@@ -219,7 +226,7 @@ const PP_EVIDENCE = (() => {
         ck.kind ? ['Kind of site', ck.kind] : null,
       ]);
     }
-    if (om || cm) {
+    if (!V && (om || cm)) {
       const rm = { t: 'Removed', color: RED, bold: true };
       const pair = (k, a, b) => a || b ? [k, a || '—', b || (a ? rm : '—')] : null;
       y = table(y, 'Hidden data compared', [
@@ -237,13 +244,13 @@ const PP_EVIDENCE = (() => {
       ]);
     }
     y = table(y, 'Fingerprints (SHA-256)', [
-      ['Your client\'s file', { t: ours.hash, mono: true }],
-      ['Their copy (today)', copyNow ? { t: copyNow.sha + (copyNow.which === 'preview' ? '  (the search site\'s preview: the full picture would not download)' : ''), mono: true } : { t: 'Could not be downloaded when this report was made', color: MUTED }],
+      ours.hash && ours.blob ? [V ? 'Client\'s still' : 'Your client\'s file', { t: ours.hash, mono: true }] : null,
+      [V ? 'Their picture (today)' : 'Their copy (today)', copyNow ? { t: copyNow.sha + (copyNow.which === 'preview' ? '  (the search site\'s preview: the full picture would not download)' : ''), mono: true } : { t: 'Could not be downloaded when this report was made', color: MUTED }],
       copyNow ? ['Downloaded from', { t: copyNow.src.startsWith('data:') ? '(shown inside the search page)' : copyNow.src, mono: true, max: 2 }] : null,
     ]);
     // 4.47 (pick): the last page, the match itself.
     let ov = null;
-    if (copyNow && opts.overlay !== false) { try { ov = await matchPage(ours, copyNow.bmp, copy, id, opts, pages.length + 1); } catch (e) { console.warn('PageProof: no match picture', e); } }
+    if (copyNow && ours.blob && opts.overlay !== false && !(V && !V.match)) { try { ov = await matchPage(ours, copyNow.bmp, copy, id, opts, pages.length + 1); } catch (e) { console.warn('PageProof: no match picture', e); } }
     // Footers, now the number of pages is known. Kept well inside the edge so a printer's
     // unprintable border never cuts the page number off.
     const total = pages.length + (ov ? 1 : 0);
@@ -251,7 +258,7 @@ const PP_EVIDENCE = (() => {
       x = pc.getContext('2d');
       x.strokeStyle = LINE; x.lineWidth = 1.5; x.beginPath(); x.moveTo(M, H - 104); x.lineTo(W - M, H - 104); x.stroke();
       font(15); x.fillStyle = MUTED;
-      if (i === 0) x.fillText(wrap('Made by PageProof ' + api.runtime.getManifest().version + ' on this computer. Nothing was uploaded. Each result was downloaded and lined up with the client\'s photo on this computer.', W - 2 * M, 1)[0], M, H - 78);
+      if (i === 0) x.fillText(wrap('Made by PageProof ' + api.runtime.getManifest().version + ' on this computer. Nothing was uploaded. ' + (V ? 'The pictures were downloaded and compared on this computer.' : 'Each result was downloaded and lined up with the client\'s photo on this computer.'), W - 2 * M, 1)[0], M, H - 78);
       x.textAlign = 'right'; x.fillText('Match ID ' + id + '  ·  Page ' + (i + 1) + ' of ' + total, W - M, H - 54); x.textAlign = 'left';
     });
     if (copyNow && copyNow.bmp.close) copyNow.bmp.close();
@@ -263,6 +270,7 @@ const PP_EVIDENCE = (() => {
   // marked and the shared area outlined, and one plain sentence under it. Returns
   // { canvas, details, pct } or null when the two can't be lined up.
   async function matchPage(ours, theirs, copy, id, opts, pageNo) {
+    const N = opts.video ? 'still' : 'photo';
     if (typeof PP_ALIGN === 'undefined') return null;
     await PP_ALIGN.ready;
     const big = await createImageBitmap(ours.blob);
@@ -304,10 +312,10 @@ const PP_EVIDENCE = (() => {
       x.fillText(details ? `${details.toLocaleString('en-US')} details line up across ${pct}% of the shared area.` : `${pct}% of the shared area lines up.`, M, y);
       y += 40; font(18); x.fillStyle = MUTED;
       const lines = [
-        "Blue edge: your client's photo. Dashed orange: where their copy sits on it once lined up" + (best.flip ? ' (their copy is mirrored)' : '') + '.',
-        'Their copy is laid over the photo at half strength, so anything that differs shows as a double image.',
+        "Blue edge: your client's " + (opts.video ? 'video still' : 'photo') + ". Dashed orange: where their copy sits on it once lined up" + (best.flip ? ' (their copy is mirrored)' : '') + '.',
+        'Their copy is laid over the ' + N + ' at half strength, so anything that differs shows as a double image.',
         details ? 'Green dots: matching details, the same small points found in both pictures, in the same places.' : '',
-        "Lettering, logos or a headline put over the copy don't count against the match: only the photo itself is compared.",
+        "Lettering, logos or a headline put over the copy don't count against the match: only the " + (opts.video ? 'picture' : 'photo') + " itself is compared.",
         'Worked out on this computer when this report was made, with the copy as downloaded today. Anyone can repeat it on the Compare page.',
       ].filter(Boolean);
       // Every sentence printed in full, wrapped onto a second line when it is long.
