@@ -15,7 +15,14 @@ const PP_VIDEO = (() => {
   const NETS = [['ig', 'Instagram', 'instagram.com'], ['tt', 'TikTok', 'tiktok.com'], ['fb', 'Facebook', 'facebook.com'], ['yt', 'YouTube', 'youtube.com'], ['x', 'X', 'x.com']];
   const NET_NAME = Object.fromEntries(NETS.map(n => [n[0], n[1]]));
   const ENGINES = ['bing', 'google'];
-  const KINDS = ['embed', 'own', 'credit', 'name', 'unread'];
+  const KINDS = ['embed', 'same', 'own', 'credit', 'maybe', 'name', 'unread'];
+  // Part 2: a page can also be found by a picture of the video (pp-clips.js). tk = what its text says,
+  // pics = the stills that matched. The surest of the two is its place in Results.
+  function mergeKind(tk, pics) {
+    const vs = Object.values(pics || {}).map(p => p.v);
+    if (!vs.length) return tk;
+    return tk === 'embed' ? 'embed' : vs.includes('same') ? 'same' : ['own', 'credit'].includes(tk) ? tk : vs.includes('maybe') ? 'maybe' : KINDS.includes(tk) ? tk : 'maybe';
+  }
   // Ben, 2026-12-30: the past 2 months unless chosen otherwise. Work has to be registered within 3 months,
   // and getting what is needed from a client takes time.
   const WHEN_DAYS = { w: 7, m: 31, m2: 61, m3: 92, y: 365 }, WHEN0 = 'm2';
@@ -58,7 +65,8 @@ const PP_VIDEO = (() => {
     const c = await client(id), res = await FC.meta.get('vidRes:' + id);
     await change(l => l.filter(x => x.id !== id));
     await FC.meta.del('vidRes:' + id);
-    return async () => { await FC.meta.set('vidRes:' + id, res || { items: {} }); await change(l => { l.push(c); }); };
+    const clips = typeof PP_CLIPS !== 'undefined' ? await PP_CLIPS.removeAll(id) : null, look = typeof PP_SHELF !== 'undefined' ? await PP_SHELF.removeAll(id) : null;
+    return async () => { if (clips) await clips(); if (look) await look(); await FC.meta.set('vidRes:' + id, res || { items: {} }); await change(l => { l.push(c); }); };
   }
   // What was typed for a network: "@name", "name" or a link. A link goes under its own network.
   function account(net, text) {
@@ -448,15 +456,17 @@ const PP_VIDEO = (() => {
     const k = linkKey(q.url);
     stat('video.page');
     const g = inTab ? await pageInTab(q.url) : await pagePlain(q.url);
-    if (g.gone) { await resChange(c.id, r => { r.seen[k] = [Date.now(), 'gone']; if ((r.items[k] || {}).kind === 'unread') delete r.items[k]; }); return 'gone'; }
+    if (g.gone) { await resChange(c.id, r => { r.seen[k] = [Date.now(), 'gone']; const it = r.items[k]; if (it && it.st === 'new' && (it.kind === 'unread' || it.pics)) delete r.items[k]; }); return 'gone'; }
     let o;
     if (!g.html) { stat('video.pageFail'); o = { kind: 'unread', fail: g.fail || 'open' }; } else o = await readPage(g.html, g.url || q.url, c, ytWho);
     const keep = KINDS.includes(o.kind);
     await resChange(c.id, r => {
       const old = r.items[k];
       if (old && old.st !== 'new') return;               // answered meanwhile
-      if (!keep) { r.seen[k] = [Date.now(), o.kind]; delete r.items[k]; return; }
-      const it = r.items[k] = { ...(old || { at: Date.now(), st: 'new' }), k, url: q.url, site: hostOf(q.url), ...o, title: o.title || q.title || (old && old.title) || '' };
+      const pics = old && old.pics;
+      if (!keep && !pics) { r.seen[k] = [Date.now(), o.kind]; delete r.items[k]; return; }
+      const it = r.items[k] = { ...(old || { at: Date.now(), st: 'new' }), k, url: q.url, site: hostOf(q.url), ...o, title: o.title || q.title || (old && old.title) || '', tk: o.kind };
+      delete it.need; it.kind = mergeKind(o.kind, pics); it.pic = it.pic || (old && old.pic) || '';
       if (o.kind === 'unread') { it.tries = ((old && old.tries) || 0) + 1; it.triedAt = Date.now(); it.bad = 1; } else { delete it.tries; delete it.triedAt; delete it.fail; }
     });
     return o.kind;
@@ -512,10 +522,12 @@ const PP_VIDEO = (() => {
       }
       const due = list.filter(c => nextAt(c) && nextAt(c) <= now && !(c.pend && c.pend.auto)).sort((a, b) => nextAt(a) - nextAt(b))[0];
       if (due) { stat('video.auto'); return !!(await start(due.id, { by: 'auto' })); }
+      // Pages found by a picture whose text was not read yet (the search page closed in between).
+      for (const c of list) { const l = Object.values((await results(c.id)).items).filter(i => i.need && i.st === 'new' && now - i.at > 5 * 60000).slice(0, 3); if (l.length) { await Promise.all(l.map(x => onePage(c, x).catch(() => 0))); return true; } }
       if (now - (step.tabAt || 0) > 2 * 60000 || globalThis.PP_VIDEO_GAP != null) {
         step.tabAt = now;
         for (const c of list) {
-          const x = Object.values((await results(c.id)).items).find(i => i.kind === 'unread' && i.st === 'new' && i.fail !== 'file' && i.fail !== 'robot' && (i.tries || 0) < UNREAD_TRIES && now - (i.triedAt || 0) > (globalThis.PP_VIDEO_GAP != null ? 0 : 3600000) && !(globalThis.PP_PACE && PP_PACE.resting(i.url)));
+          const x = Object.values((await results(c.id)).items).find(i => (i.kind === 'unread' || (i.pics && i.tk === 'unread')) && i.st === 'new' && i.fail !== 'file' && i.fail !== 'robot' && (i.tries || 0) < UNREAD_TRIES && now - (i.triedAt || 0) > (globalThis.PP_VIDEO_GAP != null ? 0 : 3600000) && !(globalThis.PP_PACE && PP_PACE.resting(i.url)));
           if (x) { const how = await onePage(c, x, true); stat('video.tab'); if (how !== 'unread') { stat('video.tab.ok'); if (KINDS.includes(how)) stat('video.' + how); } FC.touch('video'); return true; }
         }
       }
@@ -559,22 +571,22 @@ const PP_VIDEO = (() => {
   // except the names, handles and websites under `terms` and `sites` (never in the stats file).
   async function numbers(days = 30, id = '') {
     const cut = Date.now() - days * DAY, O = { days, clients: 0, noHandles: 0, found: 0, by: { new: 0, stolen: 0, licensed: 0, removed: 0 }, kind: {}, group: {}, eng: {}, page2: { n: 0, stolen: 0 }, runs: { n: 0, ok: 0, robot: 0, odd: 0, stopped: 0, ms: [], read: 0, auto: 0 }, left: {}, unread: { n: 0, now: 0, saved: 0 }, hand: { n: 0 }, lag: [], terms: [], sites: [] };
-    const T = {}, W = {};
+    const T = {}, W = {}, ids = [], all = [];
     const row = () => ({ n: 0, only: 0, stolen: 0, licensed: 0, removed: 0, onlyStolen: 0 });
     for (const c of await clients()) {
       if (id && c.id !== id) continue;
-      O.clients++; if (!allHandles(c).length) O.noHandles++;
+      ids.push(c.id); O.clients++; if (!allHandles(c).length) O.noHandles++;
       const r = await results(c.id);
       for (const x of Object.values(r.items)) {
         if (x.at < cut || x.hand) continue;
-        O.found++; O.by[x.st] = (O.by[x.st] || 0) + 1;
+        all.push(x); O.found++; O.by[x.st] = (O.by[x.st] || 0) + 1;
         const add = (o, only) => { o.n++; if (x.st !== 'new') o[x.st]++; if (only) { o.only++; if (x.st === 'stolen') o.onlyStolen++; } };
         add(O.kind[x.kind] || (O.kind[x.kind] = row()));
         const S = (x.src || []).map(s => s.split(':')), es = [...new Set(S.map(s => s[0]))], gs = [...new Set(S.map(s => s[1]))];
         for (const e of es) add(O.eng[e] || (O.eng[e] = row()), es.length === 1);
         for (const g of gs) add(O.group[g] || (O.group[g] = row()), gs.length === 1);
         if (S.length && S.every(s => +s[2] > 0)) { O.page2.n++; if (x.st === 'stolen') O.page2.stolen++; }
-        if (x.bad) { O.unread.n++; if (x.kind === 'unread') { O.unread.now++; const b = FC.baseOf(x.site); W[b] = (W[b] || 0) + 1; } else O.unread.saved++; }
+        if (x.bad) { O.unread.n++; if ((x.tk || x.kind) === 'unread') { O.unread.now++; const b = FC.baseOf(x.site); W[b] = (W[b] || 0) + 1; } else O.unread.saved++; }
         if (x.term && x.st !== 'new') { const t = T[x.term] || (T[x.term] = { term: x.term, id: c.id, ok: 0, no: 0 }); if (x.st === 'removed') t.no++; else t.ok++; }
         if (x.pub && x.at >= x.pub && x.at - x.pub < 400 * DAY) O.lag.push((x.at - x.pub) / DAY);
       }
@@ -584,21 +596,33 @@ const PP_VIDEO = (() => {
     O.runs.ok = Math.min(O.runs.ok, O.runs.n); O.runs.ms = median(O.runs.ms); O.lag = median(O.lag);
     O.terms = Object.values(T).sort((a, b) => (b.ok + b.no) - (a.ok + a.no)); O.sites = Object.entries(W).sort((a, b) => b[1] - a[1]).slice(0, 8);
     O.right = O.by.stolen + O.by.licensed; O.answered = O.right + O.by.removed;
+    O.clips = typeof PP_CLIPS !== 'undefined' ? await PP_CLIPS.numbers(ids, cut, all) : null;
+    O.shelf = typeof PP_SHELF !== 'undefined' ? await PP_SHELF.numbers(ids, cut) : {};
     O.help = helps(O);
     return O;
   }
-  const GROUP = { names: 'Names in articles', handles: 'Handles', credit: 'Credit words', embed: 'Embedded posts' };
+  const GROUP = { names: 'Names in articles', handles: 'Handles', credit: 'Credit words', embed: 'Embedded posts', pics: 'Pictures of their videos' };
   // What the numbers point to: [key, what, why]. Only with enough behind it, never a guess.
   function helps(O) {
-    const out = [], H = O.hand, pages = (n, w) => n + ' ' + (n === 1 ? 'page' : 'pages') + (w ? ' ' + w : '');
-    if (H.notnamed) out.push(['pictures', 'Searching with pictures of the videos', pages(H.notnamed) + ' you found yourself ' + (H.notnamed === 1 ? 'does' : 'do') + ' not name the client in a way PageProof can read. No name search can find ' + (H.notnamed === 1 ? 'it.' : 'those.')]);
+    const C = O.clips || { n: 0, by: {} }, K = O.kind, out = [], H = O.hand, pages = (n, w) => n + ' ' + (n === 1 ? 'page' : 'pages') + (w ? ' ' + w : '');
+    if (H.notnamed) out.push(['pictures', C.n ? 'Adding more of their videos' : 'Searching with pictures of the videos', pages(H.notnamed) + ' you found yourself ' + (H.notnamed === 1 ? 'does' : 'do') + ' not name the client in a way PageProof can read. Only a picture of the video can find ' + (H.notnamed === 1 ? 'it' : 'those') + ', on the Their videos tab.']);
     if (H.notlisted) out.push(['wider', 'More names, a longer time, or the next pages of results', pages(H.notlisted) + ' you found yourself ' + (H.notlisted === 1 ? 'names' : 'name') + ' the client, but Google and Bing did not list ' + (H.notlisted === 1 ? 'it' : 'them') + ' in the searches that ran.']);
     if (H.misread) out.push(['reader', 'A fix in how PageProof reads pages', pages(H.misread) + ' you found yourself had been opened and wrongly left out. Save stats for Claude and send the file.']);
     if (O.unread.n >= 5 && O.runs.read && O.unread.now / Math.max(O.runs.read, O.unread.now) >= 0.15) out.push(['open', 'A better way into websites that refuse PageProof', pages(O.unread.now) + ' of ' + O.runs.read + ' read still would not open. The second try in a quiet tab opened ' + O.unread.saved + '.']);
     if (O.page2.stolen) out.push(['next', 'Reading more pages of results every time', pages(O.page2.stolen) + ' you marked Stolen ' + (O.page2.stolen === 1 ? 'was' : 'were') + ' only on the second page of results or later.']);
     if (O.runs.n >= 4 && O.runs.robot / O.runs.n >= 0.25) out.push(['robot', 'Fewer Google searches', 'A search site asked for a robot check in ' + O.runs.robot + ' of ' + O.runs.n + ' searches. Unticking a search that adds nothing helps.']);
-    if (O.runs.n >= 4 && O.answered >= 10) for (const [g, o] of Object.entries(O.group)) if (!o.onlyStolen && Object.keys(O.group).length > 1) out.push(['drop:' + g, 'Unticking "' + GROUP[g] + '"', 'No Stolen page was found only by this search, in ' + O.runs.n + ' searches. Without it a search takes about a minute less.']);
+    if (O.runs.n >= 4 && O.answered >= 10) for (const [g, o] of Object.entries(O.group)) if (g !== 'pics' && !o.onlyStolen && Object.keys(O.group).length > 1) out.push(['drop:' + g, 'Unticking "' + GROUP[g] + '"', 'No Stolen page was found only by this search, in ' + O.runs.n + ' searches. Without it a search takes about a minute less.']);
     for (const t of O.terms) if (t.no >= 5 && t.no / (t.no + t.ok) >= 0.7) out.push(['term', 'Words under "Leave out pages with" for ' + t.term, t.no + ' of its ' + (t.no + t.ok) + ' answered pages were wrong. The name may be shared with someone else.']);
+    if (C.searched >= 5 && !C.used) out.push(['stills', 'Other stills, or the original videos', C.searched + ' videos were searched and no picture matched. Stills with something special in them work best, a person talking the least.']);
+    const cv = (C.by || {}).cover, st = ['still', 'own'].map(k => (C.by || {})[k]).filter(Boolean);
+    if (C.searched >= 10 && cv && cv.stolen && st.length && !st.some(o => o.onlyStolen)) out.push(['coveronly', 'Searching with the cover alone', 'In ' + C.searched + ' videos no Stolen page was found only by a still. Without stills a video takes about a third of the time.']);
+    const wrong = (k, name) => { const o = K[k], a = o ? o.stolen + o.licensed + o.removed : 0; return a >= 10 && o.removed / a >= (k === 'same' ? 0.3 : 0.9) ? [o.removed, a, name] : null; };
+    const w1 = wrong('same'), w2 = wrong('maybe');
+    if (w1) out.push(['checker', 'A stricter picture check', w1[0] + ' of ' + w1[1] + ' answered "Same picture" pages were wrong. Save stats for Claude and send the file.']);
+    if (w2) out.push(['maybe', 'Leaving out the Maybe pictures', w2[0] + ' of ' + w2[1] + ' answered Maybe pages were wrong.']);
+    for (const [net, o] of Object.entries(O.shelf || {})) if (o.acc && o.bad === o.acc) out.push(['signin', 'Signing in to ' + NET_NAME[net] + ' in this browser', 'None of the ' + NET_NAME[net] + ' accounts could be read, so their new videos do not reach the shelf.']);
+    const wait = Object.values(O.shelf || {}).reduce((a, o) => a + o.n - o.searched, 0), used = Object.values(O.shelf || {}).reduce((a, o) => a + o.used, 0);
+    if (wait >= 10 && used) out.push(['shelf', 'Searching the videos waiting on the shelf', wait + ' new videos were not searched yet. ' + used + ' of the searched ones were used on another page.']);
     if (O.noHandles) out.push(['handles', 'Handles for ' + O.noHandles + (O.noHandles === 1 ? ' client' : ' clients'), 'Without them an embedded post cannot be recognised as theirs.']);
     return out;
   }
@@ -611,6 +635,8 @@ const PP_VIDEO = (() => {
     for (const [k, o] of Object.entries(O.kind)) L.push('  Kind ' + k + ': ' + r(o));
     for (const [k, o] of Object.entries(O.eng)) L.push('  Site ' + k + ': ' + r(o));
     for (const [k, o] of Object.entries(O.group)) L.push('  Search ' + k + ': ' + r(o));
+    if (O.clips && O.clips.n) { L.push('  Videos ' + O.clips.n + ' (' + O.clips.files + ' dropped in), searched ' + O.clips.searched + ' with ' + O.clips.stills + ' pictures, used somewhere ' + O.clips.used); for (const [k, o] of Object.entries(O.clips.by)) L.push('  Pictures ' + k + ': ' + r(o)); }
+    for (const [k, o] of Object.entries(O.shelf || {})) L.push('  Shelf ' + k + ': accounts ' + o.acc + ' (read ' + o.ok + ', failed ' + o.bad + '), new videos ' + o.n + ', searched ' + o.searched + ', used elsewhere ' + o.used);
     L.push('  Would not open ' + O.unread.n + ', opened later ' + O.unread.saved + '. Only on page 2 or later ' + O.page2.n + ', stolen ' + O.page2.stolen + '. Published to found ' + (O.lag == null ? 'not known' : Math.round(O.lag) + ' days'));
     L.push('  Left out: ' + (Object.entries(O.left).map(([k, n]) => k + ' ' + n).join(', ') || 'none'));
     L.push('  Pages found by hand and checked: ' + Object.entries(O.hand).map(([k, n]) => (k === 'n' ? 'all' : k) + ' ' + n).join(', '));
@@ -621,12 +647,14 @@ const PP_VIDEO = (() => {
   // Lines for the red and yellow notes on Home and Health (pp-selfcheck.js).
   async function alerts(D) {
     const out = [], o = (await api.storage.local.get('vidOdd').catch(() => ({}))).vidOdd || {}, n = k => (D && D.c && D.c[k]) || 0;
+    if (typeof PP_SHELF !== 'undefined') out.push(...await PP_SHELF.alerts());
+    for (const [k, name] of NETS) if ((o['clip.' + k] || 0) >= 3) out.push(['warn', 'Video search can\'t read covers on ' + name, 'The last ' + o['clip.' + k] + ' ' + name + ' videos gave no picture. Check that this browser is signed in there. If it is, save stats for Claude and send the file.']);
     for (const e of ENGINES) if ((o[e] || 0) >= 3) out.push(['bad', 'Video search can\'t read ' + (e === 'bing' ? 'Bing' : 'Google') + '\'s results', 'The last ' + o[e] + ' searches opened, but nothing on the page could be read. ' + (e === 'bing' ? 'Bing' : 'Google') + ' may have changed its page. Save stats for Claude and send the file.']);
     if (n('video.page') >= 30 && n('video.pageFail') / n('video.page') >= 0.7) out.push(['warn', 'Video search could not open most articles', n('video.pageFail') + ' of ' + n('video.page') + ' pages in the last 7 days. Save stats for Claude and send the file.']);
     return out;
   }
 
-  return { NETS, NET_NAME, ENGINES, KINDS, WHEN, WHEN0, inTime, EVERY, clients, client, add, remove, edit, account, allHandles, moreAccounts, plan, searchUrl, embedsIn, readPage, results, answer, countKinds, linkKey,
+  return { NETS, NET_NAME, ENGINES, KINDS, WHEN, WHEN0, inTime, EVERY, clients, client, add, remove, edit, account, allHandles, moreAccounts, plan, searchUrl, embedsIn, readPage, results, answer, countKinds, linkKey, hostOf, resChange, onePage, ytWho, mergeKind,
     start, carryOn, nextPages, resume, stop, live: () => RUN, isLive, runInfo, step, nextAt, alerts, tidy, checkPage, numbers, helps, statLines, GROUP };
 })();
 if (typeof module !== 'undefined') module.exports = PP_VIDEO;

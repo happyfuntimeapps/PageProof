@@ -2096,6 +2096,13 @@ function maybeIngest(p) {
   const cant = p.links.filter(l => l.gx && verdict(l) === 'cant' && l.pct !== null && l.cw !== 'gone' && !l.sells && !userNo(l) && !isRejected(p, l) && !RS_LISTS.isHidden(l.site, l.url) && !(typeof RS_FORUM !== 'undefined' && RS_FORUM.is(l.site, l.url)))
     .map(l => ({ ...l, cw: l.pct >= 0 ? 'small' : l.cw }));
   INGESTING.add(p);
+  // Video search (2026-12-30): a still of a client's video. Its pages go to Video search › Results.
+  if (p.vid) {
+    PP_CLIPS.take(p, links, done).catch(e => { p.ingested = false; console.warn('PageProof: could not add the video pages', e); })
+      .then(() => { if (!p.healthNoted) { p.healthNoted = true; return FC.engineResults(health, null, false, whys); } }).catch(() => {})
+      .finally(() => { INGESTING.delete(p); saveJob(); autoDone(); });
+    return;
+  }
   // A try Google never got to answer (it rested, or the tab was closed) counts for nothing.
   const cropped = p.crop === 'done' && !p.cropNone ? { kind: p.cropOk, found: links.filter(l => l.crop).length, fail: !!p.cropFail } : null;
   FC.ingest(p, links, BY[job.kind] || 'a search', { kind: job.kind, engines: done, owe: job.engines.filter(e => p.runs[e].refused || p.runs[e].hiccup || (p.netDown && noAns(e))), oweTried: job.engines.filter(e => p.runs[e].refused || p.runs[e].hiccup), crop: cropped, ...(p.theirs ? { theirs: p.theirs } : {}) }).then(async r => { if (p.theirs) await FC.theirDone(p.theirs.id, done, r && r.fresh || 0).catch(() => {}); if (r && r.photo && typeof PP_CANT !== 'undefined') await PP_CANT.add(r.photo, cant, links).catch(() => {}); return r; }).then(r => { statPhoto(p, r && r.fresh || 0); if (!p.healthNoted) { p.healthNoted = true; return FC.engineResults(health, r.photo.id, !links.length, whys); } })

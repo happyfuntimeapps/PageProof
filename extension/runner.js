@@ -291,6 +291,8 @@ async function chores() {
     if (typeof PP_WATCH !== 'undefined' && (await FC.quietOK()).ok) PP_WATCH.step().catch(e => console.warn('PageProof watch:', e));
     // Video clients: the weekly repeat, and searches that could not finish (pp-video.js). Not waited for either.
     if (typeof PP_VIDEO !== 'undefined' && (await FC.quietOK()).ok) PP_VIDEO.step().catch(e => console.warn('PageProof video search:', e));
+    // New videos of video clients: one account at a time, each once a day (pp-shelf.js).
+    if (typeof PP_SHELF !== 'undefined' && (await FC.quietOK()).ok) PP_SHELF.step().catch(e => console.warn('PageProof video shelf:', e));
     // Pages that turned the background reader away, once each in a quiet tab (improvement pick 6). Not waited for either.
     if (typeof PP_CANT !== 'undefined') PP_CANT.step().catch(e => console.warn('PageProof quiet tab:', e));
   });
