@@ -385,6 +385,7 @@ Object.assign(ACTS, {
     if (l) await FC.setDrive({ label: l.value.trim() || PP_OS.driveTop });
     state.csBusy = 'Reading the folders you ticked…'; render(true);
     try {
+      if ((state.csPick || new Set()).size && (await FC.driveState(true)) !== 'granted') throw new Error('Google Drive isn\'t answering. Open Google Drive for desktop, then try again. Nothing was changed.');
       const picks = await FC.setPicked([...(state.csPick || [])], [...(state.csUnpick || [])], [...(state.csForce || [])]);
       const list = await FC.quickClients();
       state.csClients = list.map(c => ({ ...c, searching: c.extra || picks.includes(c.pick), star: FC.starChange(c, state.csStarWas, state.csStar, state.csPick || new Set()) }));
@@ -398,8 +399,9 @@ Object.assign(ACTS, {
     const names = new Set(list.map(c => c.name));
     // Folders you didn't tick: forgotten if nothing was found for them, otherwise kept (not searched).
     const copies = await FC.allCopies();
-    for (const c of await FC.DB.all('clients')) {
-      if (names.has(c.name) || (c.from && names.has(c.from)) || c.removed) continue;
+    const all = await FC.DB.all('clients'), stay = FC.stillTicked(all, list, (await FC.picked()) || []);
+    for (const c of all) {
+      if (names.has(c.name) || stay.has(c.name) || (c.from && names.has(c.from)) || c.removed) continue;
       if (!copies.some(x => x.client === c.name)) {
         const ps = await FC.DB.by('photos', 'client', c.name);
         await FC.DB.delMany('photos', ps.map(p => p.id));

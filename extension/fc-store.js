@@ -785,18 +785,35 @@ const FC = (() => {
       let first = '';
       try { const pk = await picked(); first = pk && pk.length ? String(pk[0]).split('/')[0] : ''; } catch (e) { /* none */ }
       const what = first ? 'the folder "' + first + '"' : 'the list of folders';
+      let away = '';
       const probe = first
-        ? h.getDirectoryHandle(first).then(() => true, e => e && e.name === 'NotFoundError' ? true : Promise.reject(e))
+        ? h.getDirectoryHandle(first).then(() => true, e => e && e.name === 'NotFoundError' ? topsAway(h).then(w => { if (w) away = w; return true; }) : Promise.reject(e))
         : h.entries().next().then(() => true);
       try {
         const ok = await RS_LATE(probe, 45000, false);
         if (!ok) { driveWhy('Asked Drive for ' + what + ' in "' + h.name + '": no answer in 45 s.'); return 'offline'; }
+        if (away) { driveWhy(away); return 'offline'; }
       } catch (e) { driveWhy('Asked Drive for ' + what + ' in "' + h.name + '": ' + ((e && e.name) || 'Error') + ': ' + ((e && e.message) || String(e)) + ' (after ' + Math.round((Date.now() - t00) / 1000) + ' s)'); return 'offline'; }
       perf('driveAnswer', Date.now() - t0);
       driveWhy('');
       driveOk(true);
     }
     return 'granted';
+  }
+  // 2026-12-30 (Ben: 30 folders "can't be found", Drive for desktop was simply off): with Drive closed or
+  // signed out the browser says "not found" for every folder, exactly like a renamed one. So when the
+  // first ticked folder is not found: does another one open, and does the top folder still list anything?
+  // '' = Drive is there (that one folder really is gone), otherwise why it isn't.
+  async function topsAway(h) {
+    const tops = [...new Set(((await picked()) || []).map(r => String(r).split('/')[0]))];
+    for (const t of tops.slice(1)) {
+      try { await h.getDirectoryHandle(t); return ''; } catch (e) { if (!e || e.name !== 'NotFoundError') throw e; }
+    }
+    for await (const k of h.keys()) {
+      void k;
+      return tops.length > 1 ? 'None of the ' + tops.length + ' folders that hold your clients are in "' + h.name + '" now. Google Drive is still starting, or signed in with another account.' : '';
+    }
+    return 'The folder "' + h.name + '" is empty now. Google Drive is closed, signed out or still starting.';
   }
   // 2026-12-01 (Ben: "Drive needs one click" stayed in the pop-up while searching ran fine):
   // a page that really read Google Drive says so (fcDriveOk), and the "needs one click" note
@@ -1326,9 +1343,16 @@ const FC = (() => {
       // 4.39: a ticked folder that Drive says is not there any more (renamed, moved or deleted) is
       // written down, so Home and Clients can say so instead of the client quietly going quiet.
       const missing = [], unpick = await unpicked(), force = await forced();
-      for (const rel of picks || []) { try { list.push([rel, await dirAt(rel)]); } catch (e) { if (e && (e.name === 'NotFoundError' || /not (be )?found/i.test(e.message || ''))) missing.push(rel); /* else Drive offline */ } }
+      // 2026-12-30: "not found" alone proves nothing (Drive for desktop off says it for every folder), so
+      // a folder only counts as missing when the folder above it opens and doesn't list it.
+      const shut = [];
+      for (const rel of picks || []) { try { list.push([rel, await dirAt(rel)]); } catch (e) { shut.push([rel, !!e && e.name === 'NotFoundError']); } }
+      if (shut.length && !list.length && (await driveState(true)) !== 'granted') throw driveError(new Error('none of the ticked folders open'));
+      const lists = new Map();
+      for (const [rel, nf] of shut) if (nf && await pickGone(root, rel, lists, list.length > 0)) missing.push(rel);
+      const unsure = shut.map(([rel]) => rel).filter(rel => !missing.includes(rel));
       const was = (await meta.get('missingPicks')) || [];
-      const now = missing.map(rel => was.find(m => m.rel === rel) || { rel, since: new Date().toISOString() });
+      const now = missing.map(rel => was.find(m => m.rel === rel && m.sure) || { rel, since: new Date().toISOString(), sure: 1 });
       if (JSON.stringify(now) !== JSON.stringify(was)) await meta.set('missingPicks', now);
       // 4.97: a ticked YEAR folder ("…/Client/2025") belongs to the client folder above it, like a
       // ticked "Registered images" folder. Some clients keep their years straight inside their own
@@ -1380,6 +1404,8 @@ const FC = (() => {
         // Not a folder that is ticked as a client of its own, and only once for each client folder.
         c.also = first.has(c.folder) ? [] : c.force.filter(r => !tops.some(o => under(r, o) || under(o, r)) && !(picks || []).some(o => clientDir(o) !== c.folder && under(r, o)));
         first.add(c.folder);
+        // One of its ticked years did not open just now: its photos are unread, not gone (see scan).
+        c.half = unsure.some(r => clientDir(r) === c.folder);
       }
       // Two ticked folders with the same name: add the folder above to tell them apart.
       const count = {};
@@ -1701,7 +1727,7 @@ const FC = (() => {
         // hourly look at this and last quarter. Before, such a client only ever showed its two
         // newest quarters until the weekly check, which itself waits a week after setup.
         const fullC = full || !(old && old.scanned);
-        cf.errors = 0; cf.badDirs = []; cf.driveLabel = driveLabel;
+        cf.errors = cf.half ? 1 : 0; cf.badDirs = []; cf.driveLabel = driveLabel;
         const pre = 'd:' + (cf.extra ? '+' : '') + cf.rel + '/';
         // Also the folders switched on by hand outside it, now or at the last read (so photos of one
         // that is switched off again leave the search).
@@ -1918,7 +1944,46 @@ const FC = (() => {
     await meta.set('movedNote', { at: new Date().toISOString(), n: put.length, seen: false });
     return put.length;
   }
-  async function missingPicks() { return (await meta.get('missingPicks')) || []; }
+  // Only the ones that were proven (sure): older versions also wrote folders down while Drive was off.
+  async function missingPicks() { return ((await meta.get('missingPicks')) || []).filter(m => m.sure); }
+  // Is this ticked folder really not there? Walks down to it; where a step is "not found", the folder
+  // above is listed (once for all ticks: lists). An empty list only counts when Drive is surely up.
+  async function pickGone(root, rel, lists, up) {
+    let d = root, at = '';
+    for (const part of rel.split('/').filter(Boolean)) {
+      try { d = await driveLate(d.getDirectoryHandle(part), DRIVE_DIR_MS, 'opening a folder'); }
+      catch (e) {
+        if (!e || e.name !== 'NotFoundError') return false;
+        if (!lists.has(at)) lists.set(at, await driveLate((async () => { const g = new Set(); for await (const n of d.keys()) g.add(n); return g; })(), DRIVE_LIST_MS, 'listing a folder').catch(() => null));
+        const names = lists.get(at);
+        return !!names && (names.size > 0 || (!!at && up)) && !names.has(part);
+      }
+      at += '/' + part;
+    }
+    return false;
+  }
+  // Home asks for the folders written down as missing again (every 10 minutes at most, not waited for),
+  // so the red line goes by itself when a folder is back, without waiting for the hourly look.
+  let missAt = 0;
+  async function missingAgain() {
+    if (Date.now() - missAt < 600000) return;
+    missAt = Date.now();
+    const was = await missingPicks();
+    if (!was.length) return;
+    const back = new Set();
+    for (const m of was) if (await dirAt(m.rel).then(() => true, () => false)) back.add(m.rel);
+    if (!back.size) return;
+    await meta.set('missingPicks', ((await meta.get('missingPicks')) || []).filter(m => !back.has(m.rel)));
+    touch('drive');
+  }
+  // Saving the ticks: which saved clients stay although they are not in the list that was just read?
+  // Those whose folder is still ticked but did not open now. Only a client you unticked is taken out.
+  function stillTicked(all, list, picks) {
+    const shut = (picks || []).filter(p => !list.some(c => pickOf(c, p)));
+    const keep = new Set(all.filter(c => shut.some(p => pickOf(c, p))).map(c => c.name));
+    for (const c of all) if (c.from && keep.has(c.from)) keep.add(c.name);
+    return keep;
+  }
   // Full check (2026-11-30): folders Google Drive could not open on the last read, for Home.
   async function unreadFolders() { const out = []; for (const c of await DB.all('clients')) if (!c.removed) for (const d of c.badDirs || []) out.push({ client: c.name, ...d }); return out; }
   async function movedNote() { return meta.get('movedNote'); }
@@ -6102,7 +6167,7 @@ const FC = (() => {
     }
   }
 
-  return { newWork, newWorkFirst, newWorkRead, doorUse, doorState, doorAllow, pickDoor, dropDoor, goneLook, whereIs, packAll, dirsOf, moveDirs, removeClients, putBackClients, skippedShown, starPicks, starChange, TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, paperPhoto, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { missingAgain, stillTicked, newWork, newWorkFirst, newWorkRead, doorUse, doorState, doorAllow, pickDoor, dropDoor, goneLook, whereIs, packAll, dirsOf, moveDirs, removeClients, putBackClients, skippedShown, starPicks, starChange, TRY_KINDS, tryKinds, tryShares, tryBroken, searchWords, theirNext, theirStarted, theirDone, paperPhoto, yearOfP, FEW, fewer, setFewer, setFewerPart, sureCopy, fewKey, fewOpen, subjectOf, pickFirst, fewCheck, fewCounts, fewShoot, stolenKeys, gHeld, paceUp, sortShoot, pickLeads, groupSets, pickLead, keepOnOf, likePct, TUNE, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libFullStep, libFullTodo, LIB_FULL_DAY, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, engineWarnings, FAIL_WARN, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedWaiting, owedNext, oweFail, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, driveWhyHere: () => whyHere, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, mergeClient, idOnly, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, dropConfirm, dropHeldList, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, notCopies, lookOfPixels, findDoublesHere, doublesStep, doublesOf, doublesQuick, doublesAll, doublesWarm, doublesDrop, plan, next, nextHere, sortShootsNow, coverRead, libTodoRead, libFullRead, libLooksMake, heavyRests, heavyLive: () => !!HEAVY, buildQueue, queueDirty, resetQueue, queueMade: () => QUEUE_AT, coverage, coverageSoft, allCopiesSoft,
     coverOut, POSTCHK_V, photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, hiddenKey, hiddenPrime, hiddenReady, spamReady, breather, breath, heavy, freezeWatch, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, FLADDER, cropTurn, alikeFrames, mixYears, mixLine, mixGood, yearRates, goodYears, pauseSay, useState, AWAY_SEC,

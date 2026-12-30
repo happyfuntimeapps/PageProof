@@ -10,7 +10,7 @@
 // which made Drive crawl in 4.0.8), every Drive question has a time limit (FC.subfolders / dirAt),
 // and nothing is ever written to Drive.
 
-const FD = { tick: 0 };
+const FD = { tick: 0, live: new Set() };
 const fdS = () => state.fd || (state.fd = { cur: null, client: '', q: '', open: new Set(), pick: null, unpick: null, force: null, star: null, saved: null, guide: false, edPath: false, busy: '', listedAt: 0 });
 const fdReg = n => /^registered/i.test(n);
 const fdYear = n => FC.YEAR_ONLY.test(n);
@@ -39,7 +39,9 @@ async function fdLoad(rel) {
     if (!had) state.csTree.set(rel, { error: String((e && e.message) || e), gone: !!(e && e.name === 'NotFoundError') });
     fdDraw(); return;
   }
-  state.csTree.set(rel, kids);
+  // Drive gives an empty list while it is off or starting: the remembered names stay.
+  if (!kids.length && had && had.kids && had.kids.length && (await FC.driveState(true).catch(() => 'offline')) !== 'granted') { fdDraw(); return; }
+  state.csTree.set(rel, kids); FD.live.add(rel);
   const entry = { kids: kids.map(k => k.name), info: {} };
   for (const k of kids) { const old = had && had.info && had.info[k.name]; if (old) entry.info[k.name] = old; }
   cache[rel] = entry; csCacheSave();
@@ -137,7 +139,8 @@ async function fdCheckStart(force) {
   try {
     if (!FD.checks) FD.checks = ((await ppApi.storage.local.get(FD_CK))[FD_CK]) || {};
     let list = [];
-    try { list = await FC.clientFolders(); } catch (e) { list = []; }
+    FD.off = false;
+    try { list = await FC.clientFolders(); } catch (e) { list = []; FD.off = true; }
     FD.missing = new Set(((await FC.missingPicks()) || []).map(m => m.rel));
     const todo = list.filter(cf => !cf.extra && (force || !FD.checks[cf.folder] || Date.now() - FD.checks[cf.folder].at > 864e5));
     let i = 0;
@@ -344,7 +347,9 @@ async function fdBasket() {
   const now = fdClients(s.pick), was = fdClients(s.saved.pick);
   const nowRels = new Set(now.map(c => c.rel));
   const missing = FD.missing || new Set();
-  const goneOf = c => c.picks.some(p => missing.has(p) || ((k => k && !k.some(x => x.rel === p))(fdKids(fdParent(p)))));
+  // Not found = proven by the folder check, or not in a list Drive really gave on this page (a
+  // remembered or empty list proves nothing: Drive may be off).
+  const goneOf = c => !FD.off && c.picks.some(p => missing.has(p) || ((k => k && k.length && FD.live.has(fdParent(p)) && !k.some(x => x.rel === p))(fdKids(fdParent(p)))));
   const sub = c => { const g = fdName(fdParent(c.rel)), id = fdInfo(c.rel).id; const ys = c.picks.filter(p => p !== c.rel).map(fdName); const out = [...s.unpick].filter(u => fdUnder(u, c.rel)).length; return [g, id ? 'ID ' + id : '', ys.length ? (ys.length > 1 ? ys.slice(0, -1).join(', ') + ' and ' + ys[ys.length - 1] : ys[0]) + ' only' : '', fdByHand(c.rel).length ? plural(fdByHand(c.rel).length, 'folder', 'folders') + ' switched on' : '', out ? plural(out, 'folder', 'folders') + ' left out' : ''].filter(Boolean).join(' · '); };
   const cnt = await fdcBasketCounts();
   const cline = c => { const x = cnt[c.rel]; if (!x) return ''; return `<small class="fdccnt"><b>${plural(x.photos, 'photo')}</b>${x.folders != null ? ' in ' + plural(x.folders, 'folder') : ''}${x.bad ? ` · <span class="fdbad">✕ ${x.bad === 1 ? '1 folder can\'t' : x.bad + ' folders can\'t'} be opened</span>` : ''}</small>`; };
@@ -362,6 +367,7 @@ async function fdBasket() {
   const extras = await FC.extraHandles();
   for (const x of extras) items.push(`<div class="it">${clAv(x.client, 32)}<span class="nm"><b>${esc(x.client)}</b><small>Own folder: ${esc(x.h.name)} (outside the top folder)</small></span><span></span><span class="ck"></span></div>`);
   const stars = now.filter(c => s.star.has(c.picks[0])).length;
+  if (FD.off) items.unshift(`<div class="foot" id="fdOff"><span><b class="fdbad">Google Drive isn't answering.</b> Open Google Drive for desktop, then press Check the folders again. Your ticks, stars and answers are safe.</span></div>`);
   return `<section class="fdpane" id="fdBasket"><h3>${CLI.people} Your clients<span class="sp"></span><span class="fdn">${plural(now.length + extras.length, 'client')} · ${stars} priority</span></h3>
     <div class="fdbasket">${items.join('') || '<div class="foot">Nothing ticked yet. Open a folder in the middle and tick each client\'s own folder.</div>'}
     <div class="foot"><button class="fdbtn sm" data-act="fdcheck"${FD.checking ? ' disabled' : ''}>${CLI.refresh} ${FD.checking ? 'Checking…' : 'Check the folders again'}</button><span>A ! or ✕ never stops the search. It only says what to fix.</span></div></div></section>`;
@@ -425,7 +431,7 @@ V.folders = async () => {
   // 2026-12-10 (Ben): "Google Drive can't open N folders" lives here now, not on Home.
   let un = '';
   try { const j = typeof PP_CHECKUP !== 'undefined' && PP_CHECKUP.unreadJob ? await PP_CHECKUP.unreadJob() : null; if (j) un = `<div class="banner warn" id="fdUnread" role="status">${ic('warn', 20)}<div style="flex:1 1 260px;min-width:0"><b>${j.title}</b><div class="muted" style="font-size:14px;margin-top:2px">${j.sub}</div></div></div>`; } catch (e) { un = ''; }
-  return head('Clients', 'Client folders', '') + un + `<div class="fdp">${await fdStrip(d, st, root)}${ok ? cmd + `<div class="fdgrid">${fdTree(root)}${main}${await fdBasket()}</div>` : ''}</div>${fdSaveBar()}${s.guide ? fdGuide(d) : ''}`;
+  return head('Clients', 'Client folders', '') + un + `<div class="fdp">${await fdStrip(d, FD.off && st === 'granted' ? 'offline' : st, root)}${ok ? cmd + `<div class="fdgrid">${fdTree(root)}${main}${await fdBasket()}</div>` : ''}</div>${fdSaveBar()}${s.guide ? fdGuide(d) : ''}`;
 };
 V.folders.guard = async () => ((await FC.drive()).done ? null : 'connect');
 V.folders.noAutoRedraw = true;
@@ -522,7 +528,7 @@ Object.assign(ACTS, {
     if (v) { const k = fdKids(v); (k || []).forEach(x => { state.csTree.delete(x.rel); }); }
     fdLoad(v); render(true);
   },
-  fdretry: async () => { await FC.driveState(true).catch(() => {}); render(true); },
+  fdretry: async () => { await FC.driveState(true).catch(() => {}); await fdCheckStart(true); render(true); },
   fdallow: async () => { if (await FC.allowDrive()) { state.csTree = new Map(); render(true); } },
   fdpath: () => { const s = fdS(); s.edPath = !s.edPath; render(true); },
   fdpathsave: async () => { const l = document.getElementById('fdLabel'); if (l) await FC.setDrive({ label: l.value.trim() || PP_OS.driveTop }); fdS().edPath = false; toast('Saved. New evidence reports use this path.'); render(true); },
@@ -546,6 +552,12 @@ Object.assign(ACTS, {
     const s = fdS();
     if (s.busy) return;
     s.busy = 'Saving…'; render(true);
+    // 2026-12-30: never save while Google Drive is off: no folder opens then, so no client could be read.
+    if (s.pick.size && (await FC.driveState(true).catch(() => 'offline')) !== 'granted') {
+      s.busy = '';
+      toast('Nothing was saved: Google Drive isn\'t answering. Open Google Drive for desktop, then press Save changes again. Your changes are still here.');
+      render(true); return;
+    }
     const wasForce = new Set(s.saved.force), wasUnpick = new Set(s.saved.unpick);
     try {
       const picks = await FC.setPicked([...s.pick], [...s.unpick], [...s.force]);
@@ -553,8 +565,9 @@ Object.assign(ACTS, {
       const names = new Set(list.map(c => c.name));
       // Clients you unticked: forgotten if nothing was found for them, otherwise kept (not searched).
       const copies = await FC.allCopies();
-      for (const c of await FC.DB.all('clients')) {
-        if (names.has(c.name) || (c.from && names.has(c.from)) || c.extra || c.removed) continue;     // removed on Clients and photos: kept, so Put back works
+      const all = await FC.DB.all('clients'), stay = FC.stillTicked(all, list, picks);
+      for (const c of all) {
+        if (names.has(c.name) || stay.has(c.name) || (c.from && names.has(c.from)) || c.extra || c.removed) continue;     // removed on Clients and photos: kept, so Put back works
         if (!copies.some(x => x.client === c.name)) {
           const ps = await FC.DB.by('photos', 'client', c.name);
           await FC.DB.delMany('photos', ps.map(p => p.id));
