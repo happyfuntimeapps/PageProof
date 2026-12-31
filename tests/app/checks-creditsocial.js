@@ -20,6 +20,10 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     put('https://www.facebook.com/reel/123456789', 'The crew relayed a warning today');
     put('https://www.facebook.com/stormclips/videos/5', 'Storm clips', { st: 'licensed', ansAt: n - 5000 }); put('https://www.youtube.com/watch?v=abcdefghijk', 'Night storm', { st: 'licensed', ansAt: n - 9000 }); put('https://www.youtube.com/watch?v=abcdefghijl', 'Night storm 2', { st: 'licensed', ansAt: n - 8999 });
     put('https://www.instagram.com/p/One/', 'Marked by hand', { st: 'licensed', ansAt: n - 90000 });
+    // 500 ms apart by hand, and two together from "Answer both": never a whole network
+    for (const [i, t] of [[1, 5000], [2, 4500], [3, 3000], [4, 3000]]) put('https://www.tiktok.com/@own' + i + '/video/' + i, 'By hand ' + i, { st: 'licensed', ansAt: n - t });
+    put('https://www.youtube.com/watch?v=abcdefghiHH', 'By hand on YouTube', { st: 'licensed', ansAt: n - 60000 });
+    await PP_VIDEO.edit(c.id, q => { q.ok = ['youtube.com']; });      // typed into the client card before this version
     await FC.meta.set('vidRes:' + c.id, { items, seen: {}, runs: [] });
     // facebook.com approved for every client by mistake; one copy in All copies went with it
     await FC.DB.put('clients', { name: 'Harbor Photo', photos: 3, licensed: ['tiktok.com', 'agency.example'] });
@@ -35,13 +39,16 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(await tabs() === 'Websites 2|Social media 5' && (await list()).length === 2, 'websites and social media stand apart, search pages are not counted: ' + await tabs());
 
   // ---- a whole network approved by mistake
-  let t = await page.innerText('#csWhole'); ok(/facebook\.com/.test(t) && /youtube\.com/.test(t) && /1 copy in All copies and 3 pages/.test(t), 'the mistake is shown, with how much it marked: ' + t.replace(/\s+/g, ' '));
+  let t = await page.innerText('#csWhole'); ok(/facebook\.com/.test(t) && /youtube\.com/.test(t) && /1 copy in All copies and 2 pages/.test(t), 'the mistake is shown, with how much it marked: ' + t.replace(/\s+/g, ' '));
   await page.click('[data-act="cswhole"]'); await page.waitForFunction(() => !document.getElementById('csWhole'));
   let u = await page.evaluate(async () => [(await FC.DB.get('copies', 'c1')).status, (await FC.DB.get('copies', 'c2')).status, RS_LISTS.allowed.join('+'), (await FC.DB.get('clients', 'Harbor Photo')).licensed.join('+')].join());
-  ok(u === 'new,licensed,partner.example,agency.example' && await st() === 'i/', 'all of it goes back to review, real approvals and your own answer stay: ' + u + ' ' + await st());
-  await page.click('#toast button'); await page.waitForSelector('#csWhole'); ok(await st() === 'f5,i/,yk,yl', 'Undo works'); await page.click('[data-act="cswhole"]'); await page.waitForFunction(() => !document.getElementById('csWhole'));
+  ok(u === 'new,licensed,partner.example,agency.example' && await st() === 'f5,i/,t1,t2,t3,t4,yH', 'only what the network approval marked goes back; quick answers by hand, group answers and real approvals stay: ' + u + ' ' + await st());
+  await page.click('#toast button'); await page.waitForSelector('#csWhole'); ok(await st() === 'f5,i/,t1,t2,t3,t4,yH,yk,yl', 'Undo works'); await page.click('[data-act="cswhole"]'); await page.waitForFunction(() => !document.getElementById('csWhole'));
   u = await page.evaluate(async () => { await RS_LISTS.add('allowed', 'x.com'); const r = [RS_LISTS.allowed.includes('x.com'), await FC.approveSite('x.com', '')]; await RS_LISTS.add('allowed', 'x.com/someone'); r.push(RS_LISTS.isAllowed('x.com', 'https://x.com/someone/status/1'), RS_LISTS.isAllowed('x.com', 'https://x.com/other/status/1')); await RS_LISTS.remove('allowed', 'x.com/someone'); return r.join(); });
   ok(u === 'false,,true,false', 'a whole network can not be approved any more, an account can: ' + u);
+
+  u = await page.evaluate(async id => { VS.cl = id; const i = document.createElement('input'); i.dataset.vsadd = 'ok'; i.value = 'facebook.com'; document.body.prepend(i); await ACTS.vsput('ok'); i.remove(); return JSON.stringify((await PP_VIDEO.client(id)).ok); }, id);
+  ok(u === '[]' && await st() === 'f5,i/,t1,t2,t3,t4,yH', 'the client card does not take a whole network either: ' + u);
 
   // ---- who posted it
   await page.click('#csSoc [data-v="social"]'); await page.waitForTimeout(500); let l = await list();
@@ -60,8 +67,8 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   t = await page.innerText('.cs-bar'); ok(/Hide @robcaster/.test(t) && /Approve @robcaster/.test(t) && /Posted by Rob Caster @robcaster/.test(await page.innerText('#csBy')), 'the buttons name the account');
   if (process.env.SHOT) { await page.screenshot({ path: process.env.SHOT + '-1.png' }); await page.setViewportSize({ width: 420, height: 900 }); await page.waitForTimeout(300); await page.screenshot({ path: process.env.SHOT + '-2.png' }); await page.setViewportSize({ width: 1700, height: 950 }); }
   await page.click('.cs-bar [data-act="cshide"]'); await page.waitForTimeout(700);
-  u = await page.evaluate(() => [RS_LISTS.hidden.join(), document.querySelectorAll('#csList > .cs-li').length].join()); l = await tabs(); ok(/x\.com\/robcaster/.test(u) && /Social media 4/.test(l), 'Hide hides that account only, both its posts leave: ' + u + ' ' + l);
-  await page.click('#toast button'); await page.waitForTimeout(600); ok(await tabs() === 'Websites 2|Social media 6', 'Undo brings them back ' + await tabs());
+  u = await page.evaluate(() => [RS_LISTS.hidden.join(), document.querySelectorAll('#csList > .cs-li').length].join()); l = await tabs(); ok(/x\.com\/robcaster/.test(u) && /Social media 3/.test(l), 'Hide hides that account only, both its posts leave: ' + u + ' ' + l);
+  await page.click('#toast button'); await page.waitForTimeout(600); ok(await tabs() === 'Websites 2|Social media 5', 'Undo brings them back ' + await tabs());
   await page.click('.cs-li:has-text("Look at this")'); await page.waitForTimeout(300); await page.click('.cs-bar [data-act="csok"]'); await page.click('#rowMenu [data-v^="one|"]'); await page.waitForTimeout(700);
   u = await page.evaluate(async id => { const c = await PP_VIDEO.client(id); return [c.okAcc.map(a => a.key).join(), RS_LISTS.allowed.join(), Object.values((await PP_VIDEO.results(id)).items).filter(x => /robcaster/.test(x.url) && x.st === 'licensed').length, !!(await FC.DB.get('clients', c.name))].join(); }, id);
   ok(u === 'x.com/robcaster,partner.example,2,false', 'Approve for one client keeps the account on the client card only: ' + u);

@@ -104,17 +104,15 @@ async function csWholeRead() {
   const C = new Map((await FC.DB.all('clients')).map(c => [c.name, c]));
   for (const c of C.values()) { const l = (c.licensed || []).filter(whole); if (l.length) O.clients.push([c.name, l]); }
   for (const c of await FC.DB.by('copies', 'status', 'licensed')) if (/^Approved site/.test(c.auto || '') && PP_SOCIAL.isSocial(c.site) && !(Date.parse(c.answered) <= since) && !FC.acctApproved(c.acct, C.get(c.client))) { O.copies.push(c.id); O.sites.add(FC.baseOf(c.site)); }
-  const page = (id, l, own, okd) => {
-    const soc = l.filter(x => x.st === 'licensed' && PP_SOCIAL.isSocial(x.site) && (x.ansAt || 0) > since && !okd(x));
-    // Marked together in one press: the list says so, or several of that network at the same moment.
-    const hit = soc.filter(x => { const b = FC.baseOf(x.site); return all.has(b) || own.includes(b) || soc.some(y => y !== x && FC.baseOf(y.site) === b && Math.abs((y.ansAt || 0) - (x.ansAt || 0)) < 1500); });
-    if (hit.length) { O.pages.push([id, hit.map(x => x.k)]); for (const x of hit) O.sites.add(FC.baseOf(x.site)); }
-  };
+  // In Credit search only the client card's "Allowed to use it" ever marked a whole network Licensed: every page
+  // there at the same instant, after which none of that network came to review. So only that last group counts.
+  // Never by time alone: two quick answers of your own, or one answer for a group, are yours (GPT review, 2026-12-31).
   for (const c of await PP_VIDEO.clients()) {
-    const own = [...(c.ok || []), ...((C.get(c.name) || {}).licensed || [])].filter(whole); if ((c.ok || []).some(whole)) O.vids.push([c.id, c.ok.filter(whole)]);
-    const okd = await PP_VIDEO.approvals(c); page(c.id, Object.values((await PP_VIDEO.results(c.id)).items), own, x => okd(x.site, x.url, x));
+    const own = (c.ok || []).filter(whole); if (!own.length) continue; O.vids.push([c.id, own]);
+    const okd = await PP_VIDEO.approvals(c), lic = Object.values((await PP_VIDEO.results(c.id)).items).filter(x => x.st === 'licensed' && x.ansAt), hit = [];
+    for (const s of own) { const l = lic.filter(x => FC.baseOf(x.site) === s), end = Math.max(0, ...l.map(x => x.ansAt)), g = l.filter(x => end - x.ansAt < 50); if (end > since && g.length > 1) hit.push(...g.filter(x => !okd(x.site, x.url, x))); }
+    if (hit.length) { O.pages.push([c.id, hit.map(x => x.k)]); for (const x of hit) O.sites.add(FC.baseOf(x.site)); }
   }
-  const np = await PP_WATCH.noPhoto(); for (const n of new Set(np.map(x => x.client))) page('p:' + n, np.filter(x => x.client === n), ((C.get(n) || {}).licensed || []).filter(whole), x => !!FC.acctApproved(PP_VIDEO.acctOf(x), C.get(n)));
   return O;
 }
 async function csWholeBar() {

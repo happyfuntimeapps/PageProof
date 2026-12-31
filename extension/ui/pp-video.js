@@ -228,7 +228,7 @@ Object.assign(ACTS, {
   vsfind: () => { VS.find = !VS.find; render(true); },
   vsput: async kind => {
     const i = document.querySelector(`[data-vsadd="${kind}"]`); if (!i || !i.value.trim()) { if (i) i.focus(); return; }
-    const bad = [], id = VS.cl, sites = [], list = i.value.split(/[,\n;]+/).map(x => x.trim()).filter(Boolean);
+    const bad = [], whole = [], id = VS.cl, sites = [], list = i.value.split(/[,\n;]+/).map(x => x.trim()).filter(Boolean);
     if (vsNames[kind]) {
       if (VS.finding) { toast('Still finding the last one.'); return; }
       const say = [], left = [];
@@ -258,11 +258,13 @@ Object.assign(ACTS, {
         if (kind === 'ok') {
           let s = ''; try { s = FC.baseOf(new URL(/^https?:/i.test(t) ? t : 'https://' + t).hostname.replace(/^www\./, '')); } catch (e) { /* not a site */ }
           if (!/\.[a-z]{2,}$/i.test(s)) { bad.push(t); continue; }
+          if (RS_LISTS.wholeSocial(s)) { whole.push(s); continue; }      // only accounts can be approved on a social network
           if (!(c.ok || (c.ok = [])).includes(s)) { c.ok.push(s); sites.push(s); }
         } else { const w = PP_VIDEO.tidy(t), l = c[kind] || (c[kind] = []); if (w && !l.some(x => x.toLowerCase() === w.toLowerCase())) l.push(w); }
       }
     });
     if (bad.length) toast('Not a website: ' + bad.join(', '));
+    if (whole.length) toast('All of ' + whole.join(', ') + ' can\'t be approved. Open a post there and approve its account.');
     // Pages of a site that is now allowed leave To answer, like Approve does in All copies.
     if (sites.length) { const ks = Object.values((await PP_VIDEO.results(id)).items).filter(x => x.st === 'new' && sites.includes(FC.baseOf(x.site))).map(x => x.k); if (ks.length) { const undo = await PP_VIDEO.answer(id, ks, 'licensed'); toast(plural(ks.length, 'page') + ' on it marked Licensed.', async () => { await undo(); render(true); }); } }
     await render(true);
