@@ -276,7 +276,7 @@ const PP_SOCIAL = (() => {
       // Only believed when the answer is about this very post.
       if (!acct || acct.plat !== 'x.com' || xIdOf(j.url) !== id) return { state: 'unknown' };
       if (j.author_name) acct.name = String(j.author_name).slice(0, 80);
-      const out = { state: 'ok', acct, post: acct.url + '/status/' + id };
+      const out = { state: 'ok', acct, post: acct.url + '/status/' + id, cap: strip(j.html).slice(0, 300) };
       const by = [...String(j.html || '').matchAll(X_BYLINE)].pop();
       if (by && by[3] !== id) {
         const orig = fromUrl('https://x.com/' + by[2]);
