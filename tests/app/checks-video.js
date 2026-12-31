@@ -93,7 +93,7 @@ const PAGES = {
   ok(await page.evaluate(() => /2 names and 3 handles, joined into 4 searches/.test(document.getElementById('vsCard').innerText) && document.querySelectorAll('#vsPlan input:checked').length === 4), 'the client card shows the exact searches');
   await page.keyboard.press('Escape'); await page.waitForSelector('#csCard', { state: 'detached' });
   await page.click('#vsGo');
-  await page.waitForFunction(async () => { const c = (await PP_VIDEO.clients())[0]; return c.lastRun && !(await PP_VIDEO.isLive()); }, null, { timeout: 90000 }); await page.waitForSelector('[data-act="csmiss"]'); await page.waitForTimeout(2200);
+  await page.waitForFunction(async () => { const c = (await PP_VIDEO.clients())[0]; return c.lastRun && !(await PP_VIDEO.isLive()); }, null, { timeout: 90000 }); await page.waitForSelector('[data-act="csmiss"]', { timeout: 90000 }); await page.waitForTimeout(2200);
   await page.click('[data-act="csmiss"]'); await page.waitForSelector('#vsMissed');
   let r = await page.evaluate(async () => { const c = (await PP_VIDEO.clients())[0]; return { c, items: Object.values((await PP_VIDEO.results(c.id)).items).map(x => x.kind + ' ' + new URL(x.url).pathname).sort(), t: document.getElementById('vsMissed').innerText }; });
   ok(r.items.join() === 'credit /credit,credit /old,embed /ig,embed /tt,name /name,own /own,unread /blocked', 'pages are sorted into embedded, own copy, credited, name only and would not open: ' + r.items.join());

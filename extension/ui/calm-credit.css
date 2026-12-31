@@ -19,7 +19,9 @@
 #csFind .cs-flist{margin-top:14px}#csFind .vs-add{max-width:720px}
 /* list and page */
 .cs-two{display:grid;grid-template-columns:minmax(0,900fr) minmax(0,1310fr);gap:22px;align-items:start}
-.cs-l,.cs-r{min-width:0}.cs-r{position:sticky;top:14px}
+.cs-l,.cs-r{min-width:0}.cs-r{position:sticky;top:calc(var(--top-h,64px) + 10px)}
+.cs-r .cs-d{display:flex;flex-direction:column;max-height:calc(100vh - var(--top-h,64px) - 24px)}.cs-mid{flex:0 1 auto;min-height:0;overflow-y:auto;display:grid;gap:inherit;align-content:start;scrollbar-width:thin}.cs-bar,.cs-anss{flex:none}
+.cs-li,.cs-d{scroll-margin:calc(var(--top-h,64px) + 10px) 0 16px}
 .cs-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px}
 .cs-flt{padding:16px 18px;margin:0 0 12px;display:grid;gap:14px}.cs-flt>div>b{display:block;margin-bottom:8px;font-weight:600}.cs-flt footer{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;border-top:1px solid var(--line);padding-top:12px}.cs-flt a,.cs-note a{color:var(--accent);text-decoration:none;font-weight:600}.cs-flt .vs-dot{margin-right:4px}
 .cs-li{display:grid;grid-template-columns:148px minmax(0,1fr) auto;gap:16px;align-items:center;width:100%;min-height:104px;padding:10px 14px;margin:0 0 8px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer;box-sizing:border-box}
@@ -46,7 +48,7 @@
 .cs-steps>header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding-bottom:14px}.cs .cs-steps h2{font-size:20px;font-weight:600}
 .cs-step{display:flex;flex-wrap:wrap;align-items:center;gap:14px;border-top:1px solid var(--line);padding:14px 0}.cs-step>span:nth-child(2):not(.sp){flex:1 1 240px;min-width:0}.cs-step b{display:block;font-size:16px;font-weight:600}
 .cs-no{width:32px;height:32px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-weight:600;flex:none;box-sizing:border-box}.cs-step.ok .cs-no{background:var(--ok);border-color:transparent;color:var(--surface)}
-.cs-d>.vs-fped{border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.cs-mid>.vs-fped{border:1px solid var(--line);border-radius:12px;padding:16px 18px}
 /* all answered */
 .cs .cs-done{max-width:1500px;width:100%;margin:10px auto 0;padding:28px 32px;box-sizing:border-box}.cs .cs-done h2{font-size:28px;font-weight:600}.cs-done>p{margin:6px 0 18px!important}
 .cs-cl{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:12px 6px;border-top:1px solid var(--line);cursor:pointer}.cs-cl input{width:18px;height:18px;margin:0;flex:none}.cs-cl b{min-width:min(280px,40%);font-weight:600}
@@ -59,6 +61,6 @@
 .cs-card h2{font-size:20px;font-weight:600}.cs-card .sp{flex:1}.cs-card>#vsCard>p{padding:4px 0 14px}.cs-card input:not([type=checkbox]){min-height:36px;font:inherit;padding:0 12px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);min-width:0;box-sizing:border-box}.cs-card .vs-in input{border:0;background:none;width:150px}
 .cs-card #vsPlan{border-top:1px solid var(--line);padding:16px 0}.cs-card .vs-end{flex-wrap:wrap}.cs-card .cpin{display:flex;flex-direction:column;gap:14px}.cs-card .cpw>input{flex:none;width:18px;height:18px;margin:0 4px 0 0}
 @media (max-width:1700px){.cs-top{grid-template-columns:minmax(0,1fr)}.cs-pics.two{grid-template-columns:1fr 1fr}.cs .cs-say h2{font-size:20px}.cs-pics img,.cs-none{height:300px}.cs-li{grid-template-columns:112px minmax(0,1fr) auto;gap:12px}.cs-th{width:112px;height:72px}.cs-two{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}}
-@media (max-width:1200px){.cs-two{grid-template-columns:minmax(0,1fr)}.cs-r{position:static;order:-1}.cs .cs-ask{grid-template-columns:minmax(0,1fr) auto}.cs .cs-ask input{grid-column:1/-1}}
+@media (max-width:1200px){.cs-two{grid-template-columns:minmax(0,1fr)}.cs-r{position:static;order:-1}.cs-r .cs-d{max-height:none}.cs-mid{overflow:visible}.cs .cs-ask{grid-template-columns:minmax(0,1fr) auto}.cs .cs-ask input{grid-column:1/-1}}
 @media (max-width:700px){.cs-li{grid-template-columns:80px minmax(0,1fr)}.cs-th{width:80px;height:60px}.cs-end{grid-column:2;justify-items:start}.cs .cs-d{padding:16px}.cs-card{padding:18px 16px}.cs-pics.two{grid-template-columns:1fr}.cs-3m{flex-wrap:wrap}}
 .cs-wait{margin:12px 0 4px}

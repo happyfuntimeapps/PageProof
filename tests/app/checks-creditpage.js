@@ -32,6 +32,15 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(/^f(19|2[0-3]),e8[4-8],/.test(u), 'the page with the fewest days left comes first, pages without a date after them: ' + u);
   await page.evaluate(async id => { await PP_VIDEO.answer(id, ['e-news.example/new', 'f-news.example/old'], 'licensed'); await render(true); }, id); await page.waitForTimeout(400);
 
+  // Scrolled far down a long list, the open page's buttons and the answers stay in view (Ben, 2026-12-31)
+  await page.evaluate(async id => { const r = await PP_VIDEO.results(id); for (let i = 0; i < 30; i++) r.items['z' + i + '.example/x'] = { ...r.items['c-news.example/other'], k: 'z' + i + '.example/x', url: 'https://z' + i + '.example/x', site: 'z' + i + '.example', title: 'Extra ' + i }; await FC.meta.set('vidRes:' + id, r); await render(true); }, id);
+  for (const [w, h] of [[2539, 1287], [1536, 730]]) {
+    await page.setViewportSize({ width: w, height: h }); await page.evaluate(() => scrollTo(0, 1500)); await page.waitForTimeout(400);
+    u = await page.evaluate(() => { const q = s => document.querySelector(s).getBoundingClientRect(); return [scrollY > 1000, q('.cs-bar').top >= q('.top').bottom, q('.cs-anss').bottom <= innerHeight, document.elementFromPoint(q('.cs-bar a.btn').x + 9, q('.cs-bar a.btn').y + 9).closest('a.btn') !== null]; });
+    ok(u.every(Boolean), 'the buttons and the answers stay in view when the list is scrolled down, at ' + w + ' ' + u.join());
+  }
+  await page.setViewportSize({ width: 1700, height: 950 }); await page.evaluate(async id => { scrollTo(0, 0); const r = await PP_VIDEO.results(id); for (const k of Object.keys(r.items)) if (k[0] === 'z') delete r.items[k]; await FC.meta.set('vidRes:' + id, r); await render(true); }, id); await page.waitForTimeout(400);
+
   // The same story, answered together, and taken back together
   await page.click('[data-act="csgrp"]'); await page.waitForSelector('#rowMenu'); await page.click('#rowMenu [data-s="licensed"]'); await page.waitForTimeout(600);
   const st = () => page.evaluate(async id => Object.values((await PP_VIDEO.results(id)).items).filter(x => !/^[ef]/.test(x.site)).map(x => x.site[0] + ':' + x.st).sort().join(), id);
