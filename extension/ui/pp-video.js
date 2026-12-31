@@ -225,7 +225,6 @@ Object.assign(ACTS, {
   vsevery: async v => { await PP_VIDEO.edit(VS.cl, c => { c.every = v; c.everyAt = Date.now(); }); toast(v === 'off' ? 'Repeat is off.' : 'This client is searched again by itself.'); render(true); },
   vssee: v => { VS.cl = v; VS.all = false; VS.card = false; vsGo(); },
   // ---- clients
-  vsadd: async () => { const i = document.getElementById('vsNewClient'); if (!i || !i.value.trim()) { if (i) i.focus(); return; } const c = await PP_VIDEO.add(i.value); if (!c) return; VS.cl = c.id; VS.all = false; VS.find = VS.pickOn = false; VS.card = VS.cardNew = true; vsGo(); },
   vsfind: () => { VS.find = !VS.find; render(true); },
   vsput: async kind => {
     const i = document.querySelector(`[data-vsadd="${kind}"]`); if (!i || !i.value.trim()) { if (i) i.focus(); return; }

@@ -48,7 +48,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await same('x', 'sky_live', ['@sky_live', 'https://twitter.com/sky_live', 'mobile.twitter.com/sky_live/status/1', 'https://x.com/@sky_live', 'https://x.com/sky_live/media', 'https://twitter.com/intent/user?screen_name=sky_live']);
   r = [await find('ig', 'https://www.instagram.com/reel/Abc123/'), await find('fb', 'https://www.facebook.com/groups/123'), await find('ig', 'Sky Live'), await find('tt', 'https://example.com/sky')]; ok(r.every(x => x.why && !x.a), 'what is not an account says why: ' + r.map(x => x.why).join(' | '));
   // ---- on the card
-  await page.fill('#vsNewClient', 'Skyline Storm'); await page.press('#vsNewClient', 'Enter'); await page.waitForSelector('#vsCard');
+  await page.click('#vsEmpty [data-act="csnew"]'); await page.fill('#cn-name', 'Skyline Storm'); await page.press('#cn-name', 'Enter'); await page.waitForSelector('#vsAsk'); await page.click('[data-act="cscard"]'); await page.waitForSelector('#vsCard');
   const put = async (k, v) => { await page.fill(`[data-vsadd="${k}"]`, v); await page.press(`[data-vsadd="${k}"]`, 'Enter'); await page.waitForFunction(() => !VS.finding); await page.waitForTimeout(400); };
   const card = () => page.evaluate(async () => (await PP_VIDEO.clients())[0].acc);
   await put('yt', 'https://www.youtube.com/SKYLINER'); await put('yt', 'youtube.com/c/SkylineTV');

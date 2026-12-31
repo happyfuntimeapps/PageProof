@@ -112,15 +112,16 @@ V.credit = async () => {
   const openCl = openName ? clients.find(c => c.name === openName) : null;
 
   // ---- the tab line: tabs, then On, How it works, See what it found
-  const ctl = `<div class="rvn-ctl kctl"><button class="btn kbtn" data-act="vsback">‹ Back to the results</button><h2 class="cs-h2">${TAB === 'stats' ? 'Is it working?' : 'Weekly searches for photo clients'}</h2><span class="sp"></span>${TAB === 'stats' ? crHalf('photo') : ''}
-    <div class="konoff" title="Searches every photo client's credit by itself, once a week">${'<span class="vs-m">Weekly searches</span>'}${kSwitch('data-act="crediton"', cfg.on, 'Weekly searches on')}</div>
-    </div>`;   // 2026-12-02 (Ben): How it works and See what it found are on the page itself
+  const ctl = `<div class="rvn-ctl kctl"><button class="btn kbtn" data-act="vsback">‹ Back to the results</button><h2 class="cs-h2">${TAB === 'stats' ? 'Is it working?' : 'Weekly searches'}</h2><span class="sp"></span>${TAB === 'stats' ? crHalf('photo') : `<label class="ksearch cs-wkq">${KI.search}<input type="search" id="creditQ" placeholder="Find a client" aria-label="Find a client" value="${esc(CR.q)}"></label>`}
+    </div>`;
+  // Photo and video clients on one page, each with its own switch (Ben, 2026-12-31)
+  const vids = TAB === 'clients' ? (await PP_VIDEO.clients()).slice().sort((a, b) => a.name.localeCompare(b.name)) : [], vOn = vids.filter(c => c.every && c.every !== 'off').length;   // 2026-12-02 (Ben): How it works and See what it found are on the page itself
 
   // ---- info bar: why the weekly searches are waiting
   let bar = '';
   try {
     const q = await FC.quietOK();
-    if (!q.ok && cfg.on && !CR.barOff) {
+    if (!q.ok && (cfg.on || vOn) && !CR.barOff) {
       const [b, t, btn] = q.why === 'paused' ? ['Keep searching is paused, so the weekly searches wait', (away ? 'They carry on once you step away for 5 minutes.' : 'They carry on when you press Resume.') + ' Search now still works any time.', 'Keep searching']
         : q.why === 'nonet' ? ['The internet is down, so the weekly searches wait', 'They carry on by themselves when the internet is back.', 'Keep searching']
         : q.why === 'hours' ? ['Outside your hours, so the weekly searches wait until your hours start', 'Search now still works any time. Credit search runs alongside Keep searching, in its hours.', 'Change hours']
@@ -169,8 +170,7 @@ V.credit = async () => {
     if (CR.sort === 'name') list = list.slice().sort((a, b) => a.name.localeCompare(b.name));
     else if (CR.sort === 'old') list = list.slice().sort((a, b) => lastAt(a) - lastAt(b));
     else if (CR.sort === 'found') list = list.slice().sort((a, b) => foundOf(b) - foundOf(a));
-    const cmd = `<div class="ccmd"><label class="ksearch">${KI.search}<input type="search" id="creditQ" placeholder="Find a client" aria-label="Find a client" value="${esc(CR.q)}"></label>
-      ${kSeg('Which clients', 'creditcf', [['all', 'All <span>' + clients.length + '</span>'], ['on', 'On <span>' + onCount + '</span>'], ['off', 'Off <span>' + (clients.length - onCount) + '</span>'], ['own', 'Own wordings <span>' + ownCount + '</span>']], cf)}
+    const cmd = `<div class="ccmd">${kSeg('Which clients', 'creditcf', [['all', 'All <span>' + clients.length + '</span>'], ['on', 'On <span>' + onCount + '</span>'], ['off', 'Off <span>' + (clients.length - onCount) + '</span>'], ['own', 'Own wordings <span>' + ownCount + '</span>']], cf)}
       <span class="sp"></span><label class="ksort"><span class="kfaint">Sort</span><select data-act="creditsort" aria-label="Sort clients">${[['pri', 'Priority, then A to Z'], ['name', 'Name A to Z'], ['old', 'Searched longest ago'], ['found', 'Most copies found']].map(([v, l]) => `<option value="${v}" ${CR.sort === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <button class="btn kbtn" data-act="creditusualedit" aria-expanded="${CR.usualEdit}">${CRI.edit}Change the usual wordings</button></div>`;
     const std = usual.join('|') === PP_WATCH.DEFAULT_WORDS.join('|');
@@ -189,14 +189,26 @@ V.credit = async () => {
         <span><label class="switch"><input type="checkbox" data-act="creditcl" data-v="${v}" aria-label="Search credits for ${v}" ${on ? 'checked' : ''}><span></span></label></span>
         <span><button class="btn kbtn" data-act="creditnow" data-v="${v}">${CRI.play}Search now</button></span>
         <button class="cchev cbt" data-act="creditopen" data-v="${v}" aria-label="Open ${v}">${KI.chev}</button></div>`; };
-    body = `${cmd}${usualBox}<section class="card cclist" id="creditClients" aria-label="Clients"><div class="cch"><span>Client</span><span>Credit wordings</span><span>Last searched</span><span>On</span><span></span><span></span></div>
+    const vrow = c => { const on = c.every && c.every !== 'off', v = esc(c.id), la = c.last || c.lastTry;
+      return `<div class="ccr${on ? '' : ' off'}" data-name="${esc(c.name.toLowerCase())}">
+        <button class="cname cbt" data-act="cswkcard" data-v="${v}" title="Open ${esc(c.name)}'s client card">${kAv(c.name)}<b>${esc(c.name)}</b></button>
+        <span>${on ? `<select data-act="cswkhow" data-v="${v}" aria-label="How often ${esc(c.name)} is searched">${[['week', 'Every week'], ['three', 'Every 3 days']].map(([k, l]) => `<option value="${k}"${c.every === k ? ' selected' : ''}>${l}</option>`).join('')}</select>` : ''}</span>
+        <span class="kfaint num">${la ? esc(crAgo(la)) : 'Not yet'}</span>
+        <span><label class="switch"><input type="checkbox" data-act="cswk" data-v="${v}" aria-label="Search ${esc(c.name)} every week" ${on ? 'checked' : ''}><span></span></label></span>
+        <span><button class="btn kbtn" data-act="cswknow" data-v="${v}">${CRI.play}Search now</button></span>
+        <button class="cchev cbt" data-act="cswkcard" data-v="${v}" aria-label="Open ${esc(c.name)}">${KI.chev}</button></div>`; };
+    const all = (kind, on, n) => !n ? '' : `${on < n ? `<button class="btn kbtn" data-act="cswkall" data-v="${kind}|1">Turn all on</button>` : ''}${on ? `<button class="btn kbtn" data-act="cswkall" data-v="${kind}|">Turn all off</button>` : ''}`;
+    const vbox = `<div class="cs-wkh" id="wkVideo"><h3>Video clients</h3><span class="vs-m">${vids.length ? `${vOn} of ${vids.length} on` : 'None yet'}</span><span class="sp"></span>${all('video', vOn, vids.length)}<button class="btn kbtn" data-act="csnew">${CRI.plus}Add a video client</button></div>
+      ${vids.length ? `<section class="card cclist" id="weekVideo" aria-label="Video clients"><div class="cch"><span>Client</span><span>How often</span><span>Last searched</span><span>On</span><span></span><span></span></div>${vids.map(vrow).join('')}</section>` : ''}
+      <div class="cs-wkh" id="wkPhoto"><h3>Photo clients</h3><span class="vs-m">${cfg.on ? `${onCount} of ${clients.length} on, searched once a ${slow ? 'month' : 'week'}` : 'All paused'}</span><span class="sp"></span>${cfg.on && onCount < clients.length ? all('photo', 0, clients.length) : ''}<div class="konoff" title="Searches the photo clients that are on, by itself"><span class="vs-m">Search photo clients</span>${kSwitch('data-act="crediton"', cfg.on, 'Weekly searches of photo clients on')}</div></div>`;
+    body = `${vbox}${cmd}${usualBox}<section class="card cclist" id="creditClients" aria-label="Clients"><div class="cch"><span>Client</span><span>Credit wordings</span><span>Last searched</span><span>On</span><span></span><span></span></div>
       ${list.map(row).join('') || `<p class="kmuted" style="padding:18px 0">${clients.length ? 'No clients match.' : 'No clients are being searched yet.'}</p>`}<p class="kmuted" id="creditNoMatch" style="padding:18px 0" hidden>No client matches that name.</p></section><div class="kgrid now2 cr-low"><div class="kstack">${lastC}</div><div class="kstack">${sites}${howC}</div></div>`;
     if (openCl) {
       panel = `<aside class="cpanel" id="creditPanel" aria-label="${esc(openCl.name)}">${await crCard(openCl, cfg, S)}</aside>`;
     }
   }
   document.body.classList.toggle('cpopen', !!panel);
-  return head('Copies found', 'Credit search', '') + `<div class="rvn kpn crn${panel ? ' withpanel' : ''}" data-tab="${TAB}">${ctl}${TAB === 'clients' ? bar : ''}${body}</div>${panel}`;
+  return head('Copies found', 'Credit search', '') + `<div class="rvn kpn crn${panel ? ' withpanel' : ''}" data-tab="${TAB}">${ctl}${TAB === 'clients' ? bar : ''}${body}</div>${panel}${TAB === 'clients' ? csNewForm() : ''}`;
 };
 // Everything else about Credit search is on the one page (ui/pp-creditpage.js).
 V.credit.guard = () => CREDIT_TABS.includes(routeArg('tab')) ? '' : 'video';
@@ -208,8 +220,8 @@ V.credit.after = () => {
       const none = document.getElementById('creditNoMatch'); if (none) none.hidden = !(q && !n); };
     i.addEventListener('input', run); run();
   };
-  wire('creditQ', 'q', '#creditClients .ccr');
-  crEnter('creditNewW', 'creditaddw'); crEnter('creditUsualNew', 'creditusualadd');
+  wire('creditQ', 'q', '.cclist .ccr');
+  csNewAfter(); crEnter('creditNewW', 'creditaddw'); crEnter('creditUsualNew', 'creditusualadd');
   if (state.shown === 'credit' && !document.getElementById('creditPanel')) document.body.classList.remove('cpopen');
 };
 const crEnter = (id, act) => { const i = document.getElementById(id); if (i) i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ACTS[act](i.dataset.v || '', i); } }); };
@@ -231,6 +243,23 @@ Object.assign(ACTS, {
     toast('Credit search is off.', async () => { const b = await PP_WATCH.creditCfg(); b.on = true; await PP_WATCH.setCreditCfg(b); render(true); }); render(true);
   },
   creditcl: async (v, el) => { const c = await PP_WATCH.creditCfg(); c.clients[v] = { ...(c.clients[v] || {}), on: !!el.checked }; await PP_WATCH.setCreditCfg(c); render(true); },
+  // ---- the weekly searches page: video clients, and all of a kind at once
+  cswk: async (v, el) => { const on = el.checked; await PP_VIDEO.edit(v, c => { c.every = on ? 'week' : 'off'; c.everyAt = Date.now(); }); render(true); },
+  cswkhow: async (v, el) => { const e = el.value; await PP_VIDEO.edit(v, c => { c.every = e; c.everyAt = Date.now(); }); render(true); },
+  cswkall: async v => {
+    const [kind, on] = v.split('|'); let back;
+    if (kind === 'video') {
+      const l = (await PP_VIDEO.clients()).map(c => [c.id, c.every || 'off', c.everyAt]); for (const [id, was] of l) if (!on || was === 'off') await PP_VIDEO.edit(id, c => { c.every = on ? 'week' : 'off'; c.everyAt = Date.now(); });
+      back = async () => { for (const [id, e, at] of l) await PP_VIDEO.edit(id, c => { c.every = e; c.everyAt = at; }); };
+    } else {
+      const c = await PP_WATCH.creditCfg(), names = (await FC.DB.all('clients')).filter(x => x.searching !== false && !x.removed).map(x => x.name), was = names.map(n => [n, (c.clients[n] || {}).on]);
+      for (const n of names) c.clients[n] = { ...(c.clients[n] || {}), on: !!on }; await PP_WATCH.setCreditCfg(c);
+      back = async () => { const b = await PP_WATCH.creditCfg(); for (const [n, o] of was) b.clients[n] = { ...(b.clients[n] || {}), on: o }; await PP_WATCH.setCreditCfg(b); };
+    }
+    toast(`All ${kind} clients are ${on ? 'on' : 'off'}.`, async () => { await back(); render(true); }); render(true);
+  },
+  cswkcard: v => { VS.cl = v; VS.all = false; VS.card = VS.cardNew = true; VS.cardY = 0; location.hash = '#credit'; },
+  cswknow: async v => { VS.cl = v; location.hash = '#credit'; await ACTS.cssearch(); },
   creditcf: v => { CR.cf = v; render(true); },
   creditsort: (v, el) => { CR.sort = el.value; render(true); },
   creditopen: v => crGo('clients', routeArg('client') === v ? '' : v),

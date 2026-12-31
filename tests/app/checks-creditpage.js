@@ -69,6 +69,31 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.click('#csDone [data-act="csqueue"]'); for (let i = 0; i < 40 && await page.evaluate(() => window.RAN.length) < 2; i++) await page.waitForTimeout(200);
   u = await page.evaluate(async () => [window.RAN.join('|'), ((await chrome.storage.local.get('csQueue')).csQueue || []).length]);
   ok(u[0] === 'Bay Cook m2|Harbor Photo m2 3' && !u[1], 'the ticked clients are searched one after the other: ' + u.join(' / '));
+
+  // Adding a client is one form, and weekly searches of photo and video clients are on one page (Ben, 2026-12-31)
+  await page.click('#csAdd'); await page.waitForSelector('#csNew'); await page.click('#csNew .btn.primary'); await page.waitForTimeout(200);
+  ok(/Type their name/.test(await page.innerText('#cne-name')), 'the form asks for the name');
+  await page.fill('#cn-name', 'Gale Motion'); await page.fill('#cn-names', 'Gale M, Motion Desk'); await page.fill('#cn-ig', '@gale.motion, https://www.tiktok.com/@galelive'); await page.fill('#cn-x', 'not a handle');
+  await page.click('#csNew .btn.primary'); await page.waitForSelector('#cne-x:not([hidden])');
+  u = await page.evaluate(async () => [(await PP_VIDEO.clients()).some(c => c.name === 'Gale Motion'), document.getElementById('cn-ig').value.length > 20, document.getElementById('cne-ig').hidden]);
+  ok(!u[0] && u[1] && u[2], 'a wrong handle is marked under its own box, nothing typed is lost, and nothing is added yet ' + u.join());
+  await page.fill('#cn-x', 'galemotion'); await page.click('#csNew [data-act="csnewsave"]:not(.primary)'); await page.waitForFunction(() => !document.getElementById('csNew'));
+  u = await page.evaluate(async () => { const c = (await PP_VIDEO.clients()).find(q => q.name === 'Gale Motion'); return [c.names.join('+'), c.acc.ig[0].h, c.acc.tt[0].h, c.acc.x[0].h, c.every, VS.cl === c.id]; });
+  ok(u.join() === 'Gale Motion+Gale M+Motion Desk,gale.motion,galelive,galemotion,week,true', 'the client is added with everything at once: ' + u.join());
+  await page.click('[data-act="csfind"]'); await page.fill('#vsNewClient', 'Nobody Yet'); await page.click('#csNone button'); await page.waitForSelector('#csNew');
+  ok(await page.inputValue('#cn-name') === 'Nobody Yet', 'a name that is not found can be added from the find box'); await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.getElementById('csNew'));
+  await page.click('#csWeekly'); await page.waitForSelector('#weekVideo');
+  const wk = () => page.evaluate(async () => (await PP_VIDEO.clients()).map(c => c.name[0] + ':' + c.every).sort().join());
+  u = await page.evaluate(() => [document.querySelectorAll('#weekVideo .ccr').length, document.querySelectorAll('#creditClients .ccr').length]); ok(u.join() === '3,1', 'video and photo clients are on the one page ' + u.join());
+  await page.click('#weekVideo .ccr[data-name="bay cook"] .switch input'); await page.waitForTimeout(500); await page.selectOption('#weekVideo .ccr[data-name="bay cook"] select', 'three'); await page.waitForTimeout(500);
+  ok(await wk() === 'B:three,G:week,S:off', 'a video client is turned on there, every 3 days ' + await wk());
+  await page.click('[data-act="cswkall"][data-v="video|1"]'); await page.waitForTimeout(600); const a1 = await wk(); await page.click('#toast button'); await page.waitForTimeout(600);
+  ok(a1 === 'B:three,G:week,S:week' && await wk() === 'B:three,G:week,S:off', 'all on at once, and Undo puts each one back ' + a1);
+  await page.fill('#creditQ', 'harbor'); ok(await page.evaluate(() => [...document.querySelectorAll('.cclist .ccr')].filter(r => !r.hidden).length) === 1, 'the find box looks in both lists'); await page.fill('#creditQ', '');
+  await page.click('#wkVideo [data-act="csnew"]'); await page.waitForSelector('#csNew'); await page.fill('#cn-name', 'Mill Road'); await page.click('#csNew [data-act="csnewsave"]:not(.primary)'); await page.waitForSelector('#weekVideo .ccr[data-name="mill road"]');
+  ok(await page.evaluate(() => state.shown) === 'credit', 'a client added there shows there straight away');
+  await page.evaluate(() => { window.RAN = []; }); await page.click('#weekVideo .ccr[data-name="mill road"] [data-act="cswknow"]'); await page.waitForTimeout(1200);
+  ok(await page.evaluate(() => window.RAN.join() + location.hash) === 'Mill Road m2#credit', 'Search now there searches that client');
   ok(!errs.length, 'no errors ' + errs.join(' | '));
   await ctx.close(); console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
