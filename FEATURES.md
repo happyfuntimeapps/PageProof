@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.188.0** (30 Dec 2026).
+Last updated: version **4.188.1** (31 Dec 2026).
 
 ---
 
@@ -235,6 +235,8 @@ Last updated: version **4.188.0** (30 Dec 2026).
 - **Same story, one answer.** The same headline on several websites is grouped, with one button to answer them all. Undo takes them all back. (4.188)
 - **Clients one after another.** When everything is answered, tick the clients to search next. PageProof searches them in turn while you work, and carries on with the list if the tab was closed. (4.188)
 - **Client card from the side.** Names, handles, wordings, repeat and what it will search slide in over the page. (4.188)
+- **Buttons stay in view.** Scrolled far down the Credit search list, the open page keeps its buttons and the three answers on screen. (4.188.1)
+- **Wrong page, clear way forward.** Use that story is the first step on a Stolen page that only links to the real story. A capture of the wrong page doesn't count. (4.188.1)
 
 ## 5. Review the copies found
 
@@ -946,3 +948,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.186 | 30 Dec | First publication, with a link to the client's own post, on every Credit search result |
 | 4.187 | 30 Dec | Evidence report on Credit search results; wrong pages point to the right story |
 | 4.188 | 30 Dec | Credit search is one page: list, one page large, answers with keys, next steps after Stolen |
+| 4.188.1 | 31 Dec | Fix: Credit search keeps the open page's buttons in view while you scroll; Credit search shows Use that story as the first step when the page is wrong |
