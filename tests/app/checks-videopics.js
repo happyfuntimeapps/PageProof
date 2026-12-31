@@ -116,8 +116,8 @@ const doc = (t, b) => `<html><head><title>${t}</title><meta property="article:pu
   // ---- 14 the same video check
   await page.goto(url('app.html#video?tab=results')); await page.reload(); await page.waitForSelector('#csList .cs-li');
   await page.evaluate(() => document.querySelector('#csList .cs-li[data-v*="/silent"]').click()); await page.waitForSelector('#csDetail[data-k*="/silent"] .cs-pics.two');
-  u = await page.evaluate(() => ({ g: [...document.querySelectorAll('#csList .cs-li')].length, p: document.querySelectorAll('.cs-pics img').length, t: document.getElementById('csDetail').innerText, on: document.querySelectorAll('.cs-ans.on').length, ov: document.documentElement.scrollWidth - innerWidth }));
-  ok(u.g === 3 && u.p === 2 && /Same picture as the client's video, 93%/.test(u.t) && /Found by the still at 0:0\d\./.test(u.t) && !u.on && u.ov <= 0, 'the page shows both pictures side by side, how sure, which still found it, and no answer is suggested ' + JSON.stringify(u));
+  u = await page.evaluate(() => ({ g: [...document.querySelectorAll('#csList .cs-li')].length, s: document.querySelector('#csSoc [data-v="social"]').innerText.replace(/\D/g, ''), p: document.querySelectorAll('.cs-pics img').length, t: document.getElementById('csDetail').innerText, on: document.querySelectorAll('.cs-ans.on').length, ov: document.documentElement.scrollWidth - innerWidth }));
+  ok(u.g === 2 && u.s === '1' && u.p === 2 && /Same picture as the client's video, 93%/.test(u.t) && /Found by the still at 0:0\d\./.test(u.t) && !u.on && u.ov <= 0, 'the page shows both pictures side by side, how sure, which still found it, and no answer is suggested ' + JSON.stringify(u));
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-pair.png', fullPage: true });
   await page.click('#csDetail [data-act="vscmp"]'); let cmp = null;
   for (let i = 0; i < 100 && !cmp; i++) { cmp = ctx.pages().find(p => /compare\.html\?from=revsearch/.test(p.url())); if (!cmp) await page.waitForTimeout(100); }

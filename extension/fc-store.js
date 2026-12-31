@@ -4668,7 +4668,7 @@ const FC = (() => {
         const n = { id, photo: p.id, client: p.client || '', ...base, firstSeen: now, lastSeen: now, times: 1, by, status: 'new', online: 'up' };
         if (opts.theirs) n.via = { id: opts.theirs.id, site: opts.theirs.site };   // found with a stolen version (search pick 3)
         else if (l.crop) n.crop = l.crop;       // found by a second try: which kind (1 = the older close crop)
-        if (lic.has(baseOf(l.site)) || lic.has(l.site)) { n.status = 'licensed'; n.auto = 'Approved site for this client'; }
+        if ((lic.has(baseOf(l.site)) || lic.has(l.site)) && !RS_LISTS.wholeSocial(baseOf(l.site))) { n.status = 'licensed'; n.auto = 'Approved site for this client'; }
         else if (approvedForAll(l.site)) { n.status = 'licensed'; n.auto = 'Approved site for every client'; }
         n.country = countryOf(l.site); n.use = useOf(n);
         if (n.use === 'social' && typeof PP_SOCIAL !== 'undefined') {
@@ -5205,6 +5205,7 @@ const FC = (() => {
   const approvedForAll = site => { try { return RS_LISTS.isAllowed(site, 'https://' + site + '/'); } catch (e) { return false; } };
   async function approveSite(site, client, alsoId) {
     const base = baseOf(site);
+    if (RS_LISTS.wholeSocial(base)) return null;        // only accounts can be approved on a social network
     let had = false;
     if (client) {
       const c = await DB.get('clients', client);

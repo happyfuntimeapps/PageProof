@@ -541,7 +541,7 @@ const RS_LISTS = {
     if (w) RS_LISTS._seen[kind] = { t: w.text, a: w.list, stored: true }; else delete RS_LISTS._seen[kind];
     return w;
   },
-  // 4.9.4: a whole social site (x.com, instagram.com...) can never be hidden, only its accounts.
+  // 4.9.4: a whole social site (x.com, instagram.com...) can never be hidden or (2026-12-31) approved, only its accounts.
   wholeSocial(entry) {
     const e = String(entry || '');
     const S = globalThis.PP_SOCIAL;
@@ -553,7 +553,7 @@ const RS_LISTS = {
   async add(kind, site) {
     site = RS_SITE.tidy(site);
     if (!site) return false;
-    if (kind === 'hidden' && RS_LISTS.wholeSocial(site)) return false;
+    if (RS_LISTS.wholeSocial(site)) return false;
     const other = kind === 'hidden' ? 'allowed' : 'hidden';
     RS_LISTS[other] = RS_LISTS[other].filter(d => d !== site);
     if (!RS_LISTS[kind].includes(site)) RS_LISTS[kind].push(site);
@@ -566,7 +566,8 @@ const RS_LISTS = {
   },
   // Forums (Reddit...) count as hidden too, always.
   isHidden: (site, url) => RS_FORUM.is(site, url) || !!RS_SITE.entryFor(site, url, RS_LISTS.hidden),
-  isAllowed: (site, url) => !!RS_SITE.entryFor(site, url, RS_LISTS.allowed),
+  // (2026-12-31: a whole social network on the list counts for nothing, only its accounts do.)
+  isAllowed: (site, url) => { const e = RS_SITE.entryFor(site, url, RS_LISTS.allowed); return !!e && !RS_LISTS.wholeSocial(e); },
 };
 
 // ---------- 4.23: links stolen before (a list you bring in from a file) ----------
@@ -726,7 +727,7 @@ const RS_IMPORTS = {
   },
   putIn(kind, sites) {
     const a = RS_IMPORTS.arr(kind), have = new Set(a); let n = 0;
-    for (const s of sites) if (!have.has(s) && !(kind === 'hidden' && RS_LISTS.wholeSocial(s))) { have.add(s); a.push(s); n++; }
+    for (const s of sites) if (!have.has(s) && !RS_LISTS.wholeSocial(s)) { have.add(s); a.push(s); n++; }
     return n;
   },
   // For a file added before 4.22 (nothing was remembered then): which sites in the list did that file add?

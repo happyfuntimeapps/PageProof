@@ -870,7 +870,7 @@ document.getElementById('hidLoad').addEventListener('change', async e => {
   const L = kind === 'stolen' ? RS_STOLEN : RS_LISTS;
   await L.load();
   const arr = RS_IMPORTS.arr(kind), have = new Set(arr), added = [], text = await f.text();
-  for (const s of (kind === 'stolen' ? RS_STOLEN.parse(text) : RS_IMPORTS.parseFile(text))) if (!have.has(s) && !(kind === 'hidden' && RS_LISTS.wholeSocial(s))) { have.add(s); arr.push(s); added.push(s); }
+  for (const s of (kind === 'stolen' ? RS_STOLEN.parse(text) : RS_IMPORTS.parseFile(text))) if (!have.has(s) && !(kind !== 'stolen' && RS_LISTS.wholeSocial(s))) { have.add(s); arr.push(s); added.push(s); }
   await L.save();
   if (added.length) await RS_IMPORTS.record({ op: 'add', kind, name: f.name, sites: added });
   const n = added.length;
@@ -1659,7 +1659,7 @@ async function act(a, v, el) {
     const kind = state.hidTab;
     const s = RS_SITE.tidy(state.hidQ);
     if (!s) return toast('Type a site like patch.com, x.com/examplenews or .gov');
-    if (kind === 'hidden' && RS_LISTS.wholeSocial(s)) return toast('A whole social site can\'t be hidden. Type an account instead, like ' + s + '/examplenews');
+    if (RS_LISTS.wholeSocial(s)) return toast('A whole social site can\'t be ' + (kind === 'hidden' ? 'hidden' : 'approved') + '. Type an account instead, like ' + s + '/examplenews');
     await RS_LISTS.load(); await RS_LISTS.add(kind, s);
     state.hidQ = '';
     toast(s + (kind === 'hidden' ? ' hidden' : ' approved for every client'), async () => { await RS_LISTS.load(); await RS_LISTS.remove(kind, s); render(true); });

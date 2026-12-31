@@ -32,7 +32,7 @@ async function csData() {
   const np = await PP_WATCH.noPhoto(); if (np.length && typeof PP_BAD !== 'undefined') await Promise.race([PP_BAD.prepare(np.map(x => x.site).filter(Boolean)), new Promise(q => setTimeout(q, 3000))]).catch(() => {});
   for (const x of np) {
     const id = 'p:' + x.client; if (!C.has(id)) { if (x.st === 'new') continue; C.set(id, { c: { id, name: x.client, photo: 1, rec: null }, n: 0, all: 0 }); }
-    const c = C.get(id).c, okd = RS_LISTS.isAllowed(x.site, x.url) || ((c.rec && c.rec.licensed) || []).some(q => FC.baseOf(q) === FC.baseOf(x.site));
+    const c = C.get(id).c, ac = PP_VIDEO.acctOf(x), okd = PP_SOCIAL.isSocial(x.site) ? !!ac && !!FC.acctApproved(ac, c.rec) : RS_LISTS.isAllowed(x.site, x.url) || ((c.rec && c.rec.licensed) || []).some(q => FC.baseOf(q) === FC.baseOf(x.site));
     add(x, c, { out: okd ? 'ok' : PP_WATCH.leftOut(x.site, x.url) ? 'hidden' : '' });
   }
   for (const o of L) { const q = C.get(o.c.id); q.all++; if (csAsks(o)) q.n++; }
@@ -82,7 +82,12 @@ function csStory(x) {
   t = t.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); return t.length >= 25 && t.split(' ').length >= 4 ? t : '';
 }
 function csPick(D) {
-  const one = D.L.filter(o => (VS.all || o.c.id === VS.cl) && (VS.type === 'all' || (VS.type === 'photo') === !!o.c.photo));
+  const every = D.L.filter(o => (VS.all || o.c.id === VS.cl) && (VS.type === 'all' || (VS.type === 'photo') === !!o.c.photo));
+  // Websites and Social media apart, like All copies (Ben, 2026-12-31). A page that was moved takes you along.
+  const isS = o => PP_SOCIAL.isSocial(o.x.site), nTab = t => every.filter(o => isS(o) === (t === 'social') && (VS.st === 'new' ? csAsks(o) : o.x.st === VS.st)).length, tabs = { web: nTab('web'), social: nTab('social') };
+  if (!VS.soc) VS.soc = !tabs.web && tabs.social ? 'social' : 'web';
+  const at0 = VS.sel && every.find(o => o.v === VS.sel); if (at0 && (at0.x.st === VS.st || at0.v === VS.hold)) VS.soc = isS(at0) ? 'social' : 'web';
+  const one = every.filter(o => isS(o) === (VS.soc === 'social'));
   const mine = one.filter(o => (o.x.st === VS.st || (VS.st === 'new' && o.v === VS.hold)) && !o.out), late = VS.st === 'new' ? mine.filter(o => o.v !== VS.hold && !PP_VIDEO.inTime(o.x, VS.pub)) : [];
   const inT = mine.filter(o => !late.includes(o)), N = {}; for (const o of inT) N[o.x.kind] = (N[o.x.kind] || 0) + 1;
   if (VS.kind !== 'all' && !N[VS.kind]) VS.kind = 'all';
@@ -90,7 +95,7 @@ function csPick(D) {
   const rank = o => !o.clk ? 1e6 : o.clk.left > 0 ? o.clk.left : 2e6 - o.clk.left, by = VS.st !== 'new' ? (a, b) => (b.x.ansAt || 0) - (a.x.ansAt || 0) : { days: (a, b) => rank(a) - rank(b) || (b.x.pub || b.x.at) - (a.x.pub || a.x.at), pub: (a, b) => (b.x.pub || 0) - (a.x.pub || 0) || b.x.at - a.x.at, at: (a, b) => b.x.at - a.x.at }[VS.sort];
   let main = kind.filter(o => !aside(o)).sort(by);
   // What is on screen keeps its place while you work; new pages come after it.
-  const sig = [VS.all ? '' : VS.cl, VS.st, VS.sort].join('|'); if (VS.ord && VS.ord.sig === sig) { const at = new Map(VS.ord.keys.map((k, i) => [k, i])); main.sort((a, b) => (at.get(a.v) ?? 1e9) - (at.get(b.v) ?? 1e9)); }
+  const sig = [VS.all ? '' : VS.cl, VS.st, VS.sort, VS.soc].join('|'); if (VS.ord && VS.ord.sig === sig) { const at = new Map(VS.ord.keys.map((k, i) => [k, i])); main.sort((a, b) => (at.get(a.v) ?? 1e9) - (at.get(b.v) ?? 1e9)); }
   const old = VS.ord && VS.ord.sig === sig ? new Set(VS.ord.keys) : null; VS.ord = { sig, keys: [...(old ? VS.ord.keys.filter(k => !main.some(o => o.v === k)) : []), ...main.map(o => o.v)] };
   if (old) VS.ord.keys = [...new Set([...main.map(o => o.v), ...VS.ord.keys])];
   const G = new Map(); if (VS.st === 'new') for (const o of main) { const t = csStory(o.x); if (t) { const k = o.c.id + '|' + t; (G.get(k) || G.set(k, []).get(k)).push(o); } }
@@ -99,7 +104,7 @@ function csPick(D) {
   const rest = VS.st === 'new' ? [['name', kind.filter(o => aside(o) && o.x.kind === 'name')], ['unread', kind.filter(o => aside(o) && o.x.kind === 'unread')], ['late', late], ['out', one.filter(o => o.out && o.x.st === 'new' && PP_VIDEO.inTime(o.x, VS.pub))]].filter(([, l]) => l.length) : [];
   const nSt = s => one.filter(o => s === 'new' ? csAsks(o) : o.x.st === s).length;
   const shown = [...blocks.flat(), ...rest.flatMap(([k, l]) => VS.open[k] ? l.slice(0, 200) : [])]; VS.show = shown.map(o => o.v);
-  return { one, blocks, main, rest, N, inT, nSt, shown, sel: shown.find(o => o.v === VS.sel) || shown[0] || null };
+  return { one, tabs, blocks, main, rest, N, inT, nSt, shown, sel: shown.find(o => o.v === VS.sel) || shown[0] || null };
 }
 // The page after this one in the list, or the one before the last.
 const csNext = v => { const i = VS.show.indexOf(v); return i < 0 ? '' : VS.show[i + 1] || VS.show[i - 1] || ''; };
@@ -118,7 +123,7 @@ const csImg = (u, alt = '') => u ? `<img src="${esc(u)}" alt="${esc(alt)}" loadi
 function csItem(o, D, sel, caps) {
   const { x, c } = o, many = VS.all, fresh = D.start && x.at > D.start && x.st === 'new';
   const end = x.st === 'stolen' ? (n => n ? `<span class="cs-dl w">${plural(n, 'step')} left</span>` : `<span class="cs-dl">${VS.hold === o.v ? 'Stolen' : 'All done'}</span>`)(csSteps(o, caps).filter(s => !s.ok).length) : x.st === 'new' ? (fresh ? '<span class="cs-dl">Just found</span>' : '') + csLeft(o) : `<span class="vs-m">${esc(vsDay(x.ansAt || x.at))}</span>`;
-  return `<button class="cs-li${sel ? ' on' : ''}" data-act="cssel" data-v="${esc(o.v)}" aria-pressed="${!!sel}"><span class="cs-th">${csImg(csPicOf(x))}</span><span class="cs-tx"><b>${esc(PP_VIDEO.shown(x.title) || x.url)}</b><span>${esc(x.site)} <span class="vs-m">${many ? esc(c.name) + ' · ' : ''}${x.pub ? 'published ' + esc(vsDay(x.pub)) : 'found ' + esc(vsDay(x.at))}</span></span><span class="vs-m">${vsDot(CS_DOT[x.kind] ?? 'o')}${esc(o.out ? 'Left out: ' + VS_OUT[o.out][0] : x.real ? 'Wrong page, the picture belongs to another story' : csWhy(x, c, 1))}</span></span><span class="cs-end">${end}${x.st === 'new' && o.n && o.out !== 'known' ? `<span class="tag bad" title="${esc(plural(o.n, 'page') + ' on ' + x.site + (o.n === 1 ? ' is' : ' are') + ' marked Stolen or on your Stolen before list')}">${o.n} stolen before</span>` : ''}</span></button>`;
+  return `<button class="cs-li${sel ? ' on' : ''}" data-act="cssel" data-v="${esc(o.v)}" aria-pressed="${!!sel}"><span class="cs-th">${csImg(csPicOf(x))}</span><span class="cs-tx"><b>${esc(PP_VIDEO.shown(x.title) || x.url)}</b><span>${csBy(o)} <span class="vs-m">${many ? esc(c.name) + ' · ' : ''}${x.pub ? 'published ' + esc(vsDay(x.pub)) : 'found ' + esc(vsDay(x.at))}</span></span><span class="vs-m">${vsDot(CS_DOT[x.kind] ?? 'o')}${esc(o.out ? 'Left out: ' + VS_OUT[o.out][0] : x.real ? 'Wrong page, the picture belongs to another story' : csWhy(x, c, 1))}</span></span><span class="cs-end">${end}${x.st === 'new' && o.n && o.out !== 'known' ? `<span class="tag bad" title="${esc(plural(o.n, 'page') + ' on ' + x.site + (o.n === 1 ? ' is' : ' are') + ' marked Stolen or on your Stolen before list')}">${o.n} stolen before</span>` : ''}</span></button>`;
 }
 const CS_REST = { name: n => [`${plural(n, 'page')} only ${n === 1 ? 'mentions' : 'mention'} the name`, 'often interviews'], unread: n => [`${plural(n, 'page')} would not open`, 'tried again later, up to 3 times'], late: n => [`${plural(n, 'older page')} not shown`, 'published before the time in Filter'], out: () => ['', ''] };
 function csListHtml(D, P) {
@@ -135,7 +140,7 @@ const csTabs = P => `<div class="utabs" role="tablist" aria-label="Answered or n
 async function csFill() {
   const el = document.getElementById('csList'); if (!el) return;
   const D = await csData(), R = await csRuns(); await csExtra(D, R); const P = csPick(D), t = document.getElementById('csTabs');
-  el.innerHTML = csListHtml(D, P); if (t) t.innerHTML = csTabs(P);
+  el.innerHTML = csListHtml(D, P); if (t) t.innerHTML = csTabs(P); const w = document.getElementById('csSoc'); if (w) w.innerHTML = csSocTabs(P);
   const n = document.getElementById('csAt'); if (n && P.sel) n.textContent = csAt(P);
 }
 const csAt = P => `${P.shown.findIndex(o => o.v === P.sel.v) + 1} of ${P.shown.length}`;
@@ -180,22 +185,23 @@ function csDetail(o, D, P) {
   const pics = `<div class="cs-pics${hit ? ' two' : ''}">${hit ? fig(still ? csImg(still.th, 'Still of your client\'s video') : '<span class="cs-none">Not kept</span>', hit.s === 'cover' ? 'Client\'s video, cover' : hit.t != null ? 'Client\'s video at ' + PP_CLIPS.clock(hit.t) : 'Client\'s video') : ''}${fig(csImg(pic, 'Picture on their page'), hit ? 'Their page' : pic ? 'Picture on their page' : '')}</div>`;
   const b = (s, l, k) => `<button class="btn cs-ans ${s}${x.st === s ? ' on' : ''}" data-act="vsans" data-s="${s}" data-v="${v}" aria-pressed="${x.st === s}">${l} ${csKey(k)}</button>`;
   return `<section class="card cs-d" id="csDetail" aria-label="The page" data-k="${esc(x.k)}"><div class="cs-bar"><span class="vs-m" id="csAt">${csAt(P)}</span>${o.s.bad ? `<span class="tag bad" title="${esc(o.s.bad.why || '')}">${esc(o.s.bad.label)}</span>` : ''}${x.st === 'new' && o.n && o.out !== 'known' ? `<span class="tag bad">${o.n} stolen before</span>` : ''}${o.out ? `<span class="tag grey">Left out: ${VS_OUT[o.out][0]}</span>` : ''}<span class="sp"></span>
-      <button class="btn kbtn" data-act="cshide" data-v="${v}" aria-haspopup="menu">${social ? 'Hide' : 'Hide this site'} ▾</button><button class="btn kbtn" data-act="csok" data-v="${v}" aria-haspopup="menu">Approve ▾</button>${hit ? `<button class="btn kbtn" data-act="vscmp" data-v="${v}">Compare</button>` : ''}${x.kind === 'nophoto' ? `<button class="btn kbtn" data-act="creditlook" data-v="${esc(x.url)}" data-t="${esc(x.title || '')}" title="Open this page's pictures in Inspect a photo">Look closer</button>` : ''}<a class="btn kbtn" href="${safeUrl(x.url)}" target="_blank" rel="noreferrer">${CRI.ext}Open the page</a><button class="btn kbtn icon" data-act="vsmenu" data-v="${v}" aria-haspopup="menu" aria-label="More for ${esc(x.site)}" title="Capture, report, links">${ic('dots', 18)}</button></div>
-    <div class="cs-mid" id="csMid"><div class="cs-top">${pics}<div class="cs-say"><h2>${esc(PP_VIDEO.shown(x.title) || x.url)}</h2><p>${esc(x.site)} <span class="vs-m">${x.pub ? 'published ' + esc(vsDay(x.pub)) : x.kind === 'unread' ? '' : 'no published date on the page'}${VS.all ? ' · ' + esc(c.name) : ''} · found ${esc(vsDay(x.at))}</span></p>
+      ${social ? csAcctBtns(o) : `<button class="btn kbtn" data-act="cshide" data-v="${v}" aria-haspopup="menu">Hide this site ▾</button><button class="btn kbtn" data-act="csok" data-v="${v}" aria-haspopup="menu">Approve ▾</button>`}${hit ? `<button class="btn kbtn" data-act="vscmp" data-v="${v}">Compare</button>` : ''}${x.kind === 'nophoto' ? `<button class="btn kbtn" data-act="creditlook" data-v="${esc(x.url)}" data-t="${esc(x.title || '')}" title="Open this page's pictures in Inspect a photo">Look closer</button>` : ''}<a class="btn kbtn" href="${safeUrl(x.url)}" target="_blank" rel="noreferrer">${CRI.ext}Open the page</a><button class="btn kbtn icon" data-act="vsmenu" data-v="${v}" aria-haspopup="menu" aria-label="More for ${esc(x.site)}" title="Capture, report, links">${ic('dots', 18)}</button></div>
+    <div class="cs-mid" id="csMid"><div class="cs-top">${pics}<div class="cs-say"><h2>${esc(PP_VIDEO.shown(x.title) || x.url)}</h2><p>${esc(x.site)} <span class="vs-m">${x.pub ? 'published ' + esc(vsDay(x.pub)) : x.kind === 'unread' ? '' : 'no published date on the page'}${VS.all ? ' · ' + esc(c.name) : ''} · found ${esc(vsDay(x.at))}</span></p>${social ? csPoster(o) : ''}
       <div><h3>${vsDot(CS_DOT[x.kind] ?? 'o')}${esc(csWhy(x, c))}</h3><p class="vs-m">${hit ? vsFoundBy(x, hit) : x.kind === 'nophoto' ? `The page names ${esc(c.name)}, but none of their photos were found on it. It may be a licensed use, a photo not in Google Drive, or a picture that could not be read.` : x.kind === 'embed' && x.who ? `Posted by ${x.post ? `<a href="${safeUrl(x.post)}" target="_blank" rel="noreferrer">${esc(x.who)}</a>` : esc(x.who)}` : esc((VS_KIND[x.kind] || ['', ''])[1])}</p></div>
       ${x.quote ? `<q>${csMark(x.quote, c)}</q>` : x.words ? `<p class="vs-m">Found with ${crChip(x.words)}</p>` : ''}${c.photo ? '' : vsWrong(x, c, old)}</div></div>
-    ${VS.rp === o.v ? vsRpEdit(x, c) : ''}${VS.fp === o.v ? vsFpEdit(x, c, fp) : x.st === 'stolen' && fp ? '' : csFirst(o)}
+    ${VS.ac === o.v ? csAcctEdit(o) : ''}${VS.rp === o.v ? vsRpEdit(x, c) : ''}${VS.fp === o.v ? vsFpEdit(x, c, fp) : x.st === 'stolen' && fp ? '' : csFirst(o)}
     ${x.st === 'stolen' ? csStepsHtml(o, D) + '</div>' : `</div><div class="cs-anss" role="group" aria-label="Your answer">${b('stolen', 'Stolen', 'S')}${b('licensed', 'Licensed', 'L')}${b('removed', 'Remove', 'R')}</div>${x.st === 'new' ? '<p class="vs-m">After Licensed or Remove the next page opens by itself. Stolen shows the next steps first.</p>' : `<p class="vs-m">Answered ${esc(vsDay(x.ansAt || x.at))}. Press the same answer again to take it back.</p>`}`}</section>`;
 }
 
 // ---------------------------------------------------------------- pick 11: all answered, who next
-async function csAllDone(D, R) {
+async function csAllDone(D, R, P) {
+  const oth = VS.soc === 'social' ? 'web' : 'social', nOth = P.tabs[oth];
   const S = await PP_WATCH.creditState(), cfg = await PP_WATCH.creditCfg(), done = new Map(); for (const [k, t] of Object.entries(S.done || {})) { const n = k.split('\n')[0]; done.set(n, Math.max(done.get(n) || 0, t)); }
   const l = [...D.C.values()].filter(q => !q.c.photo || q.c.rec).map(({ c }) => ({ c, at: c.photo ? done.get(c.name) || 0 : c.lastTry || 0, n: c.photo ? PP_WATCH.wordsFor(cfg, c.name).length : csCount(c) })).filter(q => q.n).sort((a, b) => a.at - b.at || (a.c.photo ? 1 : 0) - (b.c.photo ? 1 : 0) || a.c.name.localeCompare(b.c.name));
   for (const id of VS.tick) if (!l.some(q => q.c.id === id)) VS.tick.delete(id);
   const T = l.filter(q => VS.tick.has(q.c.id)), qs = T.reduce((a, q) => a + q.n, 0), m = VS.nextMax || 10, busy = R.v || R.p;
   const any = D.L.some(o => o.x.st !== 'new'), wait = [...D.C.values()].reduce((s, q) => s + q.n, 0), one = !VS.all && D.C.get(VS.cl).c;
-  return `<section class="card cs-done" id="csDone"><h2>${any ? 'All answered' + (one ? ' for ' + esc(one.name) : '') : 'Nothing to review yet'}</h2>${wait ? `<div class="vs-top cs-wait"><b>${plural(wait, 'page')} of other clients ${wait === 1 ? 'waits' : 'wait'} for an answer.</b><button class="btn kbtn" data-act="cschip" data-v="">Show ${wait === 1 ? 'it' : 'them'}</button></div>` : ''}<p class="vs-m">Tick who to search next. They run one after the other, and results come in here while you work.</p>
+  return `<section class="card cs-done" id="csDone"><h2>${any ? 'All answered' + (nOth ? VS.soc === 'social' ? ' on Social media' : ' on Websites' : '') + (one ? ' for ' + esc(one.name) : '') : nOth ? 'Nothing to review here' : 'Nothing to review yet'}</h2>${nOth ? `<div class="vs-top cs-wait"><b>${plural(nOth, oth === 'social' ? 'social media post' : 'website')} still ${nOth === 1 ? 'waits' : 'wait'} for an answer.</b><button class="btn kbtn" data-act="cssoc" data-v="${oth}">Show ${nOth === 1 ? 'it' : 'them'}</button></div>` : wait ? `<div class="vs-top cs-wait"><b>${plural(wait, 'page')} of other clients ${wait === 1 ? 'waits' : 'wait'} for an answer.</b><button class="btn kbtn" data-act="cschip" data-v="">Show ${wait === 1 ? 'it' : 'them'}</button></div>` : ''}<p class="vs-m">Tick who to search next. They run one after the other, and results come in here while you work.</p>
     ${l.slice(0, m).map(q => `<label class="cs-cl"><input type="checkbox" data-act="cstick" data-v="${esc(q.c.id)}"${VS.tick.has(q.c.id) ? ' checked' : ''}>${kAv(q.c.name)}<b>${esc(q.c.name)}</b><span class="vs-m">${q.c.photo ? 'Photo client' : 'Video client'}</span><span class="sp"></span><span>${q.at ? 'Searched ' + crAgo(q.at).toLowerCase() : 'Never searched'}</span></label>`).join('')}
     ${l.length > m ? `<button class="btn kbtn" data-act="csnextmore">Show ${Math.min(20, l.length - m)} more</button>` : ''}
     <div class="vs-top cs-go"><span class="vs-m">${qs ? `About ${Math.max(1, Math.round(qs * 50 / 60))} to ${Math.max(2, Math.round(qs * 85 / 60) + 1)} minutes. ` : ''}Google is asked slowly so it doesn't ask for a robot check.</span><span class="sp"></span><button class="btn${T.length ? ' primary' : ''}" data-act="csqueue"${!T.length || busy ? ' disabled' : ''}${busy ? ' title="A search is already running"' : ''}>Search ${T.length ? plural(T.length, 'client') : 'the ticked clients'}</button></div></section>`;
@@ -231,7 +237,7 @@ async function csCard(D) {
     ${row('Names', (c.names || []).map((n, i) => chip(esc(n), 'vsdel', 'names|' + i)).join('') + box('names', 'Add a name'))}
     ${PP_VIDEO.NETS.map(([n, l]) => row(l, ((c.acc || {})[n] || []).map((a, i) => chip(`<a href="${safeUrl(a.url)}" target="_blank" rel="noreferrer">${a.name ? `<b>${esc(a.name)}</b>${PP_VIDEO.at(a) !== a.name ? ' ' + esc(PP_VIDEO.at(a)) : ''}` : esc(PP_VIDEO.at(a))}</a>${a.wait ? '<span class="vs-m">not checked yet</span>' : ''}`, 'vsdel', n + '|' + i, a.wait ? 'YouTube did not answer when this was added. The daily look checks it.' : '')).join('') + (VS.finding === c.id + '|' + n ? '<span class="vs-chip" role="status">Finding the account…</span>' : box(n, PH[n]))) + (VS.picks || []).filter(p => p.id === c.id && n === 'yt').map(p => vsPick(p, c)).join('')).join('')}
     ${row('Leave out pages with', (c.not || []).map((n, i) => chip(esc(n), 'vsdel', 'not|' + i)).join('') + box('not', 'Add words'), 'names other people share')}
-    ${row('Allowed to use it', (c.ok || []).map((n, i) => chip(esc(n), 'vsdel', 'ok|' + i)).join('') + box('ok', 'Add a site'), 'licensed sites, their own site')}
+    ${row('Allowed to use it', (c.ok || []).map((n, i) => chip(esc(n), 'vsdel', 'ok|' + i)).join('') + (c.okAcc || []).map((n, i) => chip(`<a href="${safeUrl(n.url)}" target="_blank" rel="noreferrer">${esc(n.handle)}</a>`, 'vsdel', 'okAcc|' + i)).join('') + box('ok', 'Add a site'), 'licensed sites, their own site')}
     <p class="vs-m">Several at once: separate them with commas. Any link to their profile works too. For YouTube, a link to one of their videos also works.</p>
     <div class="vs-ln vs-cl" id="vsRepeat"><div class="vs-lab"><b>Repeat by itself</b><span class="vs-m">beside Keep searching</span></div><div class="vs-chips">${kSeg('How often', 'vsevery', [['off', 'Off'], ['week', 'Weekly'], ['three', 'Every 3 days']], c.every || 'off')}<span class="vs-m">${!next ? '' : 'Next: ' + (!k.on ? 'when Keep searching is on' : next <= Date.now() ? 'next time Keep searching is in its hours' : new Date(next).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }))}</span></div></div>
     <div class="vs-ln vs-cl"><div class="vs-lab"><b>Their videos</b><span class="vs-m">found on their accounts</span></div><div class="vs-chips"><button class="btn kbtn" data-act="csvideos">Open their ${clips.length ? plural(clips.length, 'video') : 'videos'}</button>${nw ? `<span class="vs-m">${nw} new</span>` : ''}</div></div>
@@ -289,15 +295,16 @@ V.video = async () => {
   const nF = (VS.pub !== PP_VIDEO.WHEN0) + (VS.kind !== 'all') + (VS.type !== 'all');
   const flt = VS.flt ? `<section class="card cs-flt" id="csFlt" aria-label="Filter"><div><b>Published</b>${kSeg('Published', 'cspub', CS_PUB, VS.pub)}</div><div><b>How sure</b>${kSeg('How sure', 'vskind', [['all', `All <span>${P.inT.length}</span>`], ...CS_KINDS.filter(k => P.N[k]).map(k => [k, `${vsDot(CS_DOT[k] ?? 'o')} ${CS_KIND[k]} <span>${P.N[k]}</span>`])], VS.kind)}</div><div><b>Clients</b>${kSeg('Clients', 'cstype', [['all', 'All'], ['video', 'Video clients'], ['photo', 'Photo clients']], VS.type)}</div>
       <footer>${nF ? '<button class="btn kbtn" data-act="csclear">Clear the filter</button>' : ''}<span class="sp"></span><a href="#video?tab=stats">Is it working?</a></footer></section>` : '';
-  const head2 = `<div class="cs-ctl"><div id="csTabs">${csTabs(P)}</div><span class="sp"></span><button class="btn kbtn" data-act="csflt" aria-expanded="${VS.flt}">Filter${nF ? ' · ' + nF : ''}</button>${VS.st === 'new' ? `<select data-act="cssort" aria-label="Order">${CS_SORT.map(([v, l]) => `<option value="${v}"${VS.sort === v ? ' selected' : ''}>${l}</option>`).join('')}</select>` : ''}</div>`;
+  const head2 = `<div id="csSoc">${csSocTabs(P)}</div><div class="cs-ctl"><div id="csTabs">${csTabs(P)}</div><span class="sp"></span><button class="btn kbtn" data-act="csflt" aria-expanded="${VS.flt}">Filter${nF ? ' · ' + nF : ''}</button>${VS.st === 'new' ? `<select data-act="cssort" aria-label="Order">${CS_SORT.map(([v, l]) => `<option value="${v}"${VS.sort === v ? ' selected' : ''}>${l}</option>`).join('')}</select>` : ''}</div>`;
   const photoN = !VS.all && c.photo ? `<p class="vs-m cs-note">Copies that show one of ${esc(c.name)}'s photos go to <a href="#found?via=credit">All copies</a>. Here are the pages that credit them without a photo.</p>` : '';
   VS.sel = P.sel ? P.sel.v : '';
   const listH = csListHtml(D, P), empty = VS.st !== 'new' ? ppEmpty(KI.search, 'Nothing here yet', 'Pages you answer this way are kept here.', '') : live ? ppEmpty(KI.search, 'Searching', 'Pages show here as they are found. You can start answering straight away.', '') : '';
   const body = P.sel ? `<div class="cs-two"><div class="cs-l">${head2}${flt}<div id="csList">${listH}</div>${photoN}</div><div class="cs-r">${csDetail(P.sel, D, P)}</div></div>`
-    : `${head2}${flt}${empty || await csAllDone(D, R)}<div class="cs-low" id="csList">${listH}</div>${photoN}`;
+    : `${head2}${flt}${empty || await csAllDone(D, R, P)}<div class="cs-low" id="csList">${listH}</div>${photoN}`;
   if (live || R.q.length) csWatch();
   const card = VS.card ? await csCard(D) : ''; VS.cardNew = false;
-  return wrap(`${bar}${csRunLine(R)}${chipRow}${find}${miss}${body}`) + (csNewForm() || card);
+  csAcctQueue();
+  return wrap(`${bar}${await csWholeBar()}${csRunLine(R)}${chipRow}${find}${miss}${body}`) + (csNewForm() || card);
 };
 V.video.noAutoRedraw = true;    // answers and typing are never interrupted; the live parts redraw themselves
 V.video.after = () => {

@@ -13,7 +13,7 @@ const VS_KIND = {
 };
 const VS_ST = [['new', 'To review'], ['stolen', 'Stolen'], ['licensed', 'Licensed'], ['removed', 'Removed']];
 // Pages your lists leave out (PP_VIDEO.sift), in words. The same lists All copies uses.
-const VS_OUT = { hidden: ['on a hidden site', 'on hidden sites'], ok: ['on an approved site', 'on approved sites'], known: ['on your Stolen before list', 'on your Stolen before list'], country: ['from a country you don\'t show', 'from countries you don\'t show'], adult: ['on an adult or gambling site', 'on adult or gambling sites'], spam: ['on a spam or dead site', 'on spam or dead sites'] };
+const VS_OUT = { hidden: ['on a hidden site', 'on hidden sites'], ok: ['on an approved site', 'on approved sites'], known: ['on your Stolen before list', 'on your Stolen before list'], country: ['from a country you don\'t show', 'from countries you don\'t show'], own: ['on the client\'s own account', 'on the client\'s own accounts'], repost: ['a repost or share', 'reposts and shares'], list: ['a search page, not one post', 'search pages, not one post'], adult: ['on an adult or gambling site', 'on adult or gambling sites'], spam: ['on a spam or dead site', 'on spam or dead sites'] };
 const vsDay = t => t ? new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric', ...(new Date(t).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }) : '';
 const vsGo = (tab = '', more = '') => { history.replaceState(null, '', '#video' + (tab ? '?tab=' + tab : '') + more); render(true); };
 const vsDot = c => `<i class="vs-dot ${c || ''}" aria-hidden="true"></i>`;
@@ -56,7 +56,7 @@ const vsItem = async v => {
 // Answers one or more pages of one client. Gives back an undo.
 const vsAnswer = async (id, ks, st) => { if (!id.startsWith('p:')) return PP_VIDEO.answer(id, ks, st); const u = []; for (const k of [].concat(ks)) u.push(await PP_WATCH.noPhotoAnswer(id.slice(2), k, st)); return async () => { for (const f of u) await f(); }; };
 // A page the way All copies looks at one, so its Hide choices can be used as they are.
-const vsAsCopy = x => { const soc = PP_SOCIAL.isSocial(x.site); return { site: x.site, url: x.url, use: soc ? 'social' : 'page', acct: soc ? PP_SOCIAL.fromUrl(x.url) : null }; };
+const vsAsCopy = x => { const soc = PP_SOCIAL.isSocial(x.site); return { site: x.site, url: x.url, use: soc ? 'social' : 'page', acct: PP_VIDEO.acctOf(x) }; };
 // Hides a site (or one account) everywhere in PageProof. Pages marked Stolen there always stay.
 async function vsHide(entry) {
   const e = RS_SITE.tidy(entry) || entry, say = RS_SITE.show(e);
@@ -131,7 +131,7 @@ async function vsReport(v) {
     const name = c.name + ' video' + (post && post.post ? ' ' + post.post : '') + (blob ? ' ' + sh : ''), img = (hit && hit.img) || (/^https?:/.test(x.pic || '') ? x.pic : '');
     let owner = null; try { await Promise.race([loadFC(), new Promise((_, r) => setTimeout(() => r(new Error('slow')), 15000))]); owner = await ownerSummary(x.site); } catch (e) { /* the report is fine without it */ }
     const r = await PP_EVIDENCE.make({ blob, name, w: bm && bm.width, h: bm && bm.height, hash: blob ? await RS_UTIL.sha256(blob) : 'video|' + (fp ? fp.url : c.name), client: c.name, path: '', reg: null },
-      { url: x.url, site: x.site, title: PP_VIDEO.shown(x.title), img, thumb: img, match: lens ? 'same' : 'maybe', pct: hit && hit.pct ? hit.pct : null, pubMs: soc ? 0 : x.pub || PP_VIDEO.urlDay(x.url), acct: soc ? PP_SOCIAL.fromUrl(x.url) : null, engines, by: 'PageProof Credit search', times: 1 }, { caseNo, collector: await getName(), owner, video: V });
+      { url: x.url, site: x.site, title: PP_VIDEO.shown(x.title), img, thumb: img, match: lens ? 'same' : 'maybe', pct: hit && hit.pct ? hit.pct : null, pubMs: soc ? 0 : x.pub || PP_VIDEO.urlDay(x.url), acct: PP_VIDEO.acctOf(x), engines, by: 'PageProof Credit search', times: 1 }, { caseNo, collector: await getName(), owner, video: V });
     if (bm) bm.close();
     const a = document.createElement('a'); a.href = URL.createObjectURL(r.blob); a.download = r.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     await FC.logReport({ id: r.id, file: r.name, url: x.url, site: x.site, photo: name, client: c.name, caseNo });
@@ -321,7 +321,8 @@ Object.assign(ACTS, {
   cshide: async (v, el) => {
     const [c, x] = await vsItem(v); if (!x) return;
     const y = vsAsCopy(x), S = c.photo ? null : (await PP_VIDEO.sift(c, { [x.k]: { ...x, st: 'new', hand: 0 } })).get(x.k); await RS_LISTS.load();
-    const h = (S && S.out === 'hidden') || c.photo ? RS_SITE.entryFor(x.site, x.url, RS_LISTS.hidden) : '';
+    const h = (S && S.out === 'hidden') || c.photo ? RS_SITE.entryFor(x.site, x.url, RS_LISTS.hidden) || (y.acct && RS_LISTS.hidden.includes(RS_SITE.tidy(y.acct.key)) ? RS_SITE.tidy(y.acct.key) : '') : '';
+    if (!h && y.use === 'social') { if (y.acct) await vsHide(y.acct.key); return; }      // one account, so one press (Undo in the message)
     openRowMenu(el, h ? `<small>Hidden site</small><button data-act="vsunhide" data-v="${esc(h)}">${ic('undo', 16)}<span>Show ${esc(RS_SITE.show(h))} again</span></button>` : `<small>${y.use === 'social' ? 'Hide' : 'Hide this site everywhere'}</small>${hideChoices(y).map(([e, l, d, warn]) => `<button data-act="vshide" data-v="${esc(e)}"${warn ? ` title="${esc(d)}" style="color:var(--bad)"` : ''}>${ic('ban', 16)}<span>${esc(l)}</span></button>`).join('')}`);
   },
   csok: async (v, el) => {
@@ -334,7 +335,7 @@ Object.assign(ACTS, {
     const [c, x] = await vsItem(v); if (!x) return;
     if (c.photo) { const a = esc(v); openRowMenu(el, `<button data-act="vsfp" data-v="${a}">${ic('edit', 16)}<span>${x.fp ? 'Change' : 'Find'} the first publication</span></button><button data-act="vscap" data-v="${esc(x.url)}">${ic('cam', 16)}<span>Capture their page</span></button><button data-act="copytext" data-v="${esc(x.url)}">${ic('link', 16)}<span>Copy their page's link</span></button>`); return; }
     const fp = PP_VIDEO.firstPub(x, VS_CLIPS.get(c.id)), a = esc(v);
-    openRowMenu(el, `${x.real ? `<button data-act="vsrightrep" data-v="${a}">${ic('doc', 16)}<span>Use the right story and make the report</span></button>` : `<button data-act="vsreport" data-v="${a}">${ic('doc', 16)}<span>Evidence report</span></button>`}${x.pics ? `<button data-act="vsrp" data-v="${a}">${ic('edit', 16)}<span>Put in the right page</span></button>` : ''}<button data-act="vsfp" data-v="${a}">${ic('edit', 16)}<span>${fp ? 'Change' : 'Find'} the first publication</span></button>${fp ? `<button data-act="copytext" data-v="${esc(fp.url)}">${ic('link', 16)}<span>Copy the first publication link</span></button>` : ''}<button data-act="vscap" data-v="${esc(x.url)}">${ic('cam', 16)}<span>Capture their page</span></button><button data-act="copytext" data-v="${esc(x.url)}">${ic('link', 16)}<span>Copy their page's link</span></button>`);
+    openRowMenu(el, `${x.real ? `<button data-act="vsrightrep" data-v="${a}">${ic('doc', 16)}<span>Use the right story and make the report</span></button>` : `<button data-act="vsreport" data-v="${a}">${ic('doc', 16)}<span>Evidence report</span></button>`}${x.pics ? `<button data-act="vsrp" data-v="${a}">${ic('edit', 16)}<span>Put in the right page</span></button>` : ''}<button data-act="vsfp" data-v="${a}">${ic('edit', 16)}<span>${fp ? 'Change' : 'Find'} the first publication</span></button>${fp ? `<button data-act="copytext" data-v="${esc(fp.url)}">${ic('link', 16)}<span>Copy the first publication link</span></button>` : ''}${PP_SOCIAL.isSocial(x.site) && !PP_VIDEO.listPage(x.url) ? `<button data-act="csacset" data-v="${a}">${ic('edit', 16)}<span>${PP_VIDEO.acctOf(x) ? 'Change' : 'Put in'} who posted it</span></button>` : ''}<button data-act="vscap" data-v="${esc(x.url)}">${ic('cam', 16)}<span>Capture their page</span></button><button data-act="copytext" data-v="${esc(x.url)}">${ic('link', 16)}<span>Copy their page's link</span></button>`);
   },
   vshide: async e => { closeRowMenu(); await vsHide(e); },
   vsunhide: async e => { closeRowMenu(); await RS_LISTS.load(); await RS_LISTS.remove('hidden', e); toast(RS_SITE.show(e) + ' shows again.', async () => { await RS_LISTS.load(); await RS_LISTS.add('hidden', e); render(true); }); render(true); },
@@ -342,7 +343,11 @@ Object.assign(ACTS, {
     closeRowMenu();
     const all = v.startsWith('all|'), [c, x] = await vsItem(v.slice(4)); if (!x) return;
     const y = vsAsCopy(x), base = FC.baseOf(x.site), same = z => y.acct ? (vsAsCopy(z).acct || {}).key === y.acct.key : !PP_SOCIAL.isSocial(z.site) && FC.baseOf(z.site) === base, undo = [], ph = await FC.DB.get('clients', c.name).catch(() => null);
-    if (y.acct) { if (!all && !ph) { toast('Only a client with photos can have its own approved accounts. Pick For every client.'); return; } undo.push(await FC.approveAccount(y.acct, all ? '' : c.name)); }
+    if (PP_SOCIAL.isSocial(x.site) && !y.acct) return;
+    if (y.acct) {
+      if (all || ph) undo.push(await FC.approveAccount(y.acct, all ? '' : c.name));
+      else if (!(c.okAcc || []).some(a => a.key === y.acct.key)) { const { key, handle, url } = y.acct; await PP_VIDEO.edit(c.id, q => { (q.okAcc || (q.okAcc = [])).push({ key, handle, url }); }); undo.push(() => PP_VIDEO.edit(c.id, q => { q.okAcc = (q.okAcc || []).filter(a => a.key !== key); })); }
+    }
     else {
       if (all || ph) undo.push(await FC.approveSite(base, all ? '' : c.name));
       if (!all && !c.photo && !(c.ok || []).includes(base)) { await PP_VIDEO.edit(c.id, q => { (q.ok || (q.ok = [])).push(base); }); undo.push(() => PP_VIDEO.edit(c.id, q => { q.ok = (q.ok || []).filter(s => s !== base); })); }
@@ -361,7 +366,7 @@ Object.assign(ACTS, {
     const s = x.st === el.dataset.s ? 'new' : el.dataset.s, sel = VS.sel, next = csNext(v), undo = await vsAnswer(id, k, s); VS_BEF = null;
     VS.fp = VS.rp = ''; if (VS.hold === v) VS.hold = '';
     if (s === 'stolen' && VS.st === 'new') { VS.hold = v; VS.sel = v; } else if (VS.st !== s) VS.sel = VS.st === 'new' && s === 'new' ? v : next;
-    toast(`${x.site}: ${{ stolen: 'Stolen', licensed: 'Licensed', removed: 'Removed', new: 'Back in To review' }[s]}`, async () => { await undo(); VS.sel = sel; VS.hold = ''; render(true); });
+    toast(`${(PP_VIDEO.acctOf(x) || {}).handle || x.site}: ${{ stolen: 'Stolen', licensed: 'Licensed', removed: 'Removed', new: 'Back in To review' }[s]}`, async () => { await undo(); VS.sel = sel; VS.hold = ''; render(true); });
     await render(true); csShow();
   },
 });

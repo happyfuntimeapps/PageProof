@@ -386,18 +386,65 @@ const PP_VIDEO = (() => {
   }
 
   // ================================================================ your lists (Ben, 2026-12-30: "this can read all our lists from it too right?")
+  // Whose post a social result is: the account looked up or put in for it, else the one its link shows.
+  const acctOf = x => !PP_SOCIAL.isSocial(x.site) ? null : x.ac || PP_SOCIAL.fromUrl(x.url);
+  // A search, a tag or a feed on a social network: many accounts' posts, so no one account's page.
+  function listPage(url) {
+    let u; try { u = new URL(url); } catch (e) { return false; }
+    if (!PP_SOCIAL.isSocial(hostOf(url))) return false;
+    const p = u.pathname.toLowerCase();
+    return /^\/(search|explore|results|hashtag|tag|tags|discover|trending|feed|topics?|home)(\/|$)/.test(p) || /^\/(watch|i|reel|music|gaming)\/(hashtag|topic|search|trending|events|live|explore|audio)(\/|$)/.test(p) || /^\/i\/(trending|events|topics)\b/.test(p) || /^\/?$/.test(p) || /^\/watch\/search/.test(p);
+  }
+  // Is it one of the client's own accounts? The same network and the same handle, or the same YouTube channel.
+  const bareH = h => String(h || '').replace(/^.*\//, '').replace(/^(@|profile )/, '').toLowerCase();
+  function isTheirs(c, a) {
+    const net = a && (NETS.find(n => n[2] === a.plat) || [])[0];
+    return !!net && ((c.acc || {})[net] || []).some(m => (a.cid && m.cid ? a.cid === m.cid : bareH(m.h) === bareH(a.handle)) || (m.cid && bareH(a.handle) === m.cid.toLowerCase()));
+  }
+  // Looks up who posted a social result when its link does not show it: YouTube's channel, the network's
+  // public answer, then the post's own page. { a } or { why } ('rest' = that network is left alone now).
+  async function lookAcct(id, k) {
+    const x = (await results(id)).items[k]; if (!x || !PP_SOCIAL.isSocial(x.site)) return { why: 'none' };
+    if (listPage(x.url)) return { why: 'list' };
+    let a = null, why = 'none', more = {};
+    try {
+      // "Name (@handle) / X": the title of the post names who posted it.
+      const m = /^[^"\u201c:]{0,70}\(@([\w.\-]{2,40})\)/.exec(shown(x.title));
+      if (PP_SOCIAL.xIdOf(x.url)) {        // X says who really posted it, and whose post it is when it is a repost
+        const r = await PP_SOCIAL.xWho(x.url); if (r.state === 'ok') { a = r.acct; more = { cap: r.cap || '', rp: r.orig ? { kind: 'repost', orig: r.orig, origPost: r.origPost } : null }; } else why = 'rest';
+        if (!a && !acctOf(x) && m) a = PP_SOCIAL.fromTyped('@' + m[1], x.site);
+      } else if (m && !/youtu/.test(x.site)) a = PP_SOCIAL.fromTyped('@' + m[1], x.site);
+      else if (isYt(new URL(x.url))) { const r = await find('yt', x.url); if (r.a && !r.a.wait) { a = PP_SOCIAL.fromUrl(r.a.url); if (a) { a.cid = r.a.cid; if (r.a.name) a.name = r.a.name; } } else if (r.a) why = 'rest'; }
+      else {
+        let url = x.url; if (PP_SOCIAL.isShort(url)) { const real = await PP_SOCIAL.unshort(url); if (real) { url = real; a = PP_SOCIAL.fromUrl(real); } }
+        if (!a && PP_SOCIAL.hasPublic(url)) { if (globalThis.PP_PACE && !(await PP_PACE.turn(url, 60000))) why = 'rest'; else { const r = await PP_SOCIAL.publicInfo(url); a = r && r.acct; if (r && r.post) more.cap = r.post.caption; } }
+        if (!a && why !== 'rest') { const p = await PP_CHECKS.readPage({ url, img: '' }).catch(() => null); if (p && p.paced) why = 'rest'; else { const r = p && p.ok && PP_SOCIAL.fromTags(p.soc, p.url || url); a = r && r.acct; if (r && r.post && r.post.caption) more.cap = r.post.caption; } }
+      }
+    } catch (e) { console.warn('PageProof account of a post:', e); }
+    stat('video.acct.' + (a ? 'ok' : why));
+    if (a && !NETS.some(n => n[2] === a.plat) && !PP_SOCIAL.isSocial(a.plat)) a = null;
+    await saveAcct(id, k, a, more);
+    return a ? { a } : { why };
+  }
+  // a: the account, null = looked and not found, undefined = take it off. more: { cap, rp, tab, hand }.
+  async function saveAcct(id, k, a, more = {}) {
+    let was = null;
+    await resChange(id, r => { const x = r.items[k]; if (!x) return; was = x.ac || null; if (a) x.ac = { key: a.key, handle: a.handle, url: a.url, plat: a.plat, kind: a.kind, ...(a.name ? { name: a.name } : {}), ...(a.cid ? { cid: a.cid } : {}) }; else if (a === undefined) delete x.ac; x.acAt = Date.now(); if (more.tab) x.acTab = Date.now(); if (more.hand && x.ac) x.ac.hand = 1; if (more.cap) x.cap = String(more.cap).slice(0, 300); if (more.rp) x.rp = more.rp; else if (more.rp === null) delete x.rp; });
+    return was;
+  }
   // The same lists All copies uses. Approved sites and accounts: for every client, for the photo client of
   // the same name, and on the video client's own card.
   async function approvals(c) {
     const ph = await FC.DB.get('clients', c.name).catch(() => null), own = new Set([...(c.ok || []), ...((ph && ph.licensed) || [])].map(s => FC.baseOf(s)));
-    return (site, url) => {
-      const a = PP_SOCIAL.isSocial(site) ? PP_SOCIAL.fromUrl(url) : null;
-      if (a) return !!FC.acctApproved(a, ph);
+    const okA = new Set((c.okAcc || []).map(a => a.key));
+    return (site, url, x) => {
+      // On social media only the account counts, never the whole network (Ben, 2026-12-31).
+      if (PP_SOCIAL.isSocial(site)) { const a = acctOf(x || { site, url }); return !!a && (okA.has(a.key) || !!FC.acctApproved(a, ph)); }
       try { if (RS_LISTS.isAllowed(site, url)) return true; } catch (e) { /* lists not loaded */ }
       return own.has(FC.baseOf(site));
     };
   }
-  const isHid = (site, url) => { try { return FC.hiddenCopy({ site, url, acct: PP_SOCIAL.isSocial(site) ? PP_SOCIAL.fromUrl(url) : null }, RS_LISTS.hidden); } catch (e) { return false; } };
+  const isHid = (site, url, x) => { try { return FC.hiddenCopy({ site, url, acct: acctOf(x || { site, url }) }, RS_LISTS.hidden); } catch (e) { return false; } };
   const badKind = site => { const b = typeof PP_BAD !== 'undefined' && !PP_SOCIAL.isSocial(site) ? PP_BAD.of(site) : null; return b || null; };
   const badReady = sites => typeof PP_BAD !== 'undefined' ? late(PP_BAD.prepare(sites), 15000).catch(() => {}) : null;
   let listsAt = 0, listsP = null;
@@ -420,9 +467,9 @@ const PP_VIDEO = (() => {
     try { await FC.goneLoad(); } catch (e) { /* not known yet */ }
     const spam = FC.spamMarks(l.map(x => ({ id: x.k, site: x.site, url: x.url, status: 'new', use: PP_SOCIAL.isSocial(x.site) ? 'social' : 'page' })));
     for (const x of l) {
-      const soc = PP_SOCIAL.isSocial(x.site), a = soc ? PP_SOCIAL.fromUrl(x.url) : null, b = badKind(x.site), o = {};
-      if (isHid(x.site, x.url)) o.out = 'hidden'; else if (okd(x.site, x.url)) o.out = 'ok'; else if (K.pages.has(FC.pageKey(x.url))) o.out = 'known';
-      else if (b && (b.kind === 'adult' || b.kind === 'gamble')) o.out = 'adult'; else if (spam.has(x.k)) o.out = 'spam'; else if (!soc && FC.countryHides(x.site, shownC, pursue)) o.out = 'country';
+      const soc = PP_SOCIAL.isSocial(x.site), a = acctOf(x), b = badKind(x.site), o = {};
+      if (isHid(x.site, x.url, x)) o.out = 'hidden'; else if (a && isTheirs(c, a)) o.out = 'own'; else if (okd(x.site, x.url, x)) o.out = 'ok'; else if (K.pages.has(FC.pageKey(x.url))) o.out = 'known';
+      else if (b && (b.kind === 'adult' || b.kind === 'gamble')) o.out = 'adult'; else if (soc && listPage(x.url)) o.out = 'list'; else if (soc && x.rp && x.rp.kind !== 'quote') o.out = 'repost'; else if (spam.has(x.k)) o.out = 'spam'; else if (!soc && FC.countryHides(x.site, shownC, pursue)) o.out = 'country';
       if (b) o.bad = b;
       const n = a ? K.accts.get(a.key) || 0 : soc ? 0 : K.sites.get(x.site) || 0; if (n) o.n = n;
       if (o.out || o.bad || o.n) out.set(x.k, o);
@@ -905,7 +952,7 @@ const PP_VIDEO = (() => {
     return out;
   }
 
-  return { NETS, NET_NAME, ENGINES, KINDS, WHEN, WHEN0, inTime, firstPub, belongs, tooOld, urlDay, rightPage, movePage, sift, visible, listsReady, approvals, shown, EVERY, clients, client, add, remove, edit, account, find, cleanExtra, ytChannel, at, allHandles, moreAccounts, plan, searchUrl, embedsIn, readPage, results, answer, countKinds, linkKey, hostOf, resChange, onePage, ytWho, mergeKind,
+  return { NETS, NET_NAME, ENGINES, KINDS, WHEN, WHEN0, inTime, firstPub, belongs, tooOld, urlDay, rightPage, movePage, acctOf, listPage, isTheirs, lookAcct, saveAcct, sift, visible, listsReady, approvals, shown, EVERY, clients, client, add, remove, edit, account, find, cleanExtra, ytChannel, at, allHandles, moreAccounts, plan, searchUrl, embedsIn, readPage, results, answer, countKinds, linkKey, hostOf, resChange, onePage, ytWho, mergeKind,
     start, carryOn, nextPages, resume, stop, live: () => RUN, isLive, runInfo, step, nextAt, alerts, tidy, checkPage, numbers, helps, statLines, GROUP };
 })();
 if (typeof module !== 'undefined') module.exports = PP_VIDEO;

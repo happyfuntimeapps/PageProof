@@ -1806,7 +1806,7 @@ V.found = async () => {
     <div class="row" style="justify-content:center"><a class="btn primary" href="#keep">Keep searching</a><a class="btn" href="#search">New search</a></div></section>`;
   }
   return `${foundHead(bigTabs)}
-  ${await driveBanner()}
+  ${await driveBanner()}${await csWholeBar()}
   ${socAskBanner(everyTab.filter(visible))}
   ${FCD.unhid && FCD.unhid.length ? `<div class="banner info" role="status"><div style="flex:1 1 260px;min-width:0"><b>${esc(FCD.unhid.join(', '))} ${FCD.unhid.length === 1 ? 'shows' : 'show'} again</b><div style="font-size:13px">A whole social site can no longer be hidden, only its accounts. Its posts are back on the Social media tab. Hide the accounts you don't want from there.</div></div><button class="btn sm" data-act="unhidok">Got it</button></div>` : ''}
   ${state.fFilter === 'Not finished' && typeof evWaitBar === 'function' ? await evWaitBar() : ''}

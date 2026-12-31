@@ -360,7 +360,7 @@ const PP_SYNC = (() => {
         if (w.me) continue;
         const now = hid.has(e) ? 'hidden' : alw.has(e) ? 'allowed' : 'none';
         if (now === w.s) continue;
-        if (w.s === 'hidden' && (skip.has(e) || RS_LISTS.wholeSocial(e))) continue;
+        if (w.s !== 'none' && ((w.s === 'hidden' && skip.has(e)) || RS_LISTS.wholeSocial(e))) continue;
         hid.delete(e); alw.delete(e);
         if (w.s === 'hidden') hid.add(e); else if (w.s === 'allowed') alw.add(e);
         applied++;
