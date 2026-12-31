@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.188.1** (31 Dec 2026).
+Last updated: version **4.189.0** (31 Dec 2026).
 
 ---
 
@@ -237,6 +237,8 @@ Last updated: version **4.188.1** (31 Dec 2026).
 - **Client card from the side.** Names, handles, wordings, repeat and what it will search slide in over the page. (4.188)
 - **Buttons stay in view.** Scrolled far down the Credit search list, the open page keeps its buttons and the three answers on screen. (4.188.1)
 - **Wrong page, clear way forward.** Use that story is the first step on a Stolen page that only links to the real story. A capture of the wrong page doesn't count. (4.188.1)
+- **Add a client.** One form takes the name and all social media accounts, checks them, and can search straight away. (4.189)
+- **Weekly searches.** One page, opened from a button on Credit search, shows which video and photo clients are searched by themselves. Each has a switch and Search now. (4.189)
 
 ## 5. Review the copies found
 
@@ -949,3 +951,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.187 | 30 Dec | Evidence report on Credit search results; wrong pages point to the right story |
 | 4.188 | 30 Dec | Credit search is one page: list, one page large, answers with keys, next steps after Stolen |
 | 4.188.1 | 31 Dec | Fix: Credit search keeps the open page's buttons in view while you scroll; Credit search shows Use that story as the first step when the page is wrong |
+| 4.189 | 31 Dec | Add a video client with one form; One Weekly searches page for photo and video clients, with its own button |
