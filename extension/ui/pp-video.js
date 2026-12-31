@@ -112,7 +112,7 @@ async function vsReport(v) {
   let [c, x] = await vsItem(v); if (!x || c.photo) return;
   if (vsUnsure(x)) { toast('Checking that this is the right page…'); await PP_VIDEO.rightPage(c.id, x.k).catch(() => 0); [c, x] = await vsItem(v); if (!x) return; }
   const clips = await PP_CLIPS.list(c.id); VS_CLIPS.set(c.id, clips);
-  if (x.real || PP_VIDEO.tooOld(x, clips)) { toast(x.real ? 'No report made: the picture on this page is only a link to another story. Use that story first.' : 'No report made: this page is older than the video. Put in the right page first.'); render(true); return; }
+  if (x.real || PP_VIDEO.tooOld(x, clips)) { toast(x.real ? 'This is the wrong page, so no report was made. Press Use that story, then make the report.' : 'No report made: this page is older than the video. Put in the right page first.'); await render(true); const q = document.getElementById('csSteps') || document.querySelector('.vs-wrong'); if (q) q.scrollIntoView({ block: 'center' }); return; }
   const caseNo = await PP_EVIDENCE.ask(); if (caseNo === null) return;
   toast('Making the evidence report…');
   try {
@@ -305,6 +305,7 @@ Object.assign(ACTS, {
   vskind: v => { VS.kind = v; render(true); },
   vsfp: v => { closeRowMenu(); VS.fp = VS.fp === v ? '' : v; render(true); if (VS.fp) setTimeout(() => { const i = document.getElementById('vsFpUrl'); if (i) i.focus(); }, 400); },
   vsreport: async v => { closeRowMenu(); await vsReport(v); },
+  vsrightrep: async v => { closeRowMenu(); const [c, x] = await vsItem(v); if (!x || !x.real) return; const to = c.id + '|' + PP_VIDEO.linkKey(x.real); await vsMove(v, x.real); await vsReport(to); },
   vsright: async v => { const [, x] = await vsItem(v); if (x && x.real) await vsMove(v, x.real); },
   vsrp: v => { closeRowMenu(); VS.fp = ''; VS.rp = VS.rp === v ? '' : v; render(true); if (VS.rp) setTimeout(() => { const i = document.getElementById('vsRpUrl'); if (i) i.focus(); }, 400); },
   vsrpput: async v => { const i = document.getElementById('vsRpUrl'), t = i ? i.value.trim() : ''; let u = null; try { u = new URL(/^https?:/i.test(t) ? t : 'https://' + t); } catch (e) { /* said below */ } if (!t || !u || !/\./.test(u.hostname)) { toast('Paste the address of the right page first.'); if (i) i.focus(); return; } await vsMove(v, u.href); },
@@ -334,7 +335,7 @@ Object.assign(ACTS, {
     const [c, x] = await vsItem(v); if (!x) return;
     if (c.photo) { const a = esc(v); openRowMenu(el, `<button data-act="vsfp" data-v="${a}">${ic('edit', 16)}<span>${x.fp ? 'Change' : 'Find'} the first publication</span></button><button data-act="vscap" data-v="${esc(x.url)}">${ic('cam', 16)}<span>Capture their page</span></button><button data-act="copytext" data-v="${esc(x.url)}">${ic('link', 16)}<span>Copy their page's link</span></button>`); return; }
     const fp = PP_VIDEO.firstPub(x, VS_CLIPS.get(c.id)), a = esc(v);
-    openRowMenu(el, `<button data-act="vsreport" data-v="${a}">${ic('doc', 16)}<span>Evidence report</span></button>${x.pics ? `<button data-act="vsrp" data-v="${a}">${ic('edit', 16)}<span>Put in the right page</span></button>` : ''}<button data-act="vsfp" data-v="${a}">${ic('edit', 16)}<span>${fp ? 'Change' : 'Find'} the first publication</span></button>${fp ? `<button data-act="copytext" data-v="${esc(fp.url)}">${ic('link', 16)}<span>Copy the first publication link</span></button>` : ''}<button data-act="vscap" data-v="${esc(x.url)}">${ic('cam', 16)}<span>Capture their page</span></button><button data-act="copytext" data-v="${esc(x.url)}">${ic('link', 16)}<span>Copy their page's link</span></button>`);
+    openRowMenu(el, `${x.real ? `<button data-act="vsrightrep" data-v="${a}">${ic('doc', 16)}<span>Use the right story and make the report</span></button>` : `<button data-act="vsreport" data-v="${a}">${ic('doc', 16)}<span>Evidence report</span></button>`}${x.pics ? `<button data-act="vsrp" data-v="${a}">${ic('edit', 16)}<span>Put in the right page</span></button>` : ''}<button data-act="vsfp" data-v="${a}">${ic('edit', 16)}<span>${fp ? 'Change' : 'Find'} the first publication</span></button>${fp ? `<button data-act="copytext" data-v="${esc(fp.url)}">${ic('link', 16)}<span>Copy the first publication link</span></button>` : ''}<button data-act="vscap" data-v="${esc(x.url)}">${ic('cam', 16)}<span>Capture their page</span></button><button data-act="copytext" data-v="${esc(x.url)}">${ic('link', 16)}<span>Copy their page's link</span></button>`);
   },
   vshide: async e => { closeRowMenu(); await vsHide(e); },
   vsunhide: async e => { closeRowMenu(); await RS_LISTS.load(); await RS_LISTS.remove('hidden', e); toast(RS_SITE.show(e) + ' shows again.', async () => { await RS_LISTS.load(); await RS_LISTS.add('hidden', e); render(true); }); render(true); },
