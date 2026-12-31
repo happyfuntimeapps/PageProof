@@ -98,12 +98,12 @@ async function csAcctQueue() {
 // ---------------------------------------------------------------- a whole network was approved by mistake
 // Before 4.190 Approve could cover all of youtube.com. That no longer counts; what it marked Licensed can go back.
 let CS_WHOLE = null;
-async function csWholeRead() {
-  await RS_LISTS.load();
-  const since = (await FC.meta.get('wholeSocialOk')) || 0, whole = s => RS_LISTS.wholeSocial(s), lists = RS_LISTS.allowed.filter(whole), all = new Set(lists), O = { sites: new Set(), copies: [], pages: [], lists, clients: [], vids: [] };
+async function csWholeRead() {      // the browser's copy of the list: opening a page must not read the list files again
+  const ok = (await api.storage.local.get('rsAllowed')).rsAllowed || [];
+  const since = (await FC.meta.get('wholeSocialOk')) || 0, whole = s => RS_LISTS.wholeSocial(s), lists = ok.filter(whole), O = { sites: new Set(), copies: [], pages: [], lists, clients: [], vids: [] };
   const C = new Map((await FC.DB.all('clients')).map(c => [c.name, c]));
   for (const c of C.values()) { const l = (c.licensed || []).filter(whole); if (l.length) O.clients.push([c.name, l]); }
-  for (const c of await FC.DB.by('copies', 'status', 'licensed')) if (/^Approved site/.test(c.auto || '') && PP_SOCIAL.isSocial(c.site) && !(Date.parse(c.answered) <= since) && !FC.acctApproved(c.acct, C.get(c.client))) { O.copies.push(c.id); O.sites.add(FC.baseOf(c.site)); }
+  for (const c of await FC.DB.by('copies', 'status', 'licensed')) if (/^Approved site/.test(c.auto || '') && PP_SOCIAL.isSocial(c.site) && !(Date.parse(c.answered) <= since) && !FC.acctApproved(c.acct, C.get(c.client)) && !(c.acct && ok.includes(c.acct.key))) { O.copies.push(c.id); O.sites.add(FC.baseOf(c.site)); }
   // In Credit search only the client card's "Allowed to use it" ever marked a whole network Licensed: every page
   // there at the same instant, after which none of that network came to review. So only that last group counts.
   // Never by time alone: two quick answers of your own, or one answer for a group, are yours (GPT review, 2026-12-31).
