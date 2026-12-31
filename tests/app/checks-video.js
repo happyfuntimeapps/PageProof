@@ -53,7 +53,7 @@ const PAGES = {
   // ---- 1, 2 the page and the client card
   await page.goto(url('app.html#video')); await page.waitForSelector('#vsEmpty');
   ok(await page.evaluate(() => { const t = document.getElementById('side').textContent; return /Credit search/.test(t) && !/Video search/.test(t); }), 'Credit search is the one menu item for photo and video clients, and an empty page asks for the first client');
-  await page.fill('#vsNewClient', 'Skyline Storm Media'); await page.press('#vsNewClient', 'Enter');
+  await page.click('#vsEmpty [data-act="csnew"]'); await page.fill('#cn-name', 'Skyline Storm Media'); await page.press('#cn-name', 'Enter'); await page.waitForSelector('#vsAsk'); await page.click('[data-act="cscard"]');
   await page.waitForSelector('#vsCard');
   const put = async (k, v) => { await page.fill(`[data-vsadd="${k}"]`, v); await page.press(`[data-vsadd="${k}"]`, 'Enter'); await page.waitForTimeout(350); };
   await put('names', 'Dana Skyline'); await put('ig', '@skyline.storm, https://www.tiktok.com/@skylinelive/video/123'); await put('fb', 'skylinestormmedia'); await put('not', 'Skyline Storm Windows');

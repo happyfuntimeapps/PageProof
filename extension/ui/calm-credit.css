@@ -64,3 +64,7 @@
 @media (max-width:1200px){.cs-two{grid-template-columns:minmax(0,1fr)}.cs-r{position:static;order:-1}.cs-r .cs-d{max-height:none}.cs-mid{overflow:visible}.cs .cs-ask{grid-template-columns:minmax(0,1fr) auto}.cs .cs-ask input{grid-column:1/-1}}
 @media (max-width:700px){.cs-li{grid-template-columns:80px minmax(0,1fr)}.cs-th{width:80px;height:60px}.cs-end{grid-column:2;justify-items:start}.cs .cs-d{padding:16px}.cs-card{padding:18px 16px}.cs-pics.two{grid-template-columns:1fr}.cs-3m{flex-wrap:wrap}}
 .cs-wait{margin:12px 0 4px}
+.cs-wkh{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-top:6px}.cs-wkh h3{font-size:16px;font-weight:600;margin:0}.cs-wkq{width:300px}
+.cs-new{width:min(680px,100%)}.cs-new h3{margin-top:20px}.cs-nl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;align-items:start;padding:7px 0}.cs-nl label{display:grid;gap:2px;padding-top:7px}.cs-nl input{width:100%}.cs-nerr{color:var(--bad);padding-top:4px}.cs-nw{display:flex;gap:12px;align-items:flex-start;border-top:1px solid var(--line);margin-top:14px;padding:16px 0}.cs-nw span{display:grid;gap:2px}.cs-nw input{flex:none;width:18px;height:18px;margin:2px 0 0}
+#csNone{margin-top:12px}@media (max-width:700px){.cs-nl{grid-template-columns:1fr;gap:4px}}
+.cs-new>.vs-top:first-child{margin-bottom:14px}.cs-new>.vs-top+.vs-m{padding-top:14px}

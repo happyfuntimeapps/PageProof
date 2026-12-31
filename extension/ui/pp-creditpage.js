@@ -239,6 +239,27 @@ async function csCard(D) {
     <div class="vs-top vs-end"><button class="btn kbtn" data-act="vsfind" aria-expanded="${!!VS.find}">Look for more accounts</button><button class="btn kbtn" data-act="vsremove" data-v="${esc(c.id)}">Remove this client</button><span class="sp"></span><button class="btn primary" data-act="cssearch">Search this client</button></div></div>`);
 }
 
+// ---------------------------------------------------------------- adding a video client: one form (Ben, 2026-12-31)
+// What is typed is kept in VS.nw, so a redraw or a wrong link loses nothing. Also opened from the weekly searches page.
+const CS_NEW = [['ig', 'Instagram', '@name or a link'], ['tt', 'TikTok', '@name or a link'], ['fb', 'Facebook', 'Page name or a link'], ['yt', 'YouTube', 'Link, @handle or channel name'], ['x', 'X', '@name or a link']];
+const csNewForm = () => { const w = VS.nw; if (!w) return '';
+  const ln = (k, l, ph, sub = '') => `<div class="cs-nl"><label for="cn-${k}"><b>${l}</b>${sub ? `<span class="vs-m">${sub}</span>` : ''}</label><div><input id="cn-${k}" data-nw="${k}" value="${esc(w[k] || '')}" placeholder="${ph}" maxlength="${k === 'name' ? 80 : 400}" autocomplete="off"><p class="cs-nerr" id="cne-${k}" role="alert" hidden></p></div></div>`;
+  const fresh = !w.seen; w.seen = 1;
+  return `<div class="cs-scrim" data-act="csnewx"></div><aside class="cs-card cs-new${fresh ? ' in' : ''}" id="csNew" role="dialog" aria-label="Add a video client"><div class="vs-top"><div><h2>Add a video client</h2><p class="vs-m">Only the name is needed. Leave empty what they don't have. You can change all of it later.</p></div><span class="sp"></span><button class="btn kbtn" data-act="csnewx">Close</button></div>
+    ${ln('name', 'Name', 'Name sites credit them by')}${ln('names', 'Other names', 'Their company, a nickname', 'if they use any')}
+    <h3>Their accounts</h3><p class="vs-m">Type the handle or paste a link to the profile. For more than one, put a comma between them.</p>${CS_NEW.map(([k, l, ph]) => ln(k, l, ph)).join('')}
+    <label class="cs-nw"><input type="checkbox" id="cnWeek" ${w.week ? 'checked' : ''}><span><b>Search this client every week by itself</b><span class="vs-m">Runs beside Keep searching. Change it any time under Weekly searches.</span></span></label>
+    <div class="vs-top vs-end"><span class="vs-m" id="cnSay" role="status"></span><span class="sp"></span><button class="btn kbtn" data-act="csnewsave">Add client</button><button class="btn primary" data-act="csnewsave" data-v="go">Add and search now</button></div>
+    <p class="vs-m">For a photo client, add their photo folder in <a href="#clients">Clients and photos</a>.</p></aside>`;
+};
+function csNewAfter() {
+  const f = document.getElementById('csNew'); if (!f) return;
+  for (const i of f.querySelectorAll('[data-nw]')) { i.addEventListener('input', () => { if (VS.nw) VS.nw[i.dataset.nw] = i.value; const e = document.getElementById('cne-' + i.dataset.nw); if (e) e.hidden = true; }); i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ACTS.csnewsave(''); } }); }
+  f.querySelector('a[href="#clients"]').addEventListener('click', () => { VS.nw = null; });
+  document.getElementById('cnWeek').addEventListener('change', e => { if (VS.nw) VS.nw.week = e.target.checked; });
+  if (!f.contains(document.activeElement)) { const n = [...f.querySelectorAll('[data-nw]')].find(i => !i.value) || f.querySelector('[data-nw]'); n.focus({ preventScroll: true }); }
+}
+
 // ---------------------------------------------------------------- the page
 const csBack = (t, right = '') => `<div class="rvn-ctl kctl"><button class="btn kbtn" data-act="vsback">‹ Back to the results</button><h2 class="cs-h2">${t}</h2><span class="sp"></span>${right}</div>`;
 V.video = async () => {
@@ -251,8 +272,7 @@ V.video = async () => {
   const wrap = h => head('Copies found', 'Credit search', '') + `<div class="rvn kpn crn vs cs" data-tab="${state.vsTab}">${h}</div>`;
   if (state.vsTab !== 'review' && list.length) { if (VS.cl.startsWith('p:')) VS.cl = list[0].id; return wrap(state.vsTab === 'videos' ? csBack('Their videos') + await vsVideos(list) : csBack('Is it working?', crHalf('video')) + await vsStats(list)); }
   state.vsTab = 'review';
-  const addBox = `<div class="vs-add"><input id="vsNewClient" placeholder="${D.C.size ? 'Find a client, or type a new name' : 'Name of the video client'}" aria-label="Find a client, or type a new name" maxlength="80"><button class="btn kbtn${D.C.size ? '' : ' primary'}" data-act="vsadd">${CRI.plus}Add as a video client</button></div>`;
-  if (!D.C.size) return wrap(ppEmpty(KI.search, 'Add your first video client', 'Then add their names and social media handles. PageProof searches Google and Bing for all of them together, opens every page, and shows who embedded, credited or copied their videos.', addBox, { id: 'vsEmpty' }));
+  if (!D.C.size) return wrap(ppEmpty(KI.search, 'Add your first video client', 'Type their name and paste their social media links. PageProof searches Google and Bing for all of them together, opens every page, and shows who embedded, credited or copied their videos.', `<button class="btn primary" data-act="csnew">${CRI.plus}Add a video client</button>`, { id: 'vsEmpty' })) + csNewForm();
 
   const cur = D.C.get(VS.cl), c = cur.c, P = csPick(D), can = c.photo || csCount(c) > 0;
   const bar = `<section class="card cs-ask" id="vsAsk"><select id="vsClient" data-act="vsclient" aria-label="Client">${await crClientOptions(list, VS.cl)}</select><button class="btn kbtn" data-act="cscard" title="Names, handles, words and repeat">Client card</button><input id="vsExtra" value="${esc(VS.extra)}" placeholder="Extra words for this search only, such as Penn Station" aria-label="Extra words for this search only" maxlength="100"><select id="vsWhen" data-act="vswhen" aria-label="How far back">${Object.entries(PP_VIDEO.WHEN).map(([v, l]) => `<option value="${v}"${VS.when === v ? ' selected' : ''}>${l}</option>`).join('')}</select><button class="btn${P.shown.length || !VS.tick.size ? ' primary' : ''}" id="vsGo" data-act="cssearch"${live || !can ? ' disabled' : ''}${live ? ' title="A search is already running"' : ''}>Search now</button></section>`;
@@ -263,12 +283,12 @@ V.video = async () => {
   const lastS = c.photo ? ((await PP_WATCH.creditState()).log || []).filter(l => l.client === c.name).pop() : null;
   const pr = c.photo && !R.p ? await PP_WATCH.runInfo() : null, prOk = !!(pr && pr.end && pr.client === c.name);
   const say = c.photo ? lastS ? 'Last searched ' + crWhen(lastS.at).replace(/^(Today|Yesterday)/, q => q.toLowerCase()) : 'Not searched yet' : c.lastTry && L ? `Last searched ${crAgo(L.at).toLowerCase()}, ${dn === tasks ? `all ${plural(tasks, 'search', 'searches')} finished` : `${dn} of ${plural(tasks, 'search', 'searches')} finished`}` : 'Not searched yet';
-  const chipRow = `<div class="cs-chips" id="csChips"><button class="cs-ch${VS.all ? ' on' : ''}" data-act="cschip" data-v="" aria-pressed="${VS.all}">All clients <i>${total}</i></button>${chips.map(q => { const on = !VS.all && q.c.id === VS.cl; return `<button class="cs-ch${on ? ' on' : ''}" data-act="cschip" data-v="${esc(q.c.id)}" aria-pressed="${on}">${kAv(q.c.name)}${esc(q.c.name)} <i>${q.n}</i></button>`; }).join('')}<button class="cs-ch" data-act="csfind" aria-expanded="${!!VS.pickOn}">Find a client…</button><span class="sp"></span>${VS.all ? '' : (c.photo ? !prOk : !L) ? `<span class="vs-m">${say}</span>` : `<button class="vs-link cs-last" data-act="csmiss" aria-expanded="${!!VS.miss}" title="Was anything missed?">${say}.${c.every && c.every !== 'off' ? ' Repeats ' + (c.every === 'week' ? 'weekly.' : 'every 3 days.') : ''}</button>`}</div>`;
-  const find = VS.pickOn ? `<section class="card vs-card" id="csFind">${addBox}<div class="cs-flist">${[...D.C.values()].sort((x, y) => x.c.name.localeCompare(y.c.name)).map(q => `<button class="cs-ch" data-act="cschip" data-v="${esc(q.c.id)}" data-name="${esc(q.c.name.toLowerCase())}">${kAv(q.c.name)}${esc(q.c.name)} <i>${q.c.photo ? 'photo' : 'video'}</i></button>`).join('')}</div></section>` : '';
+  const chipRow = `<div class="cs-chips" id="csChips"><button class="cs-ch${VS.all ? ' on' : ''}" data-act="cschip" data-v="" aria-pressed="${VS.all}">All clients <i>${total}</i></button>${chips.map(q => { const on = !VS.all && q.c.id === VS.cl; return `<button class="cs-ch${on ? ' on' : ''}" data-act="cschip" data-v="${esc(q.c.id)}" aria-pressed="${on}">${kAv(q.c.name)}${esc(q.c.name)} <i>${q.n}</i></button>`; }).join('')}<button class="cs-ch" data-act="csfind" aria-expanded="${!!VS.pickOn}">Find a client…</button><button class="btn kbtn" id="csAdd" data-act="csnew">${CRI.plus}Add a client</button><span class="sp"></span>${VS.all ? '' : (c.photo ? !prOk : !L) ? `<span class="vs-m">${say}</span>` : `<button class="vs-link cs-last" data-act="csmiss" aria-expanded="${!!VS.miss}" title="Was anything missed?">${say}.${c.every && c.every !== 'off' ? ' Repeats ' + (c.every === 'week' ? 'weekly.' : 'every 3 days.') : ''}</button>`}<a class="btn kbtn" id="csWeekly" href="#credit?tab=clients" title="Choose which clients are searched by themselves">${KI.cal}Weekly searches</a></div>`;
+  const find = VS.pickOn ? `<section class="card vs-card" id="csFind"><div class="vs-add"><input id="vsNewClient" placeholder="Type a client's name" aria-label="Find a client" maxlength="80"></div><p class="vs-m" id="csNone" hidden>No client has that name. <button class="vs-link" data-act="csnew" data-v="typed">Add them as a video client</button></p><div class="cs-flist">${[...D.C.values()].sort((x, y) => x.c.name.localeCompare(y.c.name)).map(q => `<button class="cs-ch" data-act="cschip" data-v="${esc(q.c.id)}" data-name="${esc(q.c.name.toLowerCase())}">${kAv(q.c.name)}${esc(q.c.name)} <i>${q.c.photo ? 'photo' : 'video'}</i></button>`).join('')}</div></section>` : '';
   const miss = !VS.all && !c.photo && (VS.miss || (c.pend && !live)) ? vsMissed(c, R.v, Object.fromEntries(D.L.filter(o => o.c.id === c.id && !o.out).map(o => [o.x.k, o.x]))) : !VS.all && VS.miss && prOk ? crRunCard(pr) : '';
   const nF = (VS.pub !== PP_VIDEO.WHEN0) + (VS.kind !== 'all') + (VS.type !== 'all');
   const flt = VS.flt ? `<section class="card cs-flt" id="csFlt" aria-label="Filter"><div><b>Published</b>${kSeg('Published', 'cspub', CS_PUB, VS.pub)}</div><div><b>How sure</b>${kSeg('How sure', 'vskind', [['all', `All <span>${P.inT.length}</span>`], ...CS_KINDS.filter(k => P.N[k]).map(k => [k, `${vsDot(CS_DOT[k] ?? 'o')} ${CS_KIND[k]} <span>${P.N[k]}</span>`])], VS.kind)}</div><div><b>Clients</b>${kSeg('Clients', 'cstype', [['all', 'All'], ['video', 'Video clients'], ['photo', 'Photo clients']], VS.type)}</div>
-      <footer>${nF ? '<button class="btn kbtn" data-act="csclear">Clear the filter</button>' : ''}<span class="sp"></span><a href="#video?tab=stats">Is it working?</a><a href="#credit?tab=clients">Weekly searches for photo clients</a></footer></section>` : '';
+      <footer>${nF ? '<button class="btn kbtn" data-act="csclear">Clear the filter</button>' : ''}<span class="sp"></span><a href="#video?tab=stats">Is it working?</a></footer></section>` : '';
   const head2 = `<div class="cs-ctl"><div id="csTabs">${csTabs(P)}</div><span class="sp"></span><button class="btn kbtn" data-act="csflt" aria-expanded="${VS.flt}">Filter${nF ? ' · ' + nF : ''}</button>${VS.st === 'new' ? `<select data-act="cssort" aria-label="Order">${CS_SORT.map(([v, l]) => `<option value="${v}"${VS.sort === v ? ' selected' : ''}>${l}</option>`).join('')}</select>` : ''}</div>`;
   const photoN = !VS.all && c.photo ? `<p class="vs-m cs-note">Copies that show one of ${esc(c.name)}'s photos go to <a href="#found?via=credit">All copies</a>. Here are the pages that credit them without a photo.</p>` : '';
   VS.sel = P.sel ? P.sel.v : '';
@@ -277,19 +297,20 @@ V.video = async () => {
     : `${head2}${flt}${empty || await csAllDone(D, R)}<div class="cs-low" id="csList">${listH}</div>${photoN}`;
   if (live || R.q.length) csWatch();
   const card = VS.card ? await csCard(D) : ''; VS.cardNew = false;
-  return wrap(`${bar}${csRunLine(R)}${chipRow}${find}${miss}${body}`) + card;
+  return wrap(`${bar}${csRunLine(R)}${chipRow}${find}${miss}${body}`) + (csNewForm() || card);
 };
 V.video.noAutoRedraw = true;    // answers and typing are never interrupted; the live parts redraw themselves
 V.video.after = () => {
   document.body.classList.remove('cpopen');
+  csNewAfter();
   if (state.vsTab === 'videos') vsVideosAfter();
   if (state.vsTab === 'review') vsRightCheck();
   const x = document.getElementById('vsExtra');
   if (x) { x.addEventListener('input', () => { VS.extra = x.value; }); x.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); VS.extra = x.value; ACTS.cssearch(); } }); }
   for (const i of document.querySelectorAll('[data-vsadd]')) i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ACTS.vsput(i.dataset.vsadd); } });
   crEnter('creditNewW', 'creditaddw');
-  for (const [id, act] of [['vsChkUrl', 'vscheck'], ['vsNewClient', 'vsadd'], ['vsFpUrl', 'vsfpput'], ['vsRpUrl', 'vsrpput']]) { const q = document.getElementById(id); if (q) q.addEventListener('keydown', e => { if (e.key !== 'Enter') return; e.preventDefault(); if (id === 'vsNewClient') { const one = [...document.querySelectorAll('#csFind .cs-flist [data-name]')].filter(b => !b.hidden); const t = q.value.trim().toLowerCase(), b = one.find(z => z.dataset.name === t); if (b) { ACTS.cschip(b.dataset.v); return; } } ACTS[act](VS.sel); }); }
-  const n = document.getElementById('vsNewClient'), fl = document.querySelectorAll('#csFind .cs-flist [data-name]'); if (n && fl.length) { const go = () => { const t = n.value.trim().toLowerCase(); let k = 0; for (const b of fl) { b.hidden = !!(t && !b.dataset.name.includes(t)) || k >= 24; if (!b.hidden) k++; } }; n.addEventListener('input', go); go(); }
+  for (const [id, act] of [['vsChkUrl', 'vscheck'], ['vsNewClient', ''], ['vsFpUrl', 'vsfpput'], ['vsRpUrl', 'vsrpput']]) { const q = document.getElementById(id); if (q) q.addEventListener('keydown', e => { if (e.key !== 'Enter') return; e.preventDefault(); if (id === 'vsNewClient') { const one = [...document.querySelectorAll('#csFind .cs-flist [data-name]')].filter(b => !b.hidden); const t = q.value.trim().toLowerCase(), b = one.find(z => z.dataset.name === t) || (one.length === 1 ? one[0] : null); if (b) ACTS.cschip(b.dataset.v); else if (t && !one.length) ACTS.csnew('typed'); return; } ACTS[act](VS.sel); }); }
+  const n = document.getElementById('vsNewClient'), fl = document.querySelectorAll('#csFind .cs-flist [data-name]'); if (n && fl.length) { const go = () => { const t = n.value.trim().toLowerCase(); let k = 0; for (const b of fl) { b.hidden = !!(t && !b.dataset.name.includes(t)) || k >= 24; if (!b.hidden) k++; } document.getElementById('csNone').hidden = !t || k > 0; }; n.addEventListener('input', go); go(); }
   // Only the middle of the open page scrolls: its buttons and the answers stay in view (Ben, 2026-12-31).
   const md = document.getElementById('csMid'); if (md) { if (VS.midOf === VS.sel) md.scrollTop = VS.midY || 0; else { VS.midOf = VS.sel; VS.midY = 0; } md.addEventListener('scroll', () => { VS.midY = md.scrollTop; }, { passive: true }); }
   const cd = document.getElementById('csCard'); if (cd) { cd.scrollTop = VS.cardY || 0; cd.addEventListener('scroll', () => { VS.cardY = cd.scrollTop; }, { passive: true }); }
@@ -312,6 +333,34 @@ Object.assign(ACTS, {
   cssort: (v, el) => { VS.sort = el.value; VS.ord = null; render(true); },
   csunfold: v => { VS.open[v] = !VS.open[v]; render(true); },
   cscard: () => { VS.card = VS.cardNew = true; VS.cardY = 0; VS.find = false; render(true); },
+  csnew: v => { const i = document.getElementById('vsNewClient'); VS.nw = { week: true, name: v === 'typed' && i ? i.value.trim() : '' }; VS.card = VS.pickOn = false; render(true); },
+  csnewx: () => { VS.nw = null; render(true); },
+  csnewsave: async go => {
+    const w = VS.nw; if (!w || w.busy) return;
+    const er = (k, t) => { const e = document.getElementById('cne-' + k); if (e) { e.textContent = t; e.hidden = false; } }, say = t => { const e = document.getElementById('cnSay'); if (e) e.textContent = t; };
+    const list = k => String(w[k] || '').split(/[,\n;]+/).map(x => x.trim()).filter(Boolean), name = PP_VIDEO.tidy(w.name || '');
+    if (!name) { er('name', 'Type their name first.'); document.getElementById('cn-name').focus(); return; }
+    if ((await PP_VIDEO.clients()).some(c => c.name.toLowerCase() === name.toLowerCase())) { er('name', name + ' is a video client already.'); return; }
+    // Every account is looked up first: the client is added once all of them are right.
+    w.busy = 1; let bad = ''; const got = [], picks = [], off = on => { for (const b of document.querySelectorAll('#csNew [data-act="csnewsave"]')) b.disabled = on; };
+    off(true); if (CS_NEW.some(([k]) => list(k).length)) say('Checking their accounts…');
+    try {
+      for (const [k] of CS_NEW) for (const t of list(k)) {
+        const r = await PP_VIDEO.find(k, t).catch(() => ({ why: 'That could not be looked up. Try again.' }));
+        if (r.a) got.push(r.a); else if (r.pick) picks.push({ q: r.q, list: r.pick }); else { er(k, r.why); bad = bad || k; }
+      }
+    } finally { w.busy = 0; }
+    if (VS.nw !== w) return;                       // closed while it was looking
+    off(false); if (bad) { say('Correct what is marked, or clear it.'); const e = document.getElementById('cn-' + bad); if (e) e.focus(); return; }
+    const c = await PP_VIDEO.add(name); if (!c) return;
+    await PP_VIDEO.edit(c.id, q => { for (const a of got) vsPutAcc(q, a); for (const n of list('names').map(PP_VIDEO.tidy)) if (n && !q.names.some(x => x.toLowerCase() === n.toLowerCase())) q.names.push(n); if (w.week) { q.every = 'week'; q.everyAt = Date.now(); } });
+    for (const p of picks) (VS.picks || (VS.picks = [])).push({ id: c.id, k: Date.now().toString(36) + VS.picks.length, ...p });
+    VS.nw = null; VS.cl = c.id; VS.all = false; VS.pickOn = false; toast(name + ' is added.');
+    // A YouTube name that fits several channels is chosen on the card.
+    if (picks.length) { VS.card = VS.cardNew = true; VS.cardY = 0; toast(name + ' is added. Choose their YouTube channel.'); }
+    if (state.shown === 'credit') { if (go || picks.length) location.hash = '#credit'; else render(true); } else await render(true);
+    if (go) await ACTS.cssearch();
+  },
   cscardx: () => { VS.card = false; render(true); },
   csvideos: () => { VS.card = false; vsGo('videos'); },
   cssearch: async () => {
@@ -335,9 +384,10 @@ Object.assign(ACTS, {
 });
 // S, L, R and the arrows, while no box is being typed in and nothing is open over the page.
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && document.getElementById('csNew')) { ACTS.csnewx(); return; }
   if (state.shown !== 'video' || state.vsTab !== 'review') return;
   if (e.key === 'Escape' && VS.card && !document.getElementById('rowMenu')) { ACTS.cscardx(); return; }
-  if (VS.card || e.ctrlKey || e.metaKey || e.altKey || e.repeat && !/^Arrow/.test(e.key) || document.querySelector('dialog[open],#rowMenu') || (e.target.closest && e.target.closest('input:not([type=checkbox]),textarea,select,[contenteditable]'))) return;
+  if (VS.nw || VS.card || e.ctrlKey || e.metaKey || e.altKey || e.repeat && !/^Arrow/.test(e.key) || document.querySelector('dialog[open],#rowMenu') || (e.target.closest && e.target.closest('input:not([type=checkbox]),textarea,select,[contenteditable]'))) return;
   const s = { s: 'stolen', l: 'licensed', r: 'removed' }[e.key.toLowerCase()];
   if (s) { const b = document.querySelector(`#csDetail .cs-ans[data-s="${s}"]`); if (b) { e.preventDefault(); try { PP_STATS.add('credit.key'); } catch (x) { /* no stats */ } b.click(); } }
   else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (VS.show.length) { e.preventDefault(); ACTS.csstep(e.key === 'ArrowDown' ? 1 : -1); } }
